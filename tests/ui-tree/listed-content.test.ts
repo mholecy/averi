@@ -7,20 +7,10 @@ import { iosTrees } from '../helpers/ios-trees.js';
 import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { keyboardSideNodes } from '../../src/ui-tree/soft-keyboard.js';
 
-/**
- * What a read lists of a scroll view's content toward an edge (ui-tree/scroll-clips.ts#Clips.contentToward,
- * `ListedContent`) on uiautomator's trees, whose rects are cut to their scroll view: `blank` when nothing under it has
- * an edge along that axis where the content's motion would show — lab note LV1,
- * docs/bugs/2026-10-16-lab-android-scroll-until-reads-a-list-moving-through-blank-content-as-exhausted.md. The real
- * capture of the lab app's `tabbar-floating`: `list` 0,550 1080x1670 (a Compose verticalScroll) lists T at 66,825 and
- * R at 66,1799, and nothing else; scrolled on, it lists nothing at all (the live strokes 3 and 4).
- */
-
 const LAB = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
 const TABBAR = parseDump(readFileSync(new URL('tabbar-floating.xml', LAB), 'utf8'));
 const LIST: Rect = { x: 0, y: 550, width: 1080, height: 1670 };
 
-/** `tree` with every node `edit` maps — `undefined` drops the node and its subtree. */
 function edited(tree: UiNode, edit: (n: UiNode) => UiNode | undefined): UiNode {
   const walk = (n: UiNode): UiNode | undefined => {
     const e = edit(n);
@@ -47,7 +37,6 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
   it('a node cut at both ends (an undescribed image spanning the viewport) shows no motion: blank', () => {
     const spanning = edited(TABBAR, (n) => (isRow(n, 'R') ? undefined : isRow(n, 'T') ? { ...n, rect: { ...LIST }, children: [] } : n));
     expect(sceneOf(spanning).clips.contentToward(LIST, 'bottom')).toMatchObject({ kind: 'blank' });
-    // Within a pixel of the frame's edges counts as on them: a rounding of the cut, not an edge inside.
     const rounded = edited(TABBAR, (n) => (isRow(n, 'R') ? undefined : isRow(n, 'T') ? { ...n, rect: { x: 66, y: 551, width: 948, height: 1668 }, children: [] } : n));
     expect(sceneOf(rounded).clips.contentToward(LIST, 'bottom')).toMatchObject({ kind: 'blank' });
   });
@@ -89,8 +78,6 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
       }
     }
     expect(read.length).toBeGreaterThan(20);
-    // D91: the LazyRow's one listed card fills its height, and with the axis untold that reads blank; the same carousel
-    // told horizontal (dialog-carousel-cut) reads listed.
     expect(blank).toEqual(['dialog-carousel-lazy.xml top', 'dialog-carousel-lazy.xml bottom']);
   });
 
@@ -112,13 +99,6 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
 });
 
 describe('Clips.contentToward — a scroll view of the other axis holding one that may scroll on the stroke\'s (uiautomator)', () => {
-  /**
-   * A classic tab screen: a ViewPager (horizontal by its class, adapters/android-tree-dialect.ts#AXIS_BY_CLASS) at 0,200 1080x1800
-   * holding a RecyclerView of its very rect, the vertical list a down stroke moves. The pager is the scroll view of
-   * that rect the tree lists first, so the stroke's `within` names it: its read must still answer `blank` when the
-   * list under it lists none of its content (lab note LV1's shape under a pager), and `listed` when it does. A
-   * HorizontalScrollView holding only plain rows still answers `listed` down, as the carousel above does.
-   */
   const RECT: Rect = { x: 0, y: 200, width: 1080, height: 1800 };
   const attrs = (cls: string, b: string, scrollable: boolean) =>
     `index="0" text="" resource-id="" class="${cls}" package="x" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="${scrollable}" long-clickable="false" password="false" selected="false" bounds="${b}"`;
@@ -146,12 +126,6 @@ describe('Clips.contentToward — a scroll view of the other axis holding one th
 });
 
 describe('Clips.contentToward — rows each spanning the stroke\'s axis, lying apart across it, are content shown (uiautomator)', () => {
-  /**
-   * The lab app's `form-picker` (tests/fixtures/truth/android-averi_lab-api33/form-picker.xml): its list 0,221
-   * 1080x1933, a scroll view whose axis its class does not say, lists 14 rows each 0..1080 wide. A sideways stroke
-   * over it: no row has an x edge inside the frame, yet they are its content, laid out down it — `listed`, so two
-   * unchanged reads end that stroke's call as they did. One node spanning it (LV1's undescribed image) stays `blank`.
-   */
   const tree = parseDump(readFileSync(new URL('form-picker.xml', LAB), 'utf8'));
   const list = mainScrollerOf(tree, sceneOf(tree), () => false, 'vertical')!;
 

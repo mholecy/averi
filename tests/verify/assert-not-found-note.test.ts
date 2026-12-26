@@ -10,10 +10,6 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 
-// EVERY ASSERT'S NOT-FOUND SAYS WHAT THE LAST READ SAW (verify/poll-verdict.ts#notFound, over ui-tree/miss.ts#missOf):
-// on a source that lists the active window only, and on a tree whose root is marked presented, the headline carries
-// the miss's note — each assert kind's, on the lab's real captures. The headline alone would tell the agent the
-// element is missing from a screen the tree never listed.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -33,7 +29,6 @@ const PRESENTED_LAYER = 'not found within 1 s (a sheet or modal is presented ove
 
 const engine = { recognize: async () => [] };
 const ghost = { id: 'ghost' };
-/** Every assert kind that can miss its element, with the same absent target. */
 const KINDS: Record<string, AssertSpec> = {
   exists: { element: ghost, timeout: '1s' },
   text: { element: ghost, text: 'x', timeout: '1s' },
@@ -71,8 +66,6 @@ describe("every assert's not-found carries the last read's miss note", () => {
       expect(await detailOn(idb('sheet-background'), spec)).toBe(`not found within 1 s (${missNote({ of: 'idUnlisted', id: 'ghost' })})`);
     });
 
-    // A bare read decided nothing (ui-tree/miss.ts's `bare`, A150): the bare note, as the flow's `wait:` says it — not
-    // the active-window hint on uiautomator, not idb's dialect on an id alone.
     it(`${kind}: on uiautomator's bare launch decor (held-no.xml), the bare note`, async () => {
       expect(await detailOn(dump('held-no'), spec)).toBe(bareHeldNo('6 nodes (roles: container ×5, other ×1)'));
     });
@@ -83,7 +76,6 @@ describe("every assert's not-found carries the last read's miss note", () => {
   }
 });
 
-/** A not-found on a bare read of `shape`, the loading cure. */
 const bareHeldNo = (shape: string): string =>
   `not found within 1 s (the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
   'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs)';

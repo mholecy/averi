@@ -8,37 +8,12 @@ import { selectBlocks, type KnobValues, type Selection } from './select.js';
 import { shellQuote } from './shell.js';
 import { EXIT, exitCodeOf, parseVerdictLine, refusedLine, verdictLine, type Summary, type Verdict } from './words.js';
 
-/**
- * The standing lab batches' kit: what the Android batch (Gate B) and the iOS one (Gate C) share, in a module of its own
- * so that neither batch leans on the other — either can go without breaking the other. Composed of runBatch alone:
- *
- * - the selection (Standing, groupsOf, onlyWith, noLiveGroup, standingSelection): `--groups` as ONLY= is, every block
- *   staying the batch's, refused with every reason;
- * - the knobs (KNOBS: the live runs', the build's and a window's restore bound) and a live run's own bound
- *   (liveSecsOf: the larger of B_LIVE and the block's own, A34);
- * - a live block's run and judge (keptLiveRun, liveJudge, liveVerdictLine): main's rejudge's exit code, its FAIL naming
- *   the failure reasons the rejudge wrote as data beside its summary (../rejudge-failures.ts#failuresOf) — a file
- *   missing, not JSON or at odds with the exit code is INCONCLUSIVE, never a PASS;
- * - the run (standingRun): runBatch's result as data, its exit the standing rule (standingExitOf) over the SUMMARY it
- *   returns, read beside words.ts#exitCodeOf from the same data; the device not given, refused;
- * - the words both batches' hand lines share: the clean state file's command (cleanStateCommand) and a lab device's id
- *   or how to give it (deviceInHand).
- */
-
-/**
- * The lab device a standing batch runs on, by the config's id for it: the emulator's serial, or the simulator's
- * udid.
- */
 export const LAB_DEVICES = {
   serial: { what: 'the lab emulator', missing: NO_SERIAL, flags: SERIAL_FLAGS },
   udid: { what: 'the lab simulator', missing: NO_UDID, flags: UDID_FLAGS },
 } as const;
 export type LabDeviceId = keyof typeof LAB_DEVICES;
 
-/**
- * A standing lab batch's selection words: its name, the device it runs on, its live groups, the `--groups` value's
- * hint, every block in its order, and the blocks a group selects.
- */
 export interface Standing<G extends string = string> {
   batch: string;
   device: LabDeviceId;
@@ -48,15 +23,12 @@ export interface Standing<G extends string = string> {
   blocksOf(group: G): readonly string[];
 }
 
-/** A standing batch's exit codes: a batch's (words.ts#EXIT), and `unproven` for a run that proved nothing. */
 export const STANDING_EXIT = { ...EXIT, unproven: 3 } as const;
 export type StandingExit = (typeof STANDING_EXIT)[keyof typeof STANDING_EXIT];
 
 /**
- * A standing batch's exit code, read from the same SUMMARY as words.ts#exitCodeOf and stricter: exitCodeOf's 1, 2 and
- * 130 stand; its 0 is 0 only when no judged line (the checkout's, the labs', the blocks', the protected keys') says
- * INCONCLUSIVE or ERROR, the ERROR section is empty (an unread log's NOTE in it too: what it held is not known) and
- * every label in `wanted` has a PASS line — else unproven (3).
+ * Stricter than words.ts#exitCodeOf: an unread log's NOTE in the ERROR section is unproven too, since what it held is
+ * not known.
  */
 export function standingExitOf(s: Summary, wanted: readonly string[]): StandingExit {
   const code = exitCodeOf(s);
@@ -69,10 +41,6 @@ export function standingExitOf(s: Summary, wanted: readonly string[]): StandingE
   return proven ? STANDING_EXIT.ok : STANDING_EXIT.unproven;
 }
 
-/**
- * The knobs (select.ts): the live runs' bound, the build's, a window's restore (the chooser's, a WDA window's). B_LIVE
- * bounds a live block that has no bound of its own, and can only raise one that has (liveSecsOf).
- */
 export const KNOBS = {
   counts: {
     B_LIVE: { default: 1800, min: 300, max: 7200, unit: 'seconds' },
@@ -82,31 +50,20 @@ export const KNOBS = {
 } as const;
 export type StandingKnobs = KnobValues<typeof KNOBS>;
 
-/** A standing batch's options (lab-run-ios.ts ignores `jvms` and `node`). */
 export interface StandingOptions {
   argv: readonly string[];
   env: Env;
-  /** The checkout under test when argv names none (`--repo`): this module's own. */
   repo?: string;
   io?: Partial<RunIo>;
-  /** The lab plumbing's waits (tests pass one that does not wait). */
   wait?: (ms: number) => Promise<unknown>;
-  /** The JVM folders the build's JDK lookup tries last (lab-lines.ts#jvmDirs by default; a test's own). */
   jvms?: readonly string[];
-  /** The Node version this runs on (lab-run.ts asks it for the React Native app's build; a test's own). */
   node?: string;
 }
 
-/** The state file written clean, by hand: what a hand line ends with once the lab is proven put back. */
 export const cleanStateCommand = (file: string): string => `printf '%s\\n' '{"dirty":false}' > ${shellQuote(file)}`;
 
-/** A lab device's id as a hand line names it: the one given, or where to give it. */
 export const deviceInHand = (device: LabDeviceId, id: string | undefined): string => id ?? `<${LAB_DEVICES[device].what}: ${LAB_DEVICES[device].flags}>`;
 
-/**
- * The hand line for a WebDriverAgent block's state file left dirty (the D43 window): the domains imported from the
- * backups beside it, the compare by hand, then the file written clean.
- */
 export function windowStateHand(udid: string | undefined, file: string): string {
   const u = deviceInHand('udid', udid);
   return (
@@ -116,13 +73,8 @@ export function windowStateHand(udid: string | undefined, file: string): string 
   );
 }
 
-/** The refusal of a standing run whose device was not given. */
 export const noDeviceReason = (st: Pick<Standing, 'batch' | 'device'>): string => `${LAB_DEVICES[st.device].missing}: ${st.batch} runs on ${LAB_DEVICES[st.device].what} only`;
 
-/**
- * `--groups <g[,g]>` taken out of argv: the groups named (none: not given), the rest for configOf, or the refusal's
- * lines (a group that is none, none named, given twice, no value).
- */
 export function groupsOf<G extends string>(argv: readonly string[], st: Standing<G>): { named?: G[]; rest: string[]; errors: string[] } {
   const rest: string[] = [];
   const errors: string[] = [];
@@ -151,10 +103,7 @@ export function groupsOf<G extends string>(argv: readonly string[], st: Standing
   return { ...(named !== undefined && { named: named as G[] }), rest, errors };
 }
 
-/**
- * ONLY= as runBatch is to read it with `--groups`: the lab block and the groups named, within ONLY's names when it
- * names any (a name that is no block kept, for the runner's WARN); or why no block is left.
- */
+/** A name that is no block is kept, for the runner's WARN. */
 export function onlyWith<G extends string>(
   named: readonly G[] | undefined,
   only: string | undefined,
@@ -169,10 +118,6 @@ export function onlyWith<G extends string>(
   return { why: refusedLine(`ONLY=${only} and --groups ${named.join(',')} leave no block of ${st.batch} to run`) };
 }
 
-/**
- * Why a selection is refused when it holds no live group (`ONLY=lab`, with or without `--groups`): a standing run
- * that runs none proves nothing. None when the selection is itself refused (the runner says why).
- */
 export function noLiveGroup<G extends string>(
   selected: Selection,
   only: string | undefined,
@@ -186,11 +131,6 @@ export function noLiveGroup<G extends string>(
   return [refusedLine(`${said} selects no live group of ${st.batch} (${groups}): a standing run that runs none proves nothing`)];
 }
 
-/**
- * A standing batch's selection from its argv and env: `--groups` as ONLY= is, the blocks wanted, and the config —
- * refused, with every reason, on a bad group, ONLY= and --groups leaving no block, a selection with no live group, or
- * the config's own errors.
- */
 export function standingSelection<G extends string>(o: Pick<StandingOptions, 'argv' | 'env' | 'repo'>, st: Standing<G>): { wanted: readonly string[]; config: ConfigRead } {
   const picked = groupsOf(o.argv, st);
   const only = onlyWith(picked.named, o.env.ONLY, st);
@@ -198,21 +138,15 @@ export function standingSelection<G extends string>(o: Pick<StandingOptions, 'ar
   const selected = selectBlocks(st.blockIds, onlyValue);
   const read = configOf(picked.rest, { ...o.env, ONLY: onlyValue }, o.repo);
   const errors = [...picked.errors, ...('why' in only ? [only.why] : [])];
-  // A group refused is said alone: what it would have selected is not asked.
   if (errors.length === 0) errors.push(...noLiveGroup(selected, o.env.ONLY, picked.named, st));
   const config: ConfigRead = read.ok && errors.length === 0 ? read : { ok: false, errors: [...(read.ok ? [] : read.errors), ...errors] };
   return { wanted: selected.ok ? selected.wanted : [], config };
 }
 
-/** stepOutcome's word for a rejudge that exit 1 with its golden header: judged, and failed (cases.ts#stepOutcome). */
+/** cases.ts#stepOutcome's word for a rejudge that exited 1 having judged. */
 const REJUDGE_FAILED = 'DONE';
 
-/**
- * A live block's verdict from its run (LiveOutcome), its summary (the header quoted) and the failure reasons its
- * rejudge wrote (../rejudge-failures.ts#failuresOf; undefined: missing or unreadable). Main's rejudge exit 0 and no
- * reason: PASS; exit 1 and a reason: FAIL naming each; else INCONCLUSIVE naming why — no rejudge, not judged, past its
- * bound, the reasons unread, or at odds with the exit code.
- */
+/** The reasons file and the exit code must agree: one missing or at odds is INCONCLUSIVE, never a PASS. */
 export function liveVerdictLine(
   label: string,
   name: string,
@@ -236,30 +170,16 @@ export function liveVerdictLine(
   return line('INCONCLUSIVE', `main's rejudge exit ${code}, but its failure reasons name ${named}: read ${name}.rejudge.txt`);
 }
 
-/** A live run's outcome, kept beside its record: what its block's judge reads. */
 const outcomeFile = (dir: string, name: string): string => join(dir, `${name}.outcome.json`);
 
-/**
- * A live run's bound, in seconds (A34): B_LIVE (its default, or the value given) for a block with no bound of its own;
- * for one with its own (`own`: a group that does not fit B_LIVE's default, sized from its run on the lab), the larger of
- * the two — B_LIVE can raise a block's own bound, never bring it back under it. An own bound is above B_LIVE's default
- * (lab-run.ts#LIVE_SECS), so with B_LIVE not given it is the own bound.
- */
+/** B_LIVE can raise a block's own bound, never lower it. */
 export const liveSecsOf = (knobs: { B_LIVE: number }, own: number | undefined): number => (own === undefined ? knobs.B_LIVE : Math.max(knobs.B_LIVE, own));
 
-/**
- * A live block's run: ctx.liveRun bounded by liveSecsOf over the run's B_LIVE and the block's own bound (none: B_LIVE),
- * its outcome then written beside its record for the block's judge (liveJudge).
- */
 export async function keptLiveRun(ctx: BlockCtx<{ B_LIVE: number }>, name: string, asked: Asked, own?: number): Promise<void> {
   const outcome = await ctx.liveRun(name, asked, { secs: liveSecsOf(ctx.knobs, own) });
   ctx.fs.createExclusive(outcomeFile(ctx.dir, name), `${JSON.stringify(outcome)}\n`);
 }
 
-/**
- * A live block's judge, device-free: its outcome file, its rejudge summary and failure reasons, from its folder
- * alone.
- */
 export function liveJudge(label: string, name: string): (j: BlockFiles) => Promise<string[]> {
   return async ({ dir, fs }) => {
     const text = fs.read(outcomeFile(dir, name));
@@ -274,13 +194,6 @@ export function liveJudge(label: string, name: string): (j: BlockFiles) => Promi
   };
 }
 
-/**
- * A standing batch run through runBatch, its exit its own: runBatch's result as it returns it — refused or interrupted,
- * its exit; ended, the standing rule over its SUMMARY and the wanted blocks' labels (standingExitOf), set as the
- * seam's exit code too, over the runner's backstop (an unproven run's 3, not the runner's 0). A run whose device was
- * not given is refused (noDeviceReason), and so is one with a reason of the batch's own (`reasons`). The process's exit
- * is the CLI entry's.
- */
 export async function standingRun<G extends string>(
   o: Pick<StandingOptions, 'io'>,
   st: Standing<G>,
@@ -291,7 +204,7 @@ export async function standingRun<G extends string>(
   const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, knobs: KNOBS, io: o.io });
   if (!('summary' in r)) return r.exit;
   const exit = standingExitOf(r.summary, b.blocks.filter((x) => b.wanted.includes(x.id)).map((x) => x.label));
-  // The backstop carries the standing code, never the runner's 0 for a run that proved nothing (fail closed).
+  // Over the code runBatch set: the runner's 0 does not mean proven.
   (o.io?.seam ?? nodeProcess).setExitCode(exit);
   return exit;
 }

@@ -7,24 +7,11 @@ import { UNMEASURED_CARRY } from '../../src/interact/stroke-plan.js';
 import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import { play, resultOf, strokesToward, type Row } from '../helpers/rounds.js';
 
-/**
- * A card of a carousel a scroll flings past (lab note,
- * docs/bugs/2026-10-18-lab-ios-wda-carousel-stop-claimed-while-the-fling-carries-the-card-past-its-centre.md), over the
- * lab app's real `carousel-in-list` WDA capture at rest: the carousel 24,138 354x85 lists its content 24,138 1062x85, C
- * at 378,138 354x85 wholly right of it — as wide as the carousel, so whole at one offset only (354), its centre inside
- * over offsets 177–531. A read at `offset` is that capture with the carousel's content shifted left by it, as WDA lists
- * a scrolled UIScrollView's content. Measured live (round 7, the lab simulator, `scroll_until` C `right`): one stroke
- * `307 181 → 95 181` flung the carousel 447, 454, 495 and 532 pt by run, and the reads after it, 0.47 s apart, found C
- * at x 7, −47, −68, −76 (at rest −75.7) and −16, −82, −106, −116 (at rest −117) — still moving at the third
- * confirming read, where the stop was claimed "still moving".
- */
-
 const CAPTURE = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-carousel-in-list.json', import.meta.url), 'utf8'));
 const CAROUSEL: Rect = { x: 24, y: 138, width: 354, height: 85 };
 const C = 'lab.carousel-in-list.C';
 const RULES: RoundRules & { screen: { width: number; height: number } } = { direction: 'right', fully: false, maxSwipes: 6, timeoutMs: 15_000, screen: { width: 402, height: 874 } };
 
-/** The capture with the carousel scrolled to `offset`: every node under it moved left by that much. */
 function scrolled(offset: number): UiNode {
   const shift = (n: UiNode): UiNode => ({ ...n, rect: { ...n.rect, x: n.rect.x - offset }, children: n.children.map(shift) });
   const walk = (n: UiNode): UiNode =>
@@ -32,7 +19,6 @@ function scrolled(offset: number): UiNode {
   return walk(CAPTURE);
 }
 
-/** One read of the carousel with C at screen x `cx` (the carousel at offset 378 − cx). */
 const cAt = (cx: number): Row => {
   const tree = scrolled(378 - cx);
   return { tree, found: [...everyNode(tree)].filter((n) => n.identifier === C) };
@@ -52,8 +38,6 @@ describe('a carousel card a fling carries: the stop judged on the read the fling
   });
 
   it('the run whose fling carried C\'s centre out of the carousel (at rest at −154): no stop claimed on the reads that still had it inside — the strokes turn back once it rests outside', () => {
-    // C's centre is inside the carousel (x ≥ 24) down to x −153; the fling slows through −60, −105, −133, −146, −151 and
-    // rests at −154, where the stroke turns; the turned stroke brings C to 40.
     const played = play(RULES, [cAt(378), cAt(10), cAt(-60), cAt(-105), cAt(-133), cAt(-146), cAt(-151), cAt(-154), cAt(40), cAt(40)]);
     expect(played.steps.slice(0, 8).map((s) => s.do)).toEqual(['stroke', 'confirm', 'confirm', 'confirm', 'confirm', 'confirm', 'confirm', 'stroke']);
     expect(strokesToward(played)).toEqual(['right', 'left']);
@@ -74,7 +58,6 @@ describe('a carousel card a fling carries: the stop judged on the read the fling
     expect(first.points.from).toEqual({ x: 307, y: 181 });
     const travel = first.points.from.x - first.points.to.x;
     expect(travel).toBeCloseTo(354 / UNMEASURED_CARRY, 0);
-    // At the measured spread (2.1–2.5 a point) C's centre lands inside the carousel, short of the window's end (offset 531).
     for (const perPoint of [447 / 212, 532 / 212]) expect(travel * perPoint).toBeGreaterThan(177);
     for (const perPoint of [447 / 212, 532 / 212]) expect(travel * perPoint).toBeLessThan(531);
   });

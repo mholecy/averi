@@ -6,9 +6,7 @@ import { runIdb } from '../../src/adapters/idb.js';
 import { IdbHelperTimeout, type IdbHelper } from '../../src/adapters/idb-helper.js';
 import { errorHeadline } from '../../src/util/error-message.js';
 
-// A229: the idb companion that outlived a reboot, and the registry entry that outlived its companion
-// (docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, amendment A229). The lines are idb's, as measured
-// 2026-12-22 on a scratch simulator (iOS 27.0); the sockets' folder is made up.
+// The lines are idb's as measured (iOS 27.0); the sockets' folder is made up.
 
 const UDID = '8AAFA36B-9D69-4E99-B39B-B9330D43A76C';
 const INVALIDATED =
@@ -37,14 +35,13 @@ const shown = (args: string[]) => `${args.join(' ')} --udid ${UDID}`;
 let savedDeveloperDir: string | undefined;
 beforeEach(() => {
   savedDeveloperDir = process.env.DEVELOPER_DIR;
-  process.env.DEVELOPER_DIR = '/fake/Developer'; // the Xcode probe answers without exec
+  process.env.DEVELOPER_DIR = '/fake/Developer';
 });
 afterEach(() => {
   if (savedDeveloperDir === undefined) delete process.env.DEVELOPER_DIR;
   else process.env.DEVELOPER_DIR = savedDeveloperDir;
 });
 
-/** A CLI answering each idb call in turn: a string is its stderr, exit 1; undefined, success. */
 function cli(...answers: (string | undefined | (() => Promise<string | undefined>))[]) {
   const calls: string[] = [];
   const options: (ExecOptions | undefined)[] = [];
@@ -59,7 +56,6 @@ function cli(...answers: (string | undefined | (() => Promise<string | undefined
   };
   return { exec, calls, options };
 }
-/** A helper answering every call with this stderr, exit 1. */
 const helperSaying = (stderr: string) =>
   ({ run: () => Promise.resolve({ kind: 'answer', code: 1, stdout: Buffer.alloc(0), stderr }) }) as unknown as IdbHelper;
 const failureOf = async (p: Promise<unknown>): Promise<ExecError> => {
@@ -219,7 +215,6 @@ describe('runIdb recovers from a registry entry whose socket file is gone', () =
     expect(asked).toBe(2);
   });
 
-  /** A host whose registry entry is dead until cleared, each second run held until the test lets it go. */
   function deadHost() {
     const cleared = new Set<string>();
     const calls: string[] = [];
@@ -273,7 +268,7 @@ describe('runIdb recovers from a registry entry whose socket file is gone', () =
   it('a call that starts during a recovery waits it out before its first run, which would start a companion too', async () => {
     const h = deadHost();
     const first = runIdb(h.exec, UDID, READ);
-    await settle(); // the entry is cleared, the second run is starting the companion
+    await settle();
     const later = runIdb(h.exec, UDID, TAP);
     await settle();
     expect(h.calls).toEqual([shown(READ), DISCONNECT, shown(READ)]);
@@ -290,7 +285,7 @@ describe('runIdb recovers from a registry entry whose socket file is gone', () =
     const first = runIdb(h.exec, UDID, READ);
     await settle();
     const e = await runIdb(h.exec, UDID, ['ui', 'text', '--', 'hunter2'], { timeoutMs: 20, typed: [3] }).catch((err: unknown) => err);
-    expect(e).not.toBeInstanceOf(ExecError); // no command ran, so none failed or timed out
+    expect(e).not.toBeInstanceOf(ExecError);
     expect((e as Error).message).toBe(BUSY_LINE);
     expect(h.calls).toHaveLength(3);
     const free = cli(undefined);

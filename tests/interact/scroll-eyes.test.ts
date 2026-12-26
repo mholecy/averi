@@ -9,13 +9,6 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-/**
- * THE EYES CONFIRM A FULLY CLAIM (ui-tree/eyes.ts), through scroll_until — the lab's real k7 stop (`form-keyboard`
- * after the one stroke averi drew, the IME up: `phone` `55,1113 970x125` flush with the submit bar's node, 28 px of the
- * bar's node-less padding over it) and its launch and after-back captures, served unchanged by every read with the
- * captured png. The screenshots the fake was asked for are counted: one per claim the trigger applies to, none else.
- */
-
 const IME: Rect = { x: 0, y: 1398, width: 1080, height: 822 };
 const FAST = { eyes: NO_EYES, maxSwipes: 4, timeoutMs: 2_000, settleMs: 1 };
 const PHONE = 'id:"lab.form-keyboard.phone"';
@@ -33,7 +26,6 @@ const k7 = (): Promise<FakeAdapter> => fakeOf('android-lab-form-keyboard-k7-stop
 const SURFACE =
   'its bottom 28 px show #F2F2F7, the colour beside container id:lab.form-keyboard.submit (55,1238 970x132) drawn after it, not its own #FFFFFF (a screenshot)';
 
-/** A row in a clipping list (to 2000), flush with a full-width `bar` 0,1832 1080x168 laid outside it: the row's x and width as given. */
 const barOver = ({ x, width }: { x: number; width: number }): FakeAdapter => {
   const row = node({ role: 'textfield', identifier: 'row', rect: { x, y: 1700, width, height: 132 } });
   const tree = node({
@@ -65,23 +57,18 @@ describe('scroll_until — the eyes confirm a fully claim', () => {
     const failure = (await scrollUntilVisible(fake, PHONE, { ...FAST, fully: true, eyes: eyesOn(fake) }).catch((e: unknown) => e)) as Error;
     expect(failure).toBeInstanceOf(Error);
     expect(failure.message).toContain(`element is in the viewport but ${SURFACE} — and the content is exhausted`);
-    // Two strokes down that moved nothing, and none back up: that would only push it further under the bar (live k7).
     expect(failure.message).toContain('swiping down no longer moves it, and swiping up would only push it further under that surface. That surface stays over it at the end of the content');
     expect(fake.swipes).toHaveLength(2);
-    // The bar rides on the IME the window state reads (unwitnessed: the band was moot over phone): the remedy, as an "if".
     expect(failure.message).toContain(
       'if the soft keyboard is still up (the window state reads its top edge at y 1398, that node riding on it), dismiss it first (press_key back from the MCP tools; ',
     );
-    // ONE screenshot: each read after a stroke finds phone and the bar where the eyes refused them — refused again, unlooked.
     expect(fake.screenshots).toHaveLength(1);
   });
 
   it('T17: an unlocated keyboard never meets a surface the eyes saw on a stop — under fully: true a surface is no stop (scroll-rounds.ts, the eyes\' gate), and `unlocated` is asked of fully: true stops only — so every stop with it carries the UNCOVERED lead', async () => {
-    // k7's tree, the window state giving the keyboard no area while the input method says shown: the `unlocated` row.
     const surfaced = await fakeOf('android-lab-form-keyboard-k7-stop.xml', { ime: false });
     surfaced.attachKeyboard({ state: 'hidden' }, 'shown');
     await expect(scrollUntilVisible(surfaced, PHONE, { ...FAST, maxSwipes: 0, fully: true, eyes: eyesOn(surfaced) })).rejects.toThrow(/PARTLY UNDER a surface the tree does not list/);
-    // The eyes unable to tell: a stop, the keyboard hedge its lead.
     const untold = await fakeOf('android-lab-form-keyboard-k7-stop.xml', { ime: false });
     untold.attachKeyboard({ state: 'hidden' }, 'shown');
     const unjudged: Eyes = { fully: async ({ edges }): Promise<EyesAnswer> => ({ sees: 'unjudged', edge: edges[0]!.edge, by: edges[0]!.by as UiNode, why: 'the screenshot failed: offline' }), order: async () => [] };
@@ -113,8 +100,6 @@ describe('scroll_until — the eyes confirm a fully claim', () => {
     );
   });
 
-  // The eyes are required (A30), so "no eyes" is not a path of scroll.ts: this pins how NO_EYES, the tests' fake
-  // (tests/helpers/eyes.ts), words its answer — ui-tree/eyes.ts#unseen's, the tree's claim, unchecked.
   it('k7 under NO_EYES: unseen\'s wording — the tree\'s claim, unchecked, "no screenshot was taken"', async () => {
     const fake = await k7();
     const reply = describeScrollResult(await scrollUntilVisible(fake, PHONE, { ...FAST, eyes: NO_EYES }));
@@ -162,7 +147,6 @@ describe('scroll_until — no screenshot on an ordinary stop (the trigger is nar
     const eyes: Eyes = { fully: async () => (asked++, { sees: 'own' }), order: async () => [] };
     expect(describeScrollResult(await scrollUntilVisible(fake, 'id:row', { ...FAST, eyes }))).toMatch(/^visible after 0 swipes — PARTLY UNDER button id:badge/);
     expect(asked).toBe(0);
-    // The same row with the badge gone: the claim is "fully", and the eyes are asked once.
     const bare = { ...tree, children: tree.children.slice(0, 2) };
     const clean = new FakeAdapter({ s: bare }, 's');
     clean.viewportSize = { width: 1080, height: 2220 };
@@ -183,7 +167,6 @@ describe('scroll_until — no screenshot on an ordinary stop (the trigger is nar
   });
 });
 
-/** A 1080x2220 png filled by `rects` in order (each x0, y0, x1, y1 and its colour) over white. */
 function pngOf(rects: [number, number, number, number, number[]][]): Buffer {
   const png = new PNG({ width: 1080, height: 2220 });
   png.data.fill(255);
@@ -240,12 +223,6 @@ describe('scroll_until — the eyes against what the tree already rules', () => 
   });
 });
 
-/**
- * A TEXT IN A CONTROL'S TOUCH MARGIN (ui-tree/cover.ts#marginText, ADR 0026), through scroll_until: after `back`, phone's
- * dumped touch target `55,1280 970x132` reaches 6 px under the next field's title `vs.title` `55,1406 258x56`, though
- * what phone draws ends 11 px above it. The tree only suspects; one screenshot decides, once per call.
- * docs/bugs/2026-10-19-lab-android-fully-true-on-phone-after-back-refused-under-the-next-fields-title-its-touch-target-overlaps.md
- */
 describe('scroll_until — fully: true on a field under a text in its touch margin', () => {
   const afterBack = async (png: Buffer): Promise<FakeAdapter> => {
     const fake = await fakeOf('android-lab-form-keyboard-after-back.xml', { ime: false });
@@ -268,7 +245,6 @@ describe('scroll_until — fully: true on a field under a text in its touch marg
     const failure = (await scrollUntilVisible(fake, PHONE, { ...FAST, fully: true, eyes: eyesOn(fake) }).catch((e: unknown) => e)) as Error;
     expect(failure).toBeInstanceOf(Error);
     expect(failure.message).toContain('under text "Variable symbol" (55,1406 258x56), drawn over it — 99% of it shows — a screenshot shows it drawn over its bottom 6 px');
-    // Nothing moved (the content exhausted at once): the strokes' own failure, never the carried text's.
     expect(failure.message).toContain('and the content is exhausted');
     expect(failure.message).not.toContain('moved with it');
     expect(fake.swipes.length).toBeGreaterThan(0);
@@ -290,27 +266,16 @@ describe('scroll_until — fully: true on a field under a text in its touch marg
   });
 });
 
-/**
- * WHAT WAS SEEN OF A MARGIN TEXT, KEPT (interact/margin-memo.ts) across the reads of one call: the
- * after-back form served first 700 px lower (phone below the viewport: a stroke), then where it was captured — the clear
- * question asked there — then, for the read that confirms the stop, either there again or 10 px higher. A `clear` is an
- * answer of the frame it was read on: kept while the two lie where they were seen, asked again once they moved; the
- * answer given then replaces it. A text seen drawn over the field is kept while the two keep that relation — where
- * they were, or carried together in a scroll view that stayed put — and asked again once it changed.
- */
 describe('scroll_until — what was seen of a margin text, kept across the reads of the call', () => {
   const shifted = (n: UiNode, dy: number): UiNode => ({ ...n, rect: { ...n.rect, y: n.rect.y + dy }, children: n.children.map((c) => shifted(c, dy)) });
-  /** `tree` with the content of its largest clipping container moved `dy` (the container itself where it is). */
   const scrolled = (tree: UiNode, dy: number): UiNode => {
     const clips = (n: UiNode): UiNode[] => [...(n.clipsDescendants ? [n] : []), ...n.children.flatMap(clips)];
     const list = clips(tree).sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0]!;
     const walk = (n: UiNode): UiNode => (n === list ? { ...n, children: n.children.map((c) => shifted(c, dy)) } : { ...n, children: n.children.map(walk) });
     return walk(tree);
   };
-  /** `tree` with the node `id` moved `dy` more (a text pinned over the content, or moved by its own layout). */
   const nudged = (tree: UiNode, id: string, dy: number): UiNode => (tree.identifier === id ? shifted(tree, dy) : { ...tree, children: tree.children.map((c) => nudged(c, id, dy)) });
   const VS_TITLE = 'lab.form-keyboard.vs.title';
-  /** The after-back form served as `readsOf(base)` gives it, read for read (the last again for every later read); the eyes answer each clear question as `answers` say, in turn. */
   const play = async (readsOf: (base: UiNode) => UiNode[], answers: readonly ('clear' | 'under' | 'untold')[]) => {
     const fake = await fakeOf('android-lab-form-keyboard-after-back.xml', { ime: false });
     const reads = readsOf(await fake.uiTree());

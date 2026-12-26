@@ -5,25 +5,16 @@ import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder, drawnOverStrip } from '../../src/ui-tree/draw-order.js';
 import { coverNodes } from '../helpers/covers.js';
 
-/**
- * draw-order.ts asked directly (backlog D45): `paintsOver`'s own-content and clickable-layer exemptions (ADR 0003;
- * tests/verify/pixel-chrome.test.ts judges the same shapes through the pixel assert), `drawnOverAt`, the parser's port
- * `drawnOverStrip`, and `ofKeyboardBand`.
- * The paintsOver shapes mirror pixel-chrome.test.ts's (its "own content and clickable layers" and round-2 probes):
- * a change to one set must be made in step with the other.
- */
+/** The shapes mirror tests/verify/pixel-chrome.test.ts: change both sets in step. */
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const node = (role: string, frame: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: frame, children: [], ...extra });
-/** The Pixel 3a's screen, 1080x2220 px. */
 const FULL = rect(0, 0, 1080, 2220);
-/** idb's flat list, as `describe-all` gives it: [type, label, id, x, y, width, height]. */
 const idb = (rows: [string, string | null, string | null, number, number, number, number][]) =>
   parseIdbDescribeAll(JSON.stringify(rows.map(([type, label, id, x, y, width, height]) => ({ type, AXLabel: label, AXUniqueId: id, AXValue: null, frame: { x, y, width, height } }))));
 const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((x) => x.identifier === id)!;
 
 describe('paintsOver — a clickable layer: unlabelled, unvalued, interactive, holding the node whole, on its own branch', () => {
-  /** Compose's row: its "LR" avatar text, and the row's button (the ripple's touch target) listed after it over the whole row. */
   const row = (layer: UiNode) => {
     const text = node('text', rect(136, 532, 48, 49), { label: 'LR' });
     const tree = node('container', FULL, { children: [node('container', rect(0, 400, 1080, 1800), { children: [node('container', rect(66, 484, 948, 143), { children: [node('container', rect(116, 512, 88, 88), { children: [text] }), layer] })] })] });
@@ -66,7 +57,6 @@ describe('paintsOver — a clickable layer: unlabelled, unvalued, interactive, h
 });
 
 describe("paintsOver — the node's own content: a cover whose reach lies inside its rect, on its own branch (at most half the screen)", () => {
-  /** A row 24,60 1000x200 and a control listed after it inside its rect (what `exposure` counts over a row), both in a card of `cardHeight`. */
   const card = (cardHeight: number) => {
     const row = node('container', rect(24, 60, 1000, 200), { identifier: 'row' });
     const own = node('button', rect(300, 100, 200, 40), { label: 'Edit' });

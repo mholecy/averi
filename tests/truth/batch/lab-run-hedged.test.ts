@@ -11,16 +11,12 @@ import { UNAIMABLE_LEGS } from '../../../scripts/truth/live-carousel.js';
 import { CATALOG, FakeSeam, LAB_SERIAL, labWorld, rejudgeWith, type Answer, type LabWorld } from './lab-fakes.js';
 import { hedgedLegs, liveSummary } from './standing-fakes.js';
 
-// The hedged ceiling's MISMATCH end to end (A21, carried into A22): a carousel run whose every unaimable
-// leg ended hedged, judged by live-cases.ts#summarize itself (standing-fakes.ts#liveSummary), its lines and its failure
-// reasons the fake rejudge's — through labRun and runBatch to the carousel block's FAIL and exit 1. Its own file:
-// lab-run.test.ts stays off live-cases.ts (its case tables are a heavy import, paid by every mutant's run of the lab
-// group: ADR 0038's A21 amendment), and this file is in no mutation group's tests. No device.
+// Loads live-cases.ts through standing-fakes.ts, so it is kept out of lab-run.test.ts and of the mutation run
+// (docs/adr/0038).
 
 const HEAD = 'a'.repeat(40);
 const ID = '20261111-101500-4242';
 
-/** live.ts as the fake answers it: the run writes a record; its rejudge says what summarize says of hedged legs. */
 class HedgedSeam extends FakeSeam {
   constructor(
     world: LabWorld,

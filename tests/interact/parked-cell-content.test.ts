@@ -7,12 +7,6 @@ import { lookOn } from '../../src/ui-tree/look.js';
 import { usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { play } from '../helpers/rounds.js';
 
-// A tap and `scroll_until` on the label of a cell UIKit has not laid out, under WDA — the bug note's expected
-// behaviour: the row is below the fold, so the tap is refused off screen and `scroll_until` scrolls to it, never
-// "Tapped" at the parked point nor "fully visible after 0 swipes".
-// docs/bugs/2026-10-09-wda-offscreen-cell-text-parked-at-sheet-origin-reads-visible.md
-// docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md
-
 const IPHONE = { width: 402, height: 874 };
 const contactsSheet = async (): Promise<UiNode> =>
   parseWdaSource(await readFile(new URL('../fixtures/wda-capture-contacts-new-contact.json', import.meta.url), 'utf8'));
@@ -22,7 +16,6 @@ describe('the label of a cell below the fold (Contacts New Contact, `add instant
   it('tap: refused as off screen — scroll_until it first — never sent to the parked point (143,73), the sheet\'s grabber strip', async () => {
     const tree = await contactsSheet();
     const adapter = { viewport: async () => IPHONE };
-    // The look of the tree on an adapter with no oracle (ui-tree/look.ts#lookOn): the in-tree reading, no dismissal.
     const look = lookOn({}, tree);
     const outcome = await judgeTap(adapter, 'role:text label:"add instant message"', { node: text(tree, 'add instant message'), look }, await usableScreen(adapter, look))
       .then((j) => j.aim())
@@ -41,8 +34,6 @@ describe('the label of a cell below the fold (Contacts New Contact, `add instant
   });
 });
 
-// docs/bugs/2026-10-18-lab-ios-wda-scrolled-tables-parked-row-text-reads-above-the-screen.md: the lab's sheet-long-list
-// read after the table has scrolled — Row 30's text parked ABOVE the screen (62 − offset), its cell below the fold.
 describe('the label of a row below the fold of a SCROLLED table (the lab\'s sheet-long-list, Row 30)', () => {
   const longList = async (name: string): Promise<UiNode> =>
     parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-lab-sheet-long-list${name}.json`, import.meta.url), 'utf8'));

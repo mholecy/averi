@@ -3,11 +3,6 @@ import { parseConfig } from '../../src/flow/config.js';
 import { EngineSession, launchApp, launchConsultsConfigActivity, launchedLine, resolveLaunchActivity } from '../../src/flow/launch.js';
 import { el, FakeAdapter, screen } from '../helpers/fake.js';
 
-/**
- * The one launch (flow/launch.ts), through its interface: what it hands the
- * adapter, how it words what it did, and when it counts a wipe.
- */
-
 const CFG = parseConfig('app:\n  android: { package: md.bank.app, activity: .MainActivity }\n');
 const device = (platform: 'android' | 'ios' = 'android') => {
   const fake = new FakeAdapter({ home: screen(el({ role: 'container', identifier: 'home_root' })) }, 'home');
@@ -93,7 +88,6 @@ app:
     expect(resolveLaunchActivity(parseConfig('app:\n  android: { package: md.bank.app }\n'), { platform: 'android', appId: 'md.bank.app' })).toBeUndefined();
   });
 
-  // WHEN the fallback applies is this rule's too, for the flow's launch step and launch_app alike.
   const SEND = { action: 'android.intent.action.SEND' };
   const entry = { platform: 'android' as const, appId: 'md.bank.app' };
 

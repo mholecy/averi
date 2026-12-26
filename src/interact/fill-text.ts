@@ -1,53 +1,3 @@
-/**
- * Every sentence a fill says, and the two renderers of it, one per medium
- * it is reported in — `fillReply` for the MCP type_text reply,
- * `fillStepText` for the flow's `fill` trace — side by side, sharing their
- * clauses (`clausesOf`), so the two layouts are read, changed and tested
- * together.
- *
- * Why one module for two media: they say the same thing in two layouts, and
- * when each caller laid out its own they drifted — a clear alone that was
- * not verified read `(N deletes sent)` in the reply and `(cleared N
- * characters first)` on the flow line
- * (docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md).
- * The judgement is interact/fill-verdict.ts's (`judgeFill`: codes, never a
- * sentence); the words are this module's, all of them — the per-code
- * sentence tables (`REASON_SENTENCE`, `CAVEAT_SENTENCE`, `SENT_SENTENCE`,
- * exhaustive, so a new code without its sentence does not compile), the
- * wording they make (`wordingOf`, `caveatText`) and where it goes. The fill
- * and scroll_until follow one rule — the judge emits typed codes, the
- * renderer owns every sentence.
- *
- * Why in interact/ rather than mcp/tool-text.ts with the other replies: the
- * flow engine may not import mcp/ (ARCHITECTURE.md §2: `mcp → run → flow →
- * interact`), so the two layouts cannot sit together there. flow/ would
- * satisfy the layering too (mcp/ may import it); interact/ was CHOSEN, beside
- * the verdict it renders and the facts it comes from — the precedent is
- * interact/scroll-text.ts, every sentence scroll_until says (its
- * `describeScrollResult` the MCP tool and the flow line both print), over
- * the typed outcome interact/scroll-rounds.ts judged. fill.ts imports this
- * module for the words of the errors it throws, `fillFailureText` over the
- * facts of the failure (fill-facts.ts#FillFailure; the mismatch error
- * names the input in the caveat's own words); nothing here imports fill.ts.
- *
- * THE RULE for every layout here (`fillReply`, `fillStepText`, and any
- * added later, e.g. a JSON reply): take the facts, judge them first
- * (`judgeFill`, once), then branch only on the verdict's `did` and on
- * whether `sent` / `unverified` are present — never on a ReadBack, on
- * `cleared`, or on a Reason or Caveat code. The sentence tables below are
- * keyed by code by design: each row words ONE code from the fields the
- * judge put on it (`not-input` says which `input` it carries), and none
- * re-judges the facts. What is verified, the head verb and the unit are
- * decided once, in judgeFill; a layout that looked at the facts again
- * would be a second judge, which is the bug this module ends. A renderer
- * that wants codes (structured output) reads the verdict as data; it does
- * not re-derive them.
- *
- * No renderer sees the typed value: the step medium takes `shown`,
- * the caller's own rendering of it (`***` for a secret — the engine's
- * decision, uninspected here).
- */
-
 import { INPUT_ROLE } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
 import { EMPTY_OR_THAT_TEXT } from '../ui-tree/masked-value.js';
@@ -55,47 +5,19 @@ import { charactersText, countOf } from '../util/count.js';
 import type { Difference, EqualCount, FillFailure, FillResult, LostWhy, Reformat, SentAgain } from './fill-facts.js';
 import { judgeFill, type Caveat, type FillVerdict, type Reason, type Sent } from './fill-verdict.js';
 
-/** One flow trace line: the action column and its text. */
 export interface FillTraceLine {
   action: 'fill' | '⚠ fill';
   text: string;
 }
 
-/**
- * The flow medium. `caveats` are meant to be logged BEFORE the keyboard is
- * dismissed (a dismissal that throws must not take them down with it), and
- * `line` last — the engine appends `; keyboard hidden by …` to its text,
- * since the dismissal is a second call (fill.ts) and not the fill's to report.
- */
 export interface FillStepText {
   caveats: FillTraceLine[];
   line: FillTraceLine;
 }
 
-/**
- * The MCP type_text reply for a fill of `selector`, one string:
- * - `filled`: `Filled <selector> (N characters[, <sent>])`
- * - `typed`: `Typed N characters into <selector>[ (<sent>)] — NOT verified:
- *   <reasons>` — a different verb, so "Filled" never stands for a fill
- *   nobody saw; `<sent>` is judgeFill's `sent`, `cleared M characters
- *   first` or, on `typed` only, `M deletes sent`;
- * - `cleared` (a clear alone, deletes sent, not seen to land):
- *   `Cleared <selector> (N deletes sent) — NOT verified: …`;
- * - `focused` (nothing typed, nothing deleted, not verified):
- *   `Focused <selector> — NOT verified: …` — the focus tap is all that was
- *   done;
- * then ` (note)` when the resolution left one, then each caveat on its own
- * `\n⚠ ` line, so it is not lost inside the parentheses.
- *
- * It takes the facts and judges them itself (judgeFill, once), as
- * fillStepText does: a caller has one call to make, and no way to hand
- * either medium a verdict of its own making.
- */
 export function fillReply(fill: FillResult, selector: string): string {
   const v = judgeFill(fill);
   const { w, aside, unverified } = clausesOf(v);
-  // One row per head verb: a new `did` without its row does not compile (a
-  // catch-all branch would render a new verb silently as "Focused").
   const head: Record<FillVerdict['did'], () => string> = {
     filled: () => `Filled ${selector} (${w.typed}${aside(', ', '')})`,
     typed: () => `Typed ${w.typed} into ${selector}${aside(' (', ')')}${unverified}`,
@@ -105,29 +27,12 @@ export function fillReply(fill: FillResult, selector: string): string {
   return head[v.did]() + (v.note ? ` (${v.note})` : '') + w.caveats.map((c) => `\n⚠ ${c}`).join('');
 }
 
-/**
- * The fill's note: what resolving the field said (`Resolved.note`), then —
- * when the focus tap went off the field's centre, a node of the app being
- * drawn over it (interact/tap-judgement.ts#TapJudge.aim, `Aim.moved`) —
- * `focus tap <moved>`, after it. Its words here with every fill sentence.
- */
 export function focusTapNote(resolved: string | undefined, moved: string | undefined): string | undefined {
   const focus = moved === undefined ? undefined : `focus tap ${moved}`;
   if (focus === undefined) return resolved;
   return resolved === undefined ? focus : `${resolved}; ${focus}`;
 }
 
-/**
- * The flow trace of a fill, `step` the element as the flow named it
- * (describeElementSpec), `shown` the value as the engine shows it:
- * - `caveats`: each `⚠ fill  <step>: <caveat>`;
- * - `line`: `fill` when verified, else `⚠ fill`, with
- *   `<step> = <shown>[ (<sent>)][ — NOT verified: …]`. No head verb (the
- *   action column says it) and no note (the trace never printed one). A
- *   clear alone keeps the ` = ` with nothing after it
- *   (`id:"amount_input" =  (cleared 4 characters first)`): cosmetic, and
- *   pinned by the engine tests.
- */
 export function fillStepText(fill: FillResult, as: { step: string; shown: string }): FillStepText {
   const v = judgeFill(fill);
   const { w, aside, unverified } = clausesOf(v);
@@ -137,12 +42,6 @@ export function fillStepText(fill: FillResult, as: { step: string; shown: string
   };
 }
 
-/**
- * The clauses both media place — the verdict's wording, the aside (the
- * `sent` clause, then the `retyped` one, then the `reformatted` one, joined by `, `) in the caller's
- * brackets, the ` — NOT verified: …` tail — built in one place so the reply
- * and the trace line cannot spell them apart.
- */
 function clausesOf(v: FillVerdict): { w: FillWording; aside: (open: string, close: string) => string; unverified: string } {
   const w = wordingOf(v);
   const parts = [w.sent, w.retyped, w.reformatted].filter((p) => p !== undefined);
@@ -153,21 +52,6 @@ function clausesOf(v: FillVerdict): { w: FillWording; aside: (open: string, clos
   };
 }
 
-/**
- * The words of a verdict, layout-free — what the renderers below place:
- * - `typed`: `N character(s)`;
- * - `sent`: `cleared N character(s) first` | `N delete(s) sent`, present
- *   with the verdict's `sent`;
- * - `retyped`: `the last N characters typed again after the field dropped
- *   them` (`, then the last M` per further retype), present with the
- *   verdict's `retyped`;
- * - `reformatted`: `the field shows them reformatted: N separator(s)
- *   added[, M typed space(s) shown as another space]`, present with the
- *   verdict's `reformatted` (D18);
- * - `unverified`: `NOT verified: ` and every reason's sentence joined by
- *   `; `, present ⇔ the verdict has reasons;
- * - `caveats`: one sentence per caveat, in the verdict's order.
- */
 export interface FillWording {
   typed: string;
   sent?: string;
@@ -177,7 +61,6 @@ export interface FillWording {
   caveats: string[];
 }
 
-/** The verdict in words. Pure. */
 export function wordingOf(v: FillVerdict): FillWording {
   return {
     typed: charactersText(v.typed),
@@ -189,7 +72,6 @@ export function wordingOf(v: FillVerdict): FillWording {
   };
 }
 
-/** How the field reformatted the typing (FillResult.reformatted, D18), by count. Never which characters. */
 export function reformattedText(r: Reformat): string {
   const parts = [
     r.added > 0 ? `${countOf(r.added, 'separator')} added` : undefined,
@@ -198,7 +80,6 @@ export function reformattedText(r: Reformat): string {
   return `the field shows them reformatted: ${parts.join(', ')}`;
 }
 
-/** The dropped tails typed again (FillResult.retyped), by length. Lengths only, never which characters. */
 export function retypedText(lengths: readonly number[]): string {
   const last = (n: number) => (n === 1 ? 'the last character' : `the last ${n} characters`);
   const [first, ...then] = lengths;
@@ -213,7 +94,6 @@ function reasonText(r: Reason): string {
   return (REASON_SENTENCE[r.code] as (r: Reason) => string)(r);
 }
 
-/** One row per code; the mapped type makes a missing row a compile error. */
 type SentenceTable<U extends { code: string }> = { [C in U['code']]: (u: Extract<U, { code: C }>) => string };
 
 const SENT_SENTENCE: Record<Sent['what'], (n: number) => string> = {
@@ -226,22 +106,18 @@ const REASON_SENTENCE: SentenceTable<Reason> = {
   'not-taken': (r) => `the matched node's value does not show the typed text (role ${r.role}) — it is not the field`,
   lost: (r) => `the field could not be found again${LOST_WHY_TEXT[r.why]}`,
   'clear-unmeasured': (r) => `clear sent no delete — a role ${r.role} node's length is not the field's`,
-  // The placeholder's own text is never said: it may be the typed value.
+  // The placeholder's text is never said: it may be the typed value.
   placeholder: () => `the field shows exactly its placeholder's text — ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`,
-  // Both causes named: the tree cannot tell an empty field showing its hint
-  // from a field that ignores deletes (fill-facts.ts#ClearFacts, `end` `unchanged`).
   'clear-unchanged': (r) =>
     `the field still shows ${charactersText(r.shows)} that the deletes did not change — ` +
     'its hint or placeholder (shown while empty), or a field that ignores deletes',
 };
 
-/** ` (why)` for a `lost` read-back, chosen per reason. */
 const LOST_WHY_TEXT: Record<LostWhy, string> = {
   'screen-changed': ' (the screen changed while typing)',
   unmatched: ' (the selector no longer matches it)',
 };
 
-/** D64b-3's clause, the words the truth harness holds a hedged Filled to (`focusTextNotReadSaid` in scripts/truth/replies.ts). */
 export const FOCUS_TEXT_NOT_READ = 'its text after focus was not read';
 
 const CAVEAT_SENTENCE: SentenceTable<Caveat> = {
@@ -251,8 +127,7 @@ const CAVEAT_SENTENCE: SentenceTable<Caveat> = {
       (typed ? 'typing goes wherever the focus tap left the focus' : 'nothing was deleted, and the focus is wherever the tap left it');
     if (input === 'none') return `${head}; no ${INPUT_ROLE} is on the screen`;
     if (input === 'unread') return `${head}; the screen could not be read again to name the input`;
-    // Identifier and rect only: never the label or the value (on Android an
-    // EditText's label falls back to its text, and a field may hold a credential).
+    // Never the label or the value: an EditText's label falls back to its text, which may be a credential.
     const id = input.identifier === null ? '' : ` id:"${input.identifier}"`;
     return (
       `${head}; the ${input.overlaps ? 'input overlapping it' : 'nearest input'} is ${INPUT_ROLE}${id} at ${rectText(input.rect)} — ` +
@@ -262,21 +137,12 @@ const CAVEAT_SENTENCE: SentenceTable<Caveat> = {
   'masked-append': ({ held }) => `masked field already held ${charactersText(held)} and clear is not set — typing APPENDS; pass clear: true to replace`,
   'reformatted-point': ({ reformat }) =>
     `${reformattedText(reformat)} — it added '${reformat.point}': check it is a thousands separator, not a decimal point`,
-  // Lengths only, like every sentence here: the field's text is never said, and it may be a masked field's.
   'focus-unread': ({ shows, typed }) =>
     `the field shows ${charactersText(shows)} for the ${typed} typed, and ${FOCUS_TEXT_NOT_READ}, so that text may not all come from these keys ` +
     '(a field can insert text on focus): check its value with ui_snapshot',
 };
 
-/**
- * The message of each did-not-land error fillField throws (a refused value
- * keeps type-text.ts's words), worded here with the rest
- * (fill-facts.ts#FillFailure). Lengths and counts only: no row is handed the
- * typed value or the field's text, either of which may be a credential. The
- * reread-failed row echoes the caller's selector as written: the caller's
- * own text, from which the flow engine redacts a secret. Each ends with what lay on the field when its focus tap went
- * out (`liesOn`, fill-facts.ts#FillResult's): a misread there would be why the fill failed.
- */
+/** Never the typed value or the field's text: either may be a credential. */
 export function fillFailureText(f: FillFailure, liesOn?: string): string {
   const said = (FAILURE_SENTENCE[f.code] as (f: FillFailure) => string)(f);
   return liesOn === undefined ? said : `${said}; ${liesOn}`;
@@ -298,30 +164,18 @@ const FAILURE_SENTENCE: SentenceTable<FillFailure> = {
     (notInput === undefined ? '' : `; ${caveatText({ code: 'not-input', role: notInput.role, typed: true, input: notInput.input })}`),
 };
 
-/**
- * A `length` mismatch's second count: the field's — and (D79) where it is the typed count, why the two equal numbers
- * are no match (fill-facts.ts#EqualCount; docs/bugs/2026-10-09-fill-mismatch-error-says-equal-counts-when-app-
- * transforms-text.md's class). Counts only, no content.
- */
 function lengthShowsText(shows: number, equal: EqualCount | undefined): string {
   if (equal === undefined) return `${shows}`;
   return EQUAL_COUNT_TEXT[equal.why](equal as never, shows);
 }
 
 const EQUAL_COUNT_TEXT: { [W in EqualCount['why']]: (e: Extract<EqualCount, { why: W }>, shows: number) => string } = {
-  // D71's refusal: the field's count is the typed one; what an append would have shown instead
   'value-itself': ({ appendWouldShow }) => `only the typed text, where an append would show ${appendWouldShow}`,
   padded: ({ typedPart }, shows) => `${shows}, only ${typedPart} of them past its earlier text`,
-  // an empty field or typing turned into that text — never which
   placeholder: (_, shows) => `${shows}, exactly its placeholder: empty, or the typing turned into that text — the tree cannot tell which`,
   'partly-masked': (_, shows) => `${shows}, some of them bullets: the typing cannot be compared with them`,
 };
 
-/**
- * What was sent again before the mismatch's read-back, in the order sent: a run of dropped tails as `retypedText`
- * words it, the clear's retype as `after one wipe and retype` (or `after typing it once more`, nothing wiped), joined
- * by `; `.
- */
 function againText(again: readonly SentAgain[]): string {
   const parts: string[] = [];
   let tails: number[] = [];
@@ -341,14 +195,6 @@ function againText(again: readonly SentAgain[]): string {
   return parts.join('; ');
 }
 
-/**
- * What the mismatch error adds after the two lengths: `typed 5 characters
- * but the field shows 5 (content withheld from this error)` alone — equal
- * counts and no hint of what differs — reads as a bug in the comparison
- * (docs/bugs/2026-10-09-fill-mismatch-error-says-equal-counts-when-app-
- * transforms-text.md). It names the kind of difference and a count, never
- * which characters or where.
- */
 const DIFFERENCE_TEXT: { [K in Difference['kind']]: (d: Extract<Difference, { kind: K }>) => string } = {
   masked: ({ held, orHeld }) =>
     ` (masked field — compared by length${held === undefined ? '' : `; it held ${held}${orHeld === undefined ? '' : ` or ${orHeld}`} after focus`}` +
@@ -365,17 +211,13 @@ const DIFFERENCE_TEXT: { [K in Difference['kind']]: (d: Extract<Difference, { ki
     ` — the first ${landed === 1 ? '1 typed character is' : `${landed} typed characters are`} there, ` +
     (grouped ? 'grouped by the field (separators of its own added)' : 'its spaces shown as another kind of space') +
     `, the last ${dropped} did not land: dropped, or refused by the field (a length cap, a character it does not take) — ` +
-    // D64: the reading is a whole landing too (fill-landing.ts#wholeLandingToo), nothing typed again
     (wholeToo ? 'or the field replaced its text (select-all): fill with `clear: true` — ' : '') +
     'not a transformed input; content withheld from this error',
-  // D53: the marks as fill-reformat.ts#SEPARATORS holds them (a test pins the two agree); the check before the remedy —
-  // typing `12.34` into a cents mask passes and means 12.34.
   separated: ({ added }) =>
     ` — every typed character is there, in order, with ${countOf(added, 'separator')} added (spaces or . , - /) ` +
     "that the fill does not take for the field's grouping (a decimal point or a sign, mixed or trailing marks, groups of one, a word split by autocorrect): " +
     'check the field holds the value you meant — a cents mask shows a typed 1234 as 12.34 — and if it does, type the value as the field shows it; ' +
     'content withheld from this error',
   unchanged: () => ' — the field did not change: the typing did not reach it, or the field refused it (content withheld from this error)',
-  // D64: a length that is a whole landing too (fill-landing.ts#wholeLandingToo), nothing typed again
   length: ({ wholeToo }) => `${wholeToo ? ' — the field may have replaced its text (select-all): fill with `clear: true`' : ''} (content withheld from this error)`,
 };

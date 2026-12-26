@@ -9,21 +9,10 @@ import {
 } from '../../src/flow/tool-config.js';
 import { TOOL_CONFIG } from '../../src/mcp/config-policy.js';
 
-/**
- * The tool → policy mapping (mcp/config-policy.ts), pinned as data. What
- * each policy DOES is pinned in tests/flow/tool-config.test.ts, and through
- * the protocol in tests/mcp/tools.test.ts.
- */
-
 describe('TOOL_CONFIG — what each config-reading tool reads, per platform', () => {
   const PLATFORMS: Platform[] = ['android', 'ios'];
   const NONE_NAMED = { activity: undefined, intent: undefined };
 
-  /**
-   * The whole table as data, the same one ARCHITECTURE.md §5 prints. A row
-   * changed here is a user-visible change: which tools fail beside a broken
-   * or missing averi.yaml, and which read .env.averi.
-   */
   it('is the documented table', () => {
     const row = (policyOf: (p: Platform) => ConfigPolicy) => Object.fromEntries(PLATFORMS.map((p) => [p, policyOf(p)]));
     expect({

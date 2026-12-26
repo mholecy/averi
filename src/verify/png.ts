@@ -1,42 +1,12 @@
-// A namespace import, not `{ crc32 }`: Node 20.0–20.14 has no `zlib.crc32`, and a
-// named import of a missing export fails the ESM link — the whole server would
-// not start. Through the namespace it is only `undefined`, and the fast path steps aside.
+// A namespace import: Node before 20.15 has no `crc32`, and a named import of a missing export fails the ESM link.
 import * as zlib from 'node:zlib';
 import { PNG } from 'pngjs';
 import type { RawImage } from '../adapters/types.js';
 
-/**
- * THE ONE PNG DECODER of the pixel readers. Its answer is pngjs's
- * `PNG.sync.read` answer, byte for byte — width, height and an 8-bit RGBA
- * buffer, row-major: the fast path takes only inputs pngjs decodes, to the same
- * bytes, and every other input is decoded by pngjs itself, so a PNG that does
- * not decode throws pngjs's own error and every caller's wording of a damaged
- * capture is unchanged.
- *
- * Why not pngjs alone: on a full-screen capture (iOS 1206×2622, Android
- * 1080×2220) pngjs spends ~90 % of its 20–30 ms in its JavaScript unfilter and
- * bitmapper, one closure call and one fresh line Buffer per row, and zlib is
- * 2–3 ms of it. Every PNG capture this server decodes (iOS's, and Android's
- * where the raw path is refused) is the same shape — 8-bit RGBA (or RGB),
- * not interlaced — so `fastDecode` handles exactly that
- * shape with native inflate and CRC and a flat typed-array unfilter, and hands
- * anything else to pngjs. Native image libraries (sharp) and WASM/napi decoders
- * were weighed and rejected: a per-platform binary breaks the `npx` install.
- */
+/** The fast path must answer byte for byte as pngjs; what it declines, pngjs decodes or refuses in its own words. */
 
-/**
- * The decoded screenshot every pixel reader reads (adapters/types.ts#RgbaImage,
- * D19: an adapter's capture is one), and its Buffer-backed form, this
- * decoder's answer (adapters/types.ts#RawImage).
- */
 export type { RawImage, RgbaImage } from '../adapters/types.js';
 
-/**
- * Decodes `bytes` as pngjs would: the fast path when it takes the input, pngjs
- * otherwise. The fast path never throws — it declines — so whatever throws here
- * is `PNG.sync.read` on an input the fast path declined: pngjs's error, worded
- * by pngjs.
- */
 export function decodePng(bytes: Uint8Array): RawImage {
   const buffer = asBuffer(bytes);
   const fast = fastDecode(buffer);
@@ -47,7 +17,6 @@ export function decodePng(bytes: Uint8Array): RawImage {
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-// Chunk types as big-endian uint32, the way they sit in the stream.
 const IHDR = 0x49484452;
 const IDAT = 0x49444154;
 const IEND = 0x49454e44;
@@ -55,65 +24,19 @@ const PLTE = 0x504c5445;
 const tRNS = 0x74524e53;
 const gAMA = 0x67414d41;
 
-/** IHDR colour types the fast path decodes, to their bytes per pixel. */
 const BYTES_PER_PIXEL: Readonly<Record<number, number>> = { 2: 3, 6: 4 };
 
-/** A CRC-32 (PNG's, zlib's) of `data`. */
 type Crc32 = (data: Uint8Array) => number;
 
-/**
- * `zlib.crc32` arrived in Node 22.2 / 20.15; the package supports Node 20, so
- * on an older 20 the fast path steps aside rather than checking CRCs in
- * JavaScript (that loop alone would cost a large part of what it saves).
- */
 const nativeCrc: Crc32 | null = typeof zlib.crc32 === 'function' ? zlib.crc32 : null;
 
-/** `bytes` as a Buffer view over the same memory — no copy — for its big-endian readers. */
 function asBuffer(bytes: Uint8Array): Buffer {
   return Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
 }
 
 /**
- * The fast path: the decode of an 8-bit, non-interlaced RGB (colour type 2) or
- * RGBA (colour type 6) PNG, or `undefined` — "not mine, ask pngjs". It returns a
- * result only where it is byte-identical to pngjs, so it mirrors pngjs's PARSER
- * as well as the PNG spec. The rules, each with its reason:
- *
- * - Signature, then IHDR first (13 bytes), then chunks up to IEND, with nothing
- *   after IEND's CRC: pngjs throws on a bad signature, a first chunk that is not
- *   IHDR, a stream that ends early and trailing bytes after IEND, so each of
- *   those declines and pngjs words the error.
- * - CRC: pngjs checks the CRC of every chunk it reads (IHDR, IDAT, IEND, gAMA —
- *   and PLTE, tRNS) and throws on a mismatch, so the fast path checks the same
- *   chunks (natively) and declines on a mismatch — a corrupt capture must not
- *   decode here when pngjs would have refused it.
- * - Ancillary chunks pngjs does not know (sRGB, sBIT, eXIf, pHYs, iCCP, Apple's
- *   iDOT, APNG's acTL/fcTL/fdAT…) are skipped WITHOUT a CRC check, exactly as
- *   pngjs skips them; real screenshots carry them (iOS: sRGB+sBIT, Android:
- *   sRGB+eXIf), so declining on them would decline every capture. An unknown
- *   CRITICAL chunk declines (pngjs throws "Unsupported critical chunk type").
- * - gAMA is read for its CRC only: pngjs records the gamma on its result but
- *   never applies it to the pixels.
- * - tRNS declines: on an RGB image pngjs turns the pixels matching its colour
- *   key to transparent black (alpha AND colour zeroed). PLTE declines too —
- *   allowed as a suggested palette on a truecolour image, but rare enough that
- *   pngjs is the cheaper place to get it exactly right.
- * - Bit depth other than 8, colour types 0/3/4 (grey, palette, grey+alpha),
- *   interlacing, a compression or filter method other than 0, a zero width or
- *   height: pngjs's (or its error), never reimplemented here.
- * - The concatenated IDAT data must be one zlib stream, consumed to its last
- *   byte, that inflates cleanly to exactly `height * (1 + width * bpp)` bytes.
- *   Anything else declines and pngjs decides: a short, long or damaged stream,
- *   and bytes after the stream's end inside IDAT — Node's inflate ignores those,
- *   pngjs throws on them.
- * - A row whose filter byte is not 0–4 declines (pngjs throws on it).
- *
- * `crc32` is the CRC the chunks are checked with — Node's native one; `null`
- * (an older Node 20) declines every input. A parameter so that a test can stand
- * in for the older Node.
- *
- * Exported for the tests (tests/verify/png.test.ts), which pin which inputs the
- * fast path takes; callers decode with `decodePng`.
+ * Mirrors pngjs's parser, not only the spec: it skips without a CRC check the ancillary chunks pngjs skips so, and
+ * declines what pngjs throws on or treats specially.
  */
 export function fastDecode(input: Uint8Array, crc32: Crc32 | null = nativeCrc): RawImage | undefined {
   if (crc32 === null) return undefined;
@@ -161,14 +84,13 @@ export function fastDecode(input: Uint8Array, crc32: Crc32 | null = nativeCrc): 
   let inflated: Buffer;
   try {
     const { buffer, engine } = zlib.inflateSync(stream, { maxOutputLength: expected, info: true }) as unknown as InflateInfo;
-    if (engine.bytesWritten !== stream.length) return undefined; // bytes after the zlib stream
+    if (engine.bytesWritten !== stream.length) return undefined; // bytes after the zlib stream: Node ignores them, pngjs throws
     inflated = buffer;
   } catch {
     return undefined;
   }
   if (inflated.length !== expected) return undefined;
 
-  // RGBA unfilters straight into the result; RGB into a scratch image, expanded after.
   const out = Buffer.allocUnsafe(width * height * 4);
   const pixels = bpp === 4 ? out : Buffer.allocUnsafe(rowBytes * height);
   if (!unfilter(inflated, pixels, rowBytes, height, bpp)) return undefined;
@@ -183,20 +105,17 @@ export function fastDecode(input: Uint8Array, crc32: Crc32 | null = nativeCrc): 
   return { width, height, data: out };
 }
 
-/** `inflateSync` with `info: true` — its result and the engine, whose `bytesWritten` is the input it consumed. */
 interface InflateInfo {
   buffer: Buffer;
   engine: { bytesWritten: number };
 }
 
-/** The IHDR fields the decode needs: the size, and bytes per pixel (3 for RGB, 4 for RGBA). */
 interface Header {
   width: number;
   height: number;
   bpp: number;
 }
 
-/** The IHDR fields, or `undefined` when they are not the fast path's shape. */
 function parseHeader(ihdr: Buffer): Header | undefined {
   const width = ihdr.readUInt32BE(0);
   const height = ihdr.readUInt32BE(4);
@@ -208,20 +127,8 @@ function parseHeader(ihdr: Buffer): Header | undefined {
 }
 
 /**
- * Reverses the per-row filters of PNG spec §9.2 from `raw` (one filter byte,
- * then `rowBytes` bytes, per row) into `out` (rows packed, no filter bytes).
- * "Left" is the same channel one pixel back (`bpp` bytes, zero before the first
- * pixel); "up" is the decoded row above (zero on the first row). Stores into the
- * Uint8Array wrap modulo 256, which is the spec's arithmetic. `false` on a
- * filter type outside 0–4.
- *
- * Up is the filter screenshots are made of (≈90 % of rows on both platforms'
- * captures: a flat UI repeats the row above), so when rows are whole 32-bit
- * words (RGBA always is) it adds four bytes per step: copy the row, then add the
- * row above lane by lane with the carries kept out of the neighbouring byte —
- * the low seven bits of each byte summed, the top bit XORed back in. That alone
- * takes a full-screen decode from ~11 ms to ~5–8 ms. The lanes are independent,
- * so the platform's byte order does not matter.
+ * Four bytes at a time for the commonest filter: the low seven bits summed, the top bit XORed back in, so that no carry
+ * crosses a byte.
  */
 function unfilter(raw: Uint8Array, out: Uint8Array, rowBytes: number, height: number, bpp: number): boolean {
   const words = rowBytes % 4 === 0 && out.byteOffset % 4 === 0 ? new Uint32Array(out.buffer, out.byteOffset, out.length >> 2) : undefined;

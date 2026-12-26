@@ -6,23 +6,7 @@ import { geometryOf, visibleOf } from '../../scripts/truth/truth.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { failureOf, play, type Row } from '../helpers/rounds.js';
 
-/**
- * Backlog T6d: the PREDICTION for the lab cell `carousel-in-list-cut` (fixtures/apps/cells/edges.json, Edges.kt),
- * pinned before its capture (the owner's): carousel-in-list's page and told-axis carousel (a Compose
- * `horizontalScroll`, dumped `android.widget.HorizontalScrollView`), scrolled on appear one card and CUT_DP further,
- * so C — as wide as the carousel's clip — is drawn cut CUT_DP at the clip's LEFT edge, both its sides on the screen.
- * D52's `unfit` (ADR 0021): `fully: true` on C holds at one exact offset only, and the first read knows it.
- *
- * The geometry from the layout arithmetic on averi_lab (1080x2220, density 2.75), at carousel-in-list's measured clip
- * (tests/fixtures/truth/android-averi_lab-api33/carousel-in-list.state.json: `carousel` 66,380 948x234; C 948 wide):
- * the cut 8 dp = 22 px, the carousel's offset on appear 948 + 22 = 970 px, so C lies at 66 + 948 - 970 = 44, its right
- * side at 992 — inside the screen (no side unknown: uiautomator cuts a node at the SCREEN's edge, D17) and listed whole
- * (a clickable Compose node's bounds run on up to 24 dp = 66 px past a clipping container: Edges.kt#SPLIT_CELLS' note;
- * E2 read C at 45 so, batch-3/6). The synthetic dump is carousel-in-list's real one with C moved there and renamed. A
- * capture that disagrees is a finding, not a reason to edit these pins.
- */
-
-/** Edges.kt's CarouselLayout.CUT, in dp: the app's own number, so a change there turns the pins below red. */
+/** The app's own number, in dp, so a change there turns the pins below red. */
 const CUT_DP = ((): number => {
   const kt = readFileSync(new URL('../../fixtures/apps/android/src/main/java/dev/averi/lab/Edges.kt', import.meta.url), 'utf8');
   const m = /\bval CUT = (\d+)\.dp\b/.exec(kt);
@@ -35,7 +19,6 @@ const SCREEN: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const CAROUSEL: Rect = { x: 66, y: 380, width: 948, height: 234 };
 const C: Rect = { x: 44, y: 380, width: 948, height: 234 };
 
-/** The capture's expected dump: carousel-in-list's, C renamed and laid at 44 — `[44,380][992,614]`. */
 const cutDump = (): string =>
   XML.replace('resource-id="lab.carousel-in-list.C"', `resource-id="${C_ID}"`).replace(/(resource-id="lab\.carousel-in-list-cut\.C"[^>]*bounds=")\[1014,380\]\[1080,614\]/, '$1[44,380][992,614]');
 
@@ -62,8 +45,6 @@ describe('carousel-in-list-cut (T6d): C drawn cut at the carousel\'s left clip o
     expect(cutPx).toBe(22);
     expect(CAROUSEL.x + CAROUSEL.width - (948 + cutPx)).toBe(C.x);
     expect(C.x + C.width).toBe(992);
-    // At most 24 dp (66 px, the clip's inset and a clickable node's run past its clip): both sides on the screen,
-    // listed whole.
     expect(cutPx).toBeLessThanOrEqual(CAROUSEL.x);
   });
 

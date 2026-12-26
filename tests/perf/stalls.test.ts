@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stallReport, type ResultsJson } from '../../scripts/perf/stalls.js';
 import type { DeviceCall } from '../../scripts/perf/stats.js';
 
-// scripts/perf/stalls.ts: the D26 stall summary recomputed from D0 results JSON written before the report carried it
-// — from each run's recorded window, not from anything the old file summarised.
-
 const shot = (ms: number): DeviceCall => ({ kind: 'simctl', label: 'simctl io screenshot', startMs: 10, endMs: 10 + ms, ok: true });
-/** Three ok screenshot runs (one stalled), a failed run that stalled, and a tree read with no screenshot. */
 const oneStallOkOneStallFailed: ResultsJson = {
   scenarios: [
     {
@@ -16,20 +12,17 @@ const oneStallOkOneStallFailed: ResultsJson = {
         { status: 'ok', wallMs: 1000, window: { calls: [shot(400)], sleeps: [] } },
         { status: 'ok', wallMs: 2100, window: { calls: [shot(1400)], sleeps: [] } },
         { status: 'ok', wallMs: 1100, window: { calls: [shot(380)], sleeps: [] } },
-        // A failed run's stall is simctl's all the same: it is in the overall and the pooled line.
         { status: 'failed', wallMs: 9000, window: { calls: [shot(1380)], sleeps: [] } },
       ],
     },
     { id: 'tree', summary: { wallMs: { median: 110, min: 100, max: 120 } }, runs: [{ status: 'ok', wallMs: 110, window: { calls: [], sleeps: [] } }] },
   ],
 };
-/** One ok screenshot run, no stall. */
 const noStall: ResultsJson = {
   scenarios: [{ id: 'screenshot', summary: { wallMs: { median: 1000, min: 1000, max: 1000 } }, runs: [{ status: 'ok', wallMs: 1000, window: { calls: [shot(420)], sleeps: [] } }] }],
 };
 
 const idbShot = (ms: number): DeviceCall => ({ kind: 'idb', label: 'idb screenshot', startMs: 10, endMs: 10 + ms, ok: true, via: 'helper' });
-/** D26b: a run on the idb tree source — its screenshots `idb screenshot`. */
 const viaIdb: ResultsJson = {
   scenarios: [{ id: 'screenshot', summary: { wallMs: { median: 300, min: 300, max: 300 } }, runs: [{ status: 'ok', wallMs: 300, window: { calls: [idbShot(80), idbShot(90)], sleeps: [] } }] }],
 };

@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { filesOf, GROUPS, GROUP_ENV, groupScope, isGroup, readScopeFile, scopeErrors, scopeOf } from '../../scripts/mutation/group.mjs';
 
-// scripts/mutation/group.mjs: the mutation run's groups (ADR 0038, the T2 amendment's T2b-2 part).
-
 const entry = (group: unknown, tests = ['tests/a.test.ts']) => ({ tests, floor: 90, baseline: '', group });
 const scope = { 'src/a.ts': entry('core'), 'src/ui-tree/draw-order.ts': entry('draw-order', ['tests/z.test.ts']), 'src/interact/i.ts': entry('interact', ['tests/i.test.ts']), 'src/adapters/d.ts': entry('adapters', ['tests/d.test.ts']), 'src/verify/o.ts': entry('ocr-fold', ['tests/o.test.ts']), 'scripts/truth/batch/run-y.ts': entry('batch', ['tests/y.test.ts']), 'src/adapters/android-w.ts': entry('android', ['tests/w.test.ts']), 'src/adapters/wda-v.ts': entry('wda', ['tests/v.test.ts']), 'src/ui-tree/r.ts': entry('reading', ['tests/r.test.ts']), 'src/ui-tree/s.ts': entry('scene', ['tests/s.test.ts']), 'scripts/truth/batch/lab-x.ts': entry('lab', ['tests/x.test.ts']) };
 
@@ -165,7 +163,6 @@ describe('scope.json\'s groups by family (A98: batch split out of core, as ADR 0
 
   it('core holds src/ leaves only; batch holds scripts/truth/batch/\'s runner core, every module of that folder lab does not hold; wda the WebDriverAgent server and runner', () => {
     expect(keysOf('core').filter((m) => !m.startsWith('src/'))).toEqual([]);
-    // A193: core's src/interact/ and src/adapters/ leaves went to interact and adapters, its draw order to draw-order.
     expect(keysOf('core').filter((m) => /^src\/(interact|adapters)\//.test(m))).toEqual([]);
     expect(keysOf('draw-order')).toEqual(['src/ui-tree/draw-order.ts']);
     expect(keysOf('interact').filter((m) => !m.startsWith('src/interact/'))).toEqual([]);
@@ -188,24 +185,8 @@ describe('a group\'s tests: every scoped test that imports a module of a group i
     .map((f) => `tests/${f.split('\\').join('/')}`);
 
   it('a scoped test importing a module of another group is in a group above it: core, then draw-order, interact, adapters, ocr-fold, batch, android, wda, reading, scene, lab', () => {
-    // Narrowing a group's include can only lower a score (fewer tests to kill a mutant): a loud floor failure, never a
-    // false pass. So a scoped test that imports a module of a group runs in that group — unless the test's group builds
-    // on the module's (GROUPS' order: core, draw-order, interact, adapters, ocr-fold, batch, android, wda, reading, scene,
-    // lab). Draw-order's, interact's and adapters' (A193) sit right after core: interact's tests import core's geometry
-    // and screen identity, and the adapters' tests that import draw-order.ts are in its list too. Lab's tests import
-    // batch's modules, what the lab is built on (runner, bounded, io …), and may kill batch mutants too (in main's
-    // single run lab-batch.test.ts was the first killer of some); batch's own tests must suffice for batch's floors.
-    // T2b-2's per-mutant compare with the single run found every status unchanged, and A98's, splitting batch out of
-    // core, found no kill the split took (ADR 0038, its T2b-2 part and A98 amendment). Lab's
-    // tests/truth/replies.test.ts imports core's src/ leaves too. The same for scene's (A25): its tests build scenes
-    // on core's draw order and geometry, and core's own tests hold core's floors. Android's (A27) sits below scene and
-    // lab because their tests read its parsers: scene's tests/ui-tree/keyboard-position.test.ts imports android-wm.ts,
-    // lab's tests/truth/batch/lab-emu.test.ts too; android's own tests import core's modules only. Ocr-fold's (A159)
-    // sits right after core: tests/verify/ocr-fold.test.ts imports ocr-fold.ts and util/user-regex.ts, both its own
-    // (A195), and the one other scoped test that imports user-regex.ts, core's tests/ui-tree/selectors.test.ts, is in
-    // ocr-fold's list too. Reading's (A168) sits below scene and lab because their tests read its words and misses:
-    // scene's tests/ui-tree/keyboard-position.test.ts imports keyboard-cover.ts, lab's tests/truth/replies.test.ts
-    // miss.ts; the one core test that imports miss.ts, tests/flow/bare-tree-ladder.test.ts, is in miss.ts's list too.
+    // A test left out of its module's group can only lower a score, never pass falsely. A test of a group that builds
+    // on the module's group is exempt (ADR 0038).
     const misplaced: string[] = [];
     for (const test of testFiles.filter((t) => inGroup(t))) {
       const source = readFileSync(join(root, test), 'utf8');

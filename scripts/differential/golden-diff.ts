@@ -2,45 +2,18 @@ import { captureOf, keyOf } from '../truth/side-run.js';
 import type { GoldenCheck, GoldenResult } from './golden.js';
 import { lineDiff, plural, REPIN_COMMAND, repinLines, repinsOf, type Pins, type Repin } from './ratchet.js';
 
-/**
- * golden against an earlier run (`golden.ts --against <base.json>`, the base a `--json` run): what a fix changed, in
- * place of a hand diff of two `--json` files (docs/truth/open-bugs.md, "How to fix one bug", step 6).
- *
- * - Every check whose verdict (ok, MISMATCH and its reason, skipped), reply, device calls or faults differ from the
- *   base's, and every check one run asks and the other does not — of the captures both runs replayed, so an `--only`
- *   run is not told the rest of the corpus vanished, nor a run wider than its base flooded with new checks. A capture
- *   this run replayed and the base did not is named once.
- * - The ratchet's KNOWN rows this run finds green, as the exact keys to strike, per family file: the rows golden.test.ts
- *   ("no known mismatch is fixed without being struck off KNOWN") would fail. A row of a capture not replayed here, or
- *   skipped for want of OCR, is held; a row its capture no longer asks is struck, as the ratchet fails it. The files
- *   are not rewritten — their rows are built with `keys(file, tags, verbs, …)` over tag lists, which only a person (or
- *   agent) edits well.
- * - The checks per capture where they differ from the ratchet's COUNTS, per family file, as the line to write — only
- *   the captures replayed here, and only those that differ: the lines to edit, not the whole table. A COUNTS entry
- *   whose capture left the corpus, and the family file of a capture no file counts yet, golden.test.ts names.
- * - The known mismatches whose reply is not their pin (tests/differential/golden/pins.json; ratchet.ts#repinsOf), each
- *   line by line against it — of every capture replayed here: what `golden.ts --pin` would rewrite, and golden.test.ts
- *   ("a known mismatch answers exactly what it is pinned to") fails until it does.
- *
- * Checks are matched by `<recording> <target> <verb>` (the ratchet's key, scripts/truth/side-run.ts#keyOf), a key asked
- * twice by its occurrence.
- */
-
-/** One family's KNOWN file as this module reads it (tests/differential/golden/known.ts#KnownFile). */
 export interface FamilyFile {
   family: string;
   known: Readonly<Record<string, unknown>>;
   counts: Readonly<Record<string, number>>;
 }
 
-/** What differs of one check: absent on a side that does not ask it. */
 export interface CheckChange {
   key: string;
   was?: GoldenCheck;
   now?: GoldenCheck;
 }
 
-/** A run's totals, as golden's report heads them. */
 export interface Tally {
   checks: number;
   mismatches: number;
@@ -49,22 +22,16 @@ export interface Tally {
 }
 
 export interface GoldenDiff {
-  /** Both runs' totals over the captures both replayed. */
   tally: { was: Tally; now: Tally };
   changed: CheckChange[];
-  /** The captures this run replayed and the base did not: their checks are not compared. */
   unbased: string[];
-  /** Per family file, the KNOWN keys this run finds green. */
   strike: { family: string; keys: string[] }[];
-  /** Per family file (undefined: a capture no file counts), each capture whose checks differ from COUNTS. */
   counts: { family: string | undefined; recording: string; was: number | undefined; now: number }[];
-  /** The known mismatches whose reply is not pinned as it is (none pinned: `pin` absent). */
   repin: Repin[];
 }
 
 const checkVerdictText = (c: GoldenCheck) => (c.skipped !== undefined ? `skipped (${c.skipped})` : c.mismatch === undefined ? 'ok' : `MISMATCH ${c.mismatch}`);
 
-/** The checks of `results` by key, a key asked again suffixed with its occurrence (` #2`). */
 function byKey(results: readonly GoldenResult[]): Map<string, GoldenCheck> {
   const map = new Map<string, GoldenCheck>();
   for (const c of results.flatMap((r) => r.checks)) {
@@ -88,10 +55,7 @@ const tallyOf = (results: readonly GoldenResult[]): Tally => {
   };
 };
 
-/**
- * `families` the KNOWN files (the rows to strike, the COUNTS, per file); `known` their rows aggregated
- * (tests/differential/golden/files.ts#KNOWN) and `pins` the committed pins, for the re-pins.
- */
+/** `families` holds the known rows per file, `known` the same rows aggregated. */
 export function goldenDiff(
   base: readonly GoldenResult[],
   now: readonly GoldenResult[],
@@ -111,8 +75,6 @@ export function goldenDiff(
   }
   for (const [key, b] of was) if (!is.has(key)) changed.push({ key, was: b });
 
-  // golden.test.ts's "no known mismatch is fixed without being struck off KNOWN", over the captures run here: a KNOWN
-  // row that is no mismatch and not skipped is fixed — asked green, or no longer asked.
   const red = new Set(now.flatMap((r) => r.checks).filter((c) => c.mismatch !== undefined || c.skipped !== undefined).map(keyOf));
   const strike = families
     .map((f) => ({ family: f.family, keys: Object.keys(f.known).filter((k) => ran.has(captureOf(k)) && !red.has(k)) }))
@@ -130,7 +92,6 @@ export function goldenDiff(
 
 const fileOf = (family: string | undefined) => (family === undefined ? 'no family file counts it' : `tests/differential/golden/${family}.known.ts`);
 
-/** The reply's lines that differ, by position: `-` the base's, `+` this run's. */
 const replyLines = (was: string, now: string): string[] => lineDiff(was.split('\n'), now.split('\n'));
 
 function changeLines({ key, was, now }: CheckChange): string[] {
@@ -145,7 +106,6 @@ function changeLines({ key, was, now }: CheckChange): string[] {
   return lines;
 }
 
-/** The report: this run's tally beside the base's (of the captures both replayed), then the sections of GoldenDiff. */
 export function diffReport(against: string, d: GoldenDiff): string {
   const { was: b, now: n } = d.tally;
   const lines = [
@@ -169,10 +129,6 @@ export function diffReport(against: string, d: GoldenDiff): string {
   return lines.join('\n');
 }
 
-/**
- * The results of a `--json` run's output, or why `text` is none — read before any replay, so a wrong base fails at
- * once.
- */
 export function baseOf(text: string, path: string): GoldenResult[] {
   let json: unknown;
   try {

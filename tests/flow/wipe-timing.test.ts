@@ -8,17 +8,11 @@ import { EngineSession } from '../../src/flow/launch.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 import { WIPE_TIMING } from './wipe-timing.expected.js';
 
-// No read or pause saved brings a wipe nearer (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-
-// verdict.md, amendment A247). A state that arrives by itself is saved from the wipe by the last read before it, so for
-// every way to a wipe the table holds when each read starts and when the wipe comes, as measured on 75c8fe91, before
-// reads were shared. A shorter list or an earlier time is a needless wipe on some device.
-
 beforeEach(() => useVirtualTime());
 afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Each way to a wipe: the request, and the config that leads there. `home` never shows; `s` shows after the first read. */
 const SHAPES: Record<string, { request: RunRequest; reach?: string; flows: string; unread?: number }> = {
   'asserts, then the wipe rung': { request: { state: 'home' }, flows: 'look: { steps: [ { assert: [ *go, *other, *go ] } ] }' },
   'waits, then the wipe rung': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go }, { wait: *other } ] }' },
@@ -72,7 +66,6 @@ flows:
   ${flows}
 `);
 
-/** Run `shape` on reads of `readMs`: when each read started and when the wipe came, in ms from the start; and how many of them were asked in a hurry. */
 async function timing(shape: (typeof SHAPES)[string], readMs: number, treeReadSettles: boolean): Promise<{ times: string; hurried: number }> {
   const part = (id: string, y: number) => node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
   const t0 = performance.now();
@@ -121,7 +114,6 @@ describe('the reads before a wipe', () => {
           const at = `reads of ${readMs} ms${settles ? ' that settle' : ''}`;
           const { times, hurried } = await timing(shape, readMs, settles);
           expect(`${at}: ${times}`).toBe(`${at}: ${WIPE_TIMING[name]?.[readMs]}`);
-          // On Android each is then a dump of its own (ADR 0033, amendment A255): the reader would answer sooner.
           expect(hurried).toBe(0);
         }
       }

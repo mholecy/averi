@@ -5,9 +5,6 @@ import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { pollVerdicts } from '../../src/verify/poll-verdict.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
-// The verifier's poll (verify/poll-verdict.ts#pollVerdicts): a pass and a final miss end it, a miss is kept in its
-// memory until a later round replaces or withdraws it, and the timeout tail words what is left.
-
 beforeEach(() => resetSleeps());
 
 const FAST = { pollMs: 5, timeoutMs: 100 };

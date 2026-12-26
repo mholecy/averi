@@ -1,10 +1,3 @@
-/**
- * `simctl appinfo` as it prints (an old-style plist), trimmed to the keys
- * read and two around them. `display` and `name` are written as given
- * (quote a name with spaces); undefined leaves the key out. `bin` gives the
- * binary: `executable` (default Contacts) and a `path`, written quoted (no
- * Path line without one).
- */
 export const appinfo = (
   display: string | undefined,
   name: string | undefined,
@@ -20,12 +13,7 @@ export const appinfo = (
   (bin.path === undefined ? '' : `    Path = "${bin.path}";\n`) +
   '}\n';
 
-/**
- * The bank app's `simctl appinfo`, verbatim as recorded on 2026-10-09
- * (docs/bugs/2026-10-09-ios-launch-app-reads-previous-apps-tree.md, a1): a
- * user app on simulator 37956039-…, its Path in this simulator's bundle
- * containers.
- */
+/** Verbatim as recorded: docs/bugs/2026-10-09-ios-launch-app-reads-previous-apps-tree.md. */
 export const BANK_APPINFO =
   '{\n' +
   '    ApplicationType = User;\n' +

@@ -12,17 +12,8 @@ import { FAST, FakeAdapter, node, recorded, screen } from '../helpers/fake.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { RegexTimeoutError } from '../../src/util/user-regex.js';
 
-// The WINDOW model (interact/keyboard-window.ts: Android, the adapter has the
-// keyboard oracle), through the module's interface — tapElement, fillField,
-// resolveClearOfKeyboard, dismissKeyboard — on the fake with an oracle
-// attached. The in-tree model's pins are tests/interact/keyboard-in-tree.test.ts.
-//
-// The one sleep owner (util/sleep.ts) is recorded, not waited on (as in
-// fill.test.ts): the pause after `back` is asserted as a delay in a sequence.
-// Time is virtual (tests/helpers/virtual-time.ts: the clocks ONLY) and each recorded sleep moves it by its own length (tests/helpers/sleep-recorder.ts's
-// clock rule), so every fake read takes exactly 0 ms and the settle pause is `pauseAfterRead` of it
-// (ui-tree/read-tree.ts, ADR 0029) whatever pollMs a test passes: on a real clock one at or above the floor would
-// lose a millisecond whenever a fake read straddled a tick.
+// Virtual time, so a fake read takes exactly 0 ms: on a real clock a tick inside a read shortens a pinned settle pause
+// by 1 ms.
 const { sleeps } = vi.hoisted(() => ({ sleeps: [] as number[] }));
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number) => {
@@ -38,14 +29,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * The measured screen (finportal login, Pixel_3a, 1080x2220, 2026-10-03), in
- * its real pixels: the keyboard raised by the password fill covers y ≥ 1285,
- * `login_submit` (centre 249,1466) lies under it, the password field (centre
- * 540,1166) does not. `back` hides the keyboard (the fake's own reaction) and
- * the activity re-lays-out, as an adjustResize one does: the button moves
- * down to y=1700 (centre 249,1766).
- */
 const KEYBOARD: Rect = { x: 0, y: 1285, width: 1080, height: 935 };
 const SUBMIT_AFTER_RESIZE_Y = 1700;
 
@@ -63,7 +46,7 @@ function loginFake() {
     },
     'login',
   );
-  fake.attachKeyboard({ state: 'shown', frame: KEYBOARD }, 'shown'); // a keyboard that is really up: both sources say so
+  fake.attachKeyboard({ state: 'shown', frame: KEYBOARD }, 'shown');
   fake.onKey = (key, self) => {
     if (key === 'back') submit(self).rect.y = SUBMIT_AFTER_RESIZE_Y;
   };
@@ -79,10 +62,10 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_password', FAST);
     expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'tap:540,1166']);
-    expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(0); // the independent witness is never asked on an ordinary tap
+    expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(0);
     expect(fake.keys).toEqual([]);
     expect(result).toEqual({ note: undefined, keyboardHidden: undefined });
-    expect(sleeps).toEqual([FAST.pollMs]); // the settle pause only
+    expect(sleeps).toEqual([FAST.pollMs]);
   });
 
   it('target INSIDE the frame: back once, the hide delay, the target resolved AGAIN, a second query, then the tap at the NEW centre — and the note says so', async () => {
@@ -96,8 +79,8 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     };
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
-    expect(sleptBeforeBack).toEqual([FAST.pollMs]); // the hide delay comes AFTER the key press, not before it
-    expect(fake.tapPoints).toEqual([{ x: 249, y: SUBMIT_AFTER_RESIZE_Y + 66 }]); // not the stale (249,1466)
+    expect(sleptBeforeBack).toEqual([FAST.pollMs]);
+    expect(fake.tapPoints).toEqual([{ x: 249, y: SUBMIT_AFTER_RESIZE_Y + 66 }]);
     expect(result).toEqual({ note: NOTE, keyboardHidden: NOTE });
     expect(sleeps).toEqual([FAST.pollMs, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs]);
   });
@@ -105,7 +88,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
   it('a keyboard that STAYS after the one dismissal: nothing is tapped, back is not pressed twice, and the error says how to recover', async () => {
     const fake = loginFake();
     fake.onKey = (_key, self) => {
-      self.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD }; // back did not hide it, and nothing re-laid-out
+      self.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD };
     };
     const error = await tapElement(fake, 'id:login_submit', FAST).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AfterKeyboardDismissal);
@@ -133,18 +116,18 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
   it('the frame is half-open like a rect: a centre ON its top edge is covered, one pixel above is not', async () => {
     const at = async (y: number) => {
       const fake = loginFake();
-      submit(fake).rect = { x: 99, y, width: 300, height: 132 }; // centre y + 66
+      submit(fake).rect = { x: 99, y, width: 300, height: 132 };
       await tapElement(fake, 'id:login_submit', FAST);
       return fake.keys;
     };
-    expect(await at(KEYBOARD.y - 66)).toEqual(['back']); // centre y = 1285
-    expect(await at(KEYBOARD.y - 67)).toEqual([]); // centre y = 1284
+    expect(await at(KEYBOARD.y - 66)).toEqual(['back']);
+    expect(await at(KEYBOARD.y - 67)).toEqual([]);
   });
 
   it('a point beside a keyboard that does not span the screen (floating / split) is not covered', async () => {
     const fake = loginFake();
     fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: { x: 500, y: 1285, width: 580, height: 935 } };
-    await tapElement(fake, 'id:login_submit', FAST); // centre x = 249 < 500
+    await tapElement(fake, 'id:login_submit', FAST);
     expect(fake.keys).toEqual([]);
     expect(fake.tapPoints).toEqual([{ x: 249, y: 1466 }]);
   });
@@ -173,25 +156,25 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
   it('all four edges: left and top inclusive, right (x+width) and bottom (y+height) exclusive', async () => {
     const at = async (x: number, y: number) => {
       const fake = loginFake();
-      fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: { x: 160, y: 1285, width: 240, height: 300 } }; // covers x in [160,400), y in [1285,1585)
-      submit(fake).rect = { x: x - 150, y: y - 66, width: 300, height: 132 }; // centre exactly (x,y)
+      fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: { x: 160, y: 1285, width: 240, height: 300 } };
+      submit(fake).rect = { x: x - 150, y: y - 66, width: 300, height: 132 };
       await tapElement(fake, 'id:login_submit', FAST);
       return fake.keys;
     };
-    expect(await at(160, 1400)).toEqual(['back']); // first covered column
+    expect(await at(160, 1400)).toEqual(['back']);
     expect(await at(159, 1400)).toEqual([]);
-    expect(await at(200, 1285)).toEqual(['back']); // first covered row
+    expect(await at(200, 1285)).toEqual(['back']);
     expect(await at(200, 1284)).toEqual([]);
-    expect(await at(399, 1400)).toEqual(['back']); // last covered column
-    expect(await at(400, 1400)).toEqual([]); // x + width: outside
-    expect(await at(200, 1584)).toEqual(['back']); // last covered row
-    expect(await at(200, 1585)).toEqual([]); // y + height: outside
+    expect(await at(399, 1400)).toEqual(['back']);
+    expect(await at(400, 1400)).toEqual([]);
+    expect(await at(200, 1584)).toEqual(['back']);
+    expect(await at(200, 1585)).toEqual([]);
   });
 
   it('an adapter WITHOUT the keyboard oracle (iOS): nothing is asked, no key is pressed, the tap lands where the target resolved — the guard has no platform branch', async () => {
     const fake = loginFake();
     fake.platform = 'ios';
-    fake.keyboard = undefined; // as IosAdapter (tests/adapters/ios.test.ts): no oracle, no device query
+    fake.keyboard = undefined;
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(events).toEqual(['read', 'read', 'tap:249,1466']);
@@ -201,7 +184,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
 
   it('the oracle alone decides, not the platform: whatever adapter says "shown" over the point gets the dismissal', async () => {
     const fake = loginFake();
-    fake.platform = 'ios'; // no real iOS adapter has an oracle; the policy does not look at the label
+    fake.platform = 'ios';
     await tapElement(fake, 'id:login_submit', FAST);
     expect(fake.keys).toEqual(['back']);
     expect(fake.tapPoints).toEqual([{ x: 249, y: 1766 }]);
@@ -242,13 +225,12 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     expect((error.cause as Error).message).toMatch(/^Selector matches 2 elements/);
   });
 
-  /** A second screen for `back` to navigate to when no keyboard is really up. */
   function raceFake() {
     const fake = loginFake();
     const login = fake.live();
     const raced = new FakeAdapter({ login, previous: screen(node({ role: 'text', identifier: 'previous_title' })) }, 'login');
     raced.backTo = 'previous';
-    raced.attachKeyboard({ state: 'unknown' }, 'shown'); // the witness wrong too, for this test: the worst case, both sources stale
+    raced.attachKeyboard({ state: 'unknown' }, 'shown');
     return raced;
   }
   const TIMEOUT_AFTER_BACK =
@@ -258,7 +240,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
 
   it('the RACE: shown at query time, gone by the key press — back navigates away, and the failure says back was pressed', async () => {
     const fake = raceFake();
-    fake.attachedKeyboard.state = async () => ({ state: 'shown', frame: KEYBOARD }); // what the adapter saw; fake.keyboard is not shown, so back navigates
+    fake.attachedKeyboard.state = async () => ({ state: 'shown', frame: KEYBOARD });
     const error = (await tapElement(fake, 'id:login_submit', FAST).catch((e: unknown) => e)) as AfterKeyboardDismissal;
     expect(fake.current).toBe('previous');
     expect(error).toBeInstanceOf(AfterKeyboardDismissal);
@@ -285,7 +267,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
   it('the target VANISHES after a real dismissal: the same wording — the timeout is never bare', async () => {
     const fake = loginFake();
     fake.onKey = (_key, self) => {
-      self.live().children.pop(); // the button is gone once the keyboard is
+      self.live().children.pop();
     };
     await expect(tapElement(fake, 'id:login_submit', FAST)).rejects.toThrow(TIMEOUT_AFTER_BACK);
     expect(fake.taps).toEqual([]);
@@ -302,7 +284,6 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     expect(error.message.split('\n')).toEqual([TIMEOUT_AFTER_BACK, '  (last UI tree read failed: device offline)']);
   });
 
-  // D42 (ADR 0036): a read no wait cures on the look after back is not wrapped — the flow engine's isTerminal sees its class.
   it('a PersistentReadError on the look after back: thrown as it came, not wrapped in AfterKeyboardDismissal', async () => {
     const fake = loginFake();
     const wedged = new PersistentReadError('wedged until a reboot');
@@ -316,8 +297,6 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     expect(fake.taps).toEqual([]);
   });
 
-  // A195 (ADR 0048): a user's pattern stopped at its bound on the look after back is no verdict, not a target that
-  // did not come back — wrapped in AfterKeyboardDismissal, an enclosing `optional:` would skip it as one.
   it('a selector pattern stopped at its bound on the look after back: thrown as it came, not wrapped', async () => {
     const fake = loginFake();
     submit(fake).label = 'eee';
@@ -360,7 +339,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
   const DISAGREEMENT = 'the window state reported a soft keyboard over id:login_submit that the input method denied';
   const SHOWN = { state: 'shown' as const, frame: KEYBOARD };
 
-  /** The stale case: the window state says shown over the target, the input method says none is shown. */
   function staleFake() {
     const fake = loginFake();
     fake.attachedKeyboard.witnessAnswers.current = 'hidden';
@@ -392,7 +370,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     fake.attachedKeyboard.windowAnswers.queue = [SHOWN, { state: 'hidden' }];
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'read', 'read', 'keyboard?', 'tap:249,1466']); // the settled target judged on a fresh reading
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'read', 'read', 'keyboard?', 'tap:249,1466']);
     expect(fake.keys).toEqual([]);
     expect(sleeps).toEqual([FAST.pollMs, POLL, FAST.pollMs]);
     const sentence = `${DISAGREEMENT}; waited 500ms for it to clear`;
@@ -402,7 +380,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
   it('vetoed, then cleared, the centre under a node of the app: the chrome check asks the reading of the look handed back — a fresh one (one more window read), not the first look\'s denied one', async () => {
     const fake = staleFake();
     fake.attachedKeyboard.windowAnswers.queue = [SHOWN, { state: 'hidden' }];
-    // A bar laid after the button over its centre (249,1466), leaving a 50-px strip above it: under the 65-px minimum.
     fake.live().children.push(node({ role: 'button', identifier: 'bar', label: 'Bar', rect: { x: 0, y: 1450, width: 1080, height: 120 } }));
     const events = recorded(fake);
     await expect(resolveClearOfKeyboard(fake, 'id:login_submit', FAST)).rejects.toThrow('id:login_submit is under button "Bar" (0,1450 1080x120) at its centre (249,1466)');
@@ -417,7 +394,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     let checks = 0;
     const ask = fake.attachedKeyboard.state;
     fake.attachedKeyboard.state = async () => {
-      if (++checks === 4) submit(fake).rect.y = 1500; // the screen moved while averi waited
+      if (++checks === 4) submit(fake).rect.y = 1500;
       return ask.call(fake.attachedKeyboard);
     };
     const result = await tapElement(fake, 'id:login_submit', FAST);
@@ -451,9 +428,9 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(events).toEqual([
-      'read', 'read', 'keyboard?', 'panels?', 'witness?', // vetoed
-      'keyboard?', 'panels?', 'witness?', // still disagreeing (the band up: its region read too)
-      'keyboard?', 'panels?', 'witness?', 'key:back', // the witness now confirms
+      'read', 'read', 'keyboard?', 'panels?', 'witness?',
+      'keyboard?', 'panels?', 'witness?',
+      'keyboard?', 'panels?', 'witness?', 'key:back',
       'read', 'read', 'keyboard?', 'tap:249,1766',
     ]);
     expect(sleeps).toEqual([FAST.pollMs, POLL, POLL, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs]);
@@ -464,7 +441,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
 
   it('vetoed, and the witness turns SHOWN only on the LAST round (3000ms): back, not a refusal — the normal confirmed path, with the full wait in the note', async () => {
     const fake = staleFake();
-    fake.attachedKeyboard.witnessAnswers.queue = ['hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'shown']; // the first ask, then six rounds
+    fake.attachedKeyboard.witnessAnswers.queue = ['hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'shown'];
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(fake.keys).toEqual(['back']);
     expect(fake.taps).toEqual(['login_submit']);
@@ -478,7 +455,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     fake.attachedKeyboard.witnessAnswers.queue = ['hidden', 'unknown'];
     const error = (await tapElement(fake, 'id:login_submit', FAST).catch((e: unknown) => e)) as KeyboardStateDisagreement;
     expect(error).toBeInstanceOf(KeyboardStateDisagreement);
-    // …and the refusal does not claim an answer the input method did not give at the end.
     expect(error.message).toBe(
       REFUSAL('the input method said none was shown at first, then could not be asked, and nothing had confirmed a keyboard after 3000ms'),
     );
@@ -486,7 +462,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     expect(fake.taps).toEqual([]);
   });
 
-  /** The frame leaves the original point (249,1466) but the layout moves the target under where it now is. */
   function movingFake() {
     const fake = staleFake();
     const LOW = { state: 'shown' as const, frame: { x: 0, y: 1700, width: 1080, height: 520 } };
@@ -494,7 +469,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     let checks = 0;
     const ask = fake.attachedKeyboard.state;
     fake.attachedKeyboard.state = async () => {
-      if (++checks === 2) submit(fake).rect.y = 1800; // centre (249,1866): under the frame's new place
+      if (++checks === 2) submit(fake).rect.y = 1800;
       return ask.call(fake.attachedKeyboard);
     };
     return fake;
@@ -512,13 +487,13 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     );
     expect(fake.taps).toEqual([]);
     expect(fake.keys).toEqual([]);
-    expect(sleeps.filter((ms) => ms === POLL)).toHaveLength(6); // the same budget, not a fresh one
+    expect(sleeps.filter((ms) => ms === POLL)).toHaveLength(6);
   });
 
   it('…and taps once the frame is clear of the NEW point', async () => {
     const fake = movingFake();
     const LOW = { state: 'shown' as const, frame: { x: 0, y: 1700, width: 1080, height: 520 } };
-    fake.attachedKeyboard.windowAnswers.queue.push(LOW, LOW, { state: 'hidden' }); // round 1's second, fresh reading takes one
+    fake.attachedKeyboard.windowAnswers.queue.push(LOW, LOW, { state: 'hidden' });
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(fake.tapPoints).toEqual([{ x: 249, y: 1866 }]);
     expect(fake.keys).toEqual([]);
@@ -526,9 +501,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
   });
 
   it('a question after the settle gets its OWN reading (A169): a panels call\'s `shown` from before the wait never confirms the moved point — no back', async () => {
-    // The re-check round's first reading answers clear at the old point but its panels call says shown; during the
-    // settle the target moves under that frame and the keyboard goes. Judged on the round's first reading, the moved
-    // point was covered and confirmed by the pre-settle word, and `back` navigated away.
     const fake = staleFake();
     const LOW = { state: 'shown' as const, frame: { x: 0, y: 1500, width: 1080, height: 720 } };
     const said = (witness: KeyboardWitness) => ({ panels: [], whole: true, witness });
@@ -537,16 +509,16 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     let checks = 0;
     const ask = fake.attachedKeyboard.state;
     fake.attachedKeyboard.state = async () => {
-      if (++checks === 2) submit(fake).rect.y = 1600; // centre (249,1666): covered once the frame sits at 1500
+      if (++checks === 2) submit(fake).rect.y = 1600;
       return ask.call(fake.attachedKeyboard);
     };
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(fake.keys).toEqual([]);
     expect(events).toEqual([
-      'read', 'read', 'keyboard?', 'panels?', // denied by the panels call's own word
-      'keyboard?', 'panels?', 'read', 'read', 'keyboard?', 'panels?', // round 1: clear at the old point; the moved one on a fresh reading — denied
-      'keyboard?', 'read', 'read', 'keyboard?', // round 2: hidden; the moved point on a fresh reading — clear
+      'read', 'read', 'keyboard?', 'panels?',
+      'keyboard?', 'panels?', 'read', 'read', 'keyboard?', 'panels?',
+      'keyboard?', 'read', 'read', 'keyboard?',
       'tap:249,1666',
     ]);
     expect(result.keyboardHidden).toBe(`${DISAGREEMENT}; waited 1000ms for it to clear`);
@@ -557,7 +529,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     const events = recorded(fake);
     const error = (await tapElement(fake, 'id:login_submit', FAST).catch((e: unknown) => e)) as KeyboardStateDisagreement;
     expect(error).toBeInstanceOf(KeyboardStateDisagreement);
-    expect(error).not.toBeInstanceOf(AfterKeyboardDismissal); // no back was pressed
+    expect(error).not.toBeInstanceOf(AfterKeyboardDismissal);
     expect(error.message).toBe(REFUSAL('the input method says no keyboard is shown, and the two still disagreed after 3000ms'));
     expect(error.traceLine).toBe(`${DISAGREEMENT}; nothing sent`);
     expect(fake.keys).toEqual([]);
@@ -604,7 +576,6 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     expect(fake.taps).toEqual([]);
   });
 
-  /** A field under the stale frame, for the fill. */
   function staleFieldFake() {
     const fake = staleFake();
     fake.live().children[0].rect = { x: 99, y: 1400, width: 882, height: 132 };
@@ -634,14 +605,13 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
 });
 
 describe('fillField — the focus tap goes through the same guard', () => {
-  /** The NEXT field under the keyboard the previous one raised: here the password field itself sits at y=1400. */
   function nextFieldFake() {
     const fake = loginFake();
     const [password, button] = fake.live().children;
-    password.rect = { x: 99, y: 1400, width: 882, height: 132 }; // centre (540,1466), under the keyboard
+    password.rect = { x: 99, y: 1400, width: 882, height: 132 };
     button.rect = { x: 99, y: 900, width: 300, height: 132 };
     fake.onKey = (key) => {
-      if (key === 'back') password.rect.y = 1000; // re-layout: centre (540,1066)
+      if (key === 'back') password.rect.y = 1000;
     };
     return fake;
   }
@@ -689,10 +659,8 @@ describe('fillField — the focus tap goes through the same guard', () => {
 
 describe('the two decisions that carry a rule — recheck (the budget, over the round\'s verdict) and dismissal (unknown → back, asking a reading) — row by row', () => {
   const FRAME = { x: 0, y: 1285, width: 1080, height: 935 };
-  /** The round's verdict over a covered point, as a reading gives it for each word of the input method (ui-tree/keyboard-cover.ts#over). */
   const verdict = (witness: KeyboardWitness): Covering =>
     witness === 'hidden' ? { kind: 'denied', frame: FRAME } : { kind: 'covered', frame: FRAME, confirmed: witness === 'shown' };
-  /** The window state each row names, as the oracle reports it: shown anywhere is `covering` (no point). */
   const window = { clear: { state: 'hidden' }, covering: { state: 'shown', frame: FRAME }, unknown: { state: 'unknown' } } as const;
 
   it.each([
@@ -720,13 +688,12 @@ describe('the two decisions that carry a rule — recheck (the budget, over the 
     const oracle = fake.attachKeyboard(window[args[0]], args.length === 1 ? 'shown' : args[1]);
     expect(await dismissal(readKeyboard(fake))).toBe(expected);
     expect(oracle.witnessAnswers.queries).toBe(args.length === 1 ? 0 : 1);
-    expect(oracle.panelsAnswers.queries).toBe(0); // no point: the region is never read
+    expect(oracle.panelsAnswers.queries).toBe(0);
   });
 });
 
 describe('dismissKeyboard — the `dismissal` decision, witness-vetoed', () => {
   const FRAME = { x: 0, y: 1285, width: 1080, height: 935 };
-  /** The policy the dismissals would be judged under — none is configured here, and the oracle path reads neither. */
   const FIRST = { ambiguous: 'first' as const };
   const withOracle = (window: Parameters<FakeAdapter['attachKeyboard']>[0], witness?: Parameters<FakeAdapter['attachKeyboard']>[1]) => {
     const fake = new FakeAdapter({ s: screen() }, 's');
@@ -787,7 +754,7 @@ describe('dismissKeyboard — the `dismissal` decision, witness-vetoed', () => {
 
   it('window hidden, witness SHOWN (the `unlocated` row): no back — it could pop the screen — and a warning instead of silent success', async () => {
     const fake = withOracle({ state: 'hidden' }, 'shown');
-    fake.backTo = 'previous'; // a back here would navigate: the hazard the row refuses
+    fake.backTo = 'previous';
     const result = await dismissKeyboard(fake, FIRST);
     expect(fake.keys).toEqual([]);
     expect(fake.current).toBe('s');
@@ -800,20 +767,9 @@ describe('dismissKeyboard — the `dismissal` decision, witness-vetoed', () => {
   });
 });
 
-/**
- * The floating Gboard (device check 2026-10-08, emulator-5554, API 33 —
- * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md): the window state
- * reads only the 132-px collapse strip as the band, the panel at
- * [359,1269][1040,1912] is a second rect of the IME window's touchable
- * region, and a tap on a field whose centre (540,1586) lay inside the panel
- * pressed Gboard's `d` key. The panel covers as the band does: the same
- * witness, the same one `back` (measured that day to hide the floating
- * keyboard and leave the form), the same look.
- */
 describe('tapElement — a target under a FLOATING keyboard\'s panel, above its band (2026-10-08)', () => {
   const STRIP: Rect = { x: 0, y: 2088, width: 1080, height: 132 };
   const PANEL: Rect = { x: 359, y: 1269, width: 681, height: 643 };
-  /** The touchable read of the device check, the input method saying shown in the same call. */
   const FLOATING_READ = { witness: 'shown' as const, region: [PANEL, STRIP] };
 
   function sepaFake() {
@@ -846,16 +802,14 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
 
   it('a witness VETO on a point under the panel: the re-check reads the panel too — it waits, and backs once the input method confirms, never taps a key', async () => {
     const fake = sepaFake();
-    // A panels answer that carries no input-method word, so the separate witness decides (A169: Android's carries one,
-    // and an admitted panel's is always `shown`).
     const { panels, whole } = admitted(STRIP, FLOATING_READ);
     fake.attachedKeyboard.panelsAnswers.current = { panels, whole };
     fake.attachedKeyboard.witnessAnswers.queue = ['hidden', 'shown'];
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:message_for_payee_input', FAST);
     expect(events).toEqual([
-      'read', 'read', 'keyboard?', 'panels?', 'witness?', // vetoed
-      'keyboard?', 'panels?', 'witness?', 'key:back', // still under the panel; the input method now confirms
+      'read', 'read', 'keyboard?', 'panels?', 'witness?',
+      'keyboard?', 'panels?', 'witness?', 'key:back',
       'read', 'read', 'keyboard?', 'tap:540,1586',
     ]);
     expect(fake.keys).toEqual(['back']);

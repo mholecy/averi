@@ -4,9 +4,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classify, DeviceRunConverter, sessionTrees } from '../../scripts/differential/convert.js';
 
-// The converter's reading of a device-check run directory: which file is which capture, what the server's
-// session.log holds, and that a screen read many times is taken once.
-
 const tree = (label: string, extra: Record<string, unknown> = {}) => ({
   role: 'container',
   label,

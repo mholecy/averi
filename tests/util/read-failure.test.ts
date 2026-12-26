@@ -13,7 +13,6 @@ describe('readFailure — why a file read failed, without the path', () => {
 
   it('another code: the code alone, never the message that names the path', () => {
     expect(readFailure(failed('EMFILE', "EMFILE: too many open files, open '/p'"))).toBe('EMFILE');
-    // a code an object inherits is a code like any other, not a word
     expect(readFailure(failed('constructor'))).toBe('constructor');
   });
 

@@ -9,11 +9,8 @@ import { nodeProcess } from '../../../scripts/truth/batch/proc.js';
 
 vi.setConfig({ testTimeout: 10_000, hookTimeout: 10_000 });
 
-// scripts/truth/batch/preconditions.ts over real temporary git repos, git started through the bounded seam (proc.ts):
-// the answers preconditions.test.ts fakes, given by git itself. Each repo is made in a mkdtemp with its own HOME and
-// git config, and without the GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE a hook's context would pass down: nothing of
-// the machine's git setup, or of the checkout running the tests, reaches it. Kept apart from preconditions.test.ts: it
-// starts processes, which the mutation run does not.
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of
+// preconditions.test.ts.
 
 let tmp: string;
 let repo: string;
@@ -31,20 +28,17 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
-/** git in the temp repo, through the bounded seam; it must succeed. Its stdout, trimmed. */
 async function git(...args: string[]): Promise<string> {
   const r = await run('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { env, secs: 10 });
   if (r.code !== 0) throw new Error(`git ${args.join(' ')}: exit ${r.code}: ${r.err}`);
   return r.out.trim();
 }
-/** A commit of `file` holding `text`; its sha. */
 async function commit(file: string, text: string): Promise<string> {
   writeFileSync(join(repo, file), text);
   await git('add', file);
   await git('commit', '-q', '-m', `${file}: ${text}`);
   return git('rev-parse', 'HEAD');
 }
-/** main with two commits; HEAD on main. */
 async function mainRepo(): Promise<{ first: string; head: string }> {
   await git('init', '-q', '-b', 'main');
   const first = await commit('a.txt', '1');
@@ -135,7 +129,6 @@ describe('checkout over a real repo — main\'s clean HEAD', () => {
     const dirty = { ok: false, why: 'the checkout has 1 modified tracked file(s) (a.txt) — the batch runs main as committed' };
     const viaParameters = { ...env, GIT_CONFIG_PARAMETERS: "'core.filemode'='false'" };
     const viaCount = { ...env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fileMode', GIT_CONFIG_VALUE_0: 'false' };
-    // Handed to git, either hides the mode change: the status reads clean.
     for (const e of [viaParameters, viaCount]) expect((await run('git', ['-C', repo, 'status', '--porcelain'], { env: e, secs: 10 })).out).toBe('');
     expect(await checkout({ ...g(), env: viaParameters })).toEqual(dirty);
     expect(await checkout({ ...g(), env: viaCount })).toEqual(dirty);

@@ -21,13 +21,7 @@ import { escapeRegExp } from '../../src/util/regex.js';
 import { Shot } from '../../src/verify/shot.js';
 import { RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on
-// (tests/helpers/sleep-recorder.ts): the stability delay is capture.ts's
-// constant and no option of the Verifier's, so this file cannot buy speed
-// with a small `pollMs` — it pins the DELAY SEQUENCE instead. Every test
-// runs on virtual time (tests/helpers/virtual-time.ts) and the recorder moves it: a deadline plays out in
-// recorded sleeps, so a miss costs no wall clock and holds the same rounds
-// on any machine (T1).
+// Virtual time: only the recorded sleeps move the clock, so a budget holds the same rounds on any machine.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -37,7 +31,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Poll interval only — the stability delay is not this file's to set. */
 const FAST = { pollMs: 5, timeoutMs: 100 };
 
 function dashboardFake() {
@@ -61,11 +54,7 @@ function png(width: number, height: number, paint: (png: PNG) => void = () => {}
   return PNG.sync.write(image);
 }
 
-/**
- * A capture (402x874, or `width` x `height`) with the element at `rect` drawn in `hex` on a black screen: what a
- * measured element's capture shows. A screen of one colour reads as the screen beside the element, which under idb —
- * no scroll view listed to say it is drawn there — fails closed (verify/eyes.ts#apartOfFrame).
- */
+/** Drawn on black: under idb a screen of one colour reads as the screen beside the element and fails closed. */
 function drawnAt(rect: Rect, hex: string, { width, height } = { width: 402, height: 874 }): Buffer {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return png(width, height, (p) => {
@@ -74,17 +63,6 @@ function drawnAt(rect: Rect, hex: string, { width, height } = { width: 402, heig
   });
 }
 
-// D21: a read error no wait cures (PersistentReadError — idb's wedged accessibility service).
-// Under persistentRead: 'fail' it fails THE assert, after its one read, with the error's message as the detail — what
-// a verify leg (whose frame, screenshot and health line a throw would lose) and the MCP assert tool ask for. By
-// default it is thrown as it came, after the one read: a flow's `assert:` step must reach the engine's isTerminal
-// with the named error, not as a plain "flow asserts failed". Reads are bounded to the ones each test
-// expects (D38, tests/helpers/terminal-read.ts).
-//
-// A20: the policy is applied once, by the Verifier's one step every assert runs through (`decided`) — not by each
-// poll, nor by a hand `.catch` at each pixel assert, one of which, forgotten, would reject a whole verify leg. So
-// EVERY assert kind is looped here, under both settings. The screenshot assert is the one that reads no tree: a capture
-// the adapter refuses fails it closed under either setting (pixel-poll.ts's header), pinned with the rest.
 describe('asserts on a tree read no wait cures', () => {
   const WEDGED = 'wedged until a reboot\nthe cure';
   const wedgedFake = (expectedReads: number) => {
@@ -94,7 +72,6 @@ describe('asserts on a tree read no wait cures', () => {
       reads++;
       throw new PersistentReadError(WEDGED);
     });
-    // The screenshot assert's only read: the adapter refuses it with the same error.
     fake.screenshot = async () => {
       throw new PersistentReadError(WEDGED);
     };
@@ -123,16 +100,12 @@ describe('asserts on a tree read no wait cures', () => {
   const screenshotSpec = { screenshot: { baseline: 'never-there' } } as const;
 
   it('every kind the schema has is looped here: each top-level option, and each element-assert flag', () => {
-    // Each spec is valid, and each top-level schema option accepts at least one spec of the loop or the screenshot
-    // test: a new top-level kind fails here until it is added.
     const specs = [...wedgeableKinds.map(([, spec]) => spec), screenshotSpec];
     for (const spec of specs) expect(assertSpecSchema.safeParse(spec).success).toBe(true);
     const uncovered = assertSpecSchema.options
       .map((option, i) => ({ i, covered: specs.some((spec) => option.safeParse(spec).success) }))
       .filter(({ covered }) => !covered);
     expect(uncovered).toEqual([]);
-    // The element assert's variants share one schema arm: each flag of its shape (all but the element and the
-    // timeout) is a kind of its own, and the bare `present` the one with none — a new flag fails here until looped.
     const flags = Object.keys((elementAssertSchema as unknown as z.ZodEffects<z.AnyZodObject>).innerType().shape).filter(
       (key) => key !== 'element' && key !== 'timeout',
     );
@@ -142,8 +115,6 @@ describe('asserts on a tree read no wait cures', () => {
     expect(wedgeableKinds.some(([, spec]) => Object.keys(spec).length === 1 && 'element' in spec)).toBe(true);
   });
 
-  // The one read before polling that meets the policy (A20): the absent assert's viewport, its reference frame. The
-  // rect assert's witness read swallows every error (capture.ts#witnessScreen), so it has no such path.
   it.each([
     ['fail', { pass: false, detail: WEDGED }],
     ['throw', 'rejects'],
@@ -215,7 +186,6 @@ describe('element asserts', () => {
       {
         form: screen(
           el({ identifier: 'amount_input', role: 'textfield' }),
-          // iOS-style lingering node: still in the tree, pushed off-viewport
           node({ role: 'text', label: 'Required', rect: { x: 0, y: 2500, width: 100, height: 20 } }),
         ),
       },
@@ -226,7 +196,6 @@ describe('element asserts', () => {
       pass: true,
       detail: expect.stringContaining('none is on the screen'),
     });
-    // and the inverse guard: a visible node must fail the absent assert
     expect(await verifier.assert({ element: { id: 'amount_input' }, absent: true })).toMatchObject({ pass: false });
   });
 
@@ -235,8 +204,8 @@ describe('element asserts', () => {
     const fake = new FakeAdapter(
       {
         s: screen(
-          node({ identifier: 'card_face', rect: { x: 0, y: -300, width: 100, height: 100 } }), // iOS keeps it, scrolled above the top
-          // A rendered `text`: identified-unlabeled `other` nodes alone are a BARE tree, where absence is undecided.
+          node({ identifier: 'card_face', rect: { x: 0, y: -300, width: 100, height: 100 } }),
+          // Identified, unlabelled nodes alone are a bare tree, where absence is undecided.
           el({ role: 'text', identifier: 'row_0' }),
         ),
       },
@@ -255,7 +224,6 @@ describe('element asserts', () => {
 
   it('absent in landscape is judged on the turned screen (ui-tree/verdict.ts#absenceVerdict): a node at x 700 is still visible, one below the landscape bottom is absent', async () => {
     resetLayout();
-    // A phone held sideways: the device reports its portrait panel, WDA's root the landscape window.
     const fake = new FakeAdapter(
       {
         s: node({
@@ -326,10 +294,6 @@ describe('element asserts', () => {
 });
 
 describe('exact-text misses hint at a combined accessibility element', () => {
-  // Measured 2026-08-26: the same assert passed on Android and failed on iOS,
-  // because iOS `.accessibilityElement(children: .combine)` collapses a tile's
-  // two Texts into one label. Nothing EQUALS the expected string, so the
-  // failure reads as a missing feature until someone dumps the tree.
   function combinedTileFake() {
     resetLayout();
     return new FakeAdapter(
@@ -378,10 +342,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it('stays quiet for a substring INSIDE a token — a value bug is not a combined element', async () => {
-    // The dangerous shape: "9.99" occurs in "19.99", so plain containment
-    // would blame iOS element combining for a real price bug AND recommend an
-    // unanchored match: "9\\.99" that PASSES against "19.99" — turning a
-    // correctly failing assert into a wrongly passing one.
     resetLayout();
     const fake = new FakeAdapter({ p: screen(el({ role: 'text', identifier: 'price', label: '19.99' })) }, 'p');
     const result = await new Verifier(fake, FAST).assert({ element: { id: 'price' }, text: '9.99' });
@@ -411,7 +371,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
       },
       's',
     );
-    // The spec matched `footer`, so `header` is not an explanation for it.
     const result = await new Verifier(fake, FAST).assert({
       element: { id: 'footer' },
       text: '1 of 13 selected',
@@ -445,8 +404,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     const verifier = new Verifier(fake, FAST);
     for (const id of ['dash', 'space']) {
       const result = await verifier.assert({ element: { id }, text: '1 of 13 selected' });
-      // The hint's full sentence, byte-for-byte — this wording is the thing
-      // that must not drift.
       expect(result.detail).toContain('no node has this exact text, but 1 node(s) CONTAIN it as a whole segment:');
       expect(result.detail).toContain(
         '(iOS combines a container\'s children into one accessibility element — use match: "1 of 13 selected" for a cross-platform assert)',
@@ -455,19 +412,13 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("over the whole tree, says another input's own text by its length and rect, and quotes a control's label (A66)", async () => {
-    // An input's text may be what a fill typed a moment ago, a password included: a hint over the whole tree lists
-    // other nodes, so it names the input by id and rect and says its text by length, as an ambiguity lists it
-    // (resolve.ts). A sentinel the hint must never hold.
     const OWN = 'zq7vXk2§';
     resetLayout();
     const fake = new FakeAdapter(
       {
         s: screen(
-          // An Android EditText with no content-desc: labelled by its own text.
           el({ role: 'textfield', identifier: 'memo', label: `${OWN}, 1 of 13 selected`, value: `${OWN}, 1 of 13 selected` }),
-          // An input whose source gives no label: its text is its value alone.
           el({ role: 'textfield', identifier: 'note', label: null, value: `${OWN} – 1 of 13 selected` }),
-          // An input with a title (iOS): the title is quoted, the text it holds is not.
           el({ role: 'textfield', identifier: 'titled', label: 'Note', value: `${OWN} 1 of 13 selected` }),
         ),
       },
@@ -479,13 +430,11 @@ describe('exact-text misses hint at a combined accessibility element', () => {
       'not found within 0.1 s\n' +
         '  no node has this exact text, but 3 node(s) CONTAIN it as a whole segment:\n' +
         '    id=memo label=<its text, 26 characters> at 0,20 100x10\n' +
-        // The field that holds the text is the one named (A103): an input's value, by its length and rect.
         '    id=note value=<its text, 27 characters> at 0,40 100x10\n' +
         '    id=titled value=<its text, 25 characters> at 0,60 100x10\n' +
         '    (iOS combines a container\'s children into one accessibility element — use match: "1 of 13 selected" for a cross-platform assert)',
     );
 
-    // The control: the same text on a node that is no input is screen copy, quoted.
     resetLayout();
     const copy = new FakeAdapter({ s: screen(el({ role: 'text', identifier: 'memo', label: `${OWN}, 1 of 13 selected` })) }, 's');
     const quoted = await new Verifier(copy, FAST).assert({ element: { text: '1 of 13 selected' } });
@@ -493,8 +442,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("quotes the assert's own subject, an input included, in its content line and its hint (A66)", async () => {
-    // The content of the element the caller asked about is what the assert reports; only other nodes are listed by
-    // length. One reply never gives the same node both ways.
     resetLayout();
     const fake = new FakeAdapter(
       { s: screen(el({ role: 'textfield', identifier: 'memo', label: 'Ref 7, 1 of 13 selected', value: 'Ref 7, 1 of 13 selected' })) },
@@ -511,20 +458,16 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     );
     const byMatch = await verifier.assert({ element: { id: 'memo' }, match: '^1 of 13' });
     expect(byMatch.pass).toBe(false);
-    // A match is containment already: no hint, the content line alone.
     expect(byMatch.detail).toBe('element found but content was: "Ref 7, 1 of 13 selected"');
   });
 
   it("says a labelled field's or toggle's value beside its label, the value asserted on (A103)", async () => {
-    // A labelled iOS field (or an Android one with a content-desc) and a toggle carry the asserted value in `value`;
-    // `label ?? value` hid it. Each node is said once: its label, and its value when the two differ.
     resetLayout();
     const fake = new FakeAdapter(
       {
         s: screen(
           el({ role: 'textfield', identifier: 'amount', label: 'Amount', value: '1 234,56' }),
           el({ role: 'switch', identifier: 'notify', label: 'Notifications', value: '1' }),
-          // Label and value alike (an Android EditText with no content-desc), or no label: one text, as before.
           el({ role: 'textfield', identifier: 'memo', label: 'Ref 7', value: 'Ref 7' }),
           el({ role: 'textfield', identifier: 'pin', label: null, value: '••••' }),
         ),
@@ -543,8 +486,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("says a partly masked value beside its label by its length, a fully masked one quoted (A103)", async () => {
-    // Android's show-the-last-character password field (`•••••t`) holds a character of what was typed; a whole mask
-    // (WDA's SecureTextField "Heslo") holds none.
     resetLayout();
     const fake = new FakeAdapter(
       {
@@ -565,8 +506,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("says a not-known-plain input's partly masked sole text by its length too — an unlabelled Android password (A103)", async () => {
-    // An Android EditText with no content-desc reads its text as label and value alike: one text, the same `•••••t`
-    // that holds a typed character. Secure or unknown (`secure` absent), the input is said by its length.
     resetLayout();
     const fake = new FakeAdapter(
       {
@@ -594,11 +533,9 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     };
     for (const spec of [{ element: { id: 'pw' }, text: 'Password' }, { element: { id: 'pw' }, match: '^Pass' }, { element: { text: 'Password' } }]) {
       expect(await run(spec, el(WORD))).toEqual([true, HEDGE]);
-      // A field whose source says its mask, and one said plain, read as they did.
       expect(await run(spec, el({ ...WORD, maskChar: '•' }))).toEqual([true, undefined]);
       expect(await run(spec, el({ ...WORD, secure: false }))).toEqual([true, undefined]);
     }
-    // The element alone asked: nothing said of what it holds. Another node showing the text decides it by itself.
     expect(await run({ element: { id: 'pw' } }, el(WORD))).toEqual([true, undefined]);
     expect(await run({ element: { text: 'Password' } }, el(WORD), el({ role: 'text', label: 'Password' }))).toEqual([true, undefined]);
   });
@@ -618,11 +555,9 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     for (const spec of [{ element: { id: 'pin' }, text: '4 digits' }, { element: { id: 'pin' }, match: 'digits$' }, { element: { text: '4 digits' } }, { element: { text: '4 digits' }, text: 'PIN' }]) {
       expect(await run(spec, {})).toEqual([true, TEXT]);
     }
-    // A placeholder of bullets, its source's mask or a source that names none; another character than the mask is told.
     const dots = { element: { id: 'pin' }, text: '••••' };
     for (const maskChar of ['•', undefined]) expect(await run(dots, { value: '••••', placeholder: '••••', maskChar })).toEqual([true, MASK]);
     expect(await run({ ...dots, text: '****' }, { value: '****', placeholder: '****', maskChar: '•' })).toEqual([true, undefined]);
-    // Typed bullets that are not the placeholder, and a field said plain: the reading is what it is.
     expect(await run(dots, { value: '••••' })).toEqual([true, undefined]);
     expect(await run(dots, { value: '••••', placeholder: '••••', secure: false })).toEqual([true, undefined]);
   });
@@ -640,8 +575,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("reads a secure input's reading with no bullet as printed: all bullets to compare, by its length to say (A189)", async () => {
-    // A hidden Material password field: `password="true"` over its plain text, its label repeating it (the lab's
-    // views-password-reveal). Its text is no oracle: an assert of it fails, by its length; its bullets pass.
     resetLayout();
     const hidden = el({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true });
     const verifier = new Verifier(new FakeAdapter({ s: screen(hidden) }, 's'), FAST);
@@ -649,8 +582,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     expect(typed.detail).toBe('element found but content was: <8 characters>');
     expect((await verifier.assert({ element: { id: 'pw' }, match: '^S' })).pass).toBe(false);
     expect((await verifier.assert({ element: { id: 'pw' }, text: '••••••••' })).pass).toBe(true);
-    // A contains-hint, and a folded one, over the subject read it as printed too: no printed text holds `Secret`, nor
-    // differs from `Sécret 42` only in a diacritic.
     resetLayout();
     const spaced = el({ role: 'textfield', identifier: 'pw', label: 'Secret 42', value: 'Secret 42', secure: true });
     const hinted = new Verifier(new FakeAdapter({ s: screen(spaced) }, 's'), FAST);
@@ -659,9 +590,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     }
   });
 
-  // A card row's `Visa •••• 4321` and an account's `Checking • 1234` are app text, not a mask over what was typed; an
-  // input the source marks plain (`secure: false`) typed its bullets itself. Only a secure or not-known-plain input's
-  // partly masked reading is said by its length — and a revealed password in a plain field stays quoted.
   it.each([
     ['a non-input row beside its label', { role: 'cell', label: 'Card', value: 'Visa •••• 4321' }, '"Card" (value "Visa •••• 4321")'],
     ['a non-input sole text', { role: 'text', label: 'Checking • 1234', value: null }, '"Checking • 1234"'],
@@ -675,7 +603,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it('says at most three found nodes, and an error assert their errors (A103)', async () => {
-    // Byte-identical across A103's content words: the cap and the error branch are not theirs.
     resetLayout();
     const fake = new FakeAdapter(
       {
@@ -698,8 +625,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("names the field that CONTAINS the text — a labelled field's value as value= (A103)", async () => {
-    // The assert's own subject is quoted, its value included (ADR 0043, A66); the hint names the field that holds the
-    // text, not the label beside it.
     resetLayout();
     const fake = new FakeAdapter(
       { s: screen(el({ role: 'textfield', identifier: 'memo', label: 'Memo', value: 'Ref 7, 1 of 13 selected' })) },
@@ -716,9 +641,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("says a not-known-plain input's partly masked value by its length, and no hint tells what its bullets hide (A147, A189)", async () => {
-    // A partly masked reading of an input not known to be plain holds typed characters: the content line gives it by
-    // its length (ui-tree/node-words.ts#SubjectPolicy), and the contains-hint reads it as printed, all bullets
-    // (ui-tree/masked-value.ts#printedText) — so no hint says the reading holds `4321`.
     resetLayout();
     const fake = new FakeAdapter({ s: screen(el({ role: 'textfield', identifier: 'card', label: 'Card number', value: '•••• 4321' })) }, 's');
     const result = await new Verifier(fake, FAST).assert({ element: { id: 'card' }, text: '4321' });
@@ -727,8 +649,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it('keeps the subject round\'s hint when the subject is gone from a later read (A66)', async () => {
-    // The content line is the last round that found the subject; a later read where the field remounted under another
-    // id must not turn the hint into a whole-tree list that gives the same field by length.
     resetLayout();
     const field = { role: 'textfield', label: 'Ref 7, 1 of 13 selected', value: 'Ref 7, 1 of 13 selected' };
     const fake = new FakeAdapter(
@@ -793,7 +713,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     const fake = new FakeAdapter({ p: screen(el({ role: 'text', identifier: 'amount', label: '1\u00a0234,56 €' })) }, 'p');
     const result = await new Verifier(fake, FAST).assert({ element: { text: '1234,56 €' } });
     expect(result.pass).toBe(false);
-    // The NBSP is said too: the selector is exact, so typing an ASCII space would still miss.
     expect(result.detail).toContain('no node has this exact text, but 1 node(s) differ from it only in 1234 vs 1 234, and in whitespace:');
   });
 
@@ -859,8 +778,6 @@ describe('exact-text misses hint at a combined accessibility element', () => {
 });
 
 describe('rect asserts (geometry vs Figma-frame values)', () => {
-  // screen() root is 1000 wide at x=0 → screen width 1000; frameWidth 500
-  // makes the card's expected values exactly half the measured pixels.
   const cardFake = () => {
     resetLayout();
     return new FakeAdapter(
@@ -885,7 +802,7 @@ describe('rect asserts (geometry vs Figma-frame values)', () => {
     const verifier = new Verifier(cardFake(), FAST);
     const result = await verifier.assert({
       element: { id: 'card' },
-      rect: { x: 50, w: 400, h: 70, frameWidth: 500 }, // 14% expected vs 10% measured → -4%
+      rect: { x: 50, w: 400, h: 70, frameWidth: 500 },
     });
     expect(result.pass).toBe(false);
     expect(result.detail).toMatch(/h .* OVER/);
@@ -895,15 +812,12 @@ describe('rect asserts (geometry vs Figma-frame values)', () => {
     const verifier = new Verifier(cardFake(), FAST);
     const result = await verifier.assert({
       element: { id: 'card' },
-      rect: { x: 50, y: 10, w: 400, frameWidth: 500 }, // y expected 2% vs measured 20%
+      rect: { x: 50, y: 10, w: 400, frameWidth: 500 },
     });
     expect(result.pass).toBe(true);
     expect(result.detail).toContain('(measured only, never fails)');
   });
 
-  // A false pass: a tree whose content
-  // starts inset reads its CONTENT width (384) as the screen's, which turns a
-  // real -4.2 % `w` delta on a 402-pt screen into +0.06 %.
   it('fails closed on a CONTENT width instead of passing with a caveat in the detail', async () => {
     const fake = new FakeAdapter(
       {
@@ -931,10 +845,10 @@ describe('rect asserts (geometry vs Figma-frame values)', () => {
 
   it('the device screen witnesses the width: a window wider than the screen fails closed', async () => {
     const fake = cardFake();
-    fake.viewportSize = { width: 400, height: 800 }; // the tree's window is 1000 wide
+    fake.viewportSize = { width: 400, height: 800 };
     const result = await new Verifier(fake, FAST).assert({
       element: { id: 'card' },
-      rect: { x: 50, w: 400, h: 50, frameWidth: 500 }, // passes against the tree's 1000
+      rect: { x: 50, w: 400, h: 50, frameWidth: 500 },
     });
     expect(result.pass).toBe(false);
     expect(result.detail).toMatch(
@@ -955,12 +869,6 @@ describe('rect asserts (geometry vs Figma-frame values)', () => {
     expect(result.detail).toContain('screen width 1000 (window width from the UI tree alone');
   });
 
-  /**
-   * `viewport()` is memoized, so a screen
-   * changed after the first read (`wm size`, an unfold) would refuse until
-   * the server restarted (device check row 18c). Before a wider-than-screen
-   * refusal the assert re-reads the screen ONCE, bypassing the memo.
-   */
   it('a screen changed since the memoized read: the one fresh re-read lifts the refusal', async () => {
     const fake = cardFake();
     const reads: (boolean | undefined)[] = [];
@@ -1037,7 +945,6 @@ describe('rect asserts (geometry vs Figma-frame values)', () => {
 
 describe('ocr asserts (what the element RENDERS)', () => {
   const CARD = { x: 100, y: 200, width: 800, height: 100 };
-  /** Stands in for the Swift recognizer; the real one needs a toolchain. */
   const engine = (text: string | undefined, h = 30) => ({
     recognize: async (_png: Buffer, regions: { id: string }[]) =>
       regions.map((r) => ({
@@ -1052,12 +959,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
     return fake;
   };
 
-  /**
-   * The rect-off-the-png sentence (verify/text-parity.ts `ocrRegionForRect`,
-   * worded through ui-tree/geometry.ts `rectText`), pinned exactly here, at
-   * the surface an agent reads, so a change to the shared rect wording does
-   * not reach it unnoticed.
-   */
   it('an element whose rect lands off the screenshot fails closed and says where the rect was', async () => {
     resetLayout();
     const below = { x: 100, y: 500, width: 800, height: 100 };
@@ -1081,14 +982,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
     expect(result.detail).toContain('read "CONTINUE"');
   });
 
-  /**
-   * The 2026-08-26 follow-up: the crop is scaled by the DEVICE screen, not by
-   * whatever the tree's widest rect happens to be
-   * (docs/bugs/2026-08-26-png-scale-needs-out-of-tree-screen-size.md). The tree
-   * here is the shape that failed closed before the crop was scaled by the
-   * device screen — a rect-less root over an inset, oversized node, with an
-   * off-screen scrim for company — and the assert reads the element anyway.
-   */
   const sheetFake = () => {
     resetLayout();
     const fake = new FakeAdapter(
@@ -1109,8 +1002,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
       'detail',
     );
     fake.nextScreenshot = png(1000, 320);
-    // Asked for explicitly: this tree has no root rect to derive it from, which
-    // is the whole point of the case.
     fake.viewportSize = { width: 1000, height: 2000 };
     return fake;
   };
@@ -1119,7 +1010,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
     const verifier = new Verifier(sheetFake(), { ...FAST, ocr: { engine: engine('CONTINUE') } });
     const result = await verifier.assert({ element: { id: 'card' }, ocr: { text: 'CONTINUE' } });
     expect(result.pass).toBe(true);
-    // The tree disagrees with the device, and the assert says which it used.
     expect(result.detail).toMatch(/1000x2000 DEVICE screen; the tree reads 1416 \(content width\)/);
   });
 
@@ -1197,14 +1087,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
     expect(result.detail).toContain('swiftc not found');
   });
 
-  /**
-   * Were the measure's catch to turn every recognizer throw into a miss, a host
-   * without `swiftc` would poll the whole 12 s default before saying so. An
-   * `OcrUnavailableError` ends the assert after its one read, fail-closed, in
-   * the shape a refused capture does (2794f5e) — and a passing element assert
-   * after it in the same batch is still evaluated. The read count is the guard:
-   * a poll that went on would read again every few ms of its 2 s budget.
-   */
   it('an engine that will never read ends the assert after one read, and the batch goes on', async () => {
     let reads = 0;
     const missing = {
@@ -1233,7 +1115,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
         throw new Error('recognizer exited 2');
       },
     };
-    // A budget that holds more than one round: each captures its settled pair (300 ms) before the read.
     const result = await new Verifier(cardFake(), { ...FAST, timeoutMs: 1_000, ocr: { engine: flaky } }).assert({ element: { id: 'card' }, ocr: { text: 'CONTINUE' } });
     expect(result).toMatchObject({ pass: false, detail: 'OCR failed: recognizer exited 2; failing closed, rendered text unchecked' });
     expect(reads).toBeGreaterThan(1);
@@ -1248,7 +1129,6 @@ describe('ocr asserts (what the element RENDERS)', () => {
 });
 
 describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
-  // screen() root is 1000 wide at x=0 and the fake png is 1000 wide → scale 1.
   const CARD = { x: 100, y: 200, width: 800, height: 100 };
   const fill = (p: PNG, hex: string, rect = CARD): void => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -1278,14 +1158,7 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
     expect(result.detail).toContain('scale 1.000');
   });
 
-  /**
-   * The caveats a sample carries are worded ONCE, in color-parity.ts
-   * (`sampleCaveats`), for the table row and this assert alike: the assert
-   * prints the table's fuller wording, recovery step included. Pinned here at
-   * the assert, exactly, because this is the surface a caller reads.
-   */
   it('names a clipped sample and a busy one in the table\'s own words, recovery step included', async () => {
-    // Clipped: the card hangs 60% below a 320px-tall png (y 280..380).
     const hanging = { x: 100, y: 280, width: 800, height: 100 };
     resetLayout();
     const clipped = new FakeAdapter({ detail: screen(node({ identifier: 'card', rect: hanging })) }, 'detail');
@@ -1296,8 +1169,6 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
       "clipped 60% off-png — the remaining sliver's dominant may be a neighbor's fill; scroll it fully on-screen and re-run to trust this row",
     );
 
-    // Busy: three equal bands in three 4-bit buckets across the inset region
-    // (x 196..804), so the winning bucket covers a third.
     const busy = cardFake('#FDFDFD');
     busy.nextScreenshot = png(1000, 320, (p) => {
       fill(p, '#FDFDFD', { x: 100, y: 200, width: 299, height: 100 });
@@ -1314,7 +1185,6 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
     resetLayout();
     const list = node({ role: 'scrollable', identifier: 'list', rect: { x: 0, y: 0, width: 1000, height: 240 }, children: [node({ identifier: 'card', rect: { ...CARD } })] });
     const fake = new FakeAdapter({ detail: { ...screen(list), unclippedFrames: true } }, 'detail');
-    // The card's drawn part (200–240) in its fill; below the list, 240–300, the screen's own background.
     fake.nextScreenshot = png(1000, 320, (p) => {
       fill(p, '#FDFDFD', { ...CARD, height: 40 });
       fill(p, '#20242C', { ...CARD, y: 240, height: 60 });
@@ -1332,7 +1202,6 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
     fake.viewport = async () => {
       throw new Error('no device screen');
     };
-    // The list's part (200–240) light, the rest (240–300) dark: the whole card's inset region is mostly dark.
     fake.nextScreenshot = png(1000, 320, (p) => {
       fill(p, '#FDFDFD', { ...CARD, height: 40 });
       fill(p, '#20242C', { ...CARD, y: 240, height: 60 });
@@ -1348,7 +1217,6 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
     const root = node({ role: 'application', rect: { x: 0, y: 0, width: 0, height: 0 }, children: [list] });
     const fake = new FakeAdapter({ detail: { ...root, unclippedFrames: true } }, 'detail');
     fake.viewportSize = { width: 1000, height: 320 };
-    // The list's part (200–240) light, the rest (240–300) dark: judged on the device's screen, only the light part is drawn.
     fake.nextScreenshot = png(1000, 320, (p) => {
       fill(p, '#FDFDFD', { ...CARD, height: 40 });
       fill(p, '#20242C', { ...CARD, y: 240, height: 60 });
@@ -1471,7 +1339,6 @@ describe('screenshot baseline asserts', () => {
     const first = await verifier.assert({ screenshot: { baseline: 'dash' } });
     expect(first).toMatchObject({ pass: true, detail: expect.stringContaining('baseline created') });
     expect(await readFile(join(dir, 'android', 'dash.png'))).toBeDefined();
-    // The default threshold is 1% of pixels (0.01), and the description says so.
     expect(first.description).toBe('screenshot matches baseline "dash" (threshold 1%)');
 
     const second = await verifier.assert({ screenshot: { baseline: 'dash' } });
@@ -1484,7 +1351,6 @@ describe('screenshot baseline asserts', () => {
     const verifier = new Verifier(fake, { ...FAST, baselineDir: dir });
     await verifier.assert({ screenshot: { baseline: 'dash' } });
 
-    // paint the bottom half black → 50% diff
     fake.nextScreenshot = png(50, 50, (p) => p.data.fill(0, p.data.length / 2));
     const result = await verifier.assert({ screenshot: { baseline: 'dash', threshold: 0.1 } });
     expect(result.pass).toBe(false);
@@ -1503,10 +1369,6 @@ describe('screenshot baseline asserts', () => {
   });
 
   it('diffs and baselines the SETTLED frame, never the first capture (verify/capture.ts, since 2026-10-04)', async () => {
-    // A screen mid-animation: two different frames, then it holds still.
-    // On one bare screenshot — the first, mid-animation one — the baseline it
-    // wrote and the frame it later diffed would both be coin tosses. It goes
-    // through captureFrame's stability wait like every other pixel reading.
     const movingA = png(50, 50, (p) => p.data.fill(0, 0, p.data.length / 4));
     const movingB = png(50, 50, (p) => p.data.fill(0, 0, p.data.length / 2));
     const settled = png(50, 50);
@@ -1521,27 +1383,16 @@ describe('screenshot baseline asserts', () => {
     const verifier = new Verifier(fake, { ...FAST, baselineDir: dir });
     const first = await verifier.assert({ screenshot: { baseline: 'dash' } });
     expect(first).toMatchObject({ pass: true, detail: expect.stringContaining('baseline created') });
-    // movingA, movingB, settled, settled — the capture that confirmed stability is the one stored.
-    // ...then the four captures of the baseline confirmation window (capture.ts).
     expect(fake.screenshots).toHaveLength(8);
     expect((await readFile(join(dir, 'android', 'dash.png'))).equals(settled)).toBe(true);
-    // The wait between captures is capture.ts's 300 ms, not the Verifier's
-    // pollMs (FAST: 5) — one budget, whoever calls.
-    // The window adds its one 300 ms wait.
     expect(sleeps).toEqual([...Array(3).fill(STABILITY_DELAY_MS), 300]);
 
-    // The same still screen on a rerun is a 0% diff against the settled baseline: two identical captures.
     const second = await verifier.assert({ screenshot: { baseline: 'dash' } });
     expect(second).toMatchObject({ pass: true, detail: '0.00% of pixels differ' });
     expect(fake.screenshots).toHaveLength(10);
   });
 });
 
-/**
- * A86: what the screenshot assert reads or writes on the host — the baseline file, the device's png — fails THAT
- * assert closed, in its own sentence, and assertAll goes on. Thrown, it would reject the whole batch, and a verify leg
- * with it (run/verify.ts): its trace, its earlier asserts, its final frame and its health line.
- */
 describe('screenshot baseline asserts — a file or png that fails fails the one assert, closed (A86)', () => {
   let dir: string;
   beforeEach(async () => {
@@ -1574,7 +1425,6 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
     expect(results[0]!.detail).toMatch(new RegExp(`^baseline ${escapeRegExp(path)} does not decode \\(.+\\) — delete it to re-baseline; failing closed, baseline match unchecked$`));
     expect(results[1]!.pass).toBe(true);
     expect(fake.screenshots).toHaveLength(0);
-    // The file is left as it was: deleting it is the user's call.
     expect((await readFile(path)).equals(Buffer.from(bytes))).toBe(true);
   });
 
@@ -1584,7 +1434,6 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
     const verifier = new Verifier(fake, { ...FAST, baselineDir: dir });
     await verifier.assert({ screenshot: { baseline: 'dash' } });
 
-    // A png cut off after its header: it starts like one, so no adapter refused it.
     fake.nextScreenshot = png(50, 50).subarray(0, 60);
     const results = await verifier.assertAll([{ screenshot: { baseline: 'dash' } }, { element: { id: 'balance' } }]);
     expect(results).toHaveLength(2);
@@ -1604,7 +1453,6 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
   });
 
   it('a confirmed frame whose png cannot be encoded fails closed with its own sentence, writes nothing, and the next assert runs', async () => {
-    // A raw capture's png is encoded on the host (verify/shot.ts#Shot.png); the encode is what throws here.
     const encode = vi.spyOn(Shot.prototype, 'png').mockRejectedValue(new Error('encoder out of memory\nstack'));
     try {
       const fake = dashboardFake();
@@ -1622,7 +1470,7 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
     }
   });
 
-  // Root ignores the 0o500 that makes the directory unwritable here.
+  // Root ignores the directory's 0o500.
   it.skipIf(process.getuid?.() === 0)('a baseline that cannot be written fails closed with its own sentence, and the next assert runs', async () => {
     await chmod(dir, 0o500);
     const fake = dashboardFake();
@@ -1638,10 +1486,6 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
   });
 });
 
-/**
- * A86: a baseline name is a relative path under the platform's baseline directory, and the schema holds it there —
- * before any device is bound. Subdirectories stay (`a/b`).
- */
 describe('the screenshot assert schema holds a baseline name under the baseline directory (A86)', () => {
   it.each([
     ['empty', ''],
@@ -1665,12 +1509,7 @@ describe('the screenshot assert schema holds a baseline name under the baseline 
   });
 });
 
-/**
- * D26b: on iOS the baseline diff leaves the status band out of both images (viewport().statusBand × the png's scale) —
- * idb draws the Dynamic Island there where simctl shows the app's background (backlog "### D26 diag": 1.219 % of the
- * lab simulator's frame, over the 1 % default), so a baseline stored from simctl, or by an adapter on the other tree
- * source, would fail on the island alone. It LOOSENS the check, so only there: iOS, and the band's rows.
- */
+/** iOS only: idb draws the Dynamic Island where simctl shows the app's background. */
 describe('screenshot baseline asserts — the iOS status band is left out of the diff (D26b)', () => {
   let dir: string;
   beforeEach(async () => {
@@ -1680,13 +1519,10 @@ describe('screenshot baseline asserts — the iOS status band is left out of the
     await rm(dir, { recursive: true, force: true });
   });
 
-  // 50x100 pt at scale 2: a 100x200 png whose top 20 rows are the 10-pt band.
   const VIEWPORT = { width: 50, height: 100, statusBand: 10 };
-  /** A black pill in the band's rows, 60 px wide in rows 2–19: 1 080 of 20 000 pixels, 5.4 % — the island where the baseline has none. */
   const island = (p: PNG) => {
     for (let y = 2; y < 20; y++) for (let x = 20; x < 80; x++) p.data.fill(0, (y * 100 + x) * 4, (y * 100 + x) * 4 + 3);
   };
-  /** One whole row black, the first under the band: 100 of the 18 000 pixels compared, 0.56 %. */
   const rowBelow = (p: PNG) => p.data.fill(0, 20 * 100 * 4, 21 * 100 * 4);
 
   async function diffOn(platform: 'ios' | 'android', paint: (p: PNG) => void, opts: { threshold?: number; viewport?: 'fails' } = {}) {
@@ -1752,7 +1588,6 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     await rm(dir, { recursive: true, force: true });
   });
 
-  /** A screen that never holds still: every capture differs from the last. */
   const neverSettling = () => {
     const fake = dashboardFake();
     let i = 0;
@@ -1772,7 +1607,6 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     expect(result.detail).toBe(
       'baseline not created: the screen did not settle: 6 captures, each different from the last, before the stability budget or the deadline ran out — an animation or live content; wait for it to finish or hide the live content and re-run (a baseline of a moving screen would fail every later run)',
     );
-    // The full budget was spent looking (6 captures, 5 waits) and nothing was written.
     expect(fake.screenshots).toHaveLength(6);
     expect(sleeps).toEqual(Array(5).fill(STABILITY_DELAY_MS));
     await expect(readFile(join(dir, 'android', 'dash.png'))).rejects.toThrow();
@@ -1783,9 +1617,6 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     still.nextScreenshot = png(50, 50);
     await new Verifier(still, { ...FAST, baselineDir: dir }).assert({ screenshot: { baseline: 'dash' } });
 
-    // A caret blinking in one pixel: never two identical captures, but every
-    // frame is within the threshold of the baseline — the threshold exists
-    // for exactly this, so the diff passes and says what it saw.
     const caret = dashboardFake();
     let i = 0;
     caret.screenshot = async () => {
@@ -1801,14 +1632,7 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     expect(caret.screenshots).toHaveLength(6);
   });
 
-  /**
-   * The device case (2026-10-06, docs/bugs/2026-10-06-whole-screen-stability-
-   * aliases-a-blinking-caret.md): a caret blinking 500 ms on, 500 ms off, on
-   * a device whose screencap takes 650 ms (the Android emulator measured
-   * that day). The settled pair lands 950 ms apart — in phase — so the pair
-   * alone compares equal. The confirmation window's next captures fall in the
-   * other phase.
-   */
+  /** A 650 ms screencap and the 300 ms pause put the settled pair 950 ms apart: in phase with a 1 s caret. */
   const caretDevice = () => {
     const fake = dashboardFake();
     const on = png(50, 50, (p) => p.data.fill(0, 0, 4));
@@ -1823,9 +1647,7 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
   };
 
   it('refuses to CREATE a baseline from a caret screen the settled pair alone would have stored (2026-10-06)', async () => {
-    // 100 ms into the caret's on-phase.
     vi.setSystemTime(1_000_000_100);
-    // The settled pair alone on this very screen: two captures, in phase, settled.
     const pairOnly = await captureFrame(caretDevice());
     expect(pairOnly).toMatchObject({ stability: 'settled', captures: 2 });
 
@@ -1837,7 +1659,6 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     expect(result.detail).toBe(
       'baseline not created: the screen did not settle: 4 captures — two consecutive ones matched, then a later confirming capture differed from them — a periodic change such as a blinking caret or a ticking clock, which a matching pair can land in phase with; hide or stop it (unfocus the field, freeze the clock) and re-run (a baseline holding one phase of it would pass or fail every later run by that phase)',
     );
-    // The pair (on, on), then the window: on at 2000 ms, off at 2650 ms — refused there.
     expect(caret.screenshots).toHaveLength(4);
     expect(sleeps).toEqual([STABILITY_DELAY_MS, 300]);
     await expect(readFile(join(dir, 'android', 'dash.png'))).rejects.toThrow();
@@ -1852,8 +1673,6 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     resetSleeps();
     const caret = caretDevice();
     const result = await new Verifier(caret, { ...FAST, baselineDir: dir }).assert({ screenshot: { baseline: 'dash' } });
-    // In phase, the pair settles and the diff runs on it: two captures, one 300 ms wait. The
-    // `⚠ frame:` note stays silent here — the recorded blind spot the bug note names.
     expect(result).toMatchObject({ pass: true, detail: '0.04% of pixels differ' });
     expect(caret.screenshots).toHaveLength(2);
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
@@ -1878,21 +1697,12 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     resetLayout();
     return new FakeAdapter({ detail: screen(node({ identifier: 'card', rect: { ...CARD } })) }, 'detail');
   };
-  /**
-   * The byte offset of a pixel INSIDE the card (its centre; the tree and the
-   * png share a scale of 1 here). The color and ocr asserts judge stability
-   * over the element's own region, so an "animation" must move a pixel the
-   * assert measures to keep a frame moving: a pixel at (0, 0) lies outside
-   * the card and would settle — the status-bar clock the region rule is for.
-   */
+  /** Inside the card: a change outside the element's region would settle. */
   const inCard = (p: PNG) => ((CARD.y + CARD.height / 2) * p.width + CARD.x + CARD.width / 2) << 2;
 
   it('the stability delay is capture.ts\'s 300 ms whatever pollMs the Verifier was given — one budget for every consumer', async () => {
     const fake = cardFake();
     fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#FDFDFD'));
-    // A FlowEngine builds its Verifier with pollMs 500: were that the delay
-    // between stability captures, an assert inside a flow would wait 500
-    // where the MCP tool waits 300.
     const verifier = new Verifier(fake, { pollMs: 500, timeoutMs: 100 });
     const result = await verifier.assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
@@ -1900,13 +1710,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
   });
 
-  /**
-   * A fake device on a fake clock: a screencap takes 300 ms of virtual time
-   * and never returns the same frame twice, the uiautomator dump 1.5 s. The
-   * mocked sleep advances the same clock. This is the explorer's 2026-10-05
-   * measurement scenario (real Verifier, 3 s timeout, 300 ms poll) replayed
-   * deterministically; the real-time figures are on `Verifier.treePoll`.
-   */
+  /** Virtual time: a screencap takes 300 ms, the dump 1.5 s. */
   const slowNeverSettling = () => {
     const fake = cardFake();
     let i = 0;
@@ -1936,13 +1740,10 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const result = await verifier.assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     const elapsed = Date.now() - start;
     expect(result.pass).toBe(false);
-    // Before: 4.86 s, 6 captures, 1 evaluation, a verdict ("sampled #…") from a frame nobody knew was moving.
     expect(result.detail).toBe(
       'the screen did not settle: 2 captures, each different from the last, before the stability budget or the deadline ran out — an animation or live content; wait for it to finish or hide the live content and re-run; failing closed, color unchecked',
     );
-    // Round 1: 1.5 s dump, a capture, one re-capture (600 ms) → 2.4 s; a second re-capture would end at 3.0 s, not taken.
-    // Round 2 starts at 2.7 s (inside the deadline — a late element is found by exactly such a round), its dump ends at
-    // 4.2 s, and the deadline has passed, so nothing is captured: the overrun is one tree read, never a capture budget.
+    // Round 1 ends at 2.4 s; round 2's dump ends at 4.2 s, past the deadline: the overrun is one tree read.
     expect(elapsed).toBeLessThanOrEqual(3000 + 1500);
     expect(treeReads()).toBe(2);
     expect(fake.screenshots).toHaveLength(2);
@@ -1954,11 +1755,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     let i = 0;
     fake.screenshot = async () => {
       vi.advanceTimersByTime(300);
-      // Moving for the first 3.8 s, then still and the right colour. Each
-      // re-capture costs 600 ms on the clock (the 300 ms pause, then a 300 ms
-      // screencap), so round 1 (dump 400, captures at 0.7, 1.3, …, 3.7 s)
-      // spends its whole budget on the animation and is unsettled; round 2
-      // (from 4.0 s) finds the screen still and passes.
       const moving = Date.now() - start < 3800;
       const shot = png(1000, 320, (p) => {
         fill(p, '#FDFDFD');
@@ -1967,7 +1763,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
       fake.screenshots.push(shot);
       return shot;
     };
-    // The dump must be short enough for two rounds: 400 ms here.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       vi.advanceTimersByTime(400);
@@ -1977,13 +1772,11 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const result = await verifier.assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
     expect(result.detail).toContain('sampled #FDFDFD');
-    expect(fake.screenshots).toHaveLength(8); // 6 in the unsettled round, 2 in the one that passed
+    expect(fake.screenshots).toHaveLength(8);
   });
 
   it('when every round is cut before a settled frame could be captured, the failure says the element was FOUND, not "not found"', async () => {
     const { fake } = slowNeverSettling();
-    // A dump longer than the whole budget: the element is found, but the
-    // round that found it is already past the deadline.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       vi.advanceTimersByTime(4000);
@@ -1998,9 +1791,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('a round whose first screencap crosses the deadline captures nothing more and says the element was found, no time left', async () => {
     const { fake } = slowNeverSettling();
-    // The dump ends 100 ms inside the deadline; the one screencap (300 ms)
-    // crosses it, so the stability wait cannot take a second capture — one
-    // capture is no verdict on stability and names no capture count.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       vi.advanceTimersByTime(2900 - 1500); // slowNeverSettling's dump adds 1500: ends at 2900
@@ -2015,7 +1805,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('a settled screen whose assert keeps failing is measured and the measurement is the verdict, within the timeout', async () => {
     const { fake, treeReads } = slowNeverSettling();
-    // Still screen: every capture is the same wrong colour.
     fake.screenshot = async () => {
       vi.advanceTimersByTime(300);
       const shot = png(1000, 320, (p) => fill(p, '#CFCFD3'));
@@ -2027,15 +1816,12 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const result = await verifier.assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toMatch(/sampled #CFCFD3/);
-    // Round 1 measures (2.1 s); round 2 starts at 2.4 s, its dump ends past
-    // the deadline and nothing is captured — the measured finding stands.
     expect(Date.now() - start).toBeLessThanOrEqual(3000 + 1500);
     expect(treeReads()).toBe(2);
     expect(fake.screenshots).toHaveLength(2);
   });
 
   it('the ocr assert treats an unsettled frame the same way: a miss, worded as rendered text unchecked', async () => {
-    // Virtual time (beforeEach); only the mocked sleeps move the clock: the full 6-capture budget fits one round
     const fake = cardFake();
     let i = 0;
     fake.screenshot = async () => {
@@ -2044,9 +1830,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
       return shot;
     };
     const engine = { recognize: async () => [{ id: 'element', lines: [{ text: 'CONTINUE', box: { x: 0, y: 0, width: 10, height: 10 } }] }] };
-    // Round 1's six captures end at 1.5 s; round 2 (from 1.8 s) is cut by the
-    // deadline after TWO — and the failure still says six: the most any round
-    // took, so a cut round never understates the one that spent the budget.
+    // Round 1's six captures end at 1.5 s; round 2 is cut by the deadline after two.
     const verifier = new Verifier(fake, { pollMs: 300, timeoutMs: 2000, ocr: { engine: engine as never } });
     const result = await verifier.assert({ element: { id: 'card' }, ocr: { text: 'CONTINUE' } });
     expect(result.pass).toBe(false);
@@ -2055,12 +1839,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     );
   });
 
-  /**
-   * A status-bar clock: the pixel at (0, 0), outside the card, changes on
-   * EVERY capture, so no two captures are ever byte-identical; everything
-   * else is #FDFDFD. The card's tree is served per read by `rectFor`, so a
-   * test can move the element between rounds while every crop stays still.
-   */
   const clockScreen = (rectFor: (read: number) => typeof CARD | undefined) => {
     resetLayout();
     const fake = new FakeAdapter({ detail: screen(node({ identifier: 'card', rect: { ...CARD } })) }, 'detail');
@@ -2068,7 +1846,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     fake.uiTree = async () => {
       probe.treeReads += 1;
       const rect = rectFor(probe.treeReads);
-      // undefined: this read's screen has no card at all.
       return rect === undefined ? screen() : screen(node({ identifier: 'card', rect: { ...rect } }));
     };
     let i = 0;
@@ -2085,32 +1862,19 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('live content OFF the element does not keep a color assert from settling: the card holds still, and the assert passes once a second read confirms where it is (2026-10-06)', async () => {
     const { fake, probe } = clockScreen(() => CARD);
-    // Judged over the whole screen, this screen would never settle and the
-    // assert would fail "the screen did not settle: 6 captures …" about pixels
-    // it never reads.
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
     expect(result.detail).toContain('sampled #FDFDFD');
-    // Settled over the card's region only, so the first round is silent (no
-    // earlier read to confirm the rect) and the second, whose read agrees,
-    // measures: two rounds of a still screen's cost — two captures and one
-    // stability wait each — with the poll's pause between them. ONE round
-    // would be the stale-rect window.
     expect(probe.treeReads).toBe(2);
     expect(fake.screenshots).toHaveLength(4);
     expect(sleeps).toEqual([STABILITY_DELAY_MS, 300, STABILITY_DELAY_MS]);
   });
 
   it('an element that moved between tree reads is not measured on a region-only frame — even though both crops are still — until two reads agree (2026-10-06)', async () => {
-    // A slide-in: read 1 puts the card at y 100, every later read at y 150.
-    // The screen is #FDFDFD wherever either rect lands, so a crop at the
-    // stale rect would sample the right colour — the false pass this guards.
     const moved = { ...CARD, y: 150 };
     const { fake, probe } = clockScreen((read) => (read === 1 ? CARD : moved));
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
-    // Round 1: no earlier rect, silent. Round 2: the rect changed, a miss.
-    // Round 3: two reads agree, measured.
     expect(probe.treeReads).toBe(3);
     expect(fake.screenshots).toHaveLength(6);
   });
@@ -2119,10 +1883,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const { fake, probe } = clockScreen((read) => ({ ...CARD, y: 100 + 10 * read }));
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(false);
-    // Each round costs 600 ms of virtual time (a 300 ms stability wait, a
-    // 300 ms poll pause): rounds 2..5 each find a new rect and miss; round 6
-    // reads at 3.0 s, past the deadline, and captures nothing — so the
-    // finding is round 5's, reads 4 → 5. Not "not found", not "did not settle".
+    // Rounds of 600 ms: the finding is round 5's, reads 4 and 5; round 6 starts at the deadline and captures nothing.
     expect(probe.treeReads).toBe(6);
     expect(result.detail).toBe(
       'the element moved between tree reads (100,140 800x100 → 100,150 800x100) while only its own region, ' +
@@ -2136,7 +1897,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const { fake, probe } = clockScreen((read) => ({ ...CARD, width: 700 + 10 * read }));
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(false);
-    // The same 600 ms rounds as the moving case above: round 5's finding, reads 4 → 5.
     expect(probe.treeReads).toBe(6);
     expect(result.detail).toBe(
       'the element moved between tree reads (100,100 740x100 → 100,100 750x100) while only its own region, ' +
@@ -2147,10 +1907,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('a poll that ends after ONE region-only round — nothing to confirm it against — says the region held still and there was no time to confirm the position', async () => {
     const { fake, probe } = clockScreen(() => CARD);
-    // Round 1 takes its two captures (one 300 ms wait) and ends exactly at
-    // the 300 ms deadline, so there is no second round to confirm the rect.
-    // A settled frame WAS captured: "no time … to capture a settled frame"
-    // would be false, and "not found" falser.
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 300 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toBe(
@@ -2162,10 +1918,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('a round CUT after the unconfirmed one decides the wording: the poll ran out before capturing, and the cut sentence says so', async () => {
     const { fake, probe } = clockScreen(() => CARD);
-    // Round 1 is unconfirmed and ends at 300 ms, inside a 500 ms deadline;
-    // after the 300 ms poll pause, round 2 reads at 600 ms, finds the card,
-    // and is past the deadline — it captures nothing. That cut is why the
-    // poll ran out, so the cut sentence decides the wording, round cost and all.
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 500 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toBe('element found, but no time was left within 0.5 s to capture a settled frame (the slowest round — a tree read and its captures — took 0.3 s here) — raise this assert timeout');
@@ -2174,24 +1926,13 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
   });
 
   it('a read that does not find the element breaks the confirmation: found at A, gone, back at A is not two agreeing reads', async () => {
-    // A bottom CTA with the same id at the same rect on consecutive wizard
-    // screens, with a read between them that saw neither.
     const { fake, probe } = clockScreen((read) => (read === 2 ? undefined : CARD));
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
-    // Round 1: found, silent. Round 2: not found, no capture. Round 3: found
-    // at A again, but the previous read did not have it — silent. Round 4: two
-    // consecutive reads agree, measured.
     expect(probe.treeReads).toBe(4);
     expect(fake.screenshots).toHaveLength(6);
   });
 
-  /**
-   * The pixel poll's contract (verify/pixel-poll.ts): the measurement runs
-   * ONLY on a settled, decoded frame. Pinned at the assert surface — the
-   * recognizer the ocr assert closes over is the probe, and every frame below
-   * would read "CONTINUE" if it were ever handed one.
-   */
   const countingEngine = () => {
     const probe = { recognized: 0 };
     const engine = {
@@ -2237,8 +1978,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('an unjudged frame (one capture, the deadline crossed) is never measured, even when it would pass', async () => {
     const fake = cardFake();
-    // A still, correct screen: measured, it would pass. The dump ends 100 ms
-    // inside the deadline and the one screencap (300 ms) crosses it.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       vi.advanceTimersByTime(2900);
@@ -2261,9 +2000,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     expect(probe.recognized).toBe(0);
   });
 
-  // The load-bearing guard here is the exact detail: without the decode gate
-  // the measurement runs and fails earlier than the recognizer (the region
-  // builder throws on the missing png), so the verdict reads "OCR failed: …".
   it('an undecodable frame is never measured: the decode error is the verdict and nothing downstream runs', async () => {
     const fake = cardFake();
     fake.nextScreenshot = Buffer.from('not a png');
@@ -2278,13 +2014,8 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
   });
 
   /**
-   * docs/bugs/2026-10-06-pixel-assert-default-timeout-fits-no-round-on-device.md:
-   * with the shared 3 s default a color/ocr assert could not pass on the
-   * Android emulator even on a still screen. One round there is a 2.7 s
-   * uiautomator read plus two 0.65 s screencaps 300 ms apart, and the
-   * capture honours the deadline (4954ab4). The device numbers below are the
-   * ones measured that day; the 1.5 s / 300 ms fakes of `Verifier.treePoll`'s
-   * table are what hid this.
+   * Times measured on the Android emulator:
+   * docs/bugs/2026-10-06-pixel-assert-default-timeout-fits-no-round-on-device.md
    */
   const deviceTimed = (live: boolean) => {
     const fake = cardFake();
@@ -2298,8 +2029,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
       vi.advanceTimersByTime(650);
       const shot = png(1000, 320, (p) => {
         fill(p, '#FDFDFD');
-        // A clock or caret OFF the element: the frame settles over the
-        // element's region only, so the poll needs a confirming round.
         if (live) p.data[0] = tick++ % 256;
       });
       fake.screenshots.push(shot);
@@ -2324,8 +2053,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const result = await new Verifier(fake).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result.pass).toBe(true);
     expect(fake.screenshots).toHaveLength(4);
-    // Two rounds of 2.7 s read + 0.65 + 0.3 + 0.65 s captures, and only the 150 ms floor between them: the 2.7 s
-    // read already outlasts the 300 ms poll (pollTree, ADR 0029 — 8900 if the whole 300 ms were slept).
+    // Two rounds of a 2.7 s read and 0.65 + 0.3 + 0.65 s of captures, the 150 ms floor between them.
     expect(Date.now() - t0).toBe(8750);
   });
 
@@ -2352,21 +2080,16 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
   });
 
   it('the tree asserts keep the 3 s default — only the pixel asserts pay for a round of captures', async () => {
-    // A rendered screen (the card beside a text): the unlabeled card alone is a bare read (ui-tree/bare-tree.ts), whose
-    // not-found carries the bare note (ui-tree/miss.ts's `bare`) — this test is about the budget, not the note.
+    // The card alone would be a bare read, whose not-found carries another note.
     const rendered = () => {
       resetLayout();
       return new FakeAdapter({ detail: screen(node({ role: 'text', label: 'Title' }), node({ identifier: 'card', rect: { ...CARD } })) }, 'detail');
     };
-    // element exists: never found
     expect((await new Verifier(rendered()).assert({ element: { id: 'ghost' } })).detail).toBe('not found within 3 s');
-    // text content: never found
     const text = await new Verifier(rendered()).assert({ element: { id: 'ghost' }, text: 'x' });
     expect(text.detail).toBe('not found within 3 s');
-    // rect: never found
     const rect = await new Verifier(rendered()).assert({ element: { id: 'ghost' }, rect: { x: 100, frameWidth: 1000 } });
     expect(rect.detail).toBe('not found within 3 s');
-    // absent: present the whole time — the poll gives up at 3 s
     const fake = cardFake();
     const t0 = Date.now();
     const absent = await new Verifier(fake, { pollMs: 300 }).assert({ element: { id: 'card' }, absent: true });
@@ -2376,12 +2099,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 
   it('the timeout sentence quotes the SLOWEST round, not the last one', async () => {
     const fake = deviceTimed(true);
-    // Round 1: a 3 s read, then the settled pair (0.65 + 0.3 + 0.65) — 4.6 s,
-    // settled over the region only, so unconfirmed. Round 2 (after the 150 ms
-    // floor alone: the 3 s read outlasted the 300 ms poll — pollTree, ADR
-    // 0029): a 0.8 s read to 5.55 s, one screencap that crosses the 6 s
-    // deadline — cut, 1.45 s.
-    // The sentence must name 4600, not 1450.
+    // Round 1 takes 4.6 s (3 s read, settled pair); round 2, cut by the deadline, 1.45 s.
     const reads = [3000, 800];
     const origTree = FakeAdapter.prototype.uiTree.bind(fake);
     fake.uiTree = async () => {
@@ -2397,11 +2115,8 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     );
   });
 
-  // A115: a round is timed on the poll's elapsed clock (util/clock.ts#monotonicNow), which a wall clock set under the
-  // process does not move.
   it('a wall clock set back an hour during the slowest round: the sentence still names that round\'s 4.6 s', async () => {
     const fake = deviceTimed(true);
-    // The rounds of the test above; the wall clock goes back an hour inside the first round's 3 s read.
     const reads = [3000, 800];
     const origTree = FakeAdapter.prototype.uiTree.bind(fake);
     fake.uiTree = async () => {
@@ -2421,10 +2136,6 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
 });
 
 describe('assertSpecSchema', () => {
-  // A `match` that does not compile, past the schema, would fail mid-run — an
-  // element assert would throw out of assertAll a few ms in, losing the batch's
-  // other results, and an ocr assert would poll its whole 12 s budget as "OCR
-  // failed". The schema is where that mistake is caught, naming the field.
   it.each([
     ['element match', { element: { id: 'x' }, match: '(' }, ['match']],
     ['ocr match', { element: { id: 'x' }, ocr: { match: '(' } }, ['ocr', 'match']],
@@ -2484,7 +2195,6 @@ describe('assertSpecSchema', () => {
     expect(
       assertSpecSchema.parse({ element: { id: 'x' }, ocr: { match: '^\\d+$', heightPct: 3.8, tolerancePct: 5 } }),
     ).toBeDefined();
-    // An empty ocr spec could never fail, and text+match is two questions.
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, ocr: {} })).toThrow(/at least one of/);
     expect(() =>
       assertSpecSchema.parse({ element: { id: 'x' }, ocr: { text: 'a', match: 'a' } }),
@@ -2492,17 +2202,12 @@ describe('assertSpecSchema', () => {
   });
 
   it('color requires expected as hex — a token name surfaces the resolve-upstream message', () => {
-    // Zod's union heuristic surfaces regex/custom issues from the color
-    // branch (the messages worth reading), so a token name or short hex
-    // shows the fix, not elementAssert's "unrecognized key 'color'".
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, color: { expected: 'base.color1' } })).toThrow(
       /token names resolve in the superrepo layer/,
     );
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, color: { expected: '#FFF' } })).toThrow(
       /#RRGGBB/,
     );
-    // Structural misses still reject (zod falls back to a generic union error
-    // for pure invalid_type/enum issues — same behavior class as rect).
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, color: {} })).toThrow();
     expect(() =>
       assertSpecSchema.parse({ element: { id: 'x' }, color: { expected: '#FDFDFD', sample: 'average' } }),
@@ -2510,13 +2215,7 @@ describe('assertSpecSchema', () => {
   });
 });
 
-/**
- * The four asserts share one polling primitive but deliberately DISAGREE on
- * how a timeout is explained. Unpinned, collapsing the loops could silently
- * invert that disagreement — these lock it down.
- */
 describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
-  /** Sees the element for the first read, then can no longer produce a tree. */
   function seesThenBlinds(): FakeAdapter {
     resetLayout();
     const fake = new FakeAdapter(
@@ -2562,8 +2261,6 @@ describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
     expect(result.detail).toContain('could not verify');
   });
 
-  // The one-line reply quotes the read error's first line, the cause (ui-tree/miss.ts#unreadWords) — never idb's
-  // paragraph of advice beneath it, which would break the parenthesis.
   it('an absent assert whose last read threw a two-line error says its first line only', async () => {
     const fake = seesThenBlinds();
     fake.uiTree = async () => {
@@ -2574,7 +2271,6 @@ describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
     expect(result.detail).not.toContain('may still be rendered');
   });
 
-  // A165: what the one-line detail leaves out rides beside it, for the reply to say once (run/run-reply.ts#legText).
   it('…and carries the advice it left out as readAdvice — an element assert too; a one-line read error none', async () => {
     const fake = seesThenBlinds();
     fake.uiTree = async () => {
@@ -2602,8 +2298,6 @@ describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
     expect(result).not.toHaveProperty('readAdvice');
   });
 
-  // A reader that words no not-found says a note only for a read that decided nothing (ui-tree/miss.ts#missUndecided):
-  // on a rendered tree whose source lists the active window only, never the active-window hint.
   it('an absent assert on a rendered uiautomator tree whose element stays visible: exactly "still visible", no note', async () => {
     const fake = new FakeAdapter({ s: { ...screen(node({ role: 'text', identifier: 'toast', label: 'Saved', rect: { x: 0, y: 100, width: 300, height: 40 } })), activeWindowOnly: true } }, 's');
     const result = await new Verifier(fake, { pollMs: 5, timeoutMs: 1000 }).assert({ element: { id: 'toast' }, absent: true });
@@ -2640,8 +2334,6 @@ describe('poll cadence and preconditions', () => {
     broken.viewport = async () => {
       throw new Error('adb: device offline');
     };
-    // Absence without a reference frame is meaningless — it must not come back
-    // as a tidy failing assert.
     await expect(
       new Verifier(broken, FAST).assert({ element: { id: 'nope' }, absent: true }),
     ).rejects.toThrow(/device offline/);
@@ -2649,7 +2341,6 @@ describe('poll cadence and preconditions', () => {
 });
 
 describe('rect and color asserts report an unreadable tree at timeout', () => {
-  /** Never produces a tree — the `detail ?? notFound(…)` branch. */
   function blind() {
     const fake = dashboardFake();
     fake.uiTree = async () => {
@@ -2679,25 +2370,13 @@ describe('rect and color asserts report an unreadable tree at timeout', () => {
 });
 
 /**
- * docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md:
- * on Android the soft keyboard is a separate window, absent from the tree, so
- * a node under it keeps its at-rest rect — and a color assert that did not
- * ask would sample the key faces (#FFFFFF), an ocr assert would read the
- * `?123` key, each reported as the ELEMENT'S. The pixel poll asks the
- * adapter's keyboard oracle once per round, before any capture
- * (verify/pixel-poll.ts, header). The fake attaches the oracle as a test asks;
- * without one it behaves like iOS — no oracle, nothing queried, nothing
- * changed, which every color/ocr test above pins (e.g. 'passes on a matching
- * fill and reports the sampled hex, dE and scale').
+ * The Android keyboard is a separate window, absent from the tree:
+ * docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md
  */
 describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
-  // The device shape, scaled to this file's fixture: a 1000x2000 screen, the
-  // card in it, the keyboard docked along the bottom.
   const CARD = { x: 100, y: 200, width: 800, height: 100 };
   const COVERING = { x: 0, y: 250, width: 1000, height: 1750 };
-  /** Shown, but below the card: the keyboard is up and the element is not under it. */
   const BELOW = { x: 0, y: 1285, width: 1000, height: 715 };
-  /** Flush with the card's bottom edge (y 300): they touch, they share no area. */
   const TOUCHING = { x: 0, y: 300, width: 1000, height: 1700 };
   const COVERED =
     'the soft keyboard covers the element (element 100,200 800x100, keyboard 0,250 1000x1750) — ' +
@@ -2720,7 +2399,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#3F3F50'));
     return fake;
   };
-  /** Every frame would read "CONTINUE" if the recognizer were ever handed one. */
   const countingEngine = () => {
     const probe = { recognized: 0 };
     const engine = {
@@ -2734,20 +2412,15 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
   const SLOW = { pollMs: 300, timeoutMs: 1000 };
 
   it('a keyboard over the element fails closed with both rects, every round, and nothing is captured or measured', async () => {
-    // The colour the keyboard's keys would give: had it been sampled, it would have passed.
     const color = cardFake();
     color.nextScreenshot = png(1000, 320, (p) => fill(p, '#FFFFFF'));
     color.attachKeyboard({ state: 'shown', frame: COVERING });
     const c = await new Verifier(color, SLOW).assert({ element: { id: 'card' }, color: { expected: '#FFFFFF' } });
     expect(c.pass).toBe(false);
-    // Every round was covered: the covered miss is the timeout's wording — the
-    // last finding, which the round the deadline cut (no query, no capture)
-    // does not erase.
     expect(c.detail).toBe(`${COVERED}; failing closed, color unchecked`);
     expect(color.screenshots).toHaveLength(0);
-    // Reads at 0, 300, 600, 900 ms are asked; the read at 1200 ms is past the deadline and asks nothing.
+    // The read at 1200 ms is past the deadline and asks nothing.
     expect(color.attachedKeyboard.windowAnswers.queries).toBe(4);
-    // Only the window state, never the witness: nothing is pressed here.
     expect(color.attachedKeyboard.witnessAnswers.queries).toBe(0);
     expect(color.keys).toEqual([]);
 
@@ -2792,8 +2465,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
   });
 
   it('a FLOATING keyboard (2026-10-08): its panel over the element is the same covered miss, quoting the panel — the band below it covers nothing here', async () => {
-    // The measured shape (docs/bugs/2026-10-05-android-floating-gboard-keyboard.md): the band a strip at the
-    // bottom, the panel mid-screen — a second rect of the IME window's region, read once the band is up.
     const PANEL = { x: 300, y: 150, width: 400, height: 300 };
     const fake = cardFake();
     fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#FFFFFF'));
@@ -2805,7 +2476,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     expect(fake.screenshots).toHaveLength(0);
     expect(fake.attachedKeyboard.panelsAnswers.queries).toBeGreaterThan(0);
 
-    // The input method not saying shown in the same call: no panel, the band alone — measured.
     const unconfirmed = cardFake();
     unconfirmed.attachKeyboard({ state: 'shown', frame: BELOW });
     unconfirmed.attachedKeyboard.panelsAnswers.current = admitted(BELOW, { witness: 'unknown', region: [PANEL, BELOW] });
@@ -2826,18 +2496,12 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     };
     const result = await new Verifier(fake, SLOW).assert({ element: { id: 'card' }, color: { expected: '#3F3F50' } });
     expect(result.pass).toBe(true);
-    // Round 1: covered, nothing captured. Round 2: hidden, two captures that agree, measured.
     expect(reads).toBe(2);
     expect(fake.attachedKeyboard.windowAnswers.queries).toBe(2);
     expect(fake.screenshots).toHaveLength(2);
     expect(sleeps).toEqual([SLOW.pollMs, STABILITY_DELAY_MS]);
   });
 
-  /**
-   * Covered in round 1, found CLEAR by round 2's query, and round 2's one
-   * capture cut by the deadline. The last look said hidden, so "dismiss the
-   * keyboard" would be false; the cut sentence is the truth.
-   */
   it('a covered miss that a later query contradicted is not the timeout wording — the cut round after it is', async () => {
     const fake = cardFake();
     fake.attachKeyboard({ state: 'shown', frame: COVERING }).windowAnswers.queue = [
@@ -2855,9 +2519,7 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
       fake.screenshots.push(shot);
       return shot;
     };
-    // Round 1: read 0→600 ms, covered. Pause to 900 (the 300 left of a 900 ms
-    // poll after the 600 ms read — pollTree, ADR 0029). Round 2: read to 1500,
-    // hidden, one screencap to 2100 — past the 2000 ms deadline, unjudged.
+    // Round 1 reads to 600 ms; round 2 from 900 to 1500, and its one screencap ends at 2100.
     const result = await new Verifier(fake, { pollMs: 900, timeoutMs: 2000 }).assert({ element: { id: 'card' }, color: { expected: '#3F3F50' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toBe(
@@ -2870,7 +2532,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
   it('a keyboard that comes back after a clear round is the timeout wording again', async () => {
     const fake = cardFake();
     const SHOWN = { state: 'shown' as const, frame: COVERING };
-    // Covered at 0 ms; clear at 300 ms, measured and wrong (#3F3F50 is not #FFFFFF); covered again from 900 ms on.
     fake.attachKeyboard(SHOWN).windowAnswers.queue = [SHOWN, { state: 'hidden' }, SHOWN];
     const result = await new Verifier(fake, SLOW).assert({ element: { id: 'card' }, color: { expected: '#FFFFFF' } });
     expect(result.pass).toBe(false);
@@ -2879,11 +2540,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     expect(fake.screenshots).toHaveLength(2);
   });
 
-  /**
-   * Clear in both rounds: round 1 measured and wrong, round 2's one capture
-   * cut by the deadline. A clear round withdraws only a covered miss, so the
-   * measured finding stands over the cut round's silence.
-   */
   it('a clear round withdraws no measured finding — the cut round after it leaves the sample as the wording', async () => {
     const fake = cardFake();
     let shots = 0;
@@ -2893,14 +2549,12 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
       return realTree();
     };
     fake.screenshot = async () => {
-      // Round 1's two captures cost nothing; round 2's first runs past the deadline.
       if (++shots > 2) vi.advanceTimersByTime(600);
       const shot = png(1000, 320, (p) => fill(p, '#3F3F50'));
       fake.screenshots.push(shot);
       return shot;
     };
-    // Round 1: read 0→600 ms, two agreeing captures, measured. Pause to 900. Round 2: read to 1500, one screencap to
-    // 2100 — past the 2000 ms deadline, unjudged.
+    // Round 1 is measured at 600 ms; round 2 reads from 900 to 1500, and its one screencap ends at 2100.
     const result = await new Verifier(fake, { pollMs: 900, timeoutMs: 2000 }).assert({ element: { id: 'card' }, color: { expected: '#FFFFFF' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toBe('sampled #3F3F50 (dominant, 100% of region) vs expected #FFFFFF → dE00 61.62 > 8; scale 1.000');
@@ -2910,9 +2564,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
   it('a real finding made AFTER a contradicted cover is the timeout wording — only the stale cover itself is dropped', async () => {
     const fake = cardFake();
     const SHOWN = { state: 'shown' as const, frame: COVERING };
-    // Covered at 0 ms; clear from 300 ms on, measured and wrong (#3F3F50 is
-    // not #FFFFFF). The mismatch is the app's finding and must survive the
-    // rounds after it: the cover was contradicted, the measurement was not.
     fake.attachKeyboard(SHOWN).windowAnswers.queue = [SHOWN, { state: 'hidden' }];
     const result = await new Verifier(fake, SLOW).assert({ element: { id: 'card' }, color: { expected: '#FFFFFF' } });
     expect(result.pass).toBe(false);
@@ -2920,13 +2571,6 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
   });
 });
 
-/**
- * The same rule from the tree (iOS): the WDA source marks the band the
- * keyboard covers with role `keyboard`
- * (tests/adapters/wda-source-keyboard.test.ts), the adapter has no oracle,
- * and the pixel poll reads the band off the round's own tree — no query, no
- * extra read — with a remedy that names no `back`.
- */
 describe('pixel asserts under the iOS in-tree keyboard (2026-10-07)', () => {
   const CARD = { x: 100, y: 200, width: 800, height: 100 };
   const COVERING = { x: 0, y: 250, width: 1000, height: 1750 };
@@ -2953,8 +2597,8 @@ describe('pixel asserts under the iOS in-tree keyboard (2026-10-07)', () => {
     const fake = new FakeAdapter({ detail: screen(...children) }, 'detail');
     fake.platform = 'ios';
     fake.keyboard = undefined;
-    fake.keyboardAdvice = 'ADVICE'; // the adapter's own sentence (IosAdapter has the measured one), quoted by the miss
-    fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#FFFFFF')); // the keys' white: had it been sampled, it would have passed
+    fake.keyboardAdvice = 'ADVICE';
+    fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#FFFFFF'));
     return fake;
   };
   const SLOW = { pollMs: 300, timeoutMs: 1000 };
@@ -2971,7 +2615,7 @@ describe('pixel asserts under the iOS in-tree keyboard (2026-10-07)', () => {
     expect(c.pass).toBe(false);
     expect(c.detail).toBe(`${COVERED}; failing closed, color unchecked`);
     expect(fake.screenshots).toHaveLength(0);
-    expect(reads).toBe(5); // the rounds' own reads (0, 300, 600, 900 ms asked; 1200 ms past the deadline, asks nothing) — the band costs none of its own
+    expect(reads).toBe(5);
     expect(fake.keys).toEqual([]);
 
     const ocr = iosFake(COVERING);
@@ -3020,30 +2664,18 @@ describe('pixel asserts under the iOS in-tree keyboard (2026-10-07)', () => {
   });
 });
 
-/**
- * Round 8 (N2, docs/bugs/2026-10-10-ios-pixel-asserts-sample-the-chrome-over-their-element.md; the owner's
- * decision: fail closed): a pixel assert's element under something of the app drawn over it — the tap's covers,
- * ui-tree/draw-order.ts#exposure — or under the status band fails closed, as the keyboard case does, naming what
- * lies over it; nothing is captured. Measured on the iPhone 17 (402x874, a 62-pt band): a colour assert on
- * `value_date_select` at 24,30 PASSED on the status bar's #EFF1F4, its ocr read the bar's "Contacts"; one under
- * CONTINUE sampled CONTINUE's #91919A. The same shapes, through the idb parser.
- */
 describe('pixel asserts under chrome drawn over the element', async () => {
   const FORM = JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-continue.json', import.meta.url), 'utf8')) as Record<string, unknown>[];
   const MODAL = JSON.parse(await readFile(new URL('../fixtures/idb-modal-listed-before-content.json', import.meta.url), 'utf8')).screens as Record<string, unknown[]>;
-  /** CONTINUE as the miss names it: its frame, and its reach — the pinned bar's, run down to the screen's bottom (draw-order.ts#pinnedReach). */
   const CONTINUE = 'button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)';
   const REMEDY = 'the capture would show it, not the element; scroll_until the element with `fully: true` first and re-run';
-  /** idb's flat list cannot say whether the element scrolls (scroll-clips.ts#Clips.inScroller): the remedy names a child clear of it too. */
   const OR_CHILD = `${REMEDY} — or, if no scroll moves it out from under that, assert something in it that lies clear of that`;
   const IPHONE = { width: 402, height: 874, statusBand: 62 };
-  /** The whole screen one colour: what the bar or the button would give the sampler. */
   const solid = (hex: string) =>
     png(402, 874, (p) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
       for (let o = 0; o < p.data.length; o += 4) [p.data[o], p.data[o + 1], p.data[o + 2]] = [r, g, b];
     });
-  /** The SWIFT form as idb lists it, in `app`'s window, with `extra` elements in content order (after the title, before CONTINUE). */
   const swiftFormIn = (app: Record<string, unknown>, ...extra: Record<string, unknown>[]) => {
     const elements = [app, ...FORM.slice(1, 3), ...extra, ...FORM.slice(3)];
     const fake = new FakeAdapter({ form: parseIdbDescribeAll(JSON.stringify(elements)) }, 'form');
@@ -3074,7 +2706,6 @@ describe('pixel asserts under chrome drawn over the element', async () => {
     expect(c.detail).toBe(`the status bar is drawn over the element (element 24,30 354x52, status bar 0,0 402x62) — ${OR_CHILD}; failing closed, color unchecked`);
     expect(fake.screenshots).toHaveLength(0);
 
-    // …and the ocr assert does not read the bar's breadcrumb as the element's copy.
     const ocr = swiftForm(VALUE_DATE);
     const { probe, engine } = engineReading('Contacts');
     const o = await new Verifier(ocr, { ...FAST, ocr: { engine } }).assert({ element: { id: 'swift_payment.form.value_date_select' }, ocr: { text: 'Value date' } });
@@ -3166,7 +2797,6 @@ describe('pixel asserts under chrome drawn over the element', async () => {
     expect(o.pass).toBe(false);
     expect(o.detail).toMatch(/^the status bar is drawn over the element \(element 0,0 402x874, status bar 0,0 402x62\)/);
     expect(probe.recognized).toBe(0);
-    // …while a colour assert on the same window samples 12 % down, below the band, and is measured.
     const colour = await new Verifier(ios, FAST).assert({ element: { id: 'screen' }, color: { expected: '#FFFFFF' } });
     expect([colour.pass, colour.detail]).toEqual([true, expect.stringContaining('sampled #FFFFFF')]);
   });
@@ -3237,7 +2867,6 @@ describe('pixel asserts under chrome drawn over the element', async () => {
   it('no status band (an Android screen that reports none, a landscape window, or a device size that cannot be read): an element at the top is measured', async () => {
     for (const shape of ['android', 'landscape', 'unread'] as const) {
       const fake = swiftFormIn(shape === 'landscape' ? { ...FORM[0], frame: { x: 0, y: 0, width: 874, height: 402 } } : FORM[0], VALUE_DATE);
-      // The device reports its panel as built; a window held sideways turns it (geometry.ts#windowTurnsScreen), and a landscape screen has no band.
       if (shape === 'android') fake.viewportSize = { width: 402, height: 874 };
       if (shape === 'unread') {
         fake.viewport = async () => {
@@ -3252,19 +2881,17 @@ describe('pixel asserts under chrome drawn over the element', async () => {
 
   it('a finding like the keyboard\'s: an element scrolled out from under CONTINUE between rounds is measured — the cover cost one round, not the verdict', async () => {
     const fake = swiftForm(MESSAGE);
-    // Drawn where it comes to rest, clear of CONTINUE.
     fake.nextScreenshot = drawnAt({ ...MESSAGE.frame, y: 700 }, '#FDFDFD');
     let reads = 0;
     const real = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       const tree = await real();
-      // From the second read on, the label sits clear of CONTINUE.
       if (++reads >= 2) tree.children.find((n) => n.label === 'Message for my bank')!.rect.y = 700;
       return tree;
     };
     const c = await new Verifier(fake, FAST).assert({ element: { text: 'Message for my bank' }, color: { expected: '#FDFDFD' } });
     expect(c.pass).toBe(true);
-    expect(reads).toBe(2); // covered, nothing captured; then clear at 700, two captures that agree, measured
+    expect(reads).toBe(2);
     expect(fake.screenshots).toHaveLength(2);
   });
 
@@ -3278,16 +2905,11 @@ describe('pixel asserts under chrome drawn over the element', async () => {
   });
 });
 
-/**
- * D2, the owner's decision: idb's keyboard band is a keyboard line for the pixel assert — an element under it gets the keyboard's
- * remedy, never a key named as its cover and never a measurement of keyboard pixels; a key itself is the keyboard's own UI.
- */
 describe('pixel asserts under idb\'s keyboard band (D2)', async () => {
   const PAD = JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-number-pad.json', import.meta.url), 'utf8')).elements as { AXUniqueId?: string | null; AXLabel?: string | null; frame: Record<string, number> }[];
   const KEYBOARD_REMEDY =
     'hide it first and re-run (in a flow: a tap: step on an element that hides it, such as the screen title, before this assert, ' +
     'or `dismissKeyboard: true` on a fill that leaves it up); this adapter cannot hide it on its own (ADVICE); failing closed, color unchecked';
-  /** The number pad (band 0,589 402x285), value_date_select moved to `y`. */
   const pad = (y: number) => {
     const elements = PAD.map((e) => (e.AXUniqueId === 'swift_payment.form.value_date_select' ? { ...e, frame: { ...e.frame, y } } : e));
     const fake = new FakeAdapter({ form: parseIdbDescribeAll(JSON.stringify(elements)) }, 'form');
@@ -3340,13 +2962,6 @@ describe('pixel asserts under idb\'s keyboard band (D2)', async () => {
   });
 });
 
-/**
- * A capture the adapter REFUSES (adapters/screenshot-bytes.ts) is not a poll
- * miss: it ends THAT assert at once — one capture, no polling to the
- * deadline — failing closed with the adapter's first line, and `assertAll`
- * goes on to the next assert (pixel-poll.ts's header). Only a png that came
- * back and does not decode is a miss (the "not a png" tests above).
- */
 describe('a capture the adapter refuses fails that assert closed, and the batch goes on', () => {
   const REFUSAL = '`adb -s emulator-5554 exec-out screencap -p` on device emulator-5554 returned 0 bytes — not a PNG';
   const refusing = () => {
@@ -3355,7 +2970,6 @@ describe('a capture the adapter refuses fails that assert closed, and the batch 
     let captures = 0;
     fake.screenshot = async () => {
       captures += 1;
-      // The adapter's sentence ends with a full stop; the detail must not read `PNG.; failing closed`.
       throw new Error(`${REFUSAL}.\nsecond line, not quoted`);
     };
     return { fake, captures: () => captures };
@@ -3396,7 +3010,6 @@ describe('a capture the adapter refuses fails that assert closed, and the batch 
       still.nextScreenshot = png(50, 50);
       await new Verifier(still, { ...FAST, baselineDir: dir }).assert({ screenshot: { baseline: 'dash' } });
       const { fake, captures } = refusing();
-      // The diff path: the baseline exists for this platform.
       expect(await readFile(join(dir, fake.platform, 'dash.png'))).toBeDefined();
       const [result] = await new Verifier(fake, { ...FAST, baselineDir: dir }).assertAll([{ screenshot: { baseline: 'dash' } }]);
       expect(result).toMatchObject({ pass: false, detail: `screenshot failed: ${REFUSAL}; failing closed, baseline match unchecked` });
@@ -3413,14 +3026,10 @@ describe('resultText', () => {
     expect(resultText({ description: 'element id:"a" exists', pass: false, detail: 'not found' })).toBe(
       'element id:"a" exists — not found',
     );
-    // An empty detail says nothing, so it adds no dash.
     expect(resultText({ description: 'd', pass: false, detail: '' })).toBe('d');
   });
 });
 
-// A195 (ADR 0048): a `match` that gives no verdict (util/user-regex.ts#UserRegexError) is neither a pass nor a miss.
-// Verifier.decided maps it once for every assert, as it maps a PersistentReadError: under 'fail' the assert's failing
-// result saying so, under 'throw' (a flow's) an error naming the assert, the stopped match its cause.
 describe('a match that gives no verdict', () => {
   const SLOW = String.raw`^(?=e)(\w+\s?)+$`;
   const slowFake = () => {

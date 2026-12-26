@@ -19,34 +19,20 @@ import { keepBetter } from './measure-records.js';
 import { LAB_APPS, labId, type LabApp, type LabState } from './schema.js';
 
 /**
- * The shipped Android reader (ADR 0050, src/adapters/android-reader-jar.ts) on a running lab emulator: does it replace
- * `uiautomator dump`, safely? One command, run by the owner with the emulator up and this checkout's lab apps on it
- * (installed-apps.ts refuses others):
- *
- *   npm run truth:measure:android-reader -- --serial <lab emulator> [--out <dir>]
- *
- * `ONLY=trees,stale` runs those legs. Each leg is bounded, keeps its answer.json in `--out` and in the repo under
- * READER_RECORDS, and gets one line of the SUMMARY; the go rule is the section "A251" of
- * docs/plans/2026-10-30-performance-backlog.md. It starts, restarts and wipes no device, installs no app, touches the
- * screen only by lab-device.ts#AndroidLab, and leaves no reader and no pushed file behind, on a Ctrl-C too. It says so
- * when the device's accessibility settings are not what they were, and puts none back.
- * emulator-5554 is taken only when `--serial` names it: it may be somebody's.
- *
- * Exit 0: every leg PASSed; 1 a FAIL; 2 refused; 3 a leg could not tell, or a WARN; 130 interrupted.
+ * The shipped Android reader (docs/adr/0050) against `uiautomator dump`: npm run truth:measure:android-reader --
+ * --serial <lab emulator> [--out <dir>]; `ONLY=trees,stale` runs those legs.
+ * Exit 0: every leg passed; 1 a FAIL; 2 refused; 3 a leg could not tell, or a WARN; 130 interrupted.
  */
 export const READER_RECORDS = 'docs/truth/live-records/android-reader';
 const REMOTE = '/data/local/tmp/averi-reader-measured.jar';
-/** The emulator never taken unasked. */
+/** It may be somebody's, so it is taken only when named. */
 const NOT_UNASKED = 'emulator-5554';
 
-/** Each leg and its bound in seconds: past it the leg stops, what it had not read is missing. */
+/** In seconds. */
 export const LEGS = { connect: 90, timing: 150, release: 120, killed: 60, holder: 60, stale: 300, settles: 330, held: 120, trees: 660 } as const;
 export type Leg = keyof typeof LEGS;
 
-/** The go rule's numbers. */
 export const GO = { connects: 20, walkMs: 150, changes: 200, trials: 60, dumps: 20, goneMs: 1_000 } as const;
-
-// --- the command line ---
 
 export type Asked = { ok: true; serial?: string; out?: string; legs: Leg[] } | { ok: false; why: string };
 
@@ -65,7 +51,6 @@ export function askedOf(argv: readonly string[], only: string | undefined): Aske
   return { ok: true, ...values, legs: named.length === 0 ? all : all.filter((l) => named.includes(l)) };
 }
 
-/** The emulator to take: the one named, else the only one running beside emulator-5554. */
 export function serialOf(named: string | undefined, adbDevices: string): { serial: string } | { why: string } {
   if (named !== undefined) return { serial: named };
   const running = [...adbDevices.matchAll(/^(emulator-\d+)\tdevice\b/gm)].map((m) => m[1]);
@@ -75,25 +60,17 @@ export function serialOf(named: string | undefined, adbDevices: string): { seria
   return { why: running.length === 0 ? 'no emulator runs: start the lab emulator, then run this again' : `only ${NOT_UNASKED} runs, which is taken only when named: --serial ${NOT_UNASKED}` };
 }
 
-// --- the legs' ground ---
-
 export type LegLab = Pick<AndroidLab, 'adb' | 'launch' | 'state' | 'tap' | 'swipe'>;
 export interface Ground {
   labs: Record<LabApp, LegLab>;
   run: Pick<ReaderRun, 'start' | 'end'>;
-  /** The lab cells each app builds on this device. */
   cells: Record<LabApp, readonly string[]>;
-  /** Whether the leg's bound has passed. */
   over(): boolean;
   pause(ms: number): Promise<unknown>;
-  /** Keeps a file beside the leg's answer. */
   write(file: string, text: string): void;
-  /** Starts a process of the host that holds a reader (`holdMain`). */
   hold(reading: boolean): Promise<HeldHost>;
-  /** Whether an own process of the host is there. */
   hostHas(pid: number): boolean;
 }
-/** A host process holding a reader: the pids of its own, of its adb and of the reader on the device. */
 export interface HeldHost {
   adb: number;
   reader: number;
@@ -102,7 +79,6 @@ export interface HeldHost {
 
 export interface Reading {
   readings: unknown[];
-  /** What the leg could not read, each with why. */
   missing: string[];
 }
 export interface Judged {
@@ -113,7 +89,6 @@ export interface Judged {
 const dumpOf = async (lab: LegLab): Promise<string> => (await lab.adb('exec-out', 'uiautomator', 'dump', '/dev/tty')).stdout;
 const why = (e: unknown): string => firstLineOf(e instanceof ReaderFailure ? e.message : messageOf(e));
 
-/** `work` with a reader that is ended whatever it does. */
 async function withReader<T>(g: Pick<Ground, 'run'>, work: (r: MeasuredReader) => Promise<T>, idleMs?: number): Promise<T> {
   const reader = await g.run.start(idleMs);
   try {
@@ -129,7 +104,6 @@ export function median(ns: readonly number[]): number {
   const mid = s.length >> 1;
   return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
-/** PASS when all of it was read and nothing is wrong; what is wrong is a FAIL whatever else is missing. */
 export function judge(wrong: number, read: number, wanted: number, said: string, missing: readonly string[]): Judged {
   if (wrong > 0) return { verdict: 'FAIL', why: said };
   if (read < wanted || missing.length > 0) return { verdict: 'INCONCLUSIVE', why: `${said}; ${read} of ${wanted} read${missing.length === 0 ? '' : `, first missing: ${missing[0]}`}` };
@@ -137,8 +111,6 @@ export function judge(wrong: number, read: number, wanted: number, said: string,
 }
 
 const timesOf = (r: TreeRead) => ({ hostMs: r.hostMs, quiet: r.quiet, walk: r.walk, during: r.during, connect: r.connect });
-
-// --- connect: a fresh process takes UiAutomation, 20 times ---
 
 async function connect(g: Ground): Promise<Reading> {
   const readings: unknown[] = [];
@@ -155,7 +127,6 @@ async function connect(g: Ground): Promise<Reading> {
         await withReader(g, async (r) => {
           const startMs = Math.round(performance.now() - from);
           const connectMs = Number((await r.ask('connect')).facts.connect);
-          // Told apart from the connection: AOSP waits before its first read, as the policy does and this does not.
           const first = await r.read(0).then((x) => (treeText(x.xml) === undefined ? 'no tree' : 'a tree'), why);
           return { ok: true, startMs, connectMs, first };
         }),
@@ -173,10 +144,7 @@ function judgeConnect({ readings, missing }: Reading): Judged {
   return judge(rs.length - good.length, rs.length, GO.connects, `connected ${good.length} of ${rs.length}${bad === undefined ? '' : ` (${bad.why})`}, start ${median(good.map((r) => r.startMs))} ms, connect ${median(good.map((r) => r.connectMs))} ms; a read at once gave a tree ${good.filter((r) => r.first === 'a tree').length} times`, missing);
 }
 
-// --- timing: quiet, and right after a tap, the reader beside the dump ---
-
 const TIMED = 10;
-/** The dumps, dearer: on a quiet screen, a cell, and after a tap. */
 const DUMPED = 5;
 async function timing(g: Ground): Promise<Reading> {
   const lab = g.labs.native;
@@ -224,15 +192,13 @@ async function timing(g: Ground): Promise<Reading> {
 function judgeTiming({ readings, missing }: Reading): Judged {
   const rs = readings as { what: string; by: string; hostMs: number; quiet: number }[];
   const of = (what: string, by: string) => rs.filter((r) => r.what.startsWith(what) && r.by === by);
-  // Walk and transfer: all of the host's time but the wait. Each cell for itself, so a small tree hides no large one.
+  // Each cell for itself, so that a small tree hides no large one.
   const costs = ['quiet open', 'quiet form-basic'].map((w) => median(of(w, 'reader').map((r) => r.hostMs - r.quiet)));
   const worst = Math.max(...costs);
   const ms = (what: string, by: string) => Math.round(median(of(what, by).map((r) => r.hostMs)));
   const said = `walk and transfer ${costs.join(' and ')} ms (at most ${GO.walkMs}); quiet ${ms('quiet', 'reader')} ms against the dump's ${ms('quiet', 'dump')}, after a tap ${ms('after', 'reader')} against ${ms('after', 'dump')}`;
   return judge(worst > GO.walkMs ? 1 : 0, rs.length, 5 * TIMED + 3 * DUMPED, said, missing);
 }
-
-// --- release: let go, then a dump by the command line ---
 
 const SHORT_IDLE_MS = 400;
 async function release(g: Ground): Promise<Reading> {
@@ -246,7 +212,6 @@ async function release(g: Ground): Promise<Reading> {
       for (let i = 0; i < GO.dumps; i++) {
         if (g.over()) return void missing.push(`${GO.dumps - i} dumps past the leg's bound`);
         const by = i % 2 === 0 ? 'asked' : 'idle';
-        // Taken, no tree read: just after a connection an app may not have handed its window over.
         await r.ask('connect');
         if (by === 'asked') await r.release();
         else await g.pause(SHORT_IDLE_MS + 300);
@@ -266,10 +231,8 @@ function judgeRelease({ readings, missing }: Reading): Judged {
   return judge(bad.length, rs.length, GO.dumps, `${rs.filter((r) => r.ok).length} of ${rs.length} dumps after it let go${bad.length === 0 ? '' : ` (${bad[0].by}: ${bad[0].holds ? 'it still held' : bad[0].said})`}`, missing);
 }
 
-// --- killed: the host or its adb gone, the reader with it ---
-
 const KILLS = [['host', false], ['host', false], ['host', true], ['host', true], ['adb', false], ['adb', true]] as const;
-/** Ends when the process has gone, `gone`, or after about 5 s, `there`; `none` when there was none to begin with. */
+/** Prints `gone`, `there` after about 5 s, or `none` when there was none to begin with. */
 export const watchCommand = (pid: number): string => {
   const alive = `grep -q ${READER_PROCESS} /proc/${pid}/cmdline 2>/dev/null`;
   return `${alive} || { echo none; exit; }; i=0; while ${alive}; do i=$((i+1)); [ $i -gt 250 ] && { echo there; exit; }; sleep 0.02; done; echo gone`;
@@ -309,13 +272,11 @@ async function killed(g: Ground): Promise<Reading> {
 }
 function judgeKilled({ readings, missing }: Reading): Judged {
   const rs = readings as { who: string; end: string; ms: number; adbLeft: boolean }[];
-  // `none`: the watch found no reader before the kill, so nothing was measured.
+  // `none`: there was no reader before the kill, so nothing was measured.
   const read = rs.filter((r) => r.end !== 'none');
   const bad = read.filter((r) => r.end !== 'gone' || r.ms > GO.goneMs || r.adbLeft);
   return judge(bad.length, read.length, KILLS.length + 1, `gone after ${read.filter((r) => r.who !== 'dump after').map((r) => (r.end === 'gone' ? r.ms : r.end)).join(', ')} ms (at most ${GO.goneMs})${bad.length === 0 ? '' : `; ${bad[0].who}: ${bad[0].end}${bad[0].adbLeft ? ', its adb left' : ''}`}`, missing);
 }
-
-// --- holder: another one has UiAutomation ---
 
 const HOLDERS_COMMAND = "ps -A -o PID,ARGS | grep -E 'uiautomator|app_process|AveriReader' | grep -v grep";
 async function holder(g: Ground): Promise<Reading> {
@@ -337,7 +298,7 @@ async function holder(g: Ground): Promise<Reading> {
       await first.release();
       readings.push({ holder: 'none', ...(await told(second)) });
       await second.release();
-      // The dump holds it only for a part of its run: asked again and again until it is met.
+      // The dump holds it only for a part of its run, so it is asked until it is met.
       let dumping = true;
       const dump = dumpOf(lab).catch(why).finally(() => (dumping = false));
       let met: { kind: string; said: string } | undefined;
@@ -360,9 +321,7 @@ function judgeHolder({ readings, missing }: Reading): Judged {
   return judge(bad.length, held.length + free.length, 4, `${held.filter((r) => r.kind === 'busy').length} of ${held.length} refusals said another process holds UiAutomation, not which; once it let go: ${free[0]?.kind ?? 'not asked'}; during a dump: ${during}${bad.length === 0 ? '' : ` (${bad[0].kind}: ${bad[0].said})`}`, missing);
 }
 
-// --- stale: what the app says it holds against what the tree shows ---
-
-/** The quiet the reads are given first: less than the policy's, so a stale read has less time to put itself right. */
+/** Less than the policy's QUIET_MS on purpose, so that a stale read has less time to put itself right. */
 const HARSH_QUIET_MS = 250;
 const KEY = '5';
 const TYPED = 'a';
@@ -371,12 +330,10 @@ function keyCentre(s: LabState): { x: number; y: number } {
   if (f === undefined) throw new Error(`the app reports no frame of the key ${KEY}`);
   return { x: f.x + f.width / 2, y: f.y + f.height / 2 };
 }
-/** The keypad's dots, one a digit received, as the tree shows them; undefined when it does not list them. */
 export function dotsIn(xml: string, cell: string): number | undefined {
   const text = / text="([^"]*)"/.exec(rawNode(xml, labId(cell, 'dots')) ?? '')?.[1];
   return text === undefined ? undefined : [...text].filter((c) => c === '●').length;
 }
-/** The two screens whose text the leg changes: a Compose text, and a classic view's own. */
 const CHANGED = [
   { cell: 'keypad-static', field: 'pin', changes: 160, each: 20, shown: (xml: string) => dotsIn(xml, 'keypad-static') },
   { cell: 'views-autocomplete', field: 'name', changes: 40, each: 20, shown: (xml: string) => / text="(a*)"/.exec(rawNode(xml, labId('views-autocomplete', 'name')) ?? '')?.[1].length },
@@ -425,7 +382,7 @@ async function stale(g: Ground): Promise<Reading> {
           readings.push(reading);
         } catch (e) {
           missing.push(`${c.cell} change ${i + 1}: ${why(e)}`);
-          // The count is off from here: the next cell's launch starts it again.
+          // The count is off from here: the next launch starts it again.
           i += c.each - n;
         }
       }
@@ -439,8 +396,6 @@ function judgeStale({ readings, missing }: Reading): Judged {
   const wrong = early.filter((r) => r.shownByPolicy !== r.holds);
   return judge(wrong.length, rs.length, GO.changes, `${wrong.length} stale in ${rs.length} text changes; ${early.length - wrong.length} wrong after ${HARSH_QUIET_MS} ms of quiet and right after ${QUIET_MS}`, missing);
 }
-
-// --- settles: a read of a moving screen, against the screen at rest ---
 
 const EACH_MOTION = 20;
 const MOST_TRIALS = 25;
@@ -459,7 +414,6 @@ async function settles(g: Ground): Promise<Reading> {
   await withReader(g, async (r) => {
     for (const m of MOTIONS) {
       let moving = 0;
-      /** The app's word on where its view is; undefined when it was not read, or on a cell with no view. */
       const offsetNow = async (): Promise<number | undefined> => {
         for (let tries = 0; m.view !== undefined && tries < 3; tries++) {
           const at = (await lab.state())?.offsets?.[m.view];
@@ -520,8 +474,6 @@ function judgeSettles({ readings, missing }: Reading): Judged {
   return judge(wrong.length, moving.length, GO.trials, `${wrong.length} wrong settles in ${moving.length} trials seen moving, waited ${median(moving.map((r) => r.quiet))} ms${wrong.length === 0 ? '' : ` (${wrong[0].cell})`}`, missing);
 }
 
-// --- held: does the app show something else while accessibility is on? ---
-
 const HELD_CELLS: readonly (readonly [LabApp, string])[] = [['native', 'form-basic'], ['native', 'form-keyboard'], ['native', 'views-banner'], ['native', 'carousel-recycler'], ['react-native', 'rn-field'], ['react-native', 'rn-banner']];
 async function held(g: Ground): Promise<Reading> {
   const readings: unknown[] = [];
@@ -553,7 +505,7 @@ async function held(g: Ground): Promise<Reading> {
   }
   return { readings, missing };
 }
-/** No go rule asks it, so a difference is no FAIL; it is no PASS either, and every cell that has one is named. */
+/** No go rule asks it, so a difference is a WARN and no FAIL. */
 function judgeHeld({ readings, missing }: Reading): Judged {
   const rs = readings as { cell: string; equal: boolean; framesSame: boolean }[];
   const off = rs.filter((r) => !r.equal || !r.framesSame);
@@ -562,19 +514,12 @@ function judgeHeld({ readings, missing }: Reading): Judged {
   return { verdict: 'WARN', why: `${said}: ${off.map((r) => r.cell).join(', ')}${missing.length === 0 ? '' : `; ${missing.length} not read, first: ${missing[0]}`}` };
 }
 
-// --- trees: the reader's tree is the dump's, on every lab cell ---
-
-/** One launch of a cell under a held reader, its tree against the dump taken once the reader had let go. */
 interface Attempt extends Comparison {
-  /** The connection the read came by: the one that held before the launch, or there is no attempt. */
   connection: number;
-  /** Whether a tree was read by it before the launch, so that its cache had an old one to keep. */
   primed: boolean;
-  /** After a difference: whether two dumps in a row differ as well. Nothing else excuses it. */
   dumpsDiffer?: boolean;
 }
 
-/** A held cell's last phase (fixtures/apps/cells/held.json), waited for by the app's own word; any other cell is there. */
 async function atLastPhase(g: Ground, lab: LegLab, launched: LabState): Promise<void> {
   const phased = (s: LabState | undefined) => (s?.events ?? []).filter((e) => e.kind === 'phase');
   if (phased(launched).length === 0) return;
@@ -586,10 +531,8 @@ async function atLastPhase(g: Ground, lab: LegLab, launched: LabState): Promise<
 }
 
 /**
- * The reader holds through each launch, as a server's would, and the tree judged is read by that same connection: a new
- * one has an empty cache and would hide a stale tree. The dump can only follow, for it needs the reader to have let go;
- * so a difference is a FAIL unless a second dump differs from the first, a cell that changes by itself, and then
- * another launch under a held reader decides. A cell excused twice is not proven.
+ * The connection that held through the launch must read the tree: a new one has an empty cache and would hide a stale
+ * tree. Where two dumps differ between themselves the cell changes by itself, and a second launch decides.
  */
 async function trees(g: Ground): Promise<Reading> {
   const readings: unknown[] = [];
@@ -659,14 +602,11 @@ export const LEG_RUNS: Record<Leg, { run(g: Ground): Promise<Reading>; judge(r: 
   trees: { run: trees, judge: judgeTrees },
 };
 
-/** The run's exit code from its verdict lines (batch/standing.ts#STANDING_EXIT). */
 export function exitOf(lines: readonly string[]): number {
   if (lines.some(failsIn)) return STANDING_EXIT.failed;
   const told = lines.map((l) => parseVerdictLine(l)?.verdict);
   return told.length > 0 && told.every((v) => v === 'PASS' || v === 'OK') ? STANDING_EXIT.ok : STANDING_EXIT.unproven;
 }
-
-// --- the host process that holds a reader, to be killed ---
 
 const HOLD = '--hold-for-the-killed-leg';
 async function holdMain(serial: string, reading: boolean): Promise<void> {
@@ -679,7 +619,6 @@ async function holdMain(serial: string, reading: boolean): Promise<void> {
   setInterval(() => undefined, 1_000);
 }
 
-/** That process started, and heard; one that says nothing in time is killed. */
 function holdHost(serial: string, hosts: Set<ChildProcess>, run: Pick<ReaderRun, 'owns'>) {
   return (reading: boolean): Promise<HeldHost> =>
     new Promise((resolve, reject) => {
@@ -715,13 +654,9 @@ const killPid = (pid: number): void => {
   if (pidThere(pid)) process.kill(pid, 'SIGKILL');
 };
 
-// --- before and after the legs ---
-
-/** The lab apps the legs drive. */
 export const appsOf = (legs: readonly Leg[]): readonly LabApp[] => LAB_APPS.filter((app) => app === 'native' || legs.includes('trees') || legs.includes('held'));
 
 const SETTINGS = ['accessibility_enabled', 'enabled_accessibility_services'] as const;
-/** The device's accessibility settings; one that was not read is left out. */
 export type AccessibilitySettings = Partial<Record<(typeof SETTINGS)[number], string>>;
 export async function settingsOf(get: (key: string) => Promise<string>): Promise<AccessibilitySettings> {
   const read: AccessibilitySettings = {};
@@ -739,7 +674,7 @@ export function settingsLine(before: AccessibilitySettings, after: Accessibility
   return verdictLine('a251 accessibility settings', off.length === 0 ? 'OK' : 'WARN', off.length === 0 ? 'as before the run' : firstLineOf(off.join('; ')));
 }
 
-/** The first signal cleans up and exits; the handler stays, so that a second one ends neither. */
+/** The handler stays after the first signal, so that a second one does not cut the cleanup short. */
 export function onInterrupt(proc: { on(signal: string, heard: () => void): unknown }, cleanUp: () => Promise<unknown>, exit: (code: number) => void, say: (line: string) => void, doing = 'ending the readers and removing the pushed file'): void {
   let heard = false;
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
@@ -751,8 +686,6 @@ export function onInterrupt(proc: { on(signal: string, heard: () => void): unkno
     });
   }
 }
-
-// --- the run ---
 
 async function main(): Promise<number> {
   const refused = (said: string): number => {
@@ -789,7 +722,6 @@ async function main(): Promise<number> {
   const run = new ReaderRun((...args) => labs.native.adb(...args), (idleMs) => spawnReader(serial, REMOTE, idleMs), REMOTE);
   const hosts = new Set<ChildProcess>();
   let cleaned: Promise<string[]> | undefined;
-  /** Everything ended and removed, once, whoever asks; the lines that say so. */
   const cleanUp = () =>
     (cleaned ??= (async () => {
       ending = true;

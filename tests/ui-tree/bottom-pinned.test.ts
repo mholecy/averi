@@ -8,16 +8,10 @@ import { androidTrees } from '../helpers/android-trees.js';
 import { node } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
-// PINNED AT THE BOTTOM (ui-tree/draw-order.ts#bottomPinned): an interactive node ending inside a floor's bottom band
-// (the screen's bottom, or idb's keyboard top) below which nothing of area listed after its subtree starts — the keys of
-// that floor's keyboard left out. Asked of every flat list when its draw order is built, so it reads the later nodes in
-// one pass, not once per interactive node.
-
 const SCREEN: Rect = { x: 0, y: 0, width: 402, height: 874 };
 const flat = (...children: UiNode[]): UiNode => node({ role: 'other', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children });
 const at = (y: number, height: number, role = 'button', label = 'b'): UiNode => node({ role, label, rect: { x: 24, y, width: 354, height } });
 
-/** The plain definition, asking every later node for every interactive node: the oracle. */
 function plainPinned(order: readonly Placed[], screen: Rect, keyboard: Pick<KeyboardBand, 'top' | 'keys'> | undefined): Map<Placed, number> {
   const band = screen.height * FLAT_LIST_BOTTOM_BAR_FRACTION;
   const floors = [{ floor: screen.y + screen.height, keys: new Set<Placed>() as ReadonlySet<Placed> }, ...(keyboard === undefined ? [] : [{ floor: keyboard.top, keys: keyboard.keys }])];
@@ -36,7 +30,6 @@ const byIndex = (pinned: ReadonlyMap<Placed, number>): [number, number][] => [..
 
 describe('bottomPinned — the nodes pinned at a flat list’s bottom, with their floor', () => {
   it('a bar listed last inside the bottom band reaches the screen’s bottom; a row followed by one starting below it does not', () => {
-    // CONTINUE `24,780 354x44` listed last; a row at 817 followed by a date header at 876 (Account Detail's shape)
     const order = walkOf(flat(at(100, 52), at(817, 52), at(876, 30, 'text', 'date'), at(780, 44, 'button', 'CONTINUE')));
     expect(byIndex(bottomPinned(order, SCREEN, undefined))).toEqual([[4, 874]]);
   });
@@ -49,7 +42,6 @@ describe('bottomPinned — the nodes pinned at a flat list’s bottom, with thei
   });
 
   it('in a nested tree, what is listed after the node’s SUBTREE counts, not its own descendants', () => {
-    // a button whose own child hangs below its bottom (824) is still pinned: the child is no node listed after it
     const bar = node({ role: 'button', label: 'Go', rect: { x: 24, y: 780, width: 354, height: 44 }, children: [at(830, 20, 'text', 'hint')] });
     const order = walkOf(node({ role: 'container', rect: { ...SCREEN }, children: [at(100, 52), bar] }));
     expect(byIndex(bottomPinned(order, SCREEN, undefined))).toEqual([[2, 874]]);
@@ -59,7 +51,6 @@ describe('bottomPinned — the nodes pinned at a flat list’s bottom, with thei
     const order = walkOf(flat(at(300, 52), at(512, 44, 'button', 'CONTINUE'), at(600, 50, 'button', '1'), at(650, 50, 'button', '2')));
     const keys = new Set(order.slice(3));
     expect(byIndex(bottomPinned(order, SCREEN, { top: 589, keys }))).toEqual([[2, 589]]);
-    // the screen's floor is asked first: the last key, ending inside the screen's band, is pinned at it
     expect(byIndex(bottomPinned(order, SCREEN, undefined))).toEqual([]);
   });
 
@@ -71,7 +62,6 @@ describe('bottomPinned — the nodes pinned at a flat list’s bottom, with thei
     for (const [, tree] of trees) {
       const order = walkOf(tree);
       const screen = screenOf(tree);
-      // a keyboard band over the lower third, its keys every node starting in it; and one whose top is a node's bottom
       const cuts = [screen.y + screen.height * 0.67, ...order.slice(-3).map((p) => p.node.rect.y + p.node.rect.height)];
       const keyboards = [undefined, ...cuts.map((top) => ({ top, keys: new Set(order.filter((p) => p.node.rect.y >= top)) }))];
       for (const keyboard of keyboards) {
@@ -82,7 +72,6 @@ describe('bottomPinned — the nodes pinned at a flat list’s bottom, with thei
         onKeyboard += expected.filter(([, floor]) => floor !== screen.y + screen.height).length;
       }
     }
-    // the sweep sees both floors pin something
     expect(asked).toBeGreaterThan(400);
     expect(pinnedSeen).toBeGreaterThan(100);
     expect(onKeyboard).toBeGreaterThan(10);

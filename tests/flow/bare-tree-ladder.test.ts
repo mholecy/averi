@@ -15,11 +15,6 @@ import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers
 import { FakeAdapter } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The one sleep owner recorded, not waited on, as in engine.test.ts
-// (tests/helpers/sleep-recorder.ts): every poll cadence collapses to one
-// event-loop turn, and with virtual time in every test the recorder moves
-// the clock by each sleep — the timelines below play out in virtual time, the
-// same rounds on any machine, and a whole window costs no wall clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   useVirtualTime();
@@ -27,24 +22,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/**
- * The ladder against a cold launch's BARE trees (docs/bugs/2026-10-06-second-
- * look-reads-android-decor-as-not-in-state.md). Measured 2026-10-06 on
- * finportal (Android 13 emulator, RN debug build): null root to ~+3 s, the
- * decor alone (android:id/content, action_bar_root) +5.3…+13.8 s,
- * `login_screen` at +18.3 s — and `ensure_state logged_out`, whose only rung
- * is a `clearState` launch, wiped the app three runs of three, because the
- * 5 s second look ended on the decor and read it as "not in state". Through
- * WDA the ENTRY probe read the 7-node splash as "no" and the wipe ran with
- * no second look at all. Every tree below goes through the REAL parser of
- * its source, so what the engine sees is what the adapter returns.
- *
- * The timelines are scaled down (ms, not s) and run against the clock — a
- * faked one, moved by the recorded sleeps: the second look is one
- * deadline poll, so "rendered after tapTimeoutMs but before
- * ensureTimeoutMs" can only be said in time.
- */
 
 const PKG = 'sk.example.app';
 
@@ -109,17 +86,14 @@ flows:
       - launch: { clearState: false }
 `);
 
-/** The second look runs over ensureTimeoutMs; tapTimeoutMs is kept far shorter so a test can tell them apart. */
 const FAST = {
   pollMs: 5, tapTimeoutMs: 60, waitTimeoutMs: 60, ensureTimeoutMs: 1000, optionalTimeoutMs: 30,
-  assertTimeoutMs: 60, reachRecheckMs: 40, pinKeyDelayMs: 1, env: {},  // A fresh session at every use — a spread or a direct pass — so no test
-  // inherits another's wipe count (EngineOptions.session is required).
+  assertTimeoutMs: 60, reachRecheckMs: 40, pinKeyDelayMs: 1, env: {},
   get session() {
     return new EngineSession();
   },
 };
 
-/** What the Android adapter throws for uiautomator's null root on a poller's read (adapters/android.ts, diagnoseDumpFailure). */
 const ANDROID_NULL_ROOT = new Error(
   'device emulator-5554 is still settling: uiautomator has no window to dump yet (cold launch or animation; read once). ' +
     'Wait for the screen (`screenshot` waits for stability) and retry. ' +
@@ -139,9 +113,7 @@ const androidXml = (content: string) => `<?xml version='1.0' encoding='UTF-8' st
   </node>
 </hierarchy>`;
 
-/** The measured decor: the window chain down to android:id/content, empty — what the second look read for +5.3…+13.8 s. */
 const ANDROID_DECOR = parseDump(androidXml(''));
-/** The RN login screen as uiautomator dumps it: testID `login_screen` as the resource-id, a field and a button inside. */
 const ANDROID_LOGIN = parseDump(
   androidXml(`
           <node index="0" text="" resource-id="login_screen" class="android.view.ViewGroup" package="${PKG}" content-desc="" bounds="[0,128][1080,2274]">
@@ -149,7 +121,6 @@ const ANDROID_LOGIN = parseDump(
             <node index="1" text="Prihlásiť" resource-id="login_submit" class="android.widget.Button" package="${PKG}" content-desc="" bounds="[60,1400][1020,1540]"/>
           </node>`),
 );
-/** A RENDERED screen that is not the state: the logged-in home, a tab bar button. */
 const ANDROID_HOME = parseDump(
   androidXml(`
           <node index="0" text="Prehľad" resource-id="nav.tab_overview" class="android.widget.Button" package="${PKG}" content-desc="" bounds="[0,2100][360,2274]"/>`),
@@ -157,12 +128,6 @@ const ANDROID_HOME = parseDump(
 
 const FULL = { x: 0, y: 0, width: 402, height: 874 };
 const other = (children: Record<string, unknown>[]) => ({ type: 'Other', label: null, rawIdentifier: null, rect: FULL, children });
-/**
- * The measured WDA splash (2026-10-06, docs/bugs/2026-10-06-bare-tree-misses-
- * wda-rn-splash.md): 7 nodes — the labelled Application, five unlabeled
- * containers (the Window among them) and expo-splash-screen's identified,
- * unlabeled `SplashScreenLogo` image.
- */
 const WDA_SPLASH = parseWdaSourceValue({
   value: {
     type: 'Application', label: 'MyPort', rawIdentifier: null, rect: FULL,
@@ -174,18 +139,11 @@ const WDA_SPLASH = parseWdaSourceValue({
     }],
   },
 });
-/** The rendered MyPort login, as WDA returned it (it carries `login_screen`). */
 const WDA_LOGIN = parseWdaSource(readFileSync(new URL('../fixtures/wda-source-myport-login-no-keyboard.json', import.meta.url), 'utf8'));
 
-/**
- * A device whose reads follow a timeline: `at(ms since the first read, read
- * number)` is what that read returns — a tree, or an error the adapter throws.
- * A fresh clone per read, as both real adapters parse a fresh graph.
- */
 function timeline(at: (ms: number, read: number) => UiNode | Error, platform: 'android' | 'ios' = 'android') {
   const fake = new FakeAdapter({}, 'unused');
   fake.platform = platform;
-  // The screen in the trees' own units (the absent conditions ask for it): uiautomator's pixels, WDA's points.
   fake.viewportSize = platform === 'ios' ? { width: 402, height: 874 } : { width: 1080, height: 2400 };
   const state = { t0: undefined as number | undefined, reads: 0 };
   fake.uiTree = async () => {
@@ -234,7 +192,6 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out' });
     expect(fake.launches).toEqual([]);
     expect(trace).toContainEqual({ action: 'state logged_out', detail: 'already active' });
-    // The entry probe says what it read, the way an unreadable one does.
     expect(trace[0]).toEqual({
       action: '⚠ detect',
       detail:
@@ -244,7 +201,6 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
   });
 
   it('the window is ensureTimeoutMs, not tapTimeoutMs: a state rendered after the settle budget but inside the ensure budget is found', async () => {
-    // Decor for 250 ms against a 60 ms tapTimeoutMs and a 1 s ensureTimeoutMs.
     const { fake } = timeline((ms) => (ms < 250 ? ANDROID_DECOR : ANDROID_LOGIN));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out' });
     expect(clearStateLaunches(fake)).toEqual([]);
@@ -255,7 +211,7 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
     const { fake, state } = timeline(() => ANDROID_DECOR);
     const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
     expect(fake.launches).toEqual([]);
-    expect(state.reads).toBeGreaterThan(2); // the second look polled, it did not give up after one more read
+    expect(state.reads).toBeGreaterThan(2);
     const refused = error.trace.find((t) => t.action === '⛔ reach fresh_launch');
     expect(refused?.detail).toBe(
       'refused: the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe ' +
@@ -265,12 +221,9 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
     );
     expect(error.message.split('\n')[0]).toBe(`Refused to run reach flow "fresh_launch" for state "logged_out": ${refused?.detail?.slice('refused: '.length)}`);
     expect(error.trace.some((t) => t.detail?.includes('this rung is DESTRUCTIVE —') === true)).toBe(false);
-    // The entry probe and the second look each said what they read.
     expect(actions(error.trace)).toEqual(['⚠ detect', '⚠ detect', '⛔ reach fresh_launch']);
   });
 
-  // The round-3 device check (2026-10-08) saw two identical `⚠ detect … bare`
-  // lines: the entry probe's and the second look's said the same sentence.
   it('the second look\'s ⚠ detect line names the second look and its window, so it never repeats the entry probe\'s', async () => {
     const { fake } = timeline(() => ANDROID_DECOR);
     const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
@@ -290,9 +243,6 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
     expect(actions(error.trace)).toEqual(['⚠ detect', '⚠ detect', '⛔ reach fresh_launch']);
   });
 
-  // The refusal's cause is what the entry probe and the second look learned
-  // TOGETHER: the second look's alone would word each mixed order below with
-  // something false.
   it('mixed, bare entry then a second look whose every read failed: the refusal names the bare tree AND the failure — not "never read a UI tree"', async () => {
     const { fake } = timeline((_, read) => (read === 0 ? ANDROID_DECOR : ANDROID_NULL_ROOT));
     const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
@@ -322,7 +272,6 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
 
   it('bare, then a RENDERED tree outside the state: the second look answers "no" and the destructive rung runs, with its warning', async () => {
     const { fake } = timeline((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_HOME));
-    // The call still fails: fresh_launch does not move the fake to the login.
     const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
     expect(clearStateLaunches(fake)).toHaveLength(1);
     expect(error.trace).toContainEqual(expect.objectContaining({ action: '⚠ reach fresh_launch', detail: expect.stringMatching(/^this rung is DESTRUCTIVE/) }));
@@ -330,18 +279,15 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
   });
 
   it('ONE rendered read among bare ones is knowledge: the probe answers "no", not bare — the rung runs', async () => {
-    // Entry: decor. Second look: decor, decor, the home screen once, decor to the deadline.
     const { fake } = timeline((_, read) => (read === 3 ? ANDROID_HOME : ANDROID_DECOR));
     const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
     expect(clearStateLaunches(fake)).toHaveLength(1);
     expect(actions(error.trace)).not.toContain('⛔ reach fresh_launch');
-    // Before the rung, only the entry probe was bare; a bare second look would have said so too.
     const before = error.trace.slice(0, actions(error.trace).indexOf('⚠ reach fresh_launch'));
     expect(before.filter((t) => t.detail?.includes('every UI tree read was bare') === true)).toHaveLength(1);
   });
 
   it('a CHEAP rung on a probe still bare after the second look runs — and the ladder goes on from there', async () => {
-    // Decor until the cheap rung relaunches, the login after it.
     let relaunched = false;
     const { fake, state } = timeline(() => (relaunched ? ANDROID_LOGIN : ANDROID_DECOR));
     const launch = fake.launch.bind(fake);
@@ -355,11 +301,11 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
       return launch(appId, opts);
     };
     const trace = await FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 150 }, { state: 'logged_out_cheap_first' });
-    expect(readsBeforeLaunch).toBeGreaterThan(2); // the entry probe AND the second look's polling
-    expect(msBeforeLaunch).toBeGreaterThanOrEqual(150); // the whole window, then the rung
+    expect(readsBeforeLaunch).toBeGreaterThan(2);
+    expect(msBeforeLaunch).toBeGreaterThanOrEqual(150);
     expect(clearStateLaunches(fake)).toEqual([]);
     expect(fake.launches).toEqual([expect.objectContaining({ clearState: false })]);
-    expect(actions(trace).slice(0, 2)).toEqual(['⚠ detect', '⚠ detect']); // both probes said they read only decor
+    expect(actions(trace).slice(0, 2)).toEqual(['⚠ detect', '⚠ detect']);
     expect(trace).toContainEqual({ action: 'state logged_out_cheap_first', detail: 'reached after open_app' });
   });
 
@@ -374,23 +320,12 @@ describe('a cold launch\'s bare trees are not "not in state": the ladder looks a
       return launch(appId, opts);
     };
     const trace = await FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 5000 }, { state: 'logged_out_cheap_first' });
-    expect(readsBeforeLaunch).toBe(1); // the entry probe's single read, nothing more
+    expect(readsBeforeLaunch).toBe(1);
     expect(trace).toContainEqual({ action: 'state logged_out_cheap_first', detail: 'reached after open_app' });
   });
 });
 
-/**
- * D2 (docs/adr/0033-a-held-rendered-no-ends-the-second-look-before-a-cheap-rung.md): before a CHEAP rung the second
- * look also ends once a rendered tree outside the state has held the same `treeFingerprint` for `reachRecheckMs` — a
- * bare cold launch that turned into a settled login screen for `logged_in` does not poll the whole ensureTimeoutMs
- * (20 s) before the rung. FAST's reachRecheckMs is 40 ms and its ensureTimeoutMs 1 s, so "after
- * the hold" and "at the deadline" are far apart in time.
- */
 describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)', () => {
-  /**
-   * The device after `at` until a launch, `after` (ANDROID_LOGIN by default) after it, on `platform` (Android by
-   * default); `msBeforeLaunch` is when the (first) launch began, counted from the run's start.
-   */
   function relaunching(at: (ms: number, read: number) => UiNode | Error, platform: 'android' | 'ios' = 'android', after: UiNode = ANDROID_LOGIN) {
     let relaunched = false;
     const { fake, state } = timeline((ms, read) => (relaunched ? after : at(ms, read)), platform);
@@ -407,24 +342,20 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   it('bare, then a rendered screen outside the state that holds: the cheap rung starts after the hold, well before the deadline', async () => {
     const { fake, seen } = relaunching((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_HOME));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_cheap_only' });
-    // The home screen from 30 ms, held 40 ms (reachRecheckMs): the rung at ~70 ms, not at the 1 s deadline.
     expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(70);
     expect(seen.msBeforeLaunch).toBeLessThan(500);
     expect(fake.launches).toEqual([expect.objectContaining({ clearState: false })]);
     expect(trace).toContainEqual({ action: 'state logged_out_cheap_only', detail: 'reached after open_app' });
-    // Only the entry probe was bare.
     expect(actions(trace).filter((a) => a === '⚠ detect')).toHaveLength(1);
   });
 
-  // A115: the hold is timed on the poll's elapsed clock (util/clock.ts#monotonicNow), not the wall clock.
   it('a wall clock set back an hour mid-hold neither restarts the hold nor stretches it to the deadline', async () => {
-    // Entry: decor. Second look: the home screen from its first read on, the wall clock set back an hour at the third.
     const { fake, seen } = relaunching((_, read) => {
       if (read === 3) vi.setSystemTime(Date.now() - 3_600_000);
       return read === 0 ? ANDROID_DECOR : ANDROID_HOME;
     });
     await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_cheap_only' });
-    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(40); // reachRecheckMs, whole
+    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(40);
     expect(seen.msBeforeLaunch).toBeLessThan(500);
     expect(fake.launches).toEqual([expect.objectContaining({ clearState: false })]);
   });
@@ -451,12 +382,11 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
     const { fake, seen } = relaunching((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_HOME));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out' });
     expect(clearStateLaunches(fake)).toHaveLength(1);
-    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(1000); // ensureTimeoutMs, whole
+    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(1000);
     expect(trace).toContainEqual({ action: 'state logged_out', detail: 'reached after fresh_launch' });
   });
 
   it('ONE rendered read among bare ones is no hold: the cheap rung waits for the whole window', async () => {
-    // Entry: decor. Second look: decor, decor, the home screen once, decor to the deadline.
     const { fake, seen } = relaunching((_, read) => (read === 3 ? ANDROID_HOME : ANDROID_DECOR));
     await FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 300 }, { state: 'logged_out_cheap_only' });
     expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(300);
@@ -464,17 +394,15 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   });
 
   it('the same rendered screen with bare reads between never holds: a bare read restarts the hold', async () => {
-    // Entry: decor. Second look: home and decor in turn — the home screen's fingerprint repeats, but never twice in a row.
     const { fake, seen } = relaunching((_, read) => (read % 2 === 1 ? ANDROID_HOME : ANDROID_DECOR));
     await FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 300 }, { state: 'logged_out_cheap_only' });
     expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(300);
   });
 
   it('failed reads between two reads of the same screen restart the hold: the hold counts from the first read after them', async () => {
-    // Entry: decor. Second look: the home screen once (~5 ms), reads failing until 100 ms, then the home screen on.
     const { fake, seen } = relaunching((ms, read) => (read === 0 ? ANDROID_DECOR : read === 1 ? ANDROID_HOME : ms < 100 ? ANDROID_NULL_ROOT : ANDROID_HOME));
     await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_cheap_only' });
-    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(140); // 100 ms + the 40 ms hold, not ~100 ms
+    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(140);
     expect(seen.msBeforeLaunch).toBeLessThan(500);
   });
 
@@ -492,7 +420,6 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   });
 
   it('the same through WDA: a React Native ActivityIndicator is a spinner, so its screen never holds (D27)', async () => {
-    // RN's <ActivityIndicator> is a UIActivityIndicatorView: XCUIElementTypeActivityIndicator, `ActivityIndicator` in WDA's /source.
     const spinning = parseWdaSourceValue({
       type: 'Application', label: 'MyPort', rawIdentifier: null, rect: FULL,
       children: [{
@@ -511,12 +438,6 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
     expect(fake.launches).toEqual([expect.objectContaining({ clearState: false })]);
   });
 
-  /**
-   * A hold before a cheap rung would shorten the wait before the NEXT, destructive rung from the whole window to the
-   * hold — the cheap rung would run on a loading screen with no progress node, its re-check read that screen as a
-   * rendered "no" (not bare: no second look), and the wipe run at once. So no hold where a destructive rung lies
-   * ahead, transitively.
-   */
   const LOADING = parseDump(
     androidXml(`
           <node index="0" text="Loading" resource-id="" class="android.widget.TextView" package="${PKG}" content-desc="" bounds="[60,700][1020,840]"/>`),
@@ -525,7 +446,7 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   it('[cheap, destructive], a cold launch onto a held loading screen that turns into the state: no hold, nothing wiped, "already active"', async () => {
     const { fake } = timeline((ms) => (ms < 30 ? ANDROID_DECOR : ms < 300 ? LOADING : ANDROID_LOGIN));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_prompt_first' });
-    expect(clearStateLaunches(fake)).toHaveLength(0); // WIPES 0
+    expect(clearStateLaunches(fake)).toHaveLength(0);
     expect(trace).toContainEqual({ action: 'state logged_out_prompt_first', detail: 'already active' });
   });
 
@@ -552,7 +473,6 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   });
 
   it('a cheap ladder entered through a rung whose own ladder has a wipe ahead: no hold there either, nothing wiped', async () => {
-    // The outer entry read fails (unknown: its cheap rung runs at once); the inner ladder's entry read is bare.
     const { fake } = timeline((ms, read) => (read === 0 ? ANDROID_NULL_ROOT : ms < 30 ? ANDROID_DECOR : ms < 300 ? LOADING : ANDROID_LOGIN));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_nested_then_wipe' }).catch((e: FlowError) => e.trace);
     expect(clearStateLaunches(fake)).toHaveLength(0);
@@ -564,7 +484,6 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
       androidXml(`
           <node index="0" text="Načítava sa…" resource-id="loading" class="android.widget.TextView" package="${PKG}" content-desc="" bounds="[60,700][1020,840]"/>`),
     );
-    // Loading for 20 ms (several reads at pollMs 5) — under the 40 ms hold.
     const { fake } = relaunching((ms) => (ms < 30 ? ANDROID_DECOR : ms < 50 ? loading : ANDROID_LOGIN));
     const trace = await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_cheap_only' });
     expect(fake.launches).toEqual([]);
@@ -572,11 +491,6 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
   });
 });
 
-/**
- * A bare probe gets the second look before a CHEAP rung too: with `absent:`
- * undecided on the decor, the entry probe of a state detected by an absence
- * is bare, and a cheap rung run at once taps a screen with nothing on it.
- */
 describe('a bare probe looks again before a cheap rung', () => {
   const PROMPT_CFG = parseConfig(`
 app:
@@ -590,7 +504,6 @@ flows:
     steps:
       - tap: { id: later }
 `);
-  /** A rendered rating prompt with its "later" button. */
   const ANDROID_PROMPT = parseDump(
     androidXml(`
           <node index="0" text="Ohodnoťte nás" resource-id="prompt" class="android.widget.TextView" package="${PKG}" content-desc="" bounds="[60,700][1020,840]"/>
@@ -598,7 +511,7 @@ flows:
   );
 
   it('the decor outlasting tapTimeoutMs, then a screen with no prompt: "already active", nothing tapped', async () => {
-    const { fake } = timeline((ms) => (ms < 150 ? ANDROID_DECOR : ANDROID_LOGIN)); // 150 ms ≫ tapTimeoutMs 60
+    const { fake } = timeline((ms) => (ms < 150 ? ANDROID_DECOR : ANDROID_LOGIN));
     const trace = await FlowEngine.run(PROMPT_CFG, fake, FAST, { state: 'no_prompt' });
     expect(fake.taps).toEqual([]);
     expect(trace).toContainEqual({ action: 'state no_prompt', detail: 'already active' });
@@ -630,13 +543,6 @@ describe('a state with no reach flows says honestly that a bare read could not c
   });
 });
 
-/**
- * An ABSENCE on a bare tree is not "yes" either (flow/condition.ts): nothing
- * in the decor matches any selector, so were it "yes", a state detected by
- * `absent: true` would be "already active" on a cold launch, a `wait:` on it
- * would pass at once, a `branch:` arm on it would be taken, and the absent
- * assert would pass — all before the app had drawn anything.
- */
 describe('an absent condition on a bare tree is undecided: not detected, not waited past, not branched on, not asserted', () => {
   const ABSENT_CFG = parseConfig(`
 app:
@@ -678,7 +584,6 @@ flows:
     const trace = await FlowEngine.run(ABSENT_CFG, fake, FAST, { state: 'no_modal' });
     expect(fake.launches).toEqual([]);
     expect(trace).toContainEqual({ action: 'state no_modal', detail: 'already active' });
-    // The entry probe read the decor and said so; "already active" came from the second look.
     expect(trace[0]).toEqual({
       action: '⚠ detect',
       detail:
@@ -721,8 +626,6 @@ flows:
     ]);
   });
 
-  // The rendered tree is a uiautomator dump, which lists the active window only: in the bare note's place, the
-  // active-window hint every not-found on such a tree carries (ui-tree/miss.ts#ACTIVE_WINDOW_HINT).
   it('wait: for a present element on the decor gets the bare note too; one rendered tree after it clears the note', async () => {
     const bare = timeline(() => ANDROID_DECOR);
     expect((await failure(FlowEngine.run(ABSENT_CFG, bare.fake, FAST, { flow: 'wait_login' }))).message.split('\n')[1]).toMatch(
@@ -734,7 +637,6 @@ flows:
   });
 
   it('wait: on an id under iOS idb, a bare last tree gets the bare note — not the idb container-id hint, which is about what a rendered tree held', async () => {
-    // The splash marked as idb's list: the miss reads the tree source from the tree's own mark (ui-tree/miss.ts).
     const { fake } = timeline(() => markIdbDialect(structuredClone(WDA_SPLASH)), 'ios');
     const error = await failure(FlowEngine.run(ABSENT_CFG, fake, FAST, { flow: 'wait_login' }));
     expect(error.message.split('\n')[1]).toMatch(/^ {2}\(the last UI tree read was bare, 7 nodes/);
@@ -745,17 +647,15 @@ flows:
     const { fake, state } = timeline((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_LOGIN));
     const trace = await FlowEngine.run(ABSENT_CFG, fake, { ...FAST, waitTimeoutMs: 1000 }, { flow: 'branch_on_absence' });
     expect(trace).toContainEqual({ action: 'branch', detail: 'matched element id:"some_modal" absent' });
-    expect(state.reads).toBeGreaterThan(2); // the decor rounds, then the login (and the arm's wait)
+    expect(state.reads).toBeGreaterThan(2);
   });
 
   it('branch: an earlier arm undecided on the decor holds the round even when a later arm matches the decor — written order is the priority', async () => {
-    // Arm 2 (`id: content`) is `yes` on the decor itself; arm 1 (`login_screen`) is `unknown` there and wins once the screen renders.
     const { fake, state } = timeline((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_LOGIN));
     const trace = await FlowEngine.run(ABSENT_CFG, fake, { ...FAST, waitTimeoutMs: 1000 }, { flow: 'branch_in_order' });
     expect(trace).toContainEqual({ action: 'branch', detail: 'matched element id:"login_screen"' });
     expect(trace).not.toContainEqual({ action: 'branch', detail: 'matched element id:"content"' });
     expect(state.reads).toBeGreaterThan(1);
-    // Decor to the deadline: arm 2 is never taken on it; the branch times out with the bare note.
     const bare = timeline(() => ANDROID_DECOR);
     const error = await failure(FlowEngine.run(ABSENT_CFG, bare.fake, FAST, { flow: 'branch_in_order' }));
     expect(error.message.split('\n')[0]).toBe('Timed out after 60ms waiting for any branch condition (element id:"login_screen" | element id:"content")');
@@ -781,7 +681,6 @@ flows:
       detail: `could not verify within 0.06 s (the last UI tree read was bare, ${treeShape(ANDROID_DECOR)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), so it could not ` +
         'decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs)',
     });
-    // Bare, then a rendered screen SHOWING the modal: the verdict is the last tree's — "still visible", not could-not-verify.
     const modal = parseDump(
       androidXml(`<node index="0" text="Nová verzia" resource-id="some_modal" class="android.widget.TextView" package="${PKG}" content-desc="" bounds="[60,900][1020,1040]"/>`),
     );
@@ -796,21 +695,13 @@ flows:
   });
 });
 
-/**
- * SpringBoard's launch tree on iOS 27 through idb (docs/bugs/2026-10-08-ios-
- * launch-transition-tree-reads-as-rendered.md, measured on an iPhone 17
- * simulator): the status bar and the app's zooming icon for ~1.2 s, the
- * status bar alone to ~2.1 s, then the app. Read as rendered, the first would
- * make the ENTRY probe "no": `ensure_state` would run the DESTRUCTIVE rung at
- * once, an `absent:` would pass, and the absent assert would PASS.
- */
 describe('iOS 27 idb: SpringBoard\'s launch tree is bare — no wipe, no absence passed', () => {
   const ax = (type: string, label: string | null, frame: { x: number; y: number; width: number; height: number }, id: string | null = null, value: string | null = null) => ({
     type, AXLabel: label, AXUniqueId: id, AXValue: value, frame,
   });
   const STATUS_BAR = [
     ax('StaticText', '18:29', { x: 50, y: 22, width: 48, height: 22 }),
-    ax('StatusItem', 'Cellular', { x: 285, y: 25, width: 20, height: 14 }, null, 'No signal'), // raw type unrecorded; it normalized to `other`
+    ax('StatusItem', 'Cellular', { x: 285, y: 25, width: 20, height: 14 }, null, 'No signal'),
     ax('StatusItem', null, { x: 314, y: 26, width: 18, height: 13 }, '3 of 3 Wi-Fi bars', 'SSID, 3 of 3 Wi-Fi bars'),
     ax('StatusItem', '100 % battery power', { x: 341, y: 25, width: 29, height: 14 }, null, 'Not charging'),
   ];
@@ -852,7 +743,6 @@ describe('iOS 27 idb: SpringBoard\'s launch tree is bare — no wipe, no absence
       pass: false,
       detail: expect.stringMatching(/^could not verify within 0\.06 s \(the last UI tree read was bare, 7 nodes/),
     });
-    // The PIN screen renders: the prompt is visible, so the absence fails as "still visible", not passed early.
     const later = idbTimeline(LAUNCH);
     expect(await new Verifier(later.fake, { pollMs: 5, timeoutMs: 400 }).assert({ element: { text: 'Enter your PIN to log in' }, absent: true })).toMatchObject({
       pass: false,
@@ -861,13 +751,6 @@ describe('iOS 27 idb: SpringBoard\'s launch tree is bare — no wipe, no absence
   });
 });
 
-/**
- * Bare trees whose root the source marks presented (tests/helpers/bare-presented.ts): idb's read of a medium sheet
- * over a scrolled host, measured — the Application and the sheet's two dismiss regions alone — and an Android
- * floating dialog window with nothing of its own. Bare (ui-tree/bare-tree.ts#isBareTree), so the ladder still wipes
- * nothing; but the screen is rendered and no wait changes the read, so every unread line names the presented layer and
- * says to close it. The same layers holding a spinner are still loading, and keep the loading lines.
- */
 describe('a presented layer listed alone: bare, no wipe, and every unread line names it — unless it shows a spinner', () => {
   const LOOP_CFG = parseConfig(`
 app:
@@ -895,7 +778,6 @@ flows:
     `every UI tree read was bare, the last one ${treeShape(tree)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)`;
   const LEAD = 'refused: the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe before it ';
   const REENTERED = "ensure_state host re-entered itself: states.host → flows.back_round → states.host — none of this loop's states could be read on this probe";
-  /** ensure_state host on a device whose every read is `tree`: the ladder's failure, with nothing launched. */
   const ensureHost = async (tree: () => UiNode, platform: 'android' | 'ios') => {
     const { fake } = timeline(tree, platform);
     const error = await failure(FlowEngine.run(LOOP_CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'host' }));
@@ -969,11 +851,6 @@ flows:
   });
 });
 
-/**
- * WHY A WAIT ENDED UNANSWERED, ONE DECISION (ui-tree/miss.ts#missOf, A150): a bare read decided nothing, so a tap on
- * one is no absence ("(not present)"), the window manager's word is asked for every target a flow's wait missed, and a
- * targeted wait on an empty presented layer says the layer as the tap and the assert do. Every note is said once.
- */
 describe('a flow on a bare read: one decision for why the wait ended', () => {
   const WHY_CFG = parseConfig(`
 app:
@@ -1015,7 +892,6 @@ flows:
     expect(lines).toHaveLength(1);
     return lines[0].detail ?? '';
   };
-  /** The fake's window manager typing every window `word`, and how often it was asked. */
   const wordOf = (fake: FakeAdapter, word: FocusedWindow) => {
     const asked = { n: 0 };
     fake.focusedWindow = async () => {

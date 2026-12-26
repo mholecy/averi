@@ -2,59 +2,8 @@ import { inferScreenSize, SCREEN_AGREEMENT_PCT, type ScreenSize } from '../ui-tr
 import { usableSize, type DeviceScreen, type Rect, type UiNode } from '../adapters/types.js';
 
 /**
- * The tree-points → png-pixels scale: THE one owner. Every crop, sample and
- * region in this package is this number times a rect, so a wrong one is not a
- * wrong pixel but a reading of the wrong element — measured once, when a
- * halved scale cropped 45% down a screen and OCR read the transaction row
- * behind a modal sheet.
- * docs/bugs/2026-08-26-ios-ocr-crop-scale.md
- *
- * It lives in verify/ rather than beside `inferScreenSize` in ui-tree/ because
- * the split is a real one: geometry answers "how big is the screen", and this
- * file decides whether that answer is TRUSTWORTHY enough to measure against.
- * Trust policy, tolerances and the prose a failed run has to read are this
- * package's business — ui-tree/geometry.ts states in its own header that it
- * knows nothing about them.
- *
- * This file answers TWO questions: `pngScale` (tree
- * points → png pixels, for every pixel reading) and `windowWidth` (the
- * window's width, the denominator of every rect delta). They share the
- * TREE-side refusals — the ones the tree-only png scale makes — not one
- * policy end to end: with a device screen, `pngScale` scales by the device
- * and demotes a content-width tree to a note, because the tree is then only
- * its cross-check, while `windowWidth` still refuses it, because the tree's
- * width IS the rect denominator.
- * A width this file does not trust reaches no verdict of either kind: kept
- * as a remark beside a verdict, it would print "every delta below is scaled
- * wrong" over a WITHIN TOLERANCE verdict, or pass an assert with
- * "(UNRELIABLE …)" in its detail, while `pngScale`, with no device screen,
- * refuses that width. The tree-side refusals are worded once (`untrustedTreeWidth`).
- * The scale's plausibility bound (`PLAUSIBLE_SCALE_*`) is here too, so no
- * comparator keeps a scale-trust rule of its own.
- */
-
-/**
- * How far the down-scale may exceed the across-scale before the tree and the
- * screenshot are declared not to describe the same screen.
- *
- * The number is set by the gap between the two things it must tell apart, not
- * by rounding (whole-point rects move a scale by ~0.13% at phone sizes):
- * - a window legitimately SHORTER than the capture — an Android dump whose
- *   single root excludes the status and navigation bars — runs to about 20%
- *   on a small screen, and must never fail;
- * - an off-viewport node counted as the screen parks one screen-width over,
- *   so it inflates the width by ~100%.
- *
- * 1.5 sits between them with room on both sides. It is deliberately blunt: a
- * tighter bound would fail closed on real 3-button-navigation Android windows,
- * where a width-only scale is CORRECT.
- *
- * The same number bounds the device-screen check, where it means something
- * narrower: the device cannot report an inflated width, so what is left to
- * catch is a png that does not belong to this screen at all — a capture from
- * another device, or one rotated since. It stays ONE-sided for the reason the
- * tree check is: a png SHORTER than the screen is how this package's own
- * band-shaped test captures look, and clamping already makes those safe.
+ * An Android window without the system bars is up to about 20% shorter than the capture; an off-viewport node counted
+ * as the screen doubles the width. 1.5 lies between.
  */
 export const MAX_AXIS_SCALE_RATIO = 1.5;
 
@@ -62,56 +11,23 @@ export type PngScale =
   | { scale: number; width: number; note?: string; error?: undefined }
   | { scale?: undefined; width?: undefined; note?: undefined; error: string };
 
-/**
- * The ONE sentence any surface prints about how a scale was derived. It is
- * produced here rather than by each caller so that no caller re-derives the
- * condition: keyed off `screen === undefined`, it would miss a screen that WAS
- * supplied and was unusable (a 0 or NaN size), the exact case worth admitting
- * to.
- */
 const TREE_SCALED =
   'scaled from the UI tree — no usable device screen size, so a node that is not the window could still inflate it';
 
 /**
- * How closely the ROTATED orientation may fit before a refused swap is called
- * ambiguous rather than settled. Past `MAX_ROTATION_DISAGREEMENT` a capture is
- * not a rotation; under this bound it is too nearly one to scale by the
- * unrotated screen and say nothing. Between them lies the only reading that
- * cannot be told apart from a band-shaped crop, and it fails closed.
+ * Where the unrotated screen does not fit, a rotated fit past `MAX_ROTATION_DISAGREEMENT` and up to this is ambiguous
+ * and is refused.
  */
 const AMBIGUOUS_ROTATION = 1.25;
 
 
-// The shape is the adapter's (adapters/types.ts), because the units contract
-// belongs with the read. Re-exported so verify/ callers keep one import.
 export type { DeviceScreen };
 
-/**
- * The scale range a phone or tablet capture can land in: 1 on Android (the
- * tree and the png are both pixels), 2–3 on iOS (points against a 2x/3x
- * png). Outside it the tree and the png were almost certainly not taken of
- * the same screen. A NOTE, never a refusal: a scale inside the range proves
- * nothing (the measured halved scale was 1.5, comfortably inside), and the
- * policy that does refuse is the rest of this file. It rides on the scale's
- * note, not on one comparator's table, so every pixel reader that prints the
- * note says it in one wording.
- */
+/** png pixels per tree unit: 1 on Android, 2 to 3 on iOS. Outside the range is a note, not a refusal. */
 const PLAUSIBLE_SCALE_MIN = 0.5;
 const PLAUSIBLE_SCALE_MAX = 4.0;
 
-/**
- * Why a width read from the TREE alone cannot be measured against, or
- * `undefined` when it can — the ONE wording of the two refusals both answers
- * in this file share, so the png scale and the rect denominator cannot
- * disagree about which tree widths are usable or say it two ways.
- *
- * - a 0-wide tree: dividing by it makes every delta NaN, and `NaN > tol` is
- *   false — a silent vacuous pass.
- * - a CONTENT width (`ScreenSize.reliable` false): the widest rect starts
- *   inset, or the tree's screen-shaped rects contradict it. Every number
- *   divided by it is scaled by the inset, which is how a real -4.2 % delta
- *   reads +0.06 % (tests/verify/scale.test.ts pins that case).
- */
+/** A 0 width makes every delta NaN, and NaN > tolerance is false: a vacuous pass. */
 function untrustedTreeWidth(size: { width: number; reliable: boolean }): string | undefined {
   if (!(size.width > 0)) {
     return (
@@ -136,12 +52,7 @@ function untrustedTreeWidth(size: { width: number; reliable: boolean }): string 
 export type WindowWidth =
   | {
       width: number;
-      /**
-       * The window's left edge in tree units, when it is not 0 — an Android
-       * window beside a left-hand nav bar or cutout (`besideSystemBars`).
-       * Tree rects are in SCREEN coordinates, so a rect's `x` is measured
-       * from here; a Figma frame's x is from the canvas's own edge.
-       */
+      /** The window's left edge in tree units when it is not 0; tree rects are in screen coordinates. */
       left?: number;
       note?: string;
       error?: undefined;
@@ -152,50 +63,19 @@ export type WindowWidth =
       left?: undefined;
       note?: undefined;
       error: string;
-      /**
-       * Set when the refusal is the device screen's — a window wider than the
-       * side it faces — so a FRESH read of the screen may lift it (a fold, an
-       * unfold or `wm size` since the memoized read):
-       * verify/capture.ts#ScreenWitness.judge re-reads once and judges again
-       * before reporting it.
-       */
+      /** A fresh read of the screen may lift this refusal: a fold, or a `wm size`, since the memoized read. */
       widerThanScreen?: true;
     };
 
 /**
- * How far one side of a landscape Android window may sit from the screen's
- * edge and still be a system bar or a display cutout, in % of the long side.
- * Measured shapes it must admit (2400x1080 class phones): a 3-button nav bar
- * 126–168 px (5–7 %), a cutout 80–130 px (3–5.5 %); a 1280x720 xhdpi phone's
- * 96 px bar is 7.5 %. What it must keep out: a split-screen pane (≈ 50 %) and
- * a portrait-only app letterboxed in landscape (≈ 27 % each side) — and those
- * are portrait-shaped or far past it anyway. 10 % sits between.
+ * In % of the long side: a side navigation bar or a cutout takes 3 to 7.5, a letterboxed portrait app about 27, a split
+ * pane about 50.
  */
 const MAX_SYSTEM_BAR_INSET_PCT = 10;
 
 /**
- * Is `rect` an app window laid out beside system bars on this screen — the
- * one shape in which a window that starts inset (A1) or ends short of the
- * long side (A2) is still the app's whole canvas? All of:
- *
- * - the platform does that at all (`DeviceScreen.windowsBesideSystemBars`,
- *   Android only — an inset rect in an iOS tree is content: the 0x0 idb
- *   root over content at 16→384 on a 402-pt screen, a false pass, is
- *   never asked);
- * - the rect is LANDSCAPE-shaped: system bars and cutouts sit beside a
- *   window only in landscape; in portrait they are above and below it, and
- *   the window spans the width (that idb shape is portrait, so even on a
- *   flagged screen it fails here, as it does the span below; on a
- *   near-square foldable this is the check that keeps an inset portrait
- *   pane out);
- * - it spans the FULL perpendicular dimension: from y = 0, as tall as the
- *   short side (within the agreement allowance). Filtered content and a
- *   padded container do not; a top/bottom split pane does not either;
- * - each horizontal gap to the screen's edge is at most
- *   `MAX_SYSTEM_BAR_INSET_PCT` of the long side and neither is negative.
- *
- * A device run should confirm the measured shape (unmeasured on a device:
- * the emulator's landscape used gesture navigation and no cutout).
+ * Android only: in landscape its window can lie beside a navigation bar or a cutout, so it starts inset or ends short
+ * and is still the whole canvas.
  */
 function besideSystemBars(rect: Rect, screen: DeviceScreen): boolean {
   if (screen.windowsBesideSystemBars !== true) return false;
@@ -209,88 +89,20 @@ function besideSystemBars(rect: Rect, screen: DeviceScreen): boolean {
   return leftGap > -1 && rightGap > -1 && leftGap <= limit && rightGap <= limit;
 }
 
-/**
- * The one sentence for a window width nothing outside the tree could witness —
- * the counterpart of `TREE_SCALED`, for the same reason it is produced here.
- */
 const TREE_WIDTH_UNWITNESSED =
   'window width from the UI tree alone — no usable device screen size to witness it, so a node that is not the window could still inflate it';
 
 /**
- * The WINDOW's width in tree units — the denominator of every rect delta
- * (the rect parity table and the `rect` assert) — or why there is none.
- *
- * The answer is always the TREE's window, never the device screen: rect
- * parity compares against a Figma FRAME, the app's canvas, which in split
- * view is the window and not the screen (the bug note below, "Rect parity
- * deliberately still scales from the tree" — that decision stands).
+ * The tree's window, not the device screen: a Figma frame is the app's canvas, which in split view is the window. The
+ * screen only witnesses it.
  * docs/bugs/2026-08-26-png-scale-needs-out-of-tree-screen-size.md
- *
- * The device screen, when the caller has one, only WITNESSES it:
- *
- * - A 0-wide tree and a CONTENT width are refused, device or no device
- *   (`untrustedTreeWidth`, the wording the png scale uses). The device cannot
- *   rescue a content width: a full-width screen and a right-hand split-view
- *   window can both reach the screen's right edge from an inset start, and
- *   only one of them has that width as its canvas.
- * - A window WIDER than the screen side it faces is refused: no window
- *   is, so a node that is not the window was counted as it (an off-viewport
- *   sibling, a pixel-scale rect in a point tree — hole 1 of pngScale's
- *   header, which a device-scaled png never needed to refuse but a
- *   denominator does). There is no png here to orient the panel by (`idb
- *   describe` and `wm size` report it as built; the rect table runs without
- *   pixels), so the side is chosen by the WINDOW's own aspect when the tree
- *   has a window rect (`trustworthyHeight`): a portrait window faces the
- *   short side, a landscape one the long side. The longer side alone is not
- *   enough: a pixel-scale window on a 414x896 @2x phone is 828 wide, under
- *   896, and would be measured at half scale under a "split view?" note.
- *   Only the walked fallback, whose height is a content maximum and says
- *   nothing about orientation, keeps the longer side as its bound.
- * - A window that agrees with EITHER side is measured silently (a top
- *   split pane is landscape-shaped but spans the short side). One NARROWER
- *   than the side it faces is measured, with a note: that is the split-view
- *   canvas this function exists to return — or a crowned sub-view, which
- *   the note asks the reader to rule out. A walked width that lies BETWEEN
- *   the two sides gets its own note, saying the tree cannot tell which it
- *   is.
- * - No usable screen (none supplied, a failed read, a 0 or NaN size): the
- *   tree's width, with `TREE_WIDTH_UNWITNESSED` — the degraded path says so.
- *
- * A refusal is a value, never a throw, and its consumers fail closed: the
- * rect table FAILS (it does not drop the platform and print a verdict over
- * the other) and the `rect` assert fails through `failClosed`.
- *
- * - An Android window laid out beside a side nav bar or a display cutout in
- *   landscape (`besideSystemBars`, shapes A1/A2): one that starts inset is
- *   measured — its own width, its
- *   left edge carried as `left` — where the walk alone calls it a content
- *   width, and one short of the long side by a bar is measured silently,
- *   not noted as a split view. Device-witnessed only, Android only.
- *
- * Run on a device (the plan below): the units contract of
- * `DeviceAdapter.viewport()` held — the same units as the tree, `wm size`'s
- * override size when one is set. `viewport()` memoizes a successful read, so
- * a screen changed after it was read (a fold or unfold, `wm size`) is judged
- * against a stale size; a wider-than-screen refusal carries `widerThanScreen`
- * and its caller re-reads the screen once (`viewport({ fresh: true })`) and
- * judges again (capture.ts#ScreenWitness.judge). Not measured: a real
- * foldable, an Android letterboxed or freeform window (refused as a CONTENT
- * width — it starts inset by design, and portrait-shaped or past the bar
- * bound), iPad Stage Manager, an Android landscape window beside a 3-button
- * nav bar or a cutout (the A1/A2 shapes are pinned from the platform's
- * layout rules, not a dump).
- * docs/plans/2026-10-07-top4-device-check.md
  */
 export function windowWidth(
   tree: UiNode,
   screen?: DeviceScreen,
-  /** The tree's `inferScreenSize`, when the caller already walked it for this frame. */
   size: ScreenSize = inferScreenSize(tree),
 ): WindowWidth {
   const witnessed = screen !== undefined && usableSize(screen) ? screen : undefined;
-  // A1: an Android window beside a left-hand nav bar or cutout starts inset,
-  // so the walk calls it a CONTENT width — with the device as witness, and
-  // only in the shape `besideSystemBars` admits, it is the window.
   if (!size.reliable && witnessed !== undefined && size.insetWindow !== undefined && size.width > 0) {
     const inset = size.insetWindow;
     if (besideSystemBars(inset, witnessed)) return { width: inset.width, ...(inset.x !== 0 && { left: inset.x }) };
@@ -304,9 +116,6 @@ export function windowWidth(
   const slack = 1 + SCREEN_AGREEMENT_PCT / 100;
   const agrees = (side: number): boolean => (Math.abs(size.width - side) / side) * 100 <= SCREEN_AGREEMENT_PCT;
   const on = `on a ${screen.width}x${screen.height} DEVICE screen`;
-  // No remedy for a changed screen here: the caller re-reads the screen
-  // before reporting this (capture.ts#ScreenWitness.judge) and says what the
-  // re-read found.
   const tooWide = (bound: string): WindowWidth => ({
     error:
       `the tree's window is ${size.width} wide but the ${screen.width}x${screen.height} device screen is ${bound} — ` +
@@ -321,22 +130,16 @@ export function windowWidth(
       'screen (split view?); check it is the canvas the Figma frame describes',
   });
   if (size.trustworthyHeight) {
-    // A window rect: its own aspect says which side of the panel it faces.
     const portrait = size.width <= size.height;
     const side = portrait ? short : long;
     const facing = `the ${portrait ? 'short' : 'long'} side a ${portrait ? 'portrait' : 'landscape'} window faces`;
     if (size.width > side * slack) return tooWide(`${side} on ${facing}`);
-    // Agreeing with EITHER side is silent: a top split pane on a phone
-    // (1080x700 on 1080x2400) is landscape-SHAPED yet spans the short side
-    // exactly, and calling it "narrower than the long side" would be a
-    // warning about nothing.
+    // Either side: a top split pane is landscape-shaped yet spans the short side.
     if (agrees(side) || agrees(portrait ? long : short)) return { width: size.width };
-    // A2: a landscape Android window beside a right-hand nav bar is short of
-    // the long side by the bar — the whole canvas, not a split view.
     if (besideSystemBars({ x: 0, y: 0, width: size.width, height: size.height }, screen)) return { width: size.width };
     return narrower(`narrower than ${facing} (${side})`);
   }
-  // The walked fallback: its height is a content maximum, so no orientation.
+  // A walked height is a content maximum and says nothing of orientation.
   if (size.width > long * slack) return tooWide(`at most ${long} in either orientation`);
   if (agrees(short) || agrees(long)) return { width: size.width };
   if (size.width < short) return narrower('narrower than either side');
@@ -350,42 +153,14 @@ export function windowWidth(
 }
 
 /**
- * The scale, derived from the most trustworthy source available:
- *
- * 1. The DEVICE screen (`DeviceAdapter.viewport()` — `idb describe` points on
- *    iOS, `wm size` pixels on Android), when the caller supplies one. This is
- *    the only source that cannot be fooled by the tree, and it is also the
- *    right question: a screenshot captures the SCREEN, so png/screen is the
- *    scale even when the app's window is smaller than the screen.
- * 2. The window rect in the tree, then the widest-rect walk — see
- *    ui-tree/geometry.ts. Both stay reachable because the device read can
- *    fail (no idb, an adb hiccup) and a failed read must degrade, not throw.
- *
- * Fails closed with a quotable reason rather than guessing, on four counts:
- * degenerate inputs, a 0-wide tree, a content width (a filtered tree cannot
- * describe a screen), and the two axes disagreeing past
- * `MAX_AXIS_SCALE_RATIO`.
- *
- * The two holes of the 0.5.0 fix — a rootless tree whose oversized node is
- * anchored at x=0, and a window NARROWER than the capture — are shut whenever
- * a device screen is supplied. Without one:
- *
- * - hole 1 FAILS CLOSED rather than scaling silently by a (halved) number —
- *   the oversized node reaches the axis check, and a tree that contradicts its
- *   own window is refused rather than resolved. It takes an iOS box with no
- *   working idb to reach.
- * - hole 2 is unfalsifiable from a tree alone and stays pinned in
- *   tests/verify/scale.test.ts, alongside two more: a partial capture whose
- *   aspect matches the device rotated cannot be told from a rotation, and a
- *   left|right split screen is geometrically identical to the sheet class the
- *   window leg exists to read.
+ * A screenshot shows the whole screen, so the device's size comes before the tree's, which an off-viewport node can
+ * inflate.
  */
 export function pngScale(
   tree: UiNode,
   pngWidth: number,
   pngHeight: number,
   screen?: DeviceScreen,
-  /** The tree's `inferScreenSize`, when the caller already walked it for this frame. */
   size: ScreenSize = inferScreenSize(tree),
 ): PngScale {
   const got = derivePngScale(size, pngWidth, pngHeight, screen);
@@ -394,7 +169,6 @@ export function pngScale(
   return { ...got, note: got.note === undefined ? implausible : `${got.note}; ${implausible}` };
 }
 
-/** `pngScale` before the plausibility note — the derivation and every refusal. */
 function derivePngScale(
   size: ScreenSize,
   pngWidth: number,
@@ -425,31 +199,12 @@ function derivePngScale(
   return { scale, width: size.width, note: TREE_SCALED };
 }
 
-/**
- * How closely the two axes must agree before a swap is called a ROTATION. A
- * real rotation agrees almost exactly — the same panel, the same device scale,
- * both axes — so this is a rounding allowance, not a judgement call.
- */
+/** A real rotation agrees on both axes almost exactly: this is a rounding allowance. */
 const MAX_ROTATION_DISAGREEMENT = 1.05;
 
 /**
- * The device size, oriented to the capture. `idb describe` and `wm size` report
- * the panel as built, so a landscape run reads a portrait screen against a
- * landscape screenshot — a rotation, not a fault.
- *
- * The swap is decided by the CAPTURE alone: take the orientation whose two
- * axes agree, and only when that agreement is tight. Nothing else can be
- * trusted to say. The tree gets no vote, though a wide short png is also what
- * a band-shaped partial capture looks like: the tree's orientation comes from
- * a walked height, the one number geometry.ts documents as inflated without
- * limit; measured on a landscape iPhone whose scroll container made the tree
- * read "portrait": a tree vote would refuse the swap and the crop would scale
- * by 6.52 instead of 3.0, in the ACROSS direction that the one-sided check
- * below cannot see. Aspect agreement needs no witness: a rotation agrees in
- * the swapped orientation, a band capture agrees in neither and is left
- * alone.
- *
- * Anything degenerate returns undefined and the caller falls back to the tree.
+ * idb and wm size report the panel as built. The capture alone decides the swap: the tree's orientation may come from
+ * an inflated height.
  */
 function orient(
   screen: DeviceScreen | undefined,
@@ -467,22 +222,12 @@ function orient(
     : { screen, rotated: false, rotatedFit };
 }
 
-/** How far the across- and down-scales of one candidate size sit apart (>= 1). */
 function axisDisagreement(screen: DeviceScreen, pngWidth: number, pngHeight: number): number {
   const across = pngWidth / screen.width;
   const down = pngHeight / screen.height;
   return Math.max(across / down, down / across);
 }
 
-/**
- * png-vs-device. What can still go wrong once the width is the device's own is
- * a png that is not this screen's: a capture from another device, or one taken
- * before a rotation. Both read as a down-scale far larger than the across one.
- *
- * The tree is demoted to a cross-check: when it insists on a different width,
- * that is worth a note (an iPad split-view window, a filtered dump), never a
- * failure — the device is the better witness of the two.
- */
 function fromDevice(
   oriented: { screen: DeviceScreen; rotated: boolean; rotatedFit: number },
   size: ScreenSize,
@@ -492,10 +237,7 @@ function fromDevice(
   const device = oriented.screen;
   const scale = pngWidth / device.width;
   const scaleY = pngHeight / device.height;
-  // A png that fits this screen ONLY when rotated, but not closely enough to
-  // call it a rotation, is the one reading the one-sided check below cannot
-  // see: the error lands in the ACROSS direction. Refuse it by name rather
-  // than scale by an orientation nothing supports.
+  // The one-sided check below cannot see this error: it lies in the across direction.
   if (
     !oriented.rotated &&
     axisDisagreement(device, pngWidth, pngHeight) > MAX_AXIS_SCALE_RATIO &&
@@ -525,8 +267,6 @@ function fromDevice(
     };
   }
   const off = (Math.abs(size.width - device.width) / device.width) * 100;
-  // A window beside a system bar (A2) is short of the screen by the bar:
-  // the same shape windowWidth measures silently, so no "split view?" here.
   const window = size.insetWindow ?? (size.trustworthyHeight ? { x: 0, y: 0, width: size.width, height: size.height } : undefined);
   const barNarrowed = window !== undefined && besideSystemBars(window, device);
   const note =

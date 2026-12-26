@@ -5,12 +5,7 @@ import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { wdaSourceRoot } from '../helpers/wda-source-root.js';
 
-// What the WDA parser reads of WDA's own visibility flags, `isVisible` and `isAccessible` (strings "0"/"1"), beyond the
-// keyboard: the HIDDEN SUBTREE (`UiNode.hidden`) and the PARKED content of a cell UIKit has not laid out.
-// docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md
-//
-// The captures are real /source bytes (tests/fixtures/wda-capture-*.json; each `_comment` says where from, and the two
-// lab-sheet-long-list-scrolled-* captures carry none).
+// The rules: docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md
 
 const capture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-${name}.json`, import.meta.url), 'utf8'));
 
@@ -19,7 +14,6 @@ const byId = (tree: UiNode, id: string): UiNode[] => all(tree).filter((n) => n.i
 const byLabel = (tree: UiNode, label: string): UiNode[] => all(tree).filter((n) => n.label === label);
 const at = (n: UiNode): string => `${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height}`;
 
-/** A synthetic WDA element with the measured field shape: visible and accessible unless overridden. */
 const el = (type: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
   type,
   rawIdentifier: null,
@@ -47,7 +41,6 @@ describe('UiNode.hidden — a WDA node that roots a hidden subtree, and every no
     const [standard] = byLabel(tree, 'Standard');
     expect([at(standard), standard.hidden]).toEqual(['42,704 71x21', undefined]);
     expect(byId(tree, 'swift_payment.form.priority_select')[0].hidden).toBeUndefined();
-    // The tab host: the ancestor all four buttons share, a screen-sized `container`, flagged 0/0 by WDA in both states.
     const host = all(tree).find((n) => n.children.some((c) => c.identifier === 'nav.tab_home'))!;
     expect([at(host), host.hidden, host.children[0].hidden]).toEqual(['0,0 402x874', undefined, undefined]);
   });
@@ -128,8 +121,6 @@ describe('PARKED cell content — a cell UIKit has not laid out lists its conten
       'container  20,1306 362x52',
       'text add instant message 20,1306 362x52',
     ]);
-    // Not one parked frame is left: no cell's label, Insert button or Notes field sits at the sheet's origin any more
-    // (what does — the sheet's `Poster` image, a 10x24 frame — is no cell's).
     const cellContent = (n: UiNode) => /^(add |Insert$|Notes$)/.test(n.label ?? '');
     expect(all(tree).filter((n) => cellContent(n) && n.rect.x === 0 && n.rect.y === 62).map((n) => `${n.role} ${n.label}`)).toEqual([]);
     expect(all(tree).filter(cellContent).length).toBeGreaterThan(30);
@@ -159,8 +150,6 @@ describe('PARKED cell content — a cell UIKit has not laid out lists its conten
           el('Other', { label: 'not a cell', rect: cellAt, isVisible: '0', children: [el('StaticText', { label: 'outside other', rect: parked, isVisible: '0' })] }),
         ] }),
         el('Cell', { label: 'no scroll view', rect: cellAt, isVisible: '0', children: [el('StaticText', { label: 'unscrolled', rect: parked, isVisible: '0' })] }),
-        // The scroll view that decides is the one the CELL lies in: a below-the-fold cell with a scroller of its own
-        // (a row of chips) parks the chip all the same.
         el('Table', { rect: table, isVisible: '1', children: [
           el('Cell', { label: 'row with chips', rect: cellAt, isVisible: '0', children: [
             el('ScrollView', { rect: cellAt, isVisible: '0', children: [el('Button', { label: 'chip', rect: parked, isVisible: '0' })] }),
@@ -188,7 +177,6 @@ describe('PARKED cell content — a cell UIKit has not laid out lists its conten
     const tree = parseWdaSourceValue(
       app(
         el('Table', { rect: r(0, 0, 402, 874), children: [
-          // A row holding a horizontal scroller of chips; chip 3 scrolled off to the right (its nearest scroll view does not hold it).
           el('Cell', { rect: r(0, 300, 402, 120), children: [
             el('ScrollView', { rect: r(0, 300, 402, 120), children: [
               el('Button', { label: 'Chip 1', rect: r(16, 320, 180, 80) }),
@@ -196,15 +184,12 @@ describe('PARKED cell content — a cell UIKit has not laid out lists its conten
               el('Button', { label: 'Chip 3', rect: r(410, 320, 180, 80), isVisible: '0' }),
             ] }),
           ] }),
-          // A row holding a collection view, its card C (the second, a cell nested in the row's cell) past the right
-          // edge.
           el('Cell', { rect: r(0, 420, 402, 200), children: [
             el('CollectionView', { rect: r(0, 420, 402, 200), children: [
               el('Cell', { label: 'Card A', rect: r(16, 430, 300, 180), children: [el('StaticText', { label: 'Card A text', rect: r(30, 500, 100, 20) })] }),
               el('Cell', { label: 'Card C', rect: r(636, 430, 300, 180), isVisible: '0', children: [el('StaticText', { label: 'Card C text', rect: r(650, 500, 100, 20), isVisible: '0' })] }),
             ] }),
           ] }),
-          // A row on screen whose invisible child lies outside it (a badge hung off its edge).
           el('Cell', { label: 'row', rect: r(20, 640, 362, 52), children: [el('StaticText', { label: 'badge', rect: r(20, 700, 40, 20), isVisible: '0' })] }),
         ] }),
       ),
@@ -223,11 +208,8 @@ describe('PARKED cell content — a cell UIKit has not laid out lists its conten
   });
 });
 
-// docs/bugs/2026-10-18-lab-ios-wda-scrolled-tables-parked-row-text-reads-above-the-screen.md: once a UIKit table has
-// scrolled, WDA parks a below-the-fold row's content at the table's CONTENT ORIGIN — its top-left moved up by the
-// offset (62 − offset) — which lies above the screen, outside the table.
+// After a scroll WDA parks a below-the-fold row's content at the table's content origin, above the screen.
 describe('PARKED cell content of a SCROLLED table — the parked frame lies above the scroll view, at its left edge', () => {
-  /** Every text of a row (`Row N`, `Target X`) with its cell's rect: the parsed cell is its text's nearest container ancestor holding it. */
   const rowTexts = (tree: UiNode): string[] => {
     const out: string[] = [];
     const walk = (n: UiNode, cell: UiNode | undefined): void => {
@@ -243,9 +225,7 @@ describe('PARKED cell content of a SCROLLED table — the parked frame lies abov
     const rows = rowTexts(tree);
     expect(rows.find((r) => r.startsWith('Row 30 '))).toBe('Row 30 0,1708 402x65 cell 0,1708 402x65');
     expect(rows.find((r) => r.startsWith('Target F '))).toBe('Target F 0,1068 402x65 cell 0,1068 402x65');
-    // Scrolled past the top too: Row 2's cell lies at 0,-84, its text parked at 0,-212 (Row 0's own place). The one
-    // left parked is Target R, whose cell at 0,-148 meets the parked frame by a point (65-pt rects 64 apart: the
-    // residual of a parked element that meets its cell) — above the screen either way.
+    // Target R stays parked: its cell meets the parked frame by one point (65 pt rects 64 apart).
     expect(rows.find((r) => r.startsWith('Row 2 '))).toBe('Row 2 0,-84 402x65 cell 0,-84 402x65');
     expect(rows.length).toBe(40);
     expect(rows.filter((r) => { const [own, cell] = r.replace(/^\S+ \S+ /, '').split(' cell '); return own !== cell; })).toEqual(['Target R 0,-212 402x65 cell 0,-148 402x65']);
@@ -291,7 +271,7 @@ describe('PARKED cell content of a SCROLLED table — the parked frame lies abov
     for (const file of (await readdir(dir)).filter((f) => /^wda-.*\.json$/.test(f)).sort()) {
       const raw = JSON.parse(await readFile(new URL(file, dir), 'utf8')) as RawEl & { value?: unknown };
       const root = wdaSourceRoot(raw);
-      // No element root: averi's own ui_snapshot, or one of WDA's other answers (activeAppInfo, /wda/keys) — no /source payload.
+      // averi's own snapshot, or another WDA answer.
       if (root === undefined) continue;
       let count = 0;
       const zip = (e: RawEl, n: UiNode): void => {
@@ -309,10 +289,6 @@ describe('PARKED cell content of a SCROLLED table — the parked frame lies abov
       'wda-capture-lab-sheet-long-list-scrolled-273': 72,
       'wda-capture-lab-sheet-long-list-scrolled-522': 75,
     });
-    // Swept, moving nothing: the lab's form-picker (cells on screen), carousel and bounded scroll views and
-    // form-keyboard, Account Detail, the SWIFT form, the MyPort and skeleton logins, the filter sheet, the synthetic
-    // alert, the RN lab app's rn-field, iOS's "Open in “AveriLab”?" over SpringBoard and with Contacts in front (D54),
-    // and both after its Cancel (T4: SpringBoard's home screen, Contacts), and the lab's open cell read on a session (A216).
     expect(Object.keys(counts).length).toBe(26);
     expect(counts['wda-capture-lab-form-picker']).toBe(0);
   });

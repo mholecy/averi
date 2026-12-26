@@ -11,10 +11,6 @@ import { CATALOG_PATH } from '../../scripts/truth/batch/lab-lines.js';
 import { installedApps, refuseStaleApps } from '../../scripts/truth/installed-apps.js';
 import { APK_PATH } from '../../scripts/truth/lab-device.js';
 
-// Each lab app on the emulator against the one built in this checkout (scripts/truth/installed-apps.ts, backlog A256):
-// a checkout of files in a temporary folder, a device that is an exec.
-
-/** What the module's own exec started, with its options: nothing is run by it here. */
 const started = vi.hoisted(() => [] as { args: string[]; opts: ExecFileOptions }[]);
 vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof import('node:child_process')>()),
@@ -45,14 +41,10 @@ const failure = (code: number, stderr: string) => Object.assign(new Error('Comma
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 interface Setting {
-  /** The APKs built in the checkout, by their path. */
   built?: Record<string, string>;
-  /** Files of the checkout written after its APKs were built. */
   since?: string[];
-  /** `assets/cells.json` in the native APK built. */
   builtCells?: string | Error;
   pmPath?: string | Error;
-  /** The bytes of base.apk on the device. */
   installed?: string | Error;
   installedCells?: string | Error;
 }
@@ -71,7 +63,6 @@ function setting(s: Setting) {
     const line = [file, ...args].join(' ');
     calls.push(line);
     if (line.startsWith('adb -s emulator-5560 shell pm path ')) return answer(s.pmPath ?? `package:${BASE}\n`);
-    // The path as the device's shell must be handed it: quoted (`=`, `~`).
     if (line === `adb -s emulator-5560 shell sha256sum '${BASE}'`) return answer(s.installed instanceof Error ? s.installed : `${sha(s.installed ?? 'BUILT')}  ${BASE}\n`);
     if (line === `adb -s emulator-5560 shell unzip -p '${BASE}' assets/cells.json`) return answer(s.installedCells ?? CATALOG);
     if (line === `unzip -p ${join(repo, APK_PATH)} assets/cells.json`) return answer(s.builtCells ?? CATALOG);
@@ -237,9 +228,6 @@ it('refuseStaleApps says the warnings, and throws on a refusal', async () => {
   await expect(refuseStaleApps(['native'], setting({ built: BUILT, installed: 'OTHER' }).o, () => undefined)).rejects.toThrow(/^refused, nothing was measured: the AveriLab installed is not/);
 });
 
-// The runners themselves, run from a copy of this checkout whose builds the test decides, over an `adb` and an `unzip`
-// of its own, first on PATH: a record a runner keeps goes to the copy. The adb answers the check and fails whatever a
-// runner asks next, which ends it there.
 describe('the runners', () => {
   const ROOT = fileURLToPath(new URL('../../', import.meta.url));
   let copy: string;

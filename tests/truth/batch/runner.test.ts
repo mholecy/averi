@@ -12,13 +12,6 @@ import type { KnobSpec } from '../../../scripts/truth/batch/select.js';
 import { exitCodeOf, summaryLines } from '../../../scripts/truth/batch/words.js';
 import { BATCH_FAKE_MS, advanceUntil, onFakeTime } from './fake-time.js';
 
-// scripts/truth/batch/runner.ts: runBatch over a fake process seam — git, the probes and live.ts answered by rules —
-// with real files in a temp dir, a fixed clock and pid, and a fake live-cases table: no process started, no device.
-// A fake two-block batch (one iOS block, one Android) yields the whole SUMMARY; then each rule of the order: the
-// refusals, the lab folder, the preconditions and needs (INCONCLUSIVE, never refused), the backstop, the ERROR lines,
-// RESTORE and the exit code, the abort, the non-live records and live_run. The real signals are
-// tests/truth/batch/runner-proc.test.ts.
-
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
 const ID = '20261105-094426-4242';
@@ -28,18 +21,13 @@ interface Answer {
   code?: number;
   out?: string;
   err?: string;
-  /** Written to the call's log fd (Call.log) as it starts. */
   log?: string;
-  /** Files the call writes. */
   files?: Record<string, string>;
-  /** It runs until its group is signalled. */
   hang?: boolean;
-  /** Something of its group outlives its leader (a daemon: idb_companion) until the group is signalled. */
   leaves?: boolean;
 }
 type Rule = (cmd: string, args: readonly string[]) => Answer | undefined;
 
-/** A fake seam: each call answered by the first rule that knows it (git, the probes, live.ts); every call recorded. */
 class FakeSeam implements ProcessSeam {
   readonly calls: { cmd: string; args: readonly string[]; cwd?: string; at: number }[] = [];
   handlers: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void } | undefined;
@@ -48,10 +36,8 @@ class FakeSeam implements ProcessSeam {
   private readonly ends = new Map<number, (e: Ended) => void>();
   private readonly ended = new Set<number>();
   private readonly left = new Set<number>();
-  /** Each signal sent, `<signal> <command>`. */
   readonly signals: string[] = [];
   private nextPid = 100;
-  /** What a call saw when it started: whether each named file was there. */
   readonly seen: Record<string, boolean>[] = [];
   watch: string[] = [];
   constructor(public rules: Rule[]) {}
@@ -89,7 +75,6 @@ class FakeSeam implements ProcessSeam {
   install(handlers: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void }): void {
     this.handlers = handlers;
   }
-  /** The exit codes runBatch left for the process (ProcessSeam.setExitCode). */
   readonly exitCodes: number[] = [];
   setExitCode(code: number): void {
     this.exitCodes.push(code);
@@ -100,14 +85,12 @@ class FakeSeam implements ProcessSeam {
   stderr(text: string): void {
     this.said.push(text);
   }
-  /** The words of each call: `git <args after -C repo>`, or the command and its args. */
   words(): string[] {
     return this.calls.map((c) => (c.cmd === 'git' ? `git ${c.args.slice(2).join(' ')}` : [c.cmd === process.execPath ? 'node' : c.cmd, ...c.args].join(' ')));
   }
 }
 
 const ok = (out = ''): Answer => ({ out });
-/** git, as a clean checkout at main answers it; `over` answers first. */
 const git =
   (over: Record<string, Answer> = {}): Rule =>
   (cmd, args) => {
@@ -123,10 +106,6 @@ const git =
   };
 
 const casesSummary = (ids: readonly string[]) => [`${LIVE_GOLDEN_HEADER} ${ids.length} cases, ${ids.length} ok`, '', '## uiautomator', ...ids.map((id) => `- ok ${id} form-basic: says — fine`), ''].join('\n');
-/**
- * live.ts as a fake: `--record` writes its log (with the golden header, unless `code` 1 says it died) and its record;
- * `--rejudge` writes the summary. `noRecord`: it writes none.
- */
 const live =
   ({ code = 0, header = true, noRecord = false, logExtra = '', rejudge }: { code?: number; header?: boolean; noRecord?: boolean; logExtra?: string; rejudge?: Answer } = {}): Rule =>
   (cmd, args) => {
@@ -136,7 +115,6 @@ const live =
     const cases = args.includes('--cases') ? at('--cases').split(',') : [];
     return { code, log: `${header ? casesSummary(cases) : 'live.ts: started\n'}${logExtra}`, files: noRecord ? {} : { [at('--record')]: '{"platform":"android","results":[]}' } };
   };
-/** A probe: `probe <name>` exits 0, `hang` runs until stopped; `idb …` leaves its companion in its group. */
 const probes: Rule = (cmd, args) => {
   if (cmd === 'idb') return { leaves: true };
   return cmd === 'probe' ? (args[0] === 'hang' ? { hang: true } : ok(`${args[0]} done\n`)) : undefined;
@@ -162,7 +140,7 @@ beforeEach(() => {
   terminal = [];
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
-// A test hung past vitest's timeout leaves no fake timers or Date to the next (T2c; fake-time.ts).
+// A test hung past vitest's timeout never reaches its own restore.
 afterEach(() => void vi.useRealTimers());
 
 const dirOf = (block: string) => join(out, block, `run-${ID}`);
@@ -176,7 +154,6 @@ const needs = {
   ios: async () => ({ ok: true as const, how: 'averi-lab iPhone 17' }),
 };
 
-/** The batch run, what it came to (BatchResult). */
 function result(blocks: Block[], over: Partial<Pick<RunBatchOptions<KnobSpec>, 'knobs' | 'needs' | 'batchReasons' | 'lastly'>> & { env?: Record<string, string>; argv?: string[]; io?: Partial<RunIo> } = {}): Promise<BatchResult> {
   const { env = {}, argv = ['--out', out, '--repo', repo, '--serial', 'emulator-5554', '--udid', 'U-1'], io, ...rest } = over;
   return runBatch({
@@ -188,9 +165,7 @@ function result(blocks: Block[], over: Partial<Pick<RunBatchOptions<KnobSpec>, '
     ...rest,
   });
 }
-/** The batch run, its exit code. */
 const go = (...args: Parameters<typeof result>): Promise<number> => result(...args).then((r) => r.exit);
-/** argv as configOf reads it, without its checks (they are runner-lines.test.ts's). */
 function configFrom(argv: string[], env: Record<string, string>) {
   const at = (flag: string) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
   const [udid, serial] = [at('--udid'), at('--serial')];
@@ -202,17 +177,14 @@ async function until(ok: () => boolean, ms = 1000): Promise<void> {
   for (const end = Date.now() + ms; Date.now() < end; await tick(2)) if (ok()) return;
   throw new Error('the condition never held');
 }
-/** `go` inside onFakeTime (fake-time.ts, T2c): fake time advanced until the batch has ended. */
 async function goFaked(...args: Parameters<typeof go>): Promise<number> {
   let ended: { code: number } | { error: unknown } | undefined;
   void go(...args).then((code) => void (ended = { code }), (error: unknown) => void (ended = { error }));
   await advanceUntil(() => ended !== undefined, BATCH_FAKE_MS, 'the batch did not end');
-  const e = ended!; // advanceUntil threw unless the batch ended
+  const e = ended!;
   if ('error' in e) throw e.error;
   return e.code;
 }
-
-// ------------------------------------------------------------------------------------------------ the whole batch
 
 const COMPARE_WARN = 'D43 WDA-window compare: WARN — com.apple.Accessibility: ApplicationAccessibilityEnabled bool false → int 0 — the state file marked dirty again; the hand lines are in RESTORE';
 const LATE_HAND = 'D43 (iOS, changed after the restore — a late writer): xcrun simctl spawn U-1 defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool false';
@@ -306,7 +278,6 @@ describe('a fake two-block batch, one Android and one iOS block: the whole SUMMA
     seam.rules = [git(), probes, live({ logExtra: 'ERROR the lab app did not launch on the first try\n' })];
     const r = await result([kfBlock(), d43Block()]);
     expect(seam.exits).toEqual([]);
-    // The backstop: the process's exit code set to the run's, for a batch that forgets its exit.
     expect(seam.exitCodes).toEqual([1]);
     if (!('summary' in r)) throw new Error(`no SUMMARY: ${JSON.stringify(r)}`);
     expect([r.exit, r.runId]).toEqual([1, ID]);
@@ -325,8 +296,6 @@ describe('a fake two-block batch, one Android and one iOS block: the whole SUMMA
     expect(text(join(dirOf('kf'), 'verdict.txt'))).toBe('kf live kf1: PASS\nkf live verdict: PASS — kf1, kf2, kf3 ok\n');
   });
 });
-
-// ------------------------------------------------------------------------------------------------ before the run
 
 const plain = (id: string, over: Partial<Block> = {}): Block => ({ id, label: `${id} verdict`, needs: [], run: async (ctx) => ctx.verdict('PASS'), ...over });
 
@@ -493,8 +462,6 @@ describe('a block\'s ctx: its steps, its lines, its folder (S1\'s steps.ts under
   });
 });
 
-// ------------------------------------------------------------------------------------------------ preconditions
-
 describe('preconditions: a failed one makes the block INCONCLUSIVE, never a refusal; the SUMMARY is written (S3: the runner\'s choice)', () => {
   it('HEAD ≠ main: the checkout line says so (once: a NOTE step, no ERROR line besides), every block INCONCLUSIVE with its why, none run, no need checked, exit 2', async () => {
     seam.rules = [git({ 'refs/heads/main': ok(`${OTHER}\n`) }), probes, live()];
@@ -643,7 +610,6 @@ describe('a block\'s calls are its own: stopKept ends the groups it kept, no oth
 });
 
 describe('a need\'s end: once per need met, after the last block and before the windows go to RESTORE; its protected-key lines into the SUMMARY\'s slot', () => {
-  /** A need met (or not), its end recording when it ran and what it saw. */
   const ending = (order: string[], name: string, o: { ok?: boolean; end?: (c: NeedEndCtx) => Promise<void>; endSecs?: number; unread?: boolean; alive?: NeedCtxCheck } = {}): NeedSpec => ({
     check: async () => (o.ok === false ? { ok: false, why: `${name} down` } : { ok: true, how: `${name} up` }),
     ...(o.alive !== undefined && { alive: o.alive }),
@@ -760,13 +726,11 @@ describe('a need\'s end: once per need met, after the last block and before the 
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
     expect(order).toEqual([]);
-    // The abort's SUMMARY says the key was not read: never silent about it.
     expect(summary()).toContain(`ERROR android's key unread: ${ABORTED}`);
     rmSync(out, { recursive: true, force: true });
     seam = new FakeSeam([git(), probes, live()]);
     const n = {
       fine: ending(order, 'fine', { unread: true, end: async (c) => c.protectedLine('OK   fine key unchanged') }),
-      // Its probe stopped by the abort, it says a line: after the interrupt, that is no say — the abort still says unread.
       android: ending(order, 'android', { unread: true, end: async (c) => (await c.bounded('probe', ['hang'], { secs: 30 }), c.protectedLine('OK   android key after the interrupt')) }),
       ios: ending(order, 'ios'),
     };
@@ -780,7 +744,6 @@ describe('a need\'s end: once per need met, after the last block and before the 
     expect(seam.exits).toEqual([130]);
     expect(text(join(dirOf('meta'), 'summary.txt')).split('======== SUMMARY end').length).toBe(2);
     expect(summary()).toContain('a verdict: PASS');
-    // The body stops at once: the normal end's finish is never asked while the abort puts the windows back.
     expect(text(join(out, 'steps.log'))).not.toContain('finish() ignored');
   });
 });
@@ -833,8 +796,6 @@ describe('a need\'s calls recorded in lab/<need>-calls.jsonl, appended through t
     expect(seam.calls).toEqual([]);
   });
 });
-
-// ------------------------------------------------------------------------------------------------ the backstop
 
 describe('the backstop: a wanted block with no verdict line of its label gets one', () => {
   it('a block that wrote nothing: "not run (see the ERROR lines)"', async () => {
@@ -977,8 +938,6 @@ describe('the backstop: a wanted block with no verdict line of its label gets on
   });
 });
 
-// ------------------------------------------------------------------------------------------------ ERROR lines
-
 describe('the ERROR lines: this run\'s steps and every ERROR line of its blocks\' logs and analyze.txt, each once', () => {
   it('a block\'s .log and analyze.txt and the lab folder\'s logs read; another file, and an earlier run\'s logs, not; a line twice printed once, with its count', async () => {
     mkdirSync(join(out, 'kf', 'run-old'), { recursive: true });
@@ -1037,8 +996,6 @@ describe('the ERROR lines: this run\'s steps and every ERROR line of its blocks\
   });
 });
 
-// ------------------------------------------------------------------------------------------------ RESTORE, exit
-
 describe('RESTORE and the exit code (words.ts#exitCodeOf: 1 for a FAIL or a RESTORE line; WARN, INCONCLUSIVE, ERROR alone 0 once a block ran — 2 when none ran, pinned under the needs and preconditions)', () => {
   it('restoreHand: the lines appended to RESTORE now, the SUMMARY\'s RESTORE section, exit 1 (S4\'s LATE_HAND)', async () => {
     expect(await go([plain('D43', { run: async (ctx) => (ctx.restoreHand(['D43: compare it by hand']), ctx.verdict('PASS')) })])).toBe(1);
@@ -1065,8 +1022,6 @@ describe('RESTORE and the exit code (words.ts#exitCodeOf: 1 for a FAIL or a REST
     expect(summary()).toContain('E5: node e5.ts --restore');
   });
 });
-
-// ------------------------------------------------------------------------------------------------ the abort
 
 describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\'s AbortGuard under runBatch)', () => {
   const e5 = (over: Partial<Block> = {}): Block =>
@@ -1120,7 +1075,6 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
 
   it('a need being checked when the abort begins (its probe stopped): its block is not started', async () => {
     const ran: string[] = [];
-    // A check that says up whatever its probe did: only the abort keeps the block from starting.
     const n = { android: async (c: NeedCtx) => (await c.bounded('probe', ['hang'], { secs: 30 }), { ok: true as const, how: 'up' }) };
     const done = go([plain('kf', { needs: ['android'], run: async () => void ran.push('kf') })], { needs: n });
     await until(() => seam.words().includes('probe hang'));
@@ -1192,7 +1146,6 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
 
   it('interrupted during the normal end\'s judging: only the abort\'s SUMMARY, never a second', async () => {
     let calls = 0;
-    // The normal end's judge waits on a probe; the abort's (the block is complete) answers at once.
     const done = go([plain('a', { run: async () => {}, noRecords: true, judge: async ({ run }) => (calls++ === 0 && (await run('probe', ['hang'], { secs: 30 })), ['a verdict: PASS — judged']) })]);
     await until(() => seam.words().includes('probe hang'));
     seam.handlers!.signal('SIGINT');
@@ -1369,8 +1322,6 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
   });
 });
 
-// ------------------------------------------------------------------------------------------------ records
-
 describe('a non-live block\'s record: what it was asked, then what it did — complete only when they match (E5/T6\'s `{"runs":N}`)', () => {
   it('asked 3, recorded 3, no verdict: the backstop says the runs are complete but nothing judged them', async () => {
     await go([plain('E5', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 3 }), ctx.record('c', { kind: 'runs', runs: 3 })) })]);
@@ -1405,8 +1356,6 @@ describe('a non-live block\'s record: what it was asked, then what it did — co
     await throwsIn(async (ctx) => ctx.asks('c.d', { kind: 'runs', runs: 1 }), 'run name "c.d": one plain path segment is needed');
   });
 });
-
-// ------------------------------------------------------------------------------------------------ live_run
 
 describe('liveRun: the .cases first, live.ts with its record, then its rejudge — each a bounded step (stepOutcome)', () => {
   it('the .cases written before live.ts starts; live.ts run from the checkout under test, its log and record in the block\'s folder', async () => {
@@ -1486,7 +1435,6 @@ describe('asksLive: a live run\'s .cases written before a stretch that may never
     await go([kfBlock({ run: async (ctx) => {
       ctx.asksLive('android-kf-1', KF);
       await ctx.bounded('probe', ['backup'], { secs: 5 });
-      // The same ask built in another field order: the same ask.
       await ctx.liveRun('android-kf-1', { cases: KF.cases, sources: KF.sources, app: KF.app, platform: KF.platform }, { secs: 60 });
     } })]);
     expect(seam.seen[seam.words().indexOf('probe backup')]).toEqual({ [join(dirOf('kf'), 'android-kf-1.cases')]: true });

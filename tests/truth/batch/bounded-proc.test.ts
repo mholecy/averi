@@ -8,11 +8,7 @@ vi.setConfig({ testTimeout: 10_000, hookTimeout: 10_000 });
 import { Calls, NOT_STARTED, TIMED_OUT } from '../../../scripts/truth/batch/bounded.js';
 import { nodeProcess } from '../../../scripts/truth/batch/proc.js';
 
-// scripts/truth/batch/bounded.ts over the real process seam (proc.ts): real children in process groups of their own.
-// src/adapters/exec.ts kills only the direct child on a timeout, so live.ts or a Gradle build would leave its
-// grandchildren running; a batch call must take its whole group with it. Kept apart from bounded.test.ts: it spawns
-// processes, which the mutation run does not. Each child whose pid a test read from its pidfile is ended in afterEach,
-// whatever the test did; one whose pid never came ends by its fixture's own bound (proc-child.mjs, 60 s).
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of bounded.test.ts.
 
 const HELPER = join(import.meta.dirname, '..', '..', 'fixtures', 'batch', 'proc-child.mjs');
 const node = process.execPath;
@@ -36,7 +32,6 @@ const alive = (pid: number): boolean => {
   }
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Poll until `ok`, at most `ms`: the test's own bound. */
 async function until(ok: () => boolean, ms = 3000): Promise<boolean> {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (ok()) return true;
   return ok();

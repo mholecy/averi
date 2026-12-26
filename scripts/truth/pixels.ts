@@ -1,7 +1,7 @@
 import { PNG } from 'pngjs';
 import type { Rect } from './schema.js';
 
-/** A pixel is the target's own colour when no channel is further from it than this (8-bit). */
+/** Per channel, 8-bit. */
 export const OWN_COLOUR_TOLERANCE = 6;
 
 const hexOf = (r: number, g: number, b: number) => `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
@@ -10,11 +10,7 @@ const rgbOf = (hex: string): [number, number, number] => {
   return [(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff];
 };
 
-/**
- * What a screenshot shows of `frame` (points; `scale` pixels per point): the fraction of its pixels within
- * OWN_COLOUR_TOLERANCE of `color`, and the colour most of its pixels have. The part of the frame off the image counts
- * as not drawn.
- */
+/** The part of the frame off the image counts as not drawn. */
 export function measure(png: PNG, frame: Rect, scale: number, color: string): { drawn: number; seen: string } {
   const [r0, g0, b0] = rgbOf(color);
   const x0 = Math.round(frame.x * scale), y0 = Math.round(frame.y * scale);

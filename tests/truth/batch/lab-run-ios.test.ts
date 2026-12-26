@@ -18,33 +18,21 @@ import { groupsOf, onlyWith, STANDING_EXIT as LAB_RUN_EXIT, windowStateHand } fr
 import { LIVE_GOLDEN_HEADER } from '../../../scripts/truth/batch/steps.js';
 import { CATALOG, FakeSeam, LAB_UDID, labWorld, rejudgeWith, until, type Answer, type LabWorld, type Rejudged, type WorldOptions } from './lab-fakes.js';
 
-// The standing lab batch on the lab simulator (T24, scripts/truth/batch/lab-run-ios.ts) under runBatch, over the shared
-// fake lab (lab-fakes.ts) and a fake process seam that answers git and live.ts — its run and its `--rejudge` — with
-// real files in a temp dir, a fixed clock and pid: the blocks' order (the lab, every idb run, then every WebDriverAgent
-// run, each in its own D43 window); the guard and the refusals; a simulator not up; a FAIL, an unproven run, a backup
-// that fails, a CHANGED finportal key; the interrupt inside a window. Every call is checked for the VIOLATIONs
-// lab-fakes.ts records (b11-dry's, made exact; afterEach). No device.
-
 const HEAD = 'a'.repeat(40);
 const ID = '20261111-101500-4242';
 const clock = () => new Date(2026, 10, 11, 10, 15, 0);
 const GROUPS = ['forms', 'visibility', 'dismissal', 'ensure'] as const;
 
-/** What a fake live.ts run does, by its run name (`ios-<source>-<group>`). */
 interface LiveScript {
   code?: number;
   noRecord?: boolean;
-  /** What its rejudge says (its one case ok, no failure reason, unless given): lab-fakes.ts#rejudgeWith. */
   rejudge?: Rejudged;
-  /** A change to the lab while it runs (a health check after it then finds it sick). */
   during?: (w: LabWorld, seam: IosSeam) => void;
 }
 
 class IosSeam extends FakeSeam {
   live: Record<string, LiveScript> = {};
-  /** `simctl boot` fails from now on (a reset after this point cannot be made). */
   bootFails = false;
-  /** `idb disconnect` drops the entry but answers exit 1 from now on: the reset's warning, the lab still fit. */
   disconnectSaysFailed = false;
   constructor(world: LabWorld) {
     super(world, HEAD);
@@ -59,7 +47,6 @@ class IosSeam extends FakeSeam {
       }
       const name = `ios-${at('--sources')}-${at('--groups')}`;
       const script = this.live[name] ?? {};
-      // A run under WebDriverAgent starts the lab's runner: it listens on 8120, its exit flips the domains.
       if (at('--sources') === 'wda') this.world.startWda();
       script.during?.(this.world, this);
       if (script.noRecord === true) return { code: script.code ?? 0, out: '', err: '' };
@@ -110,7 +97,6 @@ const summary = () => readFileSync(join(dirOf('meta'), 'summary.txt'), 'utf8').s
 const io = () => ({ fs: nodeFs, seam, terminal: (t: string) => void printed.push(t), clock, pid: 4242, table, graceMs: 5 });
 const go = (argv: readonly string[] = [], env: Record<string, string> = {}): Promise<number> =>
   labRunIos({ argv: ['--out', out, '--repo', repo, '--udid', LAB_UDID, ...argv], env, io: io(), wait: noWait });
-/** The live.ts runs, by name (`--rejudge` ones left out). */
 const liveRuns = () =>
   seam.words
     .filter((w) => w.includes('live.ts') && !w.includes('--rejudge'))
@@ -120,7 +106,6 @@ const liveRuns = () =>
     });
 const outText = () => readFileSync(join(dirOf('meta'), 'lab-run-ios.out'), 'utf8');
 const callAt = (text: string, from = 0) => seam.words.findIndex((w, i) => i >= from && w.includes(text));
-/** The index of the last call holding `text` before `before` (all calls when not given), or -1. */
 const lastCallAt = (text: string, before = Infinity) => {
   let at = -1;
   seam.words.forEach((w, i) => void (i < before && w.includes(text) && (at = i)));
@@ -142,22 +127,17 @@ describe('lab-run-ios.ts: a clean run — the lab, every idb run, then every Web
       ...GROUPS.map((g) => `ios idb ${g} verdict: PASS — ios-idb-${g}: main's rejudge exit 0 (${LIVE_GOLDEN_HEADER} 1 cases, 1 ok)`),
       ...GROUPS.map((g) => `ios wda ${g} verdict: PASS — ios-wda-${g}: main's rejudge exit 0 (${LIVE_GOLDEN_HEADER} 1 cases, 1 ok)`),
     ]);
-    // Each WebDriverAgent run in its own window: its restore and its compare before its verdict (the SUMMARY prints a
-    // line said again once, words.ts#summaryLines: the four windows' equal lines are one; each window's own state below).
     const wdaForms = s.indexOf(verdicts[4]);
     expect(s[wdaForms - 2]).toMatch(/^D43 WDA-window restore: OK/);
     expect(s[wdaForms - 1]).toBe('D43 WDA-window compare: OK — every domain still equals its backup after the end check');
     expect(s).toContain("OK   com.apple.launchservices.schemeapproval's -->sk.finportal.myport unchanged (absent; read only)");
     expect(s).toContain('RESTORE: none — everything dirty was put back and verified');
     expect(liveRuns()).toEqual([...GROUPS.map((g) => `ios-idb-${g}`), ...GROUPS.map((g) => `ios-wda-${g}`)]);
-    // Built after the guard; each run asked whole: every case of its group, its one source.
     expect(callAt('xcodebuild')).toBeGreaterThan(callAt('simctl list'));
     expect(JSON.parse(readFileSync(join(dirOf('wda-ensure'), 'ios-wda-ensure.cases'), 'utf8'))).toEqual(iosAskedOf('wda', 'ensure'));
     expect(seam.words.find((w) => w.includes('--groups visibility') && w.includes('--sources idb') && !w.includes('--rejudge'))).toBe(
       `node --import tsx ${join(repo, 'scripts/truth/live.ts')} --udid ${LAB_UDID} --sources idb --groups visibility --record ${join(dirOf('idb-visibility'), 'ios-idb-visibility.json')}`,
     );
-    // No idb run inside a window: every idb run before the first backup. Each WDA run between its window's backup and
-    // that window's restore (its own key writes or imports), and each backup after the previous window's restore.
     const firstExport = callAt('defaults export');
     expect(lastCallAt('--sources idb --groups')).toBeLessThan(firstExport);
     const restoreAt = (from: number) => seam.words.findIndex((w, i) => i > from && / defaults (write|import) /.test(w));
@@ -173,10 +153,8 @@ describe('lab-run-ios.ts: a clean run — the lab, every idb run, then every Web
       expect(JSON.parse(readFileSync(join(dirOf(`wda-${g}`), 'state.json'), 'utf8')).dirty).toBe(false);
       previous = restored;
     }
-    // The lab's processes ended at the run's end.
     expect(seam.words.slice(-2)).toEqual([`pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
     expect(seam.exits).toEqual([]);
-    // Its output is lab-run-ios's; no check left a warning, so no run's WARN step.
     expect(outText()).not.toMatch(/WARN ios-/);
   });
 
@@ -277,7 +255,6 @@ describe('the verdicts and the exit code: 0 only when every wanted block PASSed'
     expect(await go(['--groups', 'forms'])).toBe(LAB_RUN_EXIT.unproven);
     expect(summary().find((l) => l.startsWith('ios wda forms verdict:'))).toMatch(/^ios wda forms verdict: INCONCLUSIVE — the WDA window did not run: the simulator domains could not be backed up/);
     expect(liveRuns()).toEqual(['ios-idb-forms']);
-    // Its run asked before the window, so the backstop can say it never ran.
     expect(JSON.parse(readFileSync(join(dirOf('wda-forms'), 'ios-wda-forms.cases'), 'utf8'))).toEqual(iosAskedOf('wda', 'forms'));
   });
 
@@ -294,13 +271,11 @@ describe('the verdicts and the exit code: 0 only when every wanted block PASSed'
   });
 
   it("a check's reset leaving a warning (the companion entry may be stale): the run's WARN step names it, its verdict stands; exit 0", async () => {
-    // The lab sick after a run: the next check resets, and the companion entry's drop answers a failure.
     seam.live['ios-idb-forms'] = { during: (w, sm) => ((w.st.sick = 'swipe'), (sm.disconnectSaysFailed = true)) };
     seam.live['ios-idb-visibility'] = { during: (w) => (w.st.sick = 'swipe') };
     expect(await go(['--groups', 'forms,visibility'])).toBe(0);
     const said = "idb's companion entry may be stale — idb disconnect: exit 1 DisconnectCommandException: Could not disconnect";
     expect(outText()).toContain(`WARN ios-idb-visibility: ${said}`);
-    // The window's own check after the visibility run (sick again): its warning said under the wda run's name.
     expect(outText()).toContain(`WARN ios-wda-forms: ${said}`);
     expect(outText()).not.toContain('WARN ios-idb-forms');
     expect(outText()).not.toContain('WARN ios-wda-visibility');

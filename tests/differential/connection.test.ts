@@ -3,12 +3,6 @@ import { connectInProcess, type InProcess } from '../../scripts/differential/con
 import { AdapterRegistry } from '../../src/mcp/registry.js';
 import { createAveriServer } from '../../src/mcp/tools.js';
 
-// The harnesses' in-process connection (scripts/differential/connection.ts, A33): this checkout's server over a real
-// registry, a real MCP client over the SDK's in-memory transport. What it owns: the open (server before client, what
-// was opened closed again when the open fails) and the close (client, server, the registry's shutdown — each tried
-// whatever the one before it threw, the first failure thrown after all of them, D82).
-
-/** A real registry over no device (nothing is listed, no adapter built), its shutdown logged. */
 function registryLogging(log: string[], fails?: string): AdapterRegistry {
   const registry = new AdapterRegistry({
     factory: () => {
@@ -25,7 +19,6 @@ function registryLogging(log: string[], fails?: string): AdapterRegistry {
   return registry;
 }
 
-/** createAveriServer with the server's connect and close logged; `connectFails` / `closeFails` throw there. */
 function serverLogging(log: string[], opts: { connectFails?: string; closeFails?: string } = {}): { createAveriServer: typeof createAveriServer } {
   return {
     createAveriServer: (deps) => {
@@ -47,7 +40,6 @@ function serverLogging(log: string[], opts: { connectFails?: string; closeFails?
   };
 }
 
-/** The connection's client with its close logged; `fails` throws there, after the client closed. */
 function clientLogging(c: InProcess, log: string[], fails?: string): void {
   const close = c.client.close.bind(c.client);
   c.client.close = async () => {

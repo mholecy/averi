@@ -5,11 +5,6 @@ import type { LiveCases, LiveTable } from '../../../scripts/truth/batch/live-tab
 import { ancestor, casesOnMain, cellsOnMain, checkout, gitEnv, preconditionLine, SHA_FORMAT, SHOWN_PATHS } from '../../../scripts/truth/batch/preconditions.js';
 import { exitCodeOf, parseVerdictLine, type Summary } from '../../../scripts/truth/batch/words.js';
 
-// scripts/truth/batch/preconditions.ts over a fake Run: which git calls a precondition makes, in which order, and what
-// each answer of git becomes — a pass, or one short why an agent can act on. The same preconditions over real temporary
-// git repos are tests/truth/batch/preconditions-git.test.ts (kept apart: it starts git, which the mutation run does
-// not), and over the real live-cases table tests/truth/batch/cases-live.test.ts.
-
 const HEAD = 'a'.repeat(40);
 const MAIN = 'b'.repeat(40);
 const ok = (out = ''): CallResult => ({ code: 0, timedOut: false, signal: null, out, err: '' });
@@ -17,10 +12,6 @@ const exit = (code: number, err = ''): CallResult => ({ code, timedOut: false, s
 const timedOut: CallResult = { code: TIMED_OUT, timedOut: true, signal: 'SIGKILL', out: '', err: '' };
 
 const TOP = 'rev-parse --show-toplevel';
-/**
- * A fake Run: each git call answered by the first rule whose words it holds; every call recorded. With no rule for it,
- * `--show-toplevel` answers the repo's own real path: the repo named is the top of its checkout.
- */
 function fakeGit(rules: readonly [string, CallResult][]) {
   const calls: { cmd: string; args: readonly string[]; call: Call | undefined }[] = [];
   const run: Run = async (cmd, args, call) => {
@@ -31,7 +22,6 @@ function fakeGit(rules: readonly [string, CallResult][]) {
     if (rule === undefined) throw new Error(`no answer for git ${said}`);
     return rule[1];
   };
-  /** The git words of each call, without `-C <repo>`. */
   const said = () => calls.map((c) => c.args.slice(2).join(' '));
   return { run, calls, said };
 }
@@ -265,9 +255,6 @@ describe('ancestor — a required commit by ancestry, never by a symbol', () => 
   });
 });
 
-/**
- * A fake live-cases table: the cases selectCases picks (platform, groups and only honoured), and the catalog's cells.
- */
 function fakeLive(cases: { id: string; platforms?: string[]; group?: string }[], cells: string[] = []) {
   const asked: unknown[] = [];
   const live: LiveCases = {

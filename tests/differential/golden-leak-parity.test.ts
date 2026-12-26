@@ -7,10 +7,7 @@ import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The leak judge reads a raw tree's inputs on its own (golden-spec/leak.ts#inputsIn), no averi code. Over the committed
-// truth corpus, every node averi's own parsers read as a `textfield` must be one of those inputs, with the same text and
-// the same secure mark — or the judge would not judge what an agent is shown. The two ways they differ are named and
-// counted here.
+// The judge reads inputs with no averi code; this holds its reading and averi's together.
 
 const CORPUS = fileURLToPath(new URL('../fixtures/truth/', import.meta.url));
 
@@ -28,7 +25,6 @@ const secureDiffer: string[] = [];
 const extra: { capture: string; input: Input; type: unknown }[] = [];
 let paired = 0;
 
-/** Each WDA input's own `placeholderValue`, by its input key (`<rawIdentifier>#<n>`, as inputsIn keys it). */
 function placeholdersOf(payload: string): Map<string, unknown> {
   const out = new Map<string, unknown>();
   const seen = new Map<string, number>();
@@ -50,7 +46,6 @@ function placeholdersOf(payload: string): Map<string, unknown> {
 
 const parsed = (r: Recording): UiNode => (r.source === 'uiautomator' ? parseDump(r.payload) : r.source === 'idb' ? parseIdbDescribeAll(r.payload) : parseWdaSource(r.payload));
 
-/** The raw element type of an idb input that averi reads as no text field, by its identifier. */
 function idbType(payload: string, id: string): unknown {
   return (JSON.parse(payload) as { AXUniqueId?: string; type?: string }[]).find((e) => (e.AXUniqueId ?? '') === id)?.type;
 }
@@ -91,7 +86,7 @@ describe("the leak judge's inputs against averi's parsers, over the committed tr
       return r?.source === 'wda' && d.harness === undefined && d.averi !== null && placeholdersOf(r.payload).get(d.key) === d.averi;
     });
     expect(differ.filter((d) => !placeholderOnly.includes(d))).toEqual([]);
-    // The count is the corpus's: a new capture of an empty WDA field moves it.
+    // The corpus's count: a new capture of an empty WDA field moves it.
     expect(placeholderOnly.length).toBe(18);
   });
 

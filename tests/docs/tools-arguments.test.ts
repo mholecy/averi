@@ -3,27 +3,13 @@ import { listedSurface, propertiesOf, type ListedProperty } from '../helpers/lis
 import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
 
 /**
- * The full reference's argument lines (skill/references/tools.md, each tool's "Arguments:" block and its "Shared
- * arguments") held to the schemas the server lists: a line opens with what the schema says of its argument, so a
- * description reworded, a default changed (interact/scroll.ts#DEFAULT_MAX_SWIPES and the like, which the descriptions
- * interpolate) or an argument added, renamed or removed — a top-level one, or one inside an object argument (launch_app's
- * intent), listed as a bullet indented under its parent — fails here, naming the tool and the argument, instead of
- * leaving the reference behind. A line may go on past the schema's words with what the reference adds. The schemas are
- * read as an agent reads them, through tools/list, with every constant real — tests/mcp/tool-descriptions.test.ts mocks
- * the owners' constants, so this pin lives apart from it.
- *
- * What a line must open with: the argument's description, then " (default N)" when the schema applies a default the
- * description does not state, and without the description's own pointer into this file ("More: references/tools.md#…",
- * which here would point at itself). `platform` is said once in the server's instructions and listed nowhere;
- * configPath and environment only under "Shared arguments". An argument the schema does not describe goes unlisted:
- * listed, nothing would hold its line, so it fails. Every bullet in a tool's section that reads like an argument line
- * must be one this test reads — in the "Arguments:" block, its name parsed, listed once — so no line escapes the pin.
+ * A line must open with the schema's description, then its default when the description does not state it. Read through
+ * tools/list, as an agent does, so every constant is real.
  */
 
 const SHARED = 'Shared arguments';
 const SHARED_ARGUMENTS: ReadonlySet<string> = new Set(['configPath', 'environment']);
 const UNLISTED: ReadonlySet<string> = new Set(['platform']);
-/** Each tool's arguments by path: a top-level name, or `parent.name` for one inside an object argument. */
 let schemas: Map<string, Map<string, ListedProperty>>;
 let close: () => Promise<void>;
 
@@ -40,12 +26,9 @@ beforeAll(async () => {
 });
 afterAll(async () => close());
 
-/** Every `## ` heading's text: a tool's is its backticked name. */
 const HEADINGS = [...TOOLS_MD.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
 
-/** A bullet that reads like an argument line: a backticked word and a colon, at any indent. */
 const ARGUMENT_LIKE = /^\s*- `[^`]*`:/;
-/** An argument line: a name at the top level, or indented two spaces under the line above it (its object argument). */
 const ARGUMENT_LINE = /^( {0,2})- `([A-Za-z0-9_]+)`: (.*)$/;
 
 interface ArgumentLine {
@@ -53,11 +36,6 @@ interface ArgumentLine {
   text: string;
 }
 
-/**
- * The argument lines under one heading — for a tool, those after its "Arguments:" line; for the shared ones, the
- * section's — and every argument-like bullet that is not one (before or without "Arguments:", or not parsed).
- * Undefined when the section is not there.
- */
 const sectionLines = (heading: string): { lines: ArgumentLine[]; unread: string[] } | undefined => {
   const section = referenceSection(heading);
   if (section === undefined) return undefined;
@@ -80,7 +58,6 @@ const sectionLines = (heading: string): { lines: ArgumentLine[]; unread: string[
   return { lines, unread };
 };
 
-/** What the reference's line on an argument must open with (above), or undefined for one the schema does not describe. */
 const schemaWords = (property: ListedProperty): string | undefined => {
   if (property.description === undefined) return undefined;
   const own = property.description.replace(/\s*More: references\/tools\.md#[a-z_]+\.$/, '');
@@ -89,7 +66,6 @@ const schemaWords = (property: ListedProperty): string | undefined => {
   return new RegExp(`default ${value}(?!\\.?\\d)`, 'i').test(own) ? own : `${own} (default ${String(property.default)})`;
 };
 
-/** The line says the schema's words, and anything after them starts a new clause — not a word, nor a number's next digits. */
 const opensWith = (line: string, words: string): boolean => {
   if (line === words) return true;
   const rest = line.slice(words.length);
@@ -123,7 +99,6 @@ describe("tools.md's argument lines say what the schemas say", () => {
       const tool = /^`([a-z_]+)`$/.exec(heading)?.[1];
       if (tool === undefined && heading !== SHARED) continue;
       const where = tool ?? SHARED;
-      /** The argument this heading's line names, as its schema has it; undefined when the heading's tool takes none such. */
       const argumentOf = (path: string): ListedProperty | undefined => {
         if (SHARED_ARGUMENTS.has(path) !== (tool === undefined)) return undefined;
         if (tool !== undefined) return schemas.get(tool)?.get(path);

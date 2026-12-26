@@ -8,15 +8,6 @@ import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import type { Ended, Handlers, KillResult, ProcessSeam, StartOptions, Started } from '../../../scripts/truth/batch/proc.js';
 import { DOMAINS, PROTECTED, type KeyVal } from '../../../scripts/truth/batch/ios-defaults.js';
 
-// The lab devices as fakes: a simulator (its domains in memory, `defaults export` writing the typed map to the host
-// file, plistlib reading it back; the lab's WebDriverAgent whose exit flips com.apple.Accessibility from bool to int as
-// batch-10 measured; port 8120's listeners; the Open-in alert; the installed app's container), an emulator (its AVD,
-// the installed APK, the handlers, the role holders and clipboard reads of API 33), and the host's tools (pkill, lsof,
-// kill, unzip, the builds). Every call is checked for what b11-dry's shims flagged as a VIOLATION, made exact:
-// device-check's simulator or WDA ports named; a write to the schemeapproval domain; a pkill by any pattern but the
-// lab's; a kill of a pid port 8120 did not list; an adb call naming no serial or another one; any `input tap`; an idb
-// tap anywhere but the alert's Cancel. No device and no process is touched.
-
 export const LAB_UDID = 'LAB-SIMULATOR-UDID';
 export const LAB_SERIAL = 'LAB-SERIAL';
 const A11Y = 'com.apple.Accessibility';
@@ -24,9 +15,7 @@ const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
 export const fixture = (name: string): string => readFileSync(join(FIXTURES, name), 'utf8');
 const exported = (domain: string, phase: string): Record<string, KeyVal> => JSON.parse(fixture(`d43-b10/${domain}.${phase}.json`)) as Record<string, KeyVal>;
 export const CATALOG = '{"cells":[{"id":"open"},{"id":"form-basic"}]}\n';
-/** API 33's preferred block with no lab entry (batch-10). */
 export const PREFERRED = fixture('dumpsys-package-preferred-api33-b10.txt');
-/** That block with a lab default (`mAlways=true`) for averilab://shared — what "Always" leaves. */
 export const PREFERRED_WITH_DEFAULT = PREFERRED.replace(
   '  Schemes:\n',
   [
@@ -43,9 +32,7 @@ export const PREFERRED_WITH_DEFAULT = PREFERRED.replace(
     '',
   ].join('\n'),
 );
-/** API 33's focus read with the chooser in front (batch-10, T4's fixture). */
 export const FOCUS_CHOOSER = fixture('../dumpsys-window-focus-api33-b10-chooser.txt');
-/** The React Native app's APK on the device. */
 export const DEVICE_RN_APK = '/data/app/~~HASH==/dev.averi.lab.rn-HASH==/base.apk';
 export const DEVICE_APK = '/data/app/~~HASH==/dev.averi.lab-HASH==/base.apk';
 
@@ -58,13 +45,8 @@ export interface Result {
 const ok = (out = ''): Result => ({ code: 0, out, err: '' });
 const exit = (code: number, err = '', out = ''): Result => ({ code, out, err });
 
-/**
- * idb's words for a call whose stored companion is gone (batch-13 rerun 1, `idb ui describe-all`), its socket's
- * folder put as a placeholder.
- */
 export const STALE_COMPANION_ERR = `Failed to connect to companion at address DomainSocketAddress(path='<idb state folder>/${LAB_UDID}_companion.sock'): [Errno 2] No such file or directory`;
 
-/** The Open-in alert's elements as idb lists them, Cancel at the centre (140, 420). */
 export const ALERT_TREE = [
   { AXLabel: 'Open in “AveriLab”?', type: 'StaticText' },
   { AXLabel: 'Open', type: 'Button', frame: { x: 200, y: 400, width: 80, height: 40 } },
@@ -72,57 +54,35 @@ export const ALERT_TREE = [
 ];
 
 export interface WorldOptions {
-  /** Where the fake writes what a device holds on the host (the app container, the built app). */
   dir: string;
   simName?: string;
-  /** The installed app's cells.json (none: not installed). */
   appCells?: string | null;
-  /** How many Cancel taps dismiss the alert (0: none up; Infinity: never). */
   alertTaps?: number;
-  /** The health check fails (describe-all or swipe) until a reset. */
   sick?: 'describe-all' | 'swipe';
-  /** `simctl boot` fails. */
   bootFails?: boolean;
-  /** The WDA runner's exit flips Accessibility once more after the restore (a late writer). */
   lateFlip?: boolean;
-  /** Port 8120's listeners now, and whether a kill leaves one (it never goes). */
   listeners?: number[];
   stickyListener?: boolean;
-  /** `defaults export` fails for this domain; every write, import and delete fails (the restore not verified). */
   exportFails?: string;
   restoreFails?: boolean;
-  /** The finportal key: its value (none: absent), and a value it takes at the end (CHANGED). */
   finportal?: string;
   finportalEnd?: string;
-  /** The emulator: its AVD, reachable, the lab installed, the installed APK's cells.json. */
   avd?: string;
   reachable?: boolean;
   installed?: boolean;
   apkCells?: string;
-  /** What the roles and clipboard reads print before and after a block (API 33: no such command). */
   roles?: [string, string];
   clipboard?: [string, string];
-  /**
-   * idb's local companion list for the lab simulator at the start: no entry (idb spawns one at its first call), a live
-   * companion, or a stale entry (its companion ended, the entry left: batch-13 rerun 1) — every idb call for the udid
-   * then fails fast with "Failed to connect to companion", until `idb disconnect <udid>` drops it.
-   */
+  /** `stale`: the companion ended but its entry stayed; every idb call then fails until `idb disconnect` drops it. */
   companion?: 'none' | 'live' | 'stale';
-  /** `idb disconnect` fails (exit 1) or passes its bound. */
   disconnectFails?: 'exit' | 'timeout';
-  /** What the focus read (CHOOSER_FOCUS_COMMAND) prints: API 33's launcher in front unless given. */
   focus?: string;
-  /** The preferred block `dumpsys package preferred` prints (API 33's fixture unless given); an uninstall puts it back. */
   preferred?: string;
-  /** The builds: which step fails. */
   buildFails?: 'catalog' | 'xcodegen' | 'xcodebuild' | 'gradlew' | 'java';
-  /** The React Native app's: which step fails, or an APK pulled from the device that is not the one built. */
   rnFails?: 'npm' | 'gradlew' | 'no-apk' | 'install' | 'missing' | 'pull' | 'other-apk' | 'cmp';
-  /** What the built APK's cells.json holds (CATALOG unless given). */
   builtCells?: string;
 }
 
-/** The fake lab: its answer to each call (undefined: not a lab call), every call's words, and what it flagged. */
 export function labWorld(o: WorldOptions) {
   const domains = new Map(Object.entries(Object.fromEntries(DOMAINS.map((d) => [d, exported(d, 'backup')]))));
   if (o.finportal !== undefined) domains.set(PROTECTED.domain, { [PROTECTED.key]: { t: 'string', c: JSON.stringify(o.finportal), v: o.finportal } });
@@ -136,16 +96,13 @@ export function labWorld(o: WorldOptions) {
     alertTaps: o.alertTaps ?? 0,
     installed: o.installed ?? true,
     apkCells: o.apkCells ?? CATALOG,
-    /** The React Native app's APK on the device (none: not installed). */
     rnApk: undefined as string | undefined,
     readsAt: { roles: 0, clipboard: 0 },
     listed: new Set<number>(),
     alertUp: (o.alertTaps ?? 0) > 0,
     reachable: () => o.reachable !== false,
     companion: o.companion ?? 'none',
-    /** The preferred block now: a test may set it (a default left); `adb uninstall` of the lab clears it. */
     preferred: o.preferred ?? PREFERRED,
-    /** The focus read now: a test may set it (a chooser in front). */
     focus: o.focus ?? fixture('dumpsys-window-focus-api33-b10-launcher-no-header.txt'),
   };
   const app = join(o.dir, 'container', 'AveriLab.app');
@@ -214,7 +171,7 @@ export function labWorld(o: WorldOptions) {
   };
 
   const idb = (args: readonly string[]): Result => {
-    // `idb kill` clears every companion idb knows, device-check's too (batch-13): never.
+    // `idb kill` ends every simulator's companion, not only the lab's.
     if (args[0] === 'kill') violations.push(`idb kill: ${args.join(' ')}`);
     if (args[0] === 'disconnect') {
       if (args.length !== 2 || args[1] !== LAB_UDID) violations.push(`idb disconnect not of the lab simulator alone: ${args.join(' ')}`);
@@ -245,13 +202,13 @@ export function labWorld(o: WorldOptions) {
     const allowed = ['DerivedData/averi-wda-lab([/ ]|$)', `Devices/${LAB_UDID}/.*WebDriverAgentRunner`, `idb_companion --udid ${LAB_UDID}`];
     if (args[0] !== '-f' || !allowed.includes(pattern)) violations.push(`pkill by a pattern not the lab's: ${args.join(' ')}`);
     if (pattern === allowed[2]) {
-      // A pkill ends the companion, and idb's list keeps its entry (fb-idb prunes only in list_targets).
+      // The companion's end leaves its entry in idb's list.
       if (st.companion !== 'live') return exit(1);
       st.companion = 'stale';
       return ok();
     }
     if (pattern === allowed[0]) {
-      // The runner's exit flips Accessibility (batch-10): at the window's kill, once more after the restore when late.
+      // The WebDriverAgent runner's exit rewrites com.apple.Accessibility on the simulator.
       if (st.wda) flip();
       else if (o.lateFlip === true && st.restored && !st.lateFlipped) (st.lateFlipped = true), flip();
       st.wda = false;
@@ -305,14 +262,13 @@ export function labWorld(o: WorldOptions) {
     }
     if (said === `shell ${CHOOSER_FOCUS_COMMAND}`) return ok(st.focus);
     if (said === 'shell dumpsys package preferred') return ok(st.preferred);
-    // An uninstall of the lab clears its defaults (lab-emu.ts#clearLabEntry's reinstall; API 33, batch-11 measured).
+    // On API 33 an uninstall clears the app's preferred entries.
     if (said === `uninstall ${LAB_APP.native.package}`) return (st.installed = false), (st.preferred = PREFERRED), ok('Success');
     if (said === 'shell input keyevent KEYCODE_HOME' || said === 'shell input keyevent KEYCODE_BACK') return ok();
     if (said === 'shell cmd role get-role-holders android.app.role.BROWSER') return readAt('roles', o.roles, 'role-holders-api33-b9-unknown-command.txt', 255);
     if (said === 'shell cmd clipboard help') return readAt('clipboard', o.clipboard, 'clipboard-help-api33-b9.txt', 0);
     return exit(2, `adb ${said}`);
   };
-  /** A read that prints `pair[0]` before a block and `pair[1]` after; none given: API 33's answer (a fixture). */
   const readAt = (what: 'roles' | 'clipboard', pair: [string, string] | undefined, file: string, code: number): Result => {
     const n = st.readsAt[what]++;
     return pair === undefined ? { code, out: fixture(file), err: '' } : ok(`${pair[Math.min(n, 1)]}\n`);
@@ -365,7 +321,6 @@ export function labWorld(o: WorldOptions) {
   writeFileSync(join(o.dir, 'jdk17', 'release'), 'JAVA_VERSION="17.0.12"\n');
   mkdirSync(join(o.dir, 'jdk17', 'bin'), { recursive: true });
   writeFileSync(join(o.dir, 'jdk17', 'bin', 'javac'), '');
-  /** The WDA window's work started the lab's WebDriverAgent: listening on 8120, its exit to flip Accessibility. */
   const startWda = () => {
     st.wda = true;
     st.listeners = [4242];
@@ -375,7 +330,6 @@ export function labWorld(o: WorldOptions) {
 
 export type LabWorld = ReturnType<typeof labWorld>;
 
-/** A Run over the world: each call answered (a call it does not know throws), its Call kept beside its words. */
 export function runOf(w: LabWorld): Run & { seen: { words: string; secs?: number; cwd?: string; log?: string; env?: NodeJS.ProcessEnv }[] } {
   const seen: { words: string; secs?: number; cwd?: string; log?: string; env?: NodeJS.ProcessEnv }[] = [];
   const run = (async (cmd, args, call) => {
@@ -389,34 +343,25 @@ export function runOf(w: LabWorld): Run & { seen: { words: string; secs?: number
   return run;
 }
 
-/** What a fake seam answers a call with. */
 export interface Answer {
   code: number;
   out: string;
   err: string;
 }
 
-/**
- * The standing batches' fake process seam: every call's words kept, answered by the subclass's `answer`; git answered
- * for a clean main at `head`; one call matching `hang` runs until its group is signalled; the exits and the signal
- * handlers kept.
- */
 export abstract class FakeSeam implements ProcessSeam {
   readonly words: string[] = [];
   readonly exits: number[] = [];
   handlers: Handlers | undefined;
-  /** A call whose words include this runs until its group is signalled (the first one only). */
   hang: string | undefined;
   private nextPid = 100;
   private readonly ends = new Map<number, (e: Ended) => void>();
   private readonly ended = new Set<number>();
   constructor(
     public world: LabWorld,
-    /** The commit HEAD and main both are: a test may move them while the run goes. */
     public head: string,
   ) {}
   protected abstract answer(cmd: string, args: readonly string[], options: StartOptions): Answer | undefined;
-  /** git for a clean main at the given head: the toplevel, the HEAD, and nothing else said. */
   protected git(args: readonly string[]): Answer {
     const said = args.slice(2).join(' ');
     if (said === 'rev-parse --show-toplevel') return { code: 0, out: `${nodeFs.real(args[1])}\n`, err: '' };
@@ -445,7 +390,6 @@ export abstract class FakeSeam implements ProcessSeam {
   install(h: Handlers): void {
     this.handlers = h;
   }
-  /** The exit codes runBatch left for the process (ProcessSeam.setExitCode). */
   readonly exitCodes: number[] = [];
   setExitCode(code: number): void {
     this.exitCodes.push(code);
@@ -456,25 +400,18 @@ export abstract class FakeSeam implements ProcessSeam {
   stderr(): void {}
 }
 
-/** What a fake rejudge says: its exit code, its summary, and the failure reasons it writes (none given: no file). */
 export interface Rejudged {
   code: number;
   out: string;
   failures?: readonly string[];
 }
 
-/**
- * `live.ts --rejudge … --failures <file>` as a fake answers it: its summary and exit code, and its failure reasons
- * written where `--failures` names, as scripts/truth/live.ts writes them (rejudge-failures.ts#failuresJson). No
- * live-cases.ts here: the standing batches' run-level tests stay light; summarize's own output is standing.test.ts's.
- */
 export function rejudgeWith(args: readonly string[], r: Rejudged): Answer {
   if (r.failures !== undefined) writeFileSync(args[args.indexOf('--failures') + 1], failuresJson(r.failures));
   return { code: r.code, out: r.out, err: '' };
 }
 
 export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-/** Wait until `ok` holds (polled every 2 ms), or throw past `ms`. */
 export async function until(ok: () => boolean, ms = 1500): Promise<void> {
   for (const end = Date.now() + ms; Date.now() < end; await tick(2)) if (ok()) return;
   throw new Error('the condition never held');

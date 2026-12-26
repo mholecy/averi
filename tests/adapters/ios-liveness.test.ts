@@ -9,7 +9,7 @@ const G = '95E78B94-6D6B-4B15-8D47-45D88DDC2ABD';
 const app = (udid: string, guid: string, exe: string, bundle = exe) =>
   `/Users/me/Library/Developer/CoreSimulator/Devices/${udid}/data/Containers/Bundle/Application/${guid}/${bundle}.app`;
 
-/** The produced ERE, read by JS RegExp as its stand-in (every escape the module writes means the same in both). */
+/** The pattern is an ERE; every escape the module writes means the same in JS. */
 const matches = (pattern: string | undefined, argv: string) => {
   if (pattern === undefined) throw new Error('no pattern');
   return new RegExp(pattern).test(argv);

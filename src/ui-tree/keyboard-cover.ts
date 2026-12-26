@@ -2,287 +2,65 @@ import { type DeviceAdapter, type KeyboardPanels, type KeyboardWitness, type Poi
 import { containsPoint, rectsOverlap } from './geometry.js';
 import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-keyboard.js';
 
-/**
- * ONE reading of the soft keyboard: every reader of the keyboard asks its
- * question of a `KeyboardReading` built by `readKeyboard` off the tree it
- * already holds, and none of them composes oracle calls, tests rects or
- * applies the veto itself. Here, in ui-tree/,
- * because the pixel poll (verify/) reads the keyboard too and may not
- * import interact/ (ARCHITECTURE.md §2); the ACTING half — what to do about
- * a covering keyboard — stays interact/keyboard.ts#keyboardModel's, the
- * one switch per layer.
- *
- * THE switch between the two models for READING: the adapter's oracle when it has one
- * (`DeviceAdapter.keyboard`, the window model — Android), else the tree the
- * caller holds (the band `KEYBOARD_ROLE` marks, `soft-keyboard.ts#
- * keyboardInTree` — the in-tree model, iOS under WDA; no device is asked).
- * Never both: an adapter with the oracle is not read from the tree (the
- * Android tree carries no marks, and two readings of one keyboard would need
- * a rule for their disagreement), and an adapter without one asks no device.
- * The tree is still read with an oracle for one thing — which nodes are the
- * keyboard's own UI (`ofKeyboard`), which on Android is none.
- *
- * EVERY KEYBOARD SOURCE, and who reads it:
- * - the Android window model (the oracle: the inset band, a floating
- *   Gboard's panels, the input method's word) — a reading;
- * - WDA's in-tree band (`KEYBOARD_ROLE`, `ofKeyboard` marks,
- *   soft-keyboard.ts#keyboardInTree) — a reading;
- * - idb's band, read by its shape (soft-keyboard.ts#flatListKeyboardBand,
- *   draw-order.ts#DrawOrder.keyboardBandTop) — a POSITION and nothing more,
- *   never a reading: an idb reading stays `unknown`, so the guard and the
- *   in-tree dismissal press nothing there.
- * State — shown, hidden, covering a point — is asked of a reading only.
- * Position — the line nothing may be aimed, stroked or measured under, and
- * which nodes are the keyboard's own, under no line — is
- * keyboard-position.ts's (`KeyboardPosition`, one per look): a corroborated
- * reading's line and idb's band merged in one place. A reading is one of its
- * inputs; this module imports nothing from it.
- *
- * Its interface: `readKeyboard` and the `KeyboardReading` it builds; the
- * reading's cover (`KeyboardCover`, with the strip below its panels that
- * none of it covers, `gap`) and `UNLOCATED_KEYBOARD`; the verdicts its point
- * questions answer (`FrameVerdict`, `Uncovered`, `KeyboardVerdict`,
- * `Covering`) — answers to a question, not positions. The rules that admit
- * a floating panel are the adapter's, behind the oracle's `panels`
- * (adapters/android-wm.ts#panelsBeyond); what this module keeps of them is
- * whether a region was admitted whole, for the gap (`panelGap`).
- *
- * WHAT A READING ASKS, AND WHEN — stated once, here. Three oracle calls, each at most
- * ONCE per reading, each memoised on first need, in this order:
- * 1. `state()` — the window state, the band. Asked by every question
- *    (`ofKeyboard` aside), first.
- * 2. `panels(frame)` — the rects the keyboard's window covers beyond the
- *    band, for a floating panel (admitted by the adapter's rules). Asked
- *    only when `state()` read SHOWN and only by a question about geometry
- *    (`over`, `frameOver`, `overlapping`, `cover`) — never by `anywhere`,
- *    `corroborated` or `unlocated`, which need no area.
- * 3. `witness()` — the input method's word, the veto's input
- *    (`witnessDenies`). Needed only when `over` found the point covered, when
- *    `corroborated` is asked of a shown reading, or `unlocated` of a hidden
- *    one; never by `frameOver`, `overlapping` or `cover`. NOT ASKED when
- *    `panels` already answered with the input method's word read in its own
- *    call (`KeyboardPanels.witness`, `shown` or `hidden`): that word is the
- *    reading's witness, read one call after `state()` instead of two
- *    (ADR 0027's A169 amendment). An `unknown` one, or none, leaves the call
- *    to be asked; a witness asked before `panels` stays the reading's.
- * The in-tree model asks nothing of any device on any question.
- *
- * What that costs a caller on Android, in adb calls (each one's figures are
- * on AndroidAdapter's keyboardState, keyboardTouchable — the read behind
- * `panels` — and keyboardWitness):
- * - `anywhere`: 1; `+ corroborated` (shown) or `+ unlocated` (hidden): 2 —
- *   the post-fill dismissal;
- * - `cover`, `overlapping`, `frameOver`: 1, or 2 with the keyboard shown —
- *   the pixel poll's round, the guard's look after its side effect;
- * - `over`: 1 hidden or unknown, 2 shown — clear of the point, or covered
- *   or denied on the panels call's word; 3 covered or denied when that call
- *   carried none (it failed, or read no `mInputShown`) — the guard's first
- *   look, a re-check round;
- * - `scroll_until`'s round: `cover` (1 or 2), `+ corroborated` when the band
- *   changes the round (still 2 on the panels call's word, 3 without it), and
- *   on a failed or `fully: true` stop `+ unlocated` when the window read
- *   hidden (2).
- * What a whole operation costs, counted from these: a tap with the keyboard
- * hidden or unknown 1; up but clear of the point 2; covering it 2 (the
- * first look's `over`; 3 without the panels call's word), `back`, then the
- * look after it — 1 more when the keyboard went, 2 when it still reads
- * shown; a witness veto adds, per re-check round (`over` on a fresh
- * reading), 2 while the point stays covered (3 without the word); once the
- * old point reads clear — 1 hidden or unknown, 2 shown elsewhere (state,
- * panels) — the target is settled again and judged on ANOTHER fresh
- * reading, never the round's first (its frame and word are from before the
- * settle's reads, A169): 1 more hidden or unknown, 2 shown (clear, or
- * covered on the panels call's word), 3 covered without it. A round is
- * thus 2 to 4 calls (5 without the word), at most six rounds
- * (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 24 at worst, 30
- * when no panels call carries the word; the common cases, a point that
- * stays covered (12 over six rounds) and a keyboard that goes (2 in the
- * clearing round), stay far below. A
- * `scroll_until` confirming read (scroll-rounds.ts#SETTLE_CONFIRM_READS, up
- * to 3 after a stroke, besides a slowing fling's reads, bounded by the
- * deadline) is a round like any other and pays the same; how many rounds
- * there are is scroll.ts's (its bound, 25 at the defaults, and the
- * deadline). The per-round counts are pinned at the driver, through a fake
- * oracle, in tests/interact/scroll.test.ts, and as asks in
- * tests/interact/scroll-rounds.test.ts.
- *
- * A reading is of ONE moment: build one per look, per round, per tree, and
- * a fresh one for any question asked after a wait (a settle's reads), and
- * never hold one across them — it remembers what the oracle answered, and a
- * witness kept past its round is a hazard (a stale window on one round can
- * be followed by a real keyboard; a confirmed one can be hidden by the
- * scroll itself). The rule is
- * this doc's, not the type's. Building one is synchronous and asks nothing;
- * no question throws: the oracle's calls never throw (`KeyboardOracle`'s
- * contract), so a failed call is `unknown` — fail open — and so is a reading
- * with neither an oracle nor a tree.
- */
-
-/** Where a point stands against the keyboard on the FRAME alone — no witness asked. */
 export type FrameVerdict =
-  /** Nothing over the point: the keyboard hidden, or shown elsewhere. */
   | { kind: 'clear' }
-  /** The state could not be read (or there is no band in the tree, or the subject is the keyboard's own UI): fail open, but say so — a note must not claim what was not seen. */
+  /** Fail open, but say so: a message must not claim what was not seen. */
   | { kind: 'unknown' }
-  /** A rect the keyboard covers holds the point: the band, or a floating panel beside it — the one a message quotes. */
   | { kind: 'covered'; frame: Rect };
 
-/** A verdict that lets the caller act: nothing over the point, or a state that could not be read (fail open — the guard's one rule, stated in interact/keyboard.ts). */
 export type Uncovered = Extract<FrameVerdict, { kind: 'clear' | 'unknown' }>;
 
 /**
- * Where a point stands against the keyboard, the input method consulted when
- * the frame covers it (`over`):
- * - `covered`: covered, and the input method did not deny it — `confirmed`
- *   when it said shown, not when it could not be asked (only the wording
- *   differs: the window state alone then stands);
- * - `denied`: the window state covers the point but the input method says
- *   no keyboard is shown — stale, measured for seconds after a navigating
- *   tap; act on neither guess (the window guard's re-check starts here).
- *   Decided by `witnessDenies` and nowhere else.
+ * `confirmed`: the input method said shown, rather than could not be asked. `denied`: it said hidden, so the window
+ * state is stale.
  */
 export type KeyboardVerdict = Uncovered | { kind: 'covered'; frame: Rect; confirmed: boolean } | { kind: 'denied'; frame: Rect };
 
-/** A verdict with a frame over the point — what reaches a keyboard model's guard. */
 export type Covering = Extract<KeyboardVerdict, { frame: Rect }>;
 
-/** Everything a SHOWN keyboard covers, for a reader with many subjects (`scroll_until`). */
 export interface KeyboardCover {
-  /** Every covered rect: the band first, then its panels. */
   rects: readonly Rect[];
-  /** The covered rect whose TOP edge is highest — the band, or a floating panel above it; ties keep the band. Above that edge nothing of the keyboard lies. */
+  /** The covered rect with the highest top edge; a tie keeps the band. */
   top: Rect;
-  /** The inset band (`SoftKeyboard.frame`). */
   band: Rect;
-  /** The strip below a floating keyboard's panels that none of it covers (`panelGap`), when its region was admitted whole; absent otherwise. */
+  /** The strip below a floating keyboard's panels that it does not cover (docs/adr/0027). */
   gap?: Rect;
   remedy: KeyboardRemedy;
 }
 
-/**
- * The `unlocated` row's sentence (`KeyboardReading.unlocated`) — the one
- * wording. Here, beside the question: the reading owns the row.
- * The cause is said as a question, not "a floating keyboard?": measured on
- * API 33, a floating Gboard does NOT read this way (a 132-px band plus its panel, read as `panels` —
- * adapters/android-wm.ts#panelsBeyond), and the one window-hidden read seen beside an IME
- * on screen was the panel still coming up, right after the focus tap
- * (whether `mInputShown` was already true then was not captured).
- */
 export const UNLOCATED_KEYBOARD =
   'the input method reports a soft keyboard shown, but the window state gives it no area on screen ' +
   '(one still coming up? not measured), so where it lies is unknown';
 
-/** One reading of the soft keyboard off one tree — the questions every reader asks (the module doc has what each one costs). */
 export interface KeyboardReading {
-  /**
-   * THE default question: is `point` covered, and may the caller act? The
-   * frame first (`frameOver`); when it covers the point, the input method's
-   * word — the veto (`witnessDenies`) — turns it into `covered` or `denied`.
-   * `subject` is the node about to be acted on: when it is the keyboard's
-   * own UI the verdict is `unknown` and nothing is asked — nothing covers a
-   * key but the finger. The in-tree model's `covered` is `confirmed`: its
-   * band is read off the very tree being judged.
-   */
+  /** `subject` is the node about to be acted on: nothing covers the keyboard's own UI, so it reads `unknown`. */
   over(point: Point, subject?: UiNode): Promise<KeyboardVerdict>;
-  /**
-   * `over` without the input method: the frame decides. For a look taken
-   * AFTER the one side effect (the window model's `back` is already
-   * pressed; the in-tree model has no witness).
-   */
+  /** The frame alone, without the input method's word. */
   frameOver(point: Point, subject?: UiNode): Promise<FrameVerdict>;
-  /**
-   * The covered rect that overlaps `rect` by positive area (`rectsOverlap`:
-   * an edge-touching one does not), else undefined — for a reader that
-   * MEASURES, never acts, and must fail closed on the window alone. Never
-   * asks the witness: it exists to veto a key, and nothing is pressed here.
-   */
+  /** No witness: a measurement fails closed on the window state alone. */
   overlapping(rect: Rect, subject?: UiNode): Promise<Rect | undefined>;
-  /** Everything a `shown` keyboard covers; undefined when hidden or unknown. No witness. */
   cover(): Promise<KeyboardCover | undefined>;
-  /**
-   * Does the input method stand by a `shown` reading — not deny it
-   * (`witnessDenies`)? False for a reading that is not shown, asking
-   * nothing; true without a query on the in-tree model, whose band is read
-   * off the tree being judged. For a caller that lets a band change what it
-   * reports or does without having a point.
-   */
+  /** True also when the input method cannot be asked. */
   corroborated(): Promise<boolean>;
-  /**
-   * The `unlocated` row: the window state reads HIDDEN while
-   * the input method says a keyboard IS shown — one it gives no area
-   * (`UNLOCATED_KEYBOARD` above has the sentence and what was measured).
-   * Asks the witness only for a hidden reading — a `shown` one has its frame
-   * and an `unknown` one has nothing to contradict; false without a query
-   * on the in-tree model, which has no second source.
-   */
+  /** The window state reads hidden while the input method says shown. */
   unlocated(): Promise<boolean>;
-  /** Shown anywhere, hidden, or unknown — the state only, no region. */
   anywhere(): Promise<SoftKeyboard['state']>;
-  /**
-   * Is `node` the keyboard's own UI — a key, the AutoFill bar, the
-   * accessory toolbar's Done (soft-keyboard.ts#keyboardSideNodes' rule)? By
-   * identity, against the tree this reading was built off: one walk, built
-   * on the first call and kept for the reading (`scroll_until` asks it of
-   * every match each round). Always false on an Android tree,
-   * which carries no mark, and with no tree.
-   */
   ofKeyboard(node: UiNode): boolean;
-  /** What the adapter can do about a covering keyboard (`back` with the oracle; `none`, with its advice, without), for the sentences that say so. */
   readonly remedy: KeyboardRemedy;
 }
 
-/**
- * THE veto, named so its readers share one owner: an input method that says no keyboard is shown
- * DENIES a window state that reports one — that state was measured stale
- * for seconds after a navigating tap (AndroidAdapter's keyboardWitness has
- * the measurement). `unknown` denies nothing: a witness that cannot be asked
- * leaves the window state standing. Read by `over` and `corroborated` — no
- * reader applies it itself.
- */
+/** The window state stays stale for seconds after a navigating tap. `unknown` denies nothing. */
 const witnessDenies = (witness: KeyboardWitness): boolean => witness === 'hidden';
 
-/**
- * A shown oracle reading made whole: `panels(frame)`, the rects the
- * adapter admitted beside the band (Android's rules and its refusal notice
- * are adapters/android-wm.ts#panelsBeyond's and the adapter's), so the
- * reading carries the floating panel as `panels`. With `state()` alone, a
- * point the first look found under the PANEL read clear on the strip once
- * the witness had said hidden, and the tap went to Gboard's `d` key with a
- * note about a wait (measured).
- *
- * The same answer may carry the input method's word (`KeyboardPanels.witness`);
- * `readKeyboard` keeps it as the reading's witness, not this.
- */
 function withPanels(keyboard: Extract<SoftKeyboard, { state: 'shown' }>, { panels, whole }: KeyboardPanels): WholeShown {
-  // A gap only from a region admitted WHOLE: a dropped rect may lie in it, and the panels kept cannot say. No panel,
-  // no gap (`panelGap`); `cover` says a gap only where there is one.
+  // A rect dropped from a partly refused region may lie in the gap.
   return { ...keyboard, panels, gap: whole ? panelGap(keyboard.frame, panels) : undefined };
 }
 
-/** A shown keyboard as a reading holds it: the band, its panels, and the gap below them (`panelGap`) when its region was admitted whole. */
 type WholeShown = Extract<SoftKeyboard, { state: 'shown' }> & { gap?: Rect };
 
-/** Every rect a `shown` keyboard covers: the band, then its panels — the one list every geometric question tests. */
 const keyboardRects = (keyboard: Extract<SoftKeyboard, { state: 'shown' }>): readonly Rect[] => [keyboard.frame, ...(keyboard.panels ?? [])];
 
-/**
- * THE PANEL GAP below a floating keyboard's panels: the strip between them
- * and its band, which none of the keyboard covers — the band's width, from
- * the lowest panel's bottom down to the band's top. None when there is no
- * panel (docked, WDA's band, idb's) or a panel reaches into the band's rows
- * (no height left). `withPanels` asks it only of a region the oracle
- * admitted whole (`KeyboardPanels.whole`; Android's rule,
- * adapters/android-wm.ts#panelsBeyond): a rect it dropped (off the band's screen) may lie in the
- * strip, so a partly refused region has no gap. Measured on API 33 (the lab's
- * floating Gboard, region `SkRegion((71,1092,1008,1884)(0,2088,1080,2220))`):
- * the gap `0,1884 1080x204` held the app's pinned submit, drawn and tapped
- * there; the screenshot shows the gap clean but for a few pixels of the
- * panel's shadow at its top. Computed from the same rects every other
- * question tests, so a rect inside it misses every covered rect by
- * construction.
- * docs/adr/0027-a-floating-keyboards-panel-gap-is-the-apps-screen.md
- * docs/bugs/2026-10-16-lab-android-scroll-until-refuses-the-submit-between-a-floating-keyboard-and-its-strip.md
- */
 function panelGap(band: Rect, panels: readonly Rect[]): Rect | undefined {
   if (panels.length === 0) return undefined;
   const top = Math.max(...panels.map((r) => r.y + r.height));
@@ -294,28 +72,19 @@ function once<T>(ask: () => Promise<T>): () => Promise<T> {
   return () => (asked ??= ask());
 }
 
-/**
- * A reading of the soft keyboard off `tree` — the tree the caller already
- * holds (a resolution's, a round's). Optional for a reader on the window
- * model that holds none and judges no subject; without the oracle and
- * without a tree, every question reads `unknown` and nothing is asked.
- * Synchronous, asks nothing until a question is put (the module doc).
- */
+/** One moment's reading: each oracle call is asked at most once and kept, so build a fresh one after any wait. */
 export function readKeyboard(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdvice'>, tree?: UiNode): KeyboardReading {
   const oracle = adapter.keyboard;
   const remedy: KeyboardRemedy = oracle === undefined ? { dismissal: 'none', advice: adapter.keyboardAdvice } : { dismissal: 'back', advice: undefined };
   const inTree: SoftKeyboard = { state: 'unknown' };
   const state = once(async (): Promise<SoftKeyboard> => (oracle === undefined ? (tree === undefined ? inTree : keyboardInTree(tree)) : oracle.state()));
-  // The witness memo: one answer per reading, the first one had. The in-tree model's is `unknown`, asking nothing: it
-  // neither denies a band nor says one is shown.
   let said: Promise<KeyboardWitness> | undefined;
   const witness = (): Promise<KeyboardWitness> => (said ??= oracle === undefined ? Promise.resolve('unknown') : oracle.witness());
   const whole = once(async (): Promise<Exclude<SoftKeyboard, { state: 'shown' }> | WholeShown> => {
     const keyboard = await state();
     if (oracle === undefined || keyboard.state !== 'shown') return keyboard;
     const answer = await oracle.panels(keyboard.frame);
-    // The panels call's own word seeds the memo (the module doc, item 3); `unknown` does not, so a failed call or a dump
-    // with no `mInputShown` leaves `witness()` to ask.
+    // An `unknown` word leaves the witness to be asked.
     if (answer.witness === 'shown' || answer.witness === 'hidden') said ??= Promise.resolve(answer.witness);
     return withPanels(keyboard, answer);
   });

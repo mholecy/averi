@@ -5,14 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { screencapRaw, type ScreenshotSource } from '../../src/adapters/screenshot-bytes.js';
 import { decodePng } from '../../src/verify/png.js';
 
-/**
- * D19: Android captures with `screencap 2>/dev/null | gzip -1` — the raw frame, gzipped on the device — and screenshot-bytes.ts
- * judges what came back: a frame, a refusal of the raw path (the adapter then asks `screencap -p`), or a transport
- * error, the same one an empty `screencap -p` gives.
- */
-
 const FIXTURES = fileURLToPath(new URL('../fixtures/screencap/', import.meta.url));
-/** A real pair from the lab AVD (API 33, the `bands` cell), taken back to back: the gzipped raw stream as exec-out handed it over, and `screencap -p`. */
+/** A real API 33 pair, taken back to back. */
 const RAW_GZ = readFileSync(`${FIXTURES}android-lab-bands-api33.raw.gz`);
 const DEVICE_PNG = readFileSync(`${FIXTURES}android-lab-bands-api33.png`);
 
@@ -22,7 +16,7 @@ const SOURCE: ScreenshotSource = {
   remedy: 'Re-check `adb devices` and retry.',
 };
 
-/** A raw stream: the header words (little-endian uint32), then the pixels. */
+/** The header words are little-endian uint32. */
 function raw(header: number[], pixels: Buffer): Buffer {
   const head = Buffer.alloc(header.length * 4);
   header.forEach((v, i) => head.writeUInt32LE(v, i * 4));
@@ -66,8 +60,7 @@ describe('screencapRaw — the raw frame, or why not', () => {
     expect(screencapRaw(Buffer.from('sh: gzip: not found\n'), SOURCE)).toMatchObject({ lasting: true });
   });
 
-  // screencap's stderr goes to /dev/null and its stdout into gzip, so what can come ahead of the stream is the shell's
-  // own word (exec-out merges its stderr), or a stream cut short.
+  // exec-out merges the shell's stderr, so its own word can come ahead of the stream.
   it('any other answer that is not gzip is refused for this call only: no evidence the device lacks gzip', () => {
     for (const answer of ['Killed\n', "/system/bin/sh: can't fork: Try again\n", '\x1f']) {
       expect(screencapRaw(Buffer.from(answer, 'latin1'), SOURCE), JSON.stringify(answer)).toMatchObject({ lasting: false });
@@ -83,7 +76,6 @@ describe('screencapRaw — the raw frame, or why not', () => {
   });
 
   it('a gzip stream with nothing in it (screencap failed, its words in /dev/null; gzip ran) is refused for this call only', () => {
-    // Not a transport error here — the adapter's `-p` then fails with the device's own message.
     expect(screencapRaw(gzipSync(Buffer.alloc(0)), SOURCE)).toEqual({ refused: 'screencap wrote an empty frame (0 bytes after gunzip)', lasting: false });
   });
 

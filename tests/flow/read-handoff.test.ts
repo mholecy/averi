@@ -1,17 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// The one sleep owner as a zero-delay macrotask yield, as in engine.test.ts.
 vi.mock('../../src/util/sleep.js', () => ({ sleep: () => new Promise((r) => setTimeout(r, 0)) }));
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, type RunRequest } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
 import { ReadHandOff } from '../../src/ui-tree/read-handoff.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
-
-// The flow engine's share of the read hand-off (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-
-// positive-verdict.md), counted in device reads on a fake: the ladder's re-detect after a rung that ended in a
-// `wait:` reads nothing; after a tap, or on a detect that asks an absence, it reads fresh; a flow's tap after a
-// `wait:` settles on one fresh read; nothing crosses runs; and a handed `no` never becomes the ladder's knowledge.
 
 const CFG = parseConfig(`
 app:
@@ -79,7 +73,6 @@ flows:
 
 const OPTS = { pollMs: 5, tapTimeoutMs: 200, waitTimeoutMs: 300, ensureTimeoutMs: 100, reachRecheckMs: 50, env: {} };
 
-/** A start screen with a `go` button that leads home, every read counted. */
 function counted() {
   const label = (id: string, y: number) =>
     node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
@@ -103,8 +96,6 @@ const run = (fake: FakeAdapter, request: RunRequest) =>
   FlowEngine.run(CFG, fake, { ...OPTS, session: new EngineSession() }, request);
 
 describe('FlowEngine — the read hand-off', () => {
-  // The entry probe is a producer too: the rung's tap takes its read as the settle's first sample, so the tap reads
-  // once. Every count below starts with those two.
   it('a rung ending in a wait: the re-detect after it reads nothing (entry 1, tap 1, wait 1)', async () => {
     const { fake, reads } = counted();
     const trace = await run(fake, { state: 'home' });
@@ -131,8 +122,6 @@ describe('FlowEngine — the read hand-off', () => {
     expect(reads()).toBe(2);
   });
 
-  // A247: the ladder's entry detect and a `wait:` take the kept read too — a `yes` ends them on it, and leaves it for
-  // the next tap's settle.
   it('a wait after a wait passes on the first one\'s read (1 read)', async () => {
     const { fake, reads } = counted();
     await run(fake, { flow: 'wait_twice' });
@@ -173,7 +162,7 @@ flows:
     const handOff = new ReadHandOff();
     await FlowEngine.run(cfg, fake, { ...OPTS, session, handOff }, { flow: 'f' });
     await FlowEngine.run(cfg, fake, { ...OPTS, session, handOff }, { flow: 'needs_none' });
-    expect(fake.taps).toEqual(['go']); // not "already active" on the read before the prompt
+    expect(fake.taps).toEqual(['go']);
   });
 
   it('a state, then a flow that requires it, then its tap: one read answers both detects and starts the settle (2 reads)', async () => {
@@ -185,7 +174,6 @@ flows:
     expect(reads()).toBe(2);
   });
 
-  // Typing, not a tap: a tap's own settle reads the tree, which drops the kept read before the action does.
   it('an action between drops the read: the wait after it reads fresh, and never passes on the screen before it', async () => {
     const { fake, reads } = counted();
     fake.typeText = async () => {
@@ -234,15 +222,13 @@ flows:
       const handOff = new ReadHandOff();
       const opts = { ...OPTS, session: new EngineSession(), handOff };
       await FlowEngine.run(cfg, fake, opts, { flow: 'wait_go' });
-      fake.current = 'home'; // by itself: no action went through the run's adapter
+      fake.current = 'home';
       await FlowEngine.run(cfg, fake, opts, request);
       expect(fake.launches).toEqual([]);
       expect(reads()).toBe(2);
     }
   });
 
-  // The rung's wait and the re-detect (entry 1, wait 0: the entry's read shows `go`; detect 1) miss `home`, which the
-  // ladder's final wait then finds (1): that read is the first sample of the flow's tap (settle 1).
   it('a state reached in the ladder\'s final wait hands that read to the flow\'s first tap', async () => {
     const { fake, reads } = counted();
     const counting = fake.uiTree;
@@ -263,10 +249,6 @@ flows:
     expect(reads()).toBe(3);
   });
 
-  // The ladder's safety rests on its probe's `bare` and `unknown`: a destructive rung is refused when the probe
-  // before it read nothing rendered. The rung's wait read a rendered screen without `home`; every read after it is
-  // the bare decor of a relaunching app. Counted as rendered, that handed tree would make the probe `no`, and the
-  // wipe would run.
   it('a handed `no` is not knowledge: bare fresh reads after it still refuse the destructive rung', async () => {
     const { fake, reads } = counted();
     const counting = fake.uiTree;
@@ -278,12 +260,6 @@ flows:
   });
 });
 
-// The optional tap's presence probe and `branch:`'s arm poll produce (ADR 0030, amendment A84): both are read-only
-// looks. The probe also takes the kept read, as a sighting only and through the verdict take that leaves it kept
-// (ReadHandOff.forVerdict), so the settle of that step's own tap takes the same read as its first sample. A miss on
-// the handed tree is discarded and a fresh read follows, so "(not present)" rests on a fresh read. A branch takes
-// nothing: its arm is chosen only when every earlier arm is `no`, and a `no` on a handed tree is an absence on an
-// old tree. Totals include the `wait:`'s read. A budget of 0 makes the probe's fresh look exactly one read.
 describe('FlowEngine — the optional probe and branch: produce', () => {
   const flowOf = (...steps: string[]) =>
     parseConfig(`
@@ -297,7 +273,6 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
   const runFlow = (fake: FakeAdapter, ...steps: string[]) =>
     FlowEngine.run(flowOf(...steps), fake, { ...OPTS, optionalTimeoutMs: 0, session: new EngineSession() }, { flow: 'f' });
   const optionalLines = (trace: { action: string; detail?: string }[]) => trace.filter((t) => t.action === 'optional');
-  /** `counted()`, whose screen moves on to `home` by itself — no action — right after its first read. */
   const movesOnAfterFirstRead = () => {
     const c = counted();
     const counting = c.fake.uiTree;
@@ -387,9 +362,6 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
   });
 });
 
-// A step that acts hands nothing on: the app may change by itself right after a fill's read-back or the read a
-// scroll_until stopped on, so the next step reads fresh, on both platforms. Counts are of the whole flow; a fill reads 4
-// times (settle 2, after focus 1, read-back 1).
 describe('FlowEngine — a fill and a scroll_until hand nothing on', () => {
   const flowOf = (...steps: string[]) =>
     parseConfig(`
@@ -403,7 +375,6 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
   const runFlow = (fake: FakeAdapter, ...steps: string[]) =>
     FlowEngine.run(flowOf(...steps), fake, { ...OPTS, tapTimeoutMs: 2000, waitTimeoutMs: 20, optionalTimeoutMs: 0, session: new EngineSession() }, { flow: 'f' });
 
-  /** Two fields and a `go` button, on Android unless `settles` is false. `reads` counts; `after(n, fn)` changes the app by itself right after its n-th read. */
   function form({ settles = true } = {}) {
     const at = (y: number) => ({ x: 0, y, width: 200, height: 40 });
     const button = node({ role: 'button', identifier: 'go', label: 'go', rect: at(500) });
@@ -446,7 +417,6 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
     }
   });
 
-  // The form re-flows when the keyboard goes, an autocomplete list pushes the button down, a fling still runs.
   for (const [what, step, last] of [['fill', FILL_A, 4], ['scroll_until', SCROLL_GO, 1]] as const) {
     it(`${what} → tap on a target that moved after the step's last read: tapped where two fresh reads agree`, async () => {
       const { fake, button, reads, after } = form();
@@ -465,7 +435,6 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
       expect(reads()).toBe(last + 3);
     });
 
-    // The app takes the thing away by itself right after the step's last read: no verdict may pass on that read.
     const verdicts: [string, string][] = [
       ['a wait', 'wait: { element: { id: caption }, timeout: 20ms }'],
       ['an assert', 'assert: [ { element: { id: caption } } ]'],
@@ -505,16 +474,14 @@ flows:
   fill_a: { steps: [ { ${FILL_A} } ] }
 `);
     await FlowEngine.run(cfg, fake, { ...OPTS, session: new EngineSession() }, { state: 'filled' });
-    expect(reads()).toBe(5); // entry 1 (the fill's first sample), settle 1, after focus 1, read-back 1, re-detect 1
+    expect(reads()).toBe(5);
   });
 
-  // iOS: the dismissal's own read is the last one, and it is not a fill's proof. It is never answered from the
-  // read-back: a keyboard still on its way up when that read was taken would be left up.
   it('an in-tree keyboard that rises right after the read-back is still found by the dismissal', async () => {
     const { fake, reads, after } = form({ settles: false });
     after(4, () => fake.live().children.push(node({ role: 'keyboard', rect: { x: 0, y: 1500, width: 1000, height: 500 } })));
     const trace = await runFlow(fake, 'fill: { id: a, value: one, dismissKeyboard: true }', TAP_GO);
     expect(trace.some((t) => t.detail?.includes('the soft keyboard is up and was left up'))).toBe(true);
-    expect(reads()).toBe(7); // fill 4, dismissal 1, settle 2
+    expect(reads()).toBe(7);
   });
 });

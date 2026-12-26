@@ -48,9 +48,6 @@ describe('parseSelector', () => {
     ]);
   });
 
-  // A87: compiled at parse, so a bad regex is refused whatever the other conditions — not a bare SyntaxError from
-  // the first node the other conditions let through, nor no error at all (a poll to "Timed out … to appear") when
-  // they let none through.
   it.each([
     ['alone', 'label~"Pay ("'],
     ['after a condition', 'role:button label~"Pay ("'],
@@ -86,24 +83,18 @@ describe('parseSelector', () => {
 
   it('rejects unknown fields and garbage', () => {
     expect(() => parseSelector('bogus:x')).toThrow(/Invalid selector/);
-    // The quoting rule is prescribed ONLY when spaces are the defect — an unknown
-    // field or garbage gets the field list, not a lecture about quoting.
     expect(() => parseSelector('bogus:x')).not.toThrow(/double-quoted/);
     expect(() => parseSelector('@@@')).not.toThrow(/double-quoted/);
     expect(() => parseSelector('text:a bogus:x')).not.toThrow(/double-quoted/);
-    // Measured 2026-09-17: `text:SIGN IN` failed at "IN" and the caller read the
-    // second word, not the rule — the error must state the quoting rule and the fix.
     expect(() => parseSelector('text:SIGN IN')).toThrow(
       /Invalid selector at "IN".*must be double-quoted.*did you mean text:"SIGN IN"\?/s,
     );
     expect(() => parseSelector('label~Pay now please')).toThrow(/did you mean label~"Pay now please"\?/);
     expect(() => parseSelector('role:button text:Sign in now')).toThrow(/did you mean text:"Sign in now"\?/);
-    expect(() => parseSelector('text:Sign in role:button')).toThrow(/did you mean text:"Sign in"\?/); // stops at the next condition
-    // The grammar has no escape inside "…": say so instead of suggesting a string it would reject.
+    expect(() => parseSelector('text:Sign in role:button')).toThrow(/did you mean text:"Sign in"\?/);
     expect(() => parseSelector('text:a" b')).toThrow(/cannot express; match a distinctive part of it with text~/);
     expect(() => parseSelector('text:a" b')).not.toThrow(/did you mean/);
     expect(() => parseSelector('text:a bogus:x')).not.toThrow(/did you mean/);
-    // The quoted exact form was always valid — a3's "correct form is the regex" was wrong.
     expect(parseSelector('text:"SIGN IN"')).toEqual([{ field: 'text', op: 'eq', value: 'SIGN IN' }]);
     expect(() => parseSelector('')).toThrow(/Empty selector/);
   });
@@ -127,8 +118,6 @@ describe('findAll', () => {
   });
 
   it('preferInteractive picks the sole interactive node when labels share the id (iOS field convention)', () => {
-    // Measured on the payment form: textfield + title label + error label all
-    // carry the field's accessibilityIdentifier.
     const shared: UiNode = node({
       children: [
         node({ role: 'textfield', identifier: 'payment.form.amount_input' }),
@@ -159,12 +148,9 @@ describe('findAll', () => {
 });
 
 describe('a masked reading is matched as printed (ADR 0043, the A189 amendment, backlog A180)', () => {
-  // A hidden Material password (secure, its plain text read, its label repeating it), Android's show-the-last-character
-  // field, and a field said plain: every selector reads the first two as ui_snapshot prints them.
   const hidden = node({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true });
   const partly = node({ role: 'textfield', identifier: 'pin', label: '•••••t', value: '•••••t', secure: true });
   const plain = node({ role: 'textfield', identifier: 'shown', label: 'Secret42', value: 'Secret42', secure: false });
-  // A padded password: uiautomator's label trimmed, its value as dumped.
   const padded = node({ role: 'textfield', identifier: 'padded', label: 'hunter2', value: 'hunter2 ', secure: true });
   const masked = node({ role: 'container', children: [hidden, partly, plain, padded] });
   const ids = (selector: string) => findAll(masked, selector).map((n) => n.identifier);
@@ -227,22 +213,6 @@ describe('tapPoint', () => {
   });
 });
 
-/**
- * findBySpec is derived from the selector matcher (`findMatching(root,
- * conditionsOf(spec))`, eq-only), not a second matcher over the spec's four
- * fields — a second place where "what does `text` mean" could drift. The
- * derivation was proved by a frozen copy of a hand-written matcher run as an
- * oracle (zero differences over 864 specs × 217 nodes); no oracle is kept,
- * because one hard-codes the four fields and so could never pin the claim the
- * derivation makes — "a field added to ElementSpec is matched with no edit".
- * What pins the behaviour is the DEFINITION, stated once here and checked
- * against the same combinatorial tree: a node matches when every field the
- * spec sets equals the node's (`text` against label OR value), never as a
- * regex, and the result is the pre-order filter. The two traps the oracle
- * surfaced stay pinned below: the spec must NEVER be serialized into a
- * selector string (the grammar has no escape for `"`), and `text: 'Pay.*'`
- * is a literal.
- */
 const NODE_FIELD: Record<(typeof SELECTOR_FIELDS)[number], (n: UiNode) => (string | null)[]> = {
   id: (n) => [n.identifier],
   role: (n) => [n.role],
@@ -250,7 +220,7 @@ const NODE_FIELD: Record<(typeof SELECTOR_FIELDS)[number], (n: UiNode) => (strin
   text: (n) => [n.label, n.value],
 };
 
-/** The pre-order filter the definition describes — no selector grammar, no shared code with the implementation. */
+/** Shares no code with the implementation. */
 function expectedBySpec(root: UiNode, spec: ElementSpec): UiNode[] {
   const found: UiNode[] = [];
   const walk = (n: UiNode) => {
@@ -262,12 +232,7 @@ function expectedBySpec(root: UiNode, spec: ElementSpec): UiNode[] {
   return found;
 }
 
-/**
- * The same spec written in the selector grammar. The grammar has no escape
- * for `"`, so a value containing one cannot be spelled at all; an empty spec
- * is not a selector (`parseSelector('')` throws). `id:""` IS spellable and
- * is included, so the property covers the empty-string field too.
- */
+/** The grammar has no escape for a double quote: such a value cannot be spelled. */
 const selectorFor = (spec: ElementSpec): string | undefined => {
   const parts = SELECTOR_FIELDS.filter((f) => spec[f] !== undefined).map((f) => [f, spec[f] as string] as const);
   if (parts.length === 0 || parts.some(([, v]) => v.includes('"'))) return undefined;
@@ -275,11 +240,7 @@ const selectorFor = (spec: ElementSpec): string | undefined => {
 };
 
 describe('findBySpec — derived from the selector matcher, pinned against its definition', () => {
-  // Every combination of identifier × label × value over values that exercise
-  // null, the empty string, regex metacharacters, spaces and a double quote.
-  // Every sixth node hangs under the one before it, so an ancestor and its
-  // descendant can both match one spec — that is what makes the pre-order
-  // half of the assertion below mean something beyond the `{}` case.
+  // Every sixth node hangs under the one before it, so an ancestor and its descendant can both match one spec.
   const VALUES = [null, '', 'Pay', 'Pay.*', 'a b', 'say "hi"'] as const;
   const ROLES = ['button', 'text', 'other'] as const;
   const leaves: UiNode[] = [];
@@ -323,13 +284,10 @@ describe('findBySpec — derived from the selector matcher, pinned against its d
       const expected = expectedBySpec(combinatorial, spec);
       const actual = findBySpec(combinatorial, spec);
       if (expected.length > 0) nonEmpty++;
-      // A parent and its child both in the result is the order-sensitive case.
       if (expected.some((n, i) => i > 0 && expected[i - 1].children.includes(n))) nestedMatches++;
       expect(actual.length, JSON.stringify(spec)).toBe(expected.length);
       actual.forEach((n, i) => expect(n, JSON.stringify(spec)).toBe(expected[i]));
     }
-    // The definition is only worth something if it actually matched things —
-    // and matched ancestor+descendant pairs, or pre-order would go unexercised.
     expect(nonEmpty).toBeGreaterThan(100);
     expect(nestedMatches).toBeGreaterThan(10);
   });
@@ -388,7 +346,6 @@ describe('findBySpec — derived from the selector matcher, pinned against its d
   });
 });
 
-// A195 (ADR 0048): a selector's `~` pattern runs under util/user-regex.ts's bound.
 describe('a selector regex runs under the bound', () => {
   const slow = node({ role: 'text', label: `${'e'.repeat(30)}!` });
   const root = node({ role: 'container', children: [node({ role: 'button', label: 'Pay' }), slow] });
@@ -407,7 +364,6 @@ describe('a selector regex runs under the bound', () => {
     vi.restoreAllMocks();
   });
 
-  // A node at a time, each a worker round trip, a 1500-node tree took 32–36 ms off the linear engine (ADR 0048).
   it('a resolution off the linear engine tests the distinct strings of the tree in one call per condition', () => {
     const labels = Array.from({ length: 1_500 }, (_, i) => node({ role: 'text', label: `row ${i % 500}`, value: 'v' }));
     const big = node({ role: 'container', children: labels });
@@ -423,7 +379,6 @@ describe('a selector regex runs under the bound', () => {
     expect([...someEach.mock.calls[0][0]]).toEqual(labels.map((n) => [n.label]));
   });
 
-  // Twenty nodes each a fifth of the budget or more held the server 1.4 s, a node at a time, with no throw.
   it('slow nodes are stopped at one budget for the whole resolution, though no node alone would reach it', () => {
     const many = node({
       role: 'container',
@@ -473,8 +428,6 @@ describe('a selector regex runs under the bound', () => {
     expect(someEach.mock.calls.map(([groups]) => [...groups])).toEqual([[[], ['eee'], ['zzz']], [['fff']]]);
   });
 
-  // A199: a `text` condition reads a node's label and value; the first that matches decides the node, so a value that
-  // would run long behind it spends none of the budget, as an assert's `some` does.
   it("a node's value that matches decides it: its other value that would run long is not tried", () => {
     const slowValue = `${'e'.repeat(30)}!`;
     const tree = node({

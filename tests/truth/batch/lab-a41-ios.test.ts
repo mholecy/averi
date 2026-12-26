@@ -9,35 +9,23 @@ import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { A41_CHILD_NAMES, A41_CHILDREN } from '../../../scripts/perf/a41.js';
 import { CATALOG, FakeSeam, LAB_UDID, labWorld, type Answer, type LabWorld } from './lab-fakes.js';
 
-// The A41 probe batch (scripts/truth/batch/lab-a41-ios.ts) under runBatch, over the shared fake lab (lab-fakes.ts) and a
-// fake process seam that answers git and the batch's node children — golden.ts, baseline.ts, a41-probe.ts, a41-report.ts
-// — by writing what each writes, with real files in a temp dir: the blocks' order (the lab, the idb probes, then the
-// WDA probes inside one D43 window, then the report), every child after its health check, the children's argv, a child
-// that fails, `--groups idb`. Every call is checked for the VIOLATIONs lab-fakes.ts records (b11-dry's, made exact;
-// afterEach). No device.
-
 const HEAD = 'a'.repeat(40);
 const ID = '20261112-101500-4242';
 const clock = () => new Date(2026, 10, 12, 10, 15, 0);
 
-/** The child a node call is, by its script. */
 const scriptOf = (args: readonly string[]): string | undefined => args.find((a) => a.endsWith('.ts'))?.split('/').at(-1);
 const at = (args: readonly string[], flag: string) => args[args.indexOf(flag) + 1];
 
 class A41Seam extends FakeSeam {
-  /** A child's exit code, by name (`baseline-wda`, `hit-test`, …; the golden's `golden`). */
   codes: Record<string, number> = {};
   goldenOut = '{"side":"x","results":[]}';
-  /** Children that exit 0 and write no file. */
   noFile = new Set<string>();
-  /** The required parts the report says unproven (a41.ts#unprovenOf), in its a41.json. */
   unproven: string[] = [];
   constructor(world: LabWorld) {
     super(world, HEAD);
   }
   protected answer(cmd: string, args: readonly string[], options: StartOptions): Answer | undefined {
     const script = cmd === process.execPath ? scriptOf(args) : undefined;
-    // Anything else — the lab build's own node child among them — is the fake lab's.
     if (script === undefined || !['golden.ts', 'baseline.ts', 'a41-probe.ts', 'a41-report.ts'].includes(script)) return this.world.answer(cmd, args, { cwd: options.cwd });
     if (script === 'golden.ts') return { code: this.codes.golden ?? 0, out: this.goldenOut, err: 'golden stderr\n' };
     if (script === 'a41-report.ts') {
@@ -49,7 +37,6 @@ class A41Seam extends FakeSeam {
       return { code: 0, out: 'A41 probe\n', err: '' };
     }
     const name = script === 'baseline.ts' ? `baseline-${at(args, '--tree-source')}` : at(args, '--mode');
-    // Under WebDriverAgent the lab's runner starts: it listens on 8120, its exit flips the domains.
     if (['baseline-wda', 'wda-cold', 'auto-tap', 'cadence'].includes(name)) this.world.startWda();
     const code = this.codes[name] ?? 0;
     if (code === 0 && !this.noFile.has(name)) writeFileSync(at(args, '--out'), '{}');
@@ -86,7 +73,6 @@ const io = () => ({ fs: nodeFs, seam, terminal: (t: string) => void printed.push
 const go = (argv: readonly string[] = [], env: Record<string, string> = {}): Promise<number> =>
   labA41Ios({ argv: ['--out', out, '--repo', repo, '--udid', LAB_UDID, ...argv], env, io: io(), wait: async () => {} });
 const callAt = (text: string, from = 0) => seam.words.findIndex((w, i) => i >= from && w.includes(text));
-/** The children in the order they ran: `golden`, `baseline-idb`, `hit-test`, … */
 const children = () =>
   seam.words
     .filter((w) => w.startsWith('node ') && /(golden|baseline|a41-probe|a41-report)\.ts/.test(w))
@@ -108,7 +94,6 @@ describe('lab-a41-ios.ts: a clean run — the lab, the idb probes, the WDA probe
     ]);
     expect(summary()).toContain('lab check: PASS — every lab need met: ios (each one\'s LAB line above)');
     expect(summary()).toContain('RESTORE: none — everything dirty was put back and verified');
-    // Every idb probe before the window's backup; every WDA probe between the backup and the restore.
     const backup = callAt('defaults export');
     const restored = seam.words.findIndex((w, i) => i > backup && / defaults (write|import) /.test(w));
     expect(callAt('--mode hit-test')).toBeLessThan(backup);
@@ -117,12 +102,10 @@ describe('lab-a41-ios.ts: a clean run — the lab, the idb probes, the WDA probe
       expect(callAt(c)).toBeLessThan(restored);
     }
     expect(callAt('a41-report.ts')).toBeGreaterThan(restored);
-    // Each device child right after its own health check (the lab's WebDriverAgent ended, then describe-all and a swipe).
     for (const c of ['--tree-source idb', '--mode hit-test', '--tree-source wda', '--mode wda-cold', '--mode cadence', '--mode auto-tap']) {
       const i = callAt(c);
       expect(seam.words[i - 1], c).toBe(`idb ui swipe 200 600 200 400 --udid ${LAB_UDID}`);
     }
-    // The lab's processes ended at the run's end.
     expect(seam.words.slice(-2)).toEqual([`pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
   });
 
@@ -140,9 +123,7 @@ describe('lab-a41-ios.ts: a clean run — the lab, the idb probes, the WDA probe
     expect(word('--mode wda-cold')).toBe(`${tsx('scripts/perf/a41-probe.ts')} --mode wda-cold --device ${LAB_UDID} --out ${join(dirOf('a41-wda'), 'wda-cold.json')} --repeat 5`);
     expect(word('--mode cadence')).toBe(`${tsx('scripts/perf/a41-probe.ts')} --mode cadence --device ${LAB_UDID} --out ${join(dirOf('a41-wda'), 'cadence-trace.json')} --repeat 20`);
     expect(word('a41-report.ts')).toBe(`${tsx('scripts/perf/a41-report.ts')} --idb ${dirOf('a41-idb')} --wda ${dirOf('a41-wda')} --out ${dirOf('a41-report')}`);
-    // The golden's stdout is the file the hit test reads; each child logged beside its file.
     expect(readFileSync(join(dirOf('a41-idb'), 'golden.json'), 'utf8')).toBe(seam.goldenOut);
-    // The golden's stderr is its log, and its step line is said like any other child's.
     expect(readFileSync(join(dirOf('a41-idb'), 'golden.log'), 'utf8')).toBe('golden stderr\n');
     expect(readFileSync(join(out, 'steps.log'), 'utf8')).toMatch(/OK +a41-idb golden \(exit 0\)/);
     expect(readFileSync(join(dirOf('a41-wda'), 'cadence.log'), 'utf8')).toBe('cadence ran\n');
@@ -152,8 +133,6 @@ describe('lab-a41-ios.ts: a clean run — the lab, the idb probes, the WDA probe
     expect(await go()).toBe(0);
     expect(Object.keys(A41_SECS).sort()).toEqual(Object.keys(EXPECTED_SECS).sort());
     for (const [k, v] of Object.entries(EXPECTED_SECS)) expect(A41_SECS[k as keyof typeof A41_SECS], k).toBeGreaterThanOrEqual(2 * v);
-    // The overhead counts each health check this run made (one before each device child, the window's first and its end
-    // check).
     expect(seam.words.filter((w) => w.startsWith('idb ui swipe 200 600 200 400')).length).toBeLessThanOrEqual(7 + 2);
     expect(Object.values(EXPECTED_SECS).reduce((a, b) => a + b, 0) + EXPECTED_OVERHEAD_SECS).toBeLessThan(25 * 60);
   });
@@ -205,8 +184,6 @@ describe('a probe that is not whole: INCONCLUSIVE naming it, the window still pu
 
   it('a health check whose reset fails inside the window: the WDA block stops there, naming what did not run', async () => {
     let n = 0;
-    // The wda-cold child leaves the lab sick (its describe-all fails from then on) and boot fails: the check before
-    // cadence cannot reset it.
     const answer = seam.world.answer;
     seam.world.answer = (cmd, args, o) => {
       if (cmd === 'idb' && args[0] === 'ui' && args[1] === 'describe-all' && args[2] !== '--json' && seam.words.some((w) => w.includes('--mode wda-cold'))) return { code: 1, out: '', err: 'sick' };
@@ -215,8 +192,6 @@ describe('a probe that is not whole: INCONCLUSIVE naming it, the window still pu
     };
     expect(await go()).toBe(3);
     expect(children()).toEqual(['golden', 'baseline-idb', 'hit-test', 'baseline-wda', 'wda-cold', 'a41-report']);
-    // Two boots: the failed reset before cadence, and the window's own end check (ios-lab.ts#wdaWindow) — none before
-    // auto-tap.
     expect(n).toBe(2);
     expect(verdicts().find((l) => l.startsWith('a41 wda probe verdict: INCONCLUSIVE'))).toMatch(/the iOS reset before a41 cadence failed: .* — no a41 cadence; not run: cadence, auto-tap$/);
   });

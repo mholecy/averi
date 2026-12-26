@@ -5,10 +5,6 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-// scripts/process-temp-dir.ts: a script's folder in the temporary folder, made on first use and removed on its exit
-// (scripts/truth/live.ts's averi.yaml files, A131). Each case runs a node process of its own over a temporary folder
-// of its own, and reads what that process left there.
-
 const MODULE = fileURLToPath(new URL('../../scripts/process-temp-dir.ts', import.meta.url));
 
 describe('processTempDir — made on first use, removed on exit', () => {
@@ -17,10 +13,8 @@ describe('processTempDir — made on first use, removed on exit', () => {
     tmp = mkdtempSync(join(tmpdir(), 'averi-process-temp-dir-'));
   });
   afterEach(() => rmSync(tmp, { recursive: true, force: true }));
-  /** What the process left under its prefix (tsx keeps its own cache beside it). */
   const ours = () => readdirSync(tmp).filter((e) => e.startsWith('averi-x'));
 
-  /** Runs `body` in a node process whose temporary folder is `tmp`, `dir` the processTempDir('averi-x') it made. */
   const run = (body: string) => {
     const script = `import { writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { processTempDir } from ${JSON.stringify(MODULE)}; const dir = processTempDir('averi-x'); ${body}`;
     return spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env: { ...process.env, TMPDIR: tmp }, encoding: 'utf8' });

@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { comparisonTable, compareBlocks, exitCodeOf, main, parseCompareArgs, type Block, type BlockJson } from '../../scripts/perf/compare.js';
 import type { DeviceCall, Window } from '../../scripts/perf/stats.js';
 
-// compare.ts: two builds' baseline JSONs, scenario by scenario. A block is one JSON; the walls below are written so each
-// median can be read off by eye.
-
 type RunOf = BlockJson['scenarios'][number]['runs'][number];
 const shot = (ms: number): DeviceCall => ({ kind: 'simctl', label: 'simctl io screenshot', startMs: 0, endMs: ms, ok: true });
 const run = (wallMs: number, over: { status?: RunOf['status']; deviceCalls?: number; sleptMs?: number; calls?: DeviceCall[] } = {}): RunOf => {
@@ -20,7 +17,6 @@ const META: BlockJson['meta'] = {
   commit: { head: 'aaaaaaaa1', dirty: false },
 };
 let n = 0;
-/** A block of one scenario, `tap`, unless it says otherwise. */
 const block = (runs: RunOf[], meta: Partial<BlockJson['meta']> = {}): Block => ({
   file: `${++n}.json`,
   json: { meta: { ...META, ...meta }, scenarios: [{ id: 'tap', tool: 'tap', args: { selector: 'a' }, runs }] },
@@ -30,7 +26,6 @@ const before = (...walls: number[]) => block(walls.map((w) => run(w)));
 const after = (...walls: number[]) => block(walls.map((w) => run(w)), AFTER);
 const tap = (b: Block[], a: Block[]) => compareBlocks(b, a).scenarios[0];
 
-/** A block of one build whose every run took `wall`. */
 const flat = (of: typeof before, ...walls: number[]) => walls.map((w) => of(w, w, w));
 
 describe('faster and slower are said only where the blocks show it', () => {
@@ -52,7 +47,6 @@ describe('faster and slower are said only where the blocks show it', () => {
     expect(tap(flat(before, 1000, 1040, 1000), flat(after, 900, 1020, 900)).verdict).toBe('not shown');
   });
   it('not shown where the delta is no larger than the gap between blocks of one build, on either side', () => {
-    // Apart, but one build's blocks lie 100 from each other and the sides 75.
     expect(tap(flat(before, 1000, 1000, 1100), flat(after, 925, 925, 925))).toMatchObject({ verdict: 'not shown', wallMs: -75 });
     expect(tap(flat(before, 925, 925, 925), flat(after, 1000, 1000, 1100))).toMatchObject({ verdict: 'not shown', wallMs: 75 });
     expect(tap(flat(before, 1000, 1000, 1100), flat(after, 900, 900, 900))).toMatchObject({ verdict: 'not shown', wallMs: -100 });
@@ -70,7 +64,6 @@ describe('faster and slower are said only where the blocks show it', () => {
   it('withheld, and exits 1, where a block of either side lost an ok run: its median is over other repeats than the rest', () => {
     const short = (of: Partial<BlockJson['meta']>, wall: number) => block([run(wall), run(wall), run(5, { status: 'failed' })], of);
     expect(tap([...flat(before, 1000, 1000), short({}, 1000)], flat(after, 100, 100, 100))).toMatchObject({ verdict: 'withheld', lostOk: false });
-    // A doubled wall beside one lost run before must not pass as nothing shown.
     expect(exitCodeOf(compareBlocks([...flat(before, 300, 300), short({}, 300)], flat(after, 600, 600, 600)))).toBe(1);
     expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), short(AFTER, 100)])).toMatchObject({ verdict: 'withheld', lostOk: true });
     expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), after(100, 100)]).verdict).toBe('withheld');
@@ -83,7 +76,6 @@ describe('faster and slower are said only where the blocks show it', () => {
 });
 
 describe('how often a verdict is wrong — simulated sessions of 20 scenarios, 5 repeats, three blocks a build', () => {
-  /** A seeded uniform generator (mulberry32), so every run of this test draws the same sessions. */
   function uniform(seed: number): () => number {
     let a = seed;
     return () => {
@@ -95,7 +87,6 @@ describe('how often a verdict is wrong — simulated sessions of 20 scenarios, 5
   }
   const SESSIONS = 300;
   const WALLS = Array.from({ length: 20 }, (_, i) => 300 + 450 * i);
-  /** Sessions whose after-build takes `factor` of the before-build's walls, each run off by a normal 2 %, each block by `blockNoise`. */
   function sessions(factor: number, blockNoise: number) {
     const next = uniform(246);
     const normal = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());

@@ -3,22 +3,15 @@ import { boundFor, Calls, codeOf, EPERM_RETRY_MS, execOf, KEEPS_GROUP, keepsGrou
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import type { Ended, KillResult, ProcessSeam, StartOptions, Started } from '../../../scripts/truth/batch/proc.js';
 
-// scripts/truth/batch/bounded.ts over a fake process seam: which bound a device call gets, what its exit code says,
-// when a call's process group is sent SIGTERM and SIGKILL, and when its result comes. No process is started here; the
-// real groups (a grandchild gone after a timeout, or after its leader exited) are tests/truth/batch/bounded-proc.test.ts.
-
-/** One fake call: its leader ends when `end` is called, or — unless stubborn — when its group gets SIGTERM or SIGKILL. */
 interface FakeCall {
   cmd: string;
   args: readonly string[];
   pid: number;
   end(e: Ended): void;
-  /** Its pipes close: with the leader's end, unless the seam holds them (a grandchild keeps them open). */
   close(): void;
   stubbornToTerm: boolean;
   released: boolean;
   ended: boolean;
-  /** Something of its group outlives its leader (a daemon): a signal-0 probe then answers 'sent', else 'gone'. */
   groupLeft: boolean;
 }
 
@@ -26,19 +19,12 @@ class FakeSeam implements ProcessSeam {
   readonly calls: FakeCall[] = [];
   readonly kills: string[] = [];
   readonly options: StartOptions[] = [];
-  /** Calls started from now on ignore SIGTERM (a grandchild that traps it); SIGKILL ends them. */
   stubborn = false;
-  /** Calls started from now on keep their pipes open after their leader ends, until their group gets SIGKILL. */
   holdPipes = false;
-  /** Calls started from now on keep their pipes open whatever happens (a grandchild in another group holds them). */
   holdPipesForEver = false;
-  /** The next start fails as an unknown command does. */
   failNext = false;
-  /** Calls started from now on leave something running in their group after their leader ends. */
   leaveGroup = false;
-  /** The signal-0 probes asked (`kill(-pid, 0)`: does the group still exist?). */
   readonly probes: string[] = [];
-  /** How killGroup fails, when it does: per signal, the answers to give in turn (then 'sent'); 'throw' throws EPERM. */
   refuse: Partial<Record<NodeJS.Signals, ('throw' | KillResult)[]>> = {};
   private nextPid = 100;
 
@@ -581,7 +567,6 @@ describe('a kept group is checked before it is kept and before it is killed: a r
     expect(await calls.stopKept()).toEqual({ stopped: 0, notSent: [] });
     expect(seam.kills).toEqual([]);
     expect(seam.probes).toEqual(['0 -100', '0 -100']);
-    // Dropped: a second stop does not ask about it again.
     await calls.stopKept();
     expect(seam.probes).toEqual(['0 -100', '0 -100']);
   });
@@ -594,12 +579,11 @@ describe('a kept group is checked before it is kept and before it is killed: a r
     await tick();
     seam.calls[0].end({ code: 0, signal: null });
     await kept;
-    seam.calls[0].groupLeft = false; // the daemon died
+    seam.calls[0].groupLeft = false;
     const next = calls.bounded('adb', ['devices']);
     await tick();
     expect(seam.probes).toEqual(['0 -100', '0 -100']);
-    seam.calls[0].groupLeft = true; // another group took id 100
-    // Dropped for good: a later call does not ask about it again.
+    seam.calls[0].groupLeft = true;
     const third = calls.bounded('adb', ['devices']);
     await tick();
     expect(seam.probes).toEqual(['0 -100', '0 -100']);

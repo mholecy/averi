@@ -6,12 +6,6 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
 
-// A layer the tree source marks as an alert's (`UiNode.presentation` on the layer, its `Alert` the element naming it)
-// is presented over every screen drawn before it, the WHOLE screen — whatever the frames of the nodes around it: its
-// dim a bare frame, a full-screen toolbar of the form beneath with the dim's exact frame. Its alert is the layer's one
-// cover, named; the alert's own buttons and texts are reached as before. (A hand-built layer marked with no element
-// marked in it is its own cover.)
-
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const desc = (n: UiNode): string => `${n.role} ${n.identifier ?? n.label ?? ''} ${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height}`;
@@ -26,7 +20,6 @@ const exposed = (tree: UiNode, target: UiNode) => {
   return { covers, centreCover: seen.centreCover && desc(seen.centreCover.node), shows: seen.shows, tapAt: seen.tapAt };
 };
 const ALERT = 'container Leave the form 41,365 320x172';
-/** A marked alert as the one cover of what lies beneath it: reaching the whole screen, a presented screen's surface. */
 const alertCover = (node: string) => ({ node, reach: IPHONE, order: 'drawn', presented: true });
 
 describe('an alert covers the whole screen beneath it', () => {
@@ -88,7 +81,6 @@ describe('an alert covers the whole screen beneath it', () => {
     expect(drawOrder(tree).presentedOver(later)).toBeUndefined();
   });
 
-  /** A row of a screen, then a later layer holding an alert at `rect` (hidden or not): the shapes the on-screen guard is asked of. */
   const rowUnder = (alertRect: { x: number; y: number; width: number; height: number }, hidden = false) => {
     const row = node({ role: 'button', identifier: 'row', rect: rect(20, 700, 362, 52) });
     const alert = node({ role: 'container', label: 'Session expired', rect: alertRect, presentation: 'alert', ...(hidden && { hidden: true as const }) });

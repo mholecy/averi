@@ -12,21 +12,11 @@ import { containsPoint, rectIntersection } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
 import { coverOver, failureOf, play, resultOf, strokesToward, type Row } from '../helpers/rounds.js';
 
-/**
- * D17: uiautomator cuts a carousel's card at the SCREEN's edge, not its carousel's (adapters/types.ts#UiNode.boundsCutAtScreen),
- * so a card running past the carousel's right edge is dumped ending at 1080 whatever its width — its centre unknown.
- * Over the lab app's real `carousel-in-list` dump (API 33): the carousel `[66,380][1014,614]`, C laid 948 wide — as
- * wide as the carousel, whole at one offset only — at rest at x 1014. A read with C laid at `cx` is that dump with C
- * listed as uiautomator lists it: cut at the screen's edges (measured live: C at the app's 586 dumped
- * `[586,380][1080,614]`, its true centre 1060 past the carousel's 1014, its listed centre 833 inside it).
- */
-
 const XML = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/carousel-in-list.xml', import.meta.url), 'utf8');
 const CAROUSEL: Rect = { x: 66, y: 380, width: 948, height: 234 };
 const C = 'lab.carousel-in-list.C';
 const RULES: RoundRules & { screen: { width: number; height: number } } = { direction: 'right', fully: false, maxSwipes: 6, timeoutMs: 15_000, readSettles: true, screen: { width: 1080, height: 2220 } };
 
-/** One read with C laid at screen x `cx`, `width` wide (948, the carousel's), listed cut at the screen's edges. */
 const cAt = (cx: number, width = 948): Row => {
   const tree: UiNode = parseDump(XML);
   const c = [...everyNode(tree)].find((n) => n.identifier === C);
@@ -36,15 +26,12 @@ const cAt = (cx: number, width = 948): Row => {
   return { tree, found: [c] };
 };
 
-/** The full stroke over the carousel (60 % of its 948 px), and the cut ones: the known side's gap over CUT_EDGE_CARRY, in px. */
 const FULL = 568;
 const CUT_382 = 285;
 const CUT_586 = 468;
 const SHORT_60 = 54;
-/** form-picker's full stroke down its list. */
 const PICKER_STROKE = 1160;
 
-/** The finger's travel of each stroke, along x (content right: the finger moves left). */
 const travels = (played: ReturnType<typeof play>): number[] => played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points.from.x - s.points.to.x] : []));
 
 describe("a card cut at the screen's edge (D17): its centre unknown — one more stroke, cut to bring its known side to the carousel's, then the stop", () => {
@@ -57,7 +44,6 @@ describe("a card cut at the screen's edge (D17): its centre unknown — one more
     const played = play(RULES, [cAt(1014), cAt(382), cAt(257)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stop']);
     expect(strokesToward(played)).toEqual(['right', 'right']);
-    // Pinned in px: 316 / 1.11 — an Android figure, not WDA's UNMEASURED_CARRY.
     expect(travels(played)).toEqual([FULL, CUT_382]);
     const second = played.steps[1];
     expect(second.do === 'stroke' && second.box).toEqual(CAROUSEL);
@@ -82,7 +68,6 @@ describe("a card cut at the screen's edge (D17): its centre unknown — one more
   });
 
   it(`no such stroke where even the shortest could push the known side past the carousel: its left side under UNKNOWN_CENTRE_MIN_GAP (${UNKNOWN_CENTRE_MIN_GAP} px) inside the carousel's`, () => {
-    // A card wider than the carousel, so its right side still lies past the screen's edge.
     const played = play(RULES, [cAt(66 + UNKNOWN_CENTRE_MIN_GAP - 1, 1000)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stop']);
     expect(describeScrollResult(resultOf(played))).toMatch(/^visible after 0 swipes — CLIPPED at right, at most \d+% of it is in the viewport/);
@@ -124,7 +109,6 @@ describe("a card cut at the screen's edge (D17): its centre unknown — one more
 
 describe("the failures say \"at most\" too — stuck at its scroll view's edge, and the bound", () => {
   const FULLY = { ...RULES, fully: true };
-  /** The read before the strokes, and the reads after the strokes that leave it where it was until the stuck turn's stroke back answers. */
   const STUCK_ROWS = 4;
   it('stuck: `fully: true`, the strokes leaving C where it was', () => {
     const played = play(FULLY, Array.from({ length: STUCK_ROWS }, () => cAt(382)));
@@ -143,16 +127,9 @@ describe('the layout-defect failure says "at most" too', () => {
   });
 });
 
-/**
- * D52: `fully: true` on C, as wide as the carousel (948 in 948) — fully shown at x 66 exactly, an offset no swipe can be
- * aimed at (the shortest drag CUT_EDGE_MIN_DRAG, the reach halved at each turn). The batch-3 E2 run 0 (C after a 440-px
- * pre-drag, asked LEFT) ran 6 strokes and 3 turns to maxSwipes; it fails on the first read that knows both its sides.
- */
 describe('`fully: true` on a card as wide as its carousel (D52): fails at the first read that knows its width, saying why', () => {
   const FULLY_LEFT = { ...RULES, direction: 'left' as const, fully: true };
-  /** C's x at each read of E2 run 0 (the carousel's offset 440 → 783 → 1116 → 969 → 825 → 883 → 938: x = 1014 − offset). */
   const E2_RUN_0 = [574, 231, -102, 45, 189, 131, 76];
-  /** The rounds over E2's reads in order, until the stop. */
   const replay = (rules: RoundRules & { screen: { width: number; height: number } }, xs: readonly number[], width = 948): ReturnType<typeof play> => {
     const rows: Row[] = [];
     for (const x of xs) {
@@ -251,11 +228,6 @@ describe("a vertical list's row cut at the screen's bottom (D17): the lab's form
 
 describe("a sheet presented BY SHAPE (ADR 0018's fallback, on every Android tree) over the list beside the row", () => {
   const r = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-  /**
-   * form-picker's shape — its list ending at 2154, the row dumped ending at the screen's 2220 — and a later screen-sized
-   * layer stacked over it, in one window, holding a sheet's scroll view; with `bar`, a bar of the screen beneath drawn
-   * over the list's lower half, which the stroke room keeps the touch-down above.
-   */
   const shaped = (sheet: Rect, bar?: Rect): Row => {
     const fo = node({ role: 'button', identifier: 'FO', label: 'Faroe Islands', rect: r(0, 2080, 1080, 140) });
     const list = node({ role: 'scrollable', rect: r(0, 221, 1080, 1933), children: [node({ role: 'button', label: 'Row A', rect: r(0, 300, 1080, 140) }), fo] });
@@ -287,7 +259,6 @@ describe("a sheet presented BY SHAPE (ADR 0018's fallback, on every Android tree
   });
 });
 
-/** `unknownCentreNeeds` of a judged match with `rect`, its unknown sides `unknownPast` and its frame `frame` — the three facts it reads. */
 const needsOf = (rect: Rect, unknownPast: readonly Edge[] | undefined, frame: Rect, toward: Direction) =>
   unknownCentreNeeds({ node: { rect }, standing: { facts: { unknownPast, screen: frame } } } as unknown as Pick<Judged, 'node' | 'standing'>, toward);
 
@@ -313,14 +284,6 @@ describe('course.ts#unknownCentreNeeds — what one more stroke needs for a targ
   });
 });
 
-/**
- * D59: the same E2 course on a carousel the tree does not say scrolls sideways — the lab's `carousel-lazy-free`, a
- * Compose LazyRow dumped as a plain `android.view.View` (tests/fixtures/uiautomator-lab-carousel-lazy-free-launch.xml,
- * no axis: adapters/android-tree-dialect.ts's AXIS_BY_CLASS names none). Its axis is inferred from the call's own evidence
- * (interact/unfit-axis.ts#inferredAlong): the carousel is C's nearest scroll view, the call runs along x, C is cut at
- * the carousel's own edge, and a stroke over the carousel earlier in this call moved C along x. batch-9's record
- * (tests/fixtures/d59-b9-lazy-predrag.json) ran 6 strokes and 3 turns to maxSwipes on it.
- */
 describe('`fully: true` on a card as wide as a carousel of untold axis (D59): unfit once a stroke over it has moved the card along it', () => {
   const LAZY = readFileSync(new URL('../fixtures/uiautomator-lab-carousel-lazy-free-launch.xml', import.meta.url), 'utf8');
   const LC = 'lab.carousel-lazy-free.C';
@@ -329,7 +292,6 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
   };
   const FULLY_LEFT = { ...RULES, direction: 'left' as const, fully: true };
   const E2_RUN_0 = [574, 231, -102, 45, 189, 131, 76];
-  /** The lazy-free launch tree (or `xml`) with C (or `id`) laid in its LazyRow (or the node at `holder`) at screen x `cx`, `width` wide, listed cut at the screen's edges (as uiautomator lists it; not cut to the carousel: Compose). */
   const lazyAt = (cx: number, width = 948, xml = LAZY, id = LC, holder = '[66,380][1014,614]'): Row => {
     const from = Math.max(cx, 0);
     const to = Math.min(cx + width, 1080);
@@ -389,12 +351,9 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
       expect(r.listed.after).toEqual({ x: 65, y: 380, width: 948, height: 234 });
     }
     const { before, after } = B9.runs[1].listed;
-    // The recorded reads alone: 65 lies within FIT_ROOM_PX of the carousel's 66 — not clipped, so not unfit; batch-9's own words.
     const ends = replay(FULLY_LEFT, [lazyAt(before.x), ...Array.from({ length: 8 }, () => lazyAt(after.x))]);
     expect(ends.outcome).toMatchObject({ kind: 'visible', swipes: 1 });
     expect(describeScrollResult(resultOf(ends))).toBe(`visible after 1 swipe, NOT CONFIRMED WHOLE: ${B9.runs[1].reply.slice(B9.runs[1].reply.indexOf('; but ') + '; but '.length)}`);
-    // E2's course (D52's record of this card's shape, from the same 574): its 4th read, C at 45 with both sides known
-    // after a stroke that moved it, stops unfit — honest, C being as wide as the carousel: one offset only shows it whole.
     const course = replay(FULLY_LEFT, [before.x, 231, -102, 45, 189, 131, after.x].map((x) => lazyAt(x)));
     expect(course.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stroke', 'stop']);
     expect(course.outcome).toMatchObject({ kind: 'unfit', swipes: 3, unfit: { inferred: true } });
@@ -440,14 +399,12 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
   it('the RecyclerView (View-cut: its card listed cut to the carousel, never clipped past it): no unfit — the flush rule (D68\'s slice)', () => {
     const RECYCLER = readFileSync(new URL('../fixtures/uiautomator-lab-carousel-recycler-free-launch.xml', import.meta.url), 'utf8');
     const RC = 'lab.carousel-recycler-free.C';
-    /** C at app x `cx`, listed as a View child is: cut to the carousel's 66..1014. */
     const recyclerAt = (cx: number): Row => {
       const from = Math.max(cx, 66);
       return lazyAt(from, Math.min(cx + 948, 1014) - from, RECYCLER, RC);
     };
     expect(recyclerAt(66).found?.[0]?.rect).toEqual(CAROUSEL);
     expect(recyclerAt(45).found?.[0]?.rect).toEqual({ x: 66, y: 380, width: 927, height: 234 });
-    // batch-10 run 0's card x after each stroke (batch-10's D62 runs, ADR 0013's D62 amendment): it creeps toward 66, cut flush, never clipped.
     const played = replay(FULLY_LEFT, [576, 433, 241, 174, 141, 117, 90].map(recyclerAt));
     expect(played.outcome?.kind).not.toBe('unfit');
   });
@@ -464,13 +421,11 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
     };
     const still = replay(FULLY_LEFT, Array.from({ length: 8 }, () => rowAt(900)));
     expect(still.outcome?.kind).not.toBe('unfit');
-    // Inside the list, on a line beside its rows, which take a click (D91).
     for (const s of still.steps) if (s.do === 'stroke') {
       expect(rectIntersection(s.box, LIST)).toEqual(s.box);
       const pressed = [...everyNode(rowAt(900).tree!)].filter((n) => n.clickable === true && containsPoint(n.rect, s.points.from) && containsPoint(n.rect, s.points.to));
       expect(pressed).toEqual([]);
     }
-    // Moved, but up and down (not along the call): no unfit either.
     const vertical = replay(FULLY_LEFT, [900, 800, 700, 600, 500, 400, 300, 250].map(rowAt));
     expect(vertical.outcome?.kind).not.toBe('unfit');
   });
@@ -493,14 +448,11 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
   });
 
   it('D68: the aim floor leaves both `unfit` paths as they were — a clipped card is no flush stop, so the flush check never measures it', () => {
-    // Told axis (carousel-in-list's HorizontalScrollView), E2's course: unfit after 3 swipes, as D52.
     const told = replay(FULLY_LEFT, E2_RUN_0.map((x) => cAt(x)));
     expect(told.outcome).toMatchObject({ kind: 'unfit', swipes: 3 });
     expect(told.outcome).not.toHaveProperty('aim');
-    // Inferred axis (lazy-free's LazyRow), the same course: unfit after 3 swipes, inferred, as D59.
     const inferred = replay(FULLY_LEFT, E2_RUN_0.map((x) => lazyAt(x)));
     expect(inferred.outcome).toMatchObject({ kind: 'unfit', swipes: 3, unfit: { inferred: true } });
-    // No probe was sent on either course: the flush check had no cut to prove, nothing to measure.
     for (const played of [told, inferred]) expect(played.steps.some((s) => s.do === 'stroke' && s.probe === true)).toBe(false);
   });
 
@@ -512,14 +464,6 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
   });
 });
 
-/**
- * D68: `fully: true` on the lab's RecyclerView carousel (carousel-recycler-free: C a View child exactly as wide as the
- * carousel, listed cut flush to it, so never `clipped` and never D52's or D59's `unfit`). The flush check's probe
- * proves the cut, and each reveal travels half the room left (course.ts#probeOf); short drags carry the card less than
- * their length, so batch-10's 10 runs (tests/fixtures/d68-b10-recycler-convergence.json) all ended `maxSwipes`, 15–28
- * px short, saying "raise maxSwipes". Once the room left on C's uncut side is under what a stroke no longer than the
- * next one carried it in this call, no swipe shows it whole (interact/aim-floor.ts): the round stops, sending nothing.
- */
 describe('`fully: true` on a View-cut card no swipe can bring whole (D68): the stop once the shortest measured stroke carries it past the room left', () => {
   const RECYCLER = readFileSync(new URL('../fixtures/uiautomator-lab-carousel-recycler-free-launch.xml', import.meta.url), 'utf8');
   const RC = 'lab.carousel-recycler-free.C';
@@ -527,7 +471,6 @@ describe('`fully: true` on a View-cut card no swipe can bring whole (D68): the s
     runs: { run: number; clip: Rect; strokes: { from: { x: number }; to: { x: number } }[]; cardX: number[]; listed: { after: Rect }; reply: string }[];
   };
   const FULLY_LEFT = { ...RULES, direction: 'left' as const, fully: true };
-  /** The recycler-free launch tree with C laid in its RecyclerView at app x `cx`, listed as a View child is: cut to the carousel's 66..1014. */
   const recyclerAt = (cx: number): Row => {
     const from = Math.max(cx, 66);
     const to = Math.min(cx + 948, 1014);
@@ -547,7 +490,6 @@ describe('`fully: true` on a View-cut card no swipe can bring whole (D68): the s
     throw new Error('replay: no stop');
   };
   const run = (n: number) => B10.runs[n];
-  /** The runs whose last read leaves less room than the least carry of their two 48-px strokes, less a pixel. */
   const STOPPED = [1, 2, 3, 4, 7, 8, 9];
 
   it('the record: every run maxSwipes after 6 strokes, C listed cut flush to the carousel at the end, "raise maxSwipes"', () => {

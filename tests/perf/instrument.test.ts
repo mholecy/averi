@@ -7,11 +7,6 @@ import { runIdb } from '../../src/adapters/idb.js';
 import { ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
 import type { IdbHelper } from '../../src/adapters/idb-helper.js';
 
-// instrument.ts: the baseline's wrappers over the process boundary (child_process.execFile, fetch) and averi's sleep
-// (setTimeout called from src/util/sleep.ts). Each wrapper is checked over a fake of what it wraps and a hand-moved
-// clock: it passes everything through unchanged, and records into the recorder only while a window is open.
-
-/** A clock the test moves. */
 function clock() {
   let t = 0;
   return { now: () => t, set: (ms: number) => void (t = ms) };
@@ -28,7 +23,6 @@ describe('classify — which device a command talks to, and the words it is grou
   it('names simctl through xcrun, and drops a simulator udid and idb\'s --udid', () => {
     expect(classify('xcrun', ['simctl', 'io', 'D8DACDE6-6352-437C-AA22-86FB06275C3F', 'screenshot', '/tmp/x.png'])).toEqual({ kind: 'simctl', label: 'simctl io screenshot' });
     expect(classify('idb', ['ui', 'describe-all', '--json', '--udid', 'D8DACDE6-6352-437C-AA22-86FB06275C3F'])).toEqual({ kind: 'idb', label: 'idb ui describe-all' });
-    // D26b: iOS's capture (ios.ts#screenshotVia) — stats.ts#SCREENSHOT_LABELS counts it under this label.
     expect(classify('idb', ['screenshot', '-', '--udid', 'D8DACDE6-6352-437C-AA22-86FB06275C3F'])).toEqual({ kind: 'idb', label: 'idb screenshot' });
   });
   it('calls anything else a host process, by its file name', () => {
@@ -40,7 +34,6 @@ describe('classify — which device a command talks to, and the words it is grou
 type Callback = (err: Error | null, stdout: Buffer, stderr: Buffer) => void;
 
 describe('recordingExecFile', () => {
-  /** A fake execFile that answers when the test says, and remembers what it was asked. */
   function fakeExecFile() {
     const asked: unknown[][] = [];
     let answer: Callback | undefined;
@@ -115,7 +108,6 @@ describe('Recorder — a window is a copy, closed at its end', () => {
 
 describe('Recorder.timed — one tool call: its value, its window and the wall clock around both', () => {
   it('never gives a window longer than the wall clock, though a call was still open when it closed', async () => {
-    // A clock that moves on every read, so the order the two are read in shows.
     let t = 0;
     const rec = new Recorder(() => t++);
     const { value, window, wallMs } = await rec.timed(async () => {
@@ -141,7 +133,6 @@ describe('recordingFetch', () => {
     expect(rec.end().calls).toEqual([{ kind: 'wda', label: 'wda GET /session/:id/source', startMs: 5, endMs: 40, ok: true }]);
   });
 
-  /** A response whose body arrives when `at` says it does, or fails there. */
   const delayed = (c: ReturnType<typeof clock>, at: number, body: string | Error) =>
     new Response(
       new ReadableStream({
@@ -257,7 +248,6 @@ describe('recordingSetTimeout — averi\'s sleeps, told by the frame that set th
       expect(sleeps).toHaveLength(1);
       expect(sleeps[0]).toMatchObject({ ms: 250 });
       expect(sleeps[0].endMs - sleeps[0].startMs).toBe(250);
-      // This file has no /src/ in its path, so the caller is named by its whole path.
       expect(sleeps[0].caller).toMatch(/[/\\]tests[/\\]perf[/\\]instrument\.test\.ts:\d+$/);
     } finally {
       globalThis.setTimeout = saved;
@@ -269,12 +259,11 @@ describe('recordingSetTimeout — averi\'s sleeps, told by the frame that set th
 describe('recordHelperCalls — a call the idb helper serves is no process, and is still counted', () => {
   it('records a helper-served describe-all as `idb ui describe-all` via the helper, and nothing after unsubscribing', async () => {
     const saved = process.env.DEVELOPER_DIR;
-    process.env.DEVELOPER_DIR = '/fake/Developer'; // the Xcode probe answers without exec
+    process.env.DEVELOPER_DIR = '/fake/Developer';
     const c = clock();
     const rec = new Recorder(c.now);
     const stop = recordHelperCalls(rec);
     try {
-      // A helper that takes the call and answers at 30: runIdb publishes around it.
       const answer = { kind: 'answer' as const, code: 0, stdout: Buffer.from('[]'), stderr: '' };
       const helper = { run: () => new Promise((r) => setTimeout(() => (c.set(30), r(answer)), 0)) } as unknown as IdbHelper;
       const exec: ExecFn = async () => ({ stdout: Buffer.from('cli'), stderr: '' });

@@ -9,43 +9,27 @@ import { isMain } from '../is-main.js';
 import { HOME_COMMAND, pause } from './lab-device.js';
 
 /**
- * A35's two-display capture (docs/plans/2026-10-30-performance-backlog.md, row A35; owner's grant 2026-11-13): the
- * window manager's dumps the Android adapter reads, on a device with a second display: the real text that
- * src/adapters/android-wm.ts's one display-0 rule (ADR 0041's A35 amendment) is checked against. The second display is
- * an overlay display (`settings put global overlay_display_devices …`), set for the capture only and put back in a
- * `finally`:
- *
- *   node --import tsx scripts/truth/capture-two-display.ts --serial emulator-5554 --out <dir>
- *
- * Before: the setting's value, display 0's focus, HOME, the root tasks. Then three states, each the same reads (READS):
- * `a`, display 0 as found (nothing started) with the overlay present; `b`, Settings started on display 0; `c`, the clock
- * started on the overlay display beside it (`am start --display <id>`; Settings itself would move its one task there).
- * The clock's process is killed (`am kill`) after when it was not running before. After: every root task the
- * capture started removed, then the setting put back (deleted when it was `null`) and read back — each step its own
- * try, so a failed one cannot skip the setting's —, the overlay gone from the dump, display 0's focus as before (HOME
- * refocused when the overlay's removal left mFocusedApp null) — each checked, exit 1 when one is not. A Settings task
- * already there before is reused by `b` and `c` and kept (tasks are restored by id, not by state). Never wipes, clears,
- * reboots or force-stops anything.
+ * The window manager's dumps on a device with a second display: an overlay set for the capture and put back after
+ * (docs/adr/0041, its A35 amendment). node --import tsx scripts/truth/capture-two-display.ts --serial emulator-5554
+ * --out <dir>
  */
 
 const run = promisify(execFile);
 
-/** The overlay display: 720x1280 at 320 dpi, a phone-shaped second screen. */
 const OVERLAY = '720x1280/320';
 const SETTING = 'overlay_display_devices';
-/** The harmless activities started: Settings on display 0 (`b`, `c`), the clock on the overlay display (`c`). */
+/** The clock on the overlay, not Settings: Settings would move its one task there. */
 const SETTINGS = 'com.android.settings/.Settings';
 const CLOCK = 'com.google.android.deskclock/com.android.deskclock.DeskClock';
 const CLOCK_PACKAGE = CLOCK.split('/')[0];
 const WAIT_MS = 15_000;
 
-/** Each read, its file stem and the shell line, word for word the adapter's (android-wm.ts). */
 const READS: readonly { stem: string; line: string }[] = [
-  { stem: 'dumpsys-window-displays', line: 'dumpsys window displays' }, // parseImeInsets, parseStatusBand, parseNavigationBand
-  { stem: 'focused-window', line: FOCUSED_WINDOW_COMMAND }, // parseFocusedWindow
-  { stem: 'chooser-focus', line: CHOOSER_FOCUS_COMMAND }, // defaultDisplayFocus
-  { stem: 'touchable', line: TOUCHABLE_COMMAND }, // the IME witness and touchable region
-  { stem: 'dumpsys-display', line: 'dumpsys display' }, // context: the displays the system holds
+  { stem: 'dumpsys-window-displays', line: 'dumpsys window displays' },
+  { stem: 'focused-window', line: FOCUSED_WINDOW_COMMAND },
+  { stem: 'chooser-focus', line: CHOOSER_FOCUS_COMMAND },
+  { stem: 'touchable', line: TOUCHABLE_COMMAND },
+  { stem: 'dumpsys-display', line: 'dumpsys display' },
 ];
 
 const shellOf = (serial: string) => async (line: string): Promise<string> => {
@@ -54,22 +38,14 @@ const shellOf = (serial: string) => async (line: string): Promise<string> => {
 };
 
 const DISPLAY_HEADER = 'Display: mDisplayId=';
-/** Each display's block of `dumpsys window displays` (whole or grepped), by its header's id, in the dump's order. */
 const displayBlocks = (dump: string): { id: number; block: string }[] =>
   dump.split(DISPLAY_HEADER).slice(1).map((block) => ({ id: Number.parseInt(block, 10), block }));
-/** Display `id`'s block, '' when the dump has none. */
 const displayBlock = (dump: string, id: number): string => displayBlocks(dump).find((d) => d.id === id)?.block ?? '';
-/** The display ids `dumpsys window displays` heads its blocks with. */
 const displayIds = (dump: string): number[] => displayBlocks(dump).map((d) => d.id);
 
-/** Display 0's focus lines (CHOOSER_FOCUS_COMMAND's block of display 0), for the before/after check. */
 const display0Focus = (dump: string): string =>
   displayBlock(dump, 0).split('\n').filter((l) => /mCurrentFocus=|mFocusedApp=/.test(l)).map((l) => l.trim()).join(' | ');
 
-/**
- * `read` every 500 ms until it answers, for WAIT_MS at most (elapsed time, src/util/clock.ts#monotonicNow: a wall clock
- * set under the capture neither ends the wait unread nor stretches it); past that, throws naming `what`.
- */
 export async function waitFor<T>(what: string, read: () => Promise<T | undefined>): Promise<T> {
   const until = monotonicNow() + WAIT_MS;
   for (;;) {
@@ -88,11 +64,9 @@ async function capture(shell: (line: string) => Promise<string>, out: string, st
   }
 }
 
-/** The root task ids of `am stack list`, with their display. */
 const rootTasks = (list: string): { id: number; display: number }[] =>
   [...list.matchAll(/^RootTask id=(\d+) .*?displayId=(\d+) /gm)].map((m) => ({ id: Number(m[1]), display: Number(m[2]) }));
 
-/** Display `id`'s block of CHOOSER_FOCUS_COMMAND's answer: its focused window's component, if any. */
 const focusedOn = (dump: string, id: number): string | undefined =>
   /mCurrentFocus=Window\{[0-9a-f]+ u\d+ ([^\s}]+)\}/.exec(displayBlock(dump, id))?.[1];
 
@@ -130,7 +104,6 @@ export async function main(argv: readonly string[]): Promise<number> {
     await writeFile(join(out, 'capture.log.txt'), `${lines.join('\n')}\n`);
     return 1;
   }
-  /** Remove every root task the capture started (none of `tasksBefore`). */
   const removeNewTasks = async () => {
     for (const t of rootTasks(await shell('am stack list')).filter((x) => !tasksBefore.has(x.id))) {
       log(`restore: am stack remove ${t.id} (display ${t.display})`);
@@ -148,7 +121,6 @@ export async function main(argv: readonly string[]): Promise<number> {
     log('a: display 0 as found, nothing started');
     await capture(shell, out, 'a', log);
 
-    /** Start `component` on `display` and wait for its window's focus there. */
     const startOn = async (component: string, display: number) => {
       log(`am start -W --display ${display} -n ${component}`);
       log((await shell(`am start -W --display ${display} -n ${component}`)).trimEnd());
@@ -169,7 +141,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     ok = false;
     log(`capture failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
-    /** One restore step in its own try, so a failed one cannot skip the next (the setting's above all). */
+    /** Each step its own try: a failed one must not skip putting the setting back. */
     const step = async (what: string, act: () => Promise<void>) => {
       try {
         await act();
@@ -191,7 +163,6 @@ export async function main(argv: readonly string[]): Promise<number> {
         await shell(`am kill ${CLOCK_PACKAGE}`);
       });
     }
-    /** Display 0's focus after the overlay is gone, refocused through Settings when it lost mFocusedApp. */
     let focusAfter: string | undefined;
     await step('display 0 as before', async () => {
       await waitFor('one display again', async () => ((displayIds(await shell('dumpsys window displays')).length === 1) ? true : undefined));
@@ -203,9 +174,8 @@ export async function main(argv: readonly string[]): Promise<number> {
         focusBefore.includes(`mFocusedApp=ActivityRecord{`) &&
         focusBefore.includes(home.split('/')[0])
       ) {
-        // Measured by hand (2026-11-13, API 33, an earlier run): after the overlay display is removed, display 0's
-        // mFocusedApp reads null until an activity next starts there; HOME alone does not reset it. Settings started and
-        // HOME pressed puts it back.
+        // Once an overlay display is removed, display 0's mFocusedApp reads null until an activity next starts there;
+        // HOME alone does not reset it (measured on API 33).
         log(`restore: display 0 focus is ${focusAfter}; refocus HOME through Settings`);
         await shell(`am start -W --display 0 -n ${SETTINGS}`);
         await pause(1000);

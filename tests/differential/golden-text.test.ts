@@ -11,10 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CellTruth, ControlTruth, FieldTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 
-// Phase 4's text rows (scripts/differential/golden-spec/text.ts) and the OCR half of the under-keyboard form row
-// (golden-spec/forms.ts): a text target's string read back from the tree and, by the host's recognizer, from the
-// screenshot — a reading of what is drawn over it is the mismatch.
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const out = (reply: string, device: string[] = []): Outcome => ({ reply, device });
 const by = (rows: readonly Expectation[], verb: string) => {

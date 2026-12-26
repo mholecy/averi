@@ -8,12 +8,6 @@ import { resetSleeps } from '../helpers/sleep-recorder.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-/**
- * verify/shot.ts (D19): one capture, a device PNG or raw pixels, with the other form made only when asked. The
- * stability wait compares raw captures as pixels — no PNG encoded, none decoded — and a PNG leaves the process only
- * through `png()`.
- */
-
 const image = (fill: number, width = 4, height = 3): RawImage => ({ width, height, data: Buffer.alloc(width * height * 4, fill) });
 const pngOf = (img: RawImage): Buffer => PNG.sync.write(Object.assign(new PNG({ width: img.width, height: img.height }), { data: img.data }));
 
@@ -21,7 +15,6 @@ describe('Shot', () => {
   it('two raw captures are equal by their pixels and size', () => {
     expect(Shot.of({ kind: 'rgba', image: image(7) }).equals(Shot.of({ kind: 'rgba', image: image(7) }))).toBe(true);
     expect(Shot.of({ kind: 'rgba', image: image(7) }).equals(Shot.of({ kind: 'rgba', image: image(8) }))).toBe(false);
-    // The same bytes in another shape are another screen.
     expect(Shot.of({ kind: 'rgba', image: image(7, 4, 3) }).equals(Shot.of({ kind: 'rgba', image: image(7, 3, 4) }))).toBe(false);
   });
 
@@ -35,7 +28,6 @@ describe('Shot', () => {
     expect(Shot.ofPng(png).equals(Shot.of({ kind: 'rgba', image: image(9) }))).toBe(true);
     expect(Shot.of({ kind: 'rgba', image: image(9) }).equals(Shot.ofPng(png))).toBe(true);
     expect(Shot.ofPng(png).equals(Shot.of({ kind: 'rgba', image: image(10) }))).toBe(false);
-    // A PNG that does not decode equals nothing.
     expect(Shot.ofPng(Buffer.from('not a png')).equals(Shot.of({ kind: 'rgba', image: image(9) }))).toBe(false);
   });
 

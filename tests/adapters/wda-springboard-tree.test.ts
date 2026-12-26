@@ -12,12 +12,10 @@ import { paint } from '../helpers/pixels.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// Under virtual time each sleep moves the clocks by its length, so the re-read's bound plays out without waiting.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 interface Raw { type?: string; label?: string | null; rawIdentifier?: string | null; value?: unknown; isVisible?: string; rect?: { x: number; y: number; width: number; height: number }; children?: Raw[] }
 
-/** A recorded `/source`, its session taken out: fakeFetch stamps the one the test's start opened. */
 const load = (path: string): { value: Raw; sessionId: null } => {
   const { value } = JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as { value: Raw };
   return { value, sessionId: null };
@@ -42,10 +40,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** In place of a payload: WebDriverAgent dies on that `/source`, 4 s pass, and only a new start answers again. */
+/** WebDriverAgent dies on that read; 4 s later only a new start answers. */
 const DIES = 'dies';
 
-/** A source over a WebDriverAgent whose `/source` answers `payloads` in turn, the last one for good. */
 async function setup(...payloads: unknown[]) {
   const { dd } = await tempDerivedData(true);
   const spawner = fakeSpawn();
@@ -66,7 +63,7 @@ async function setup(...payloads: unknown[]) {
   made.push(source);
   const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   await source.bringUp();
-  resetSleeps(); // the start's own pauses
+  resetSleeps();
   return { source, reads: () => reads, said, slow: (ms: number) => { sourceMs = ms; } };
 }
 
@@ -89,7 +86,6 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect(reads()).toBe(15);
   });
 
-  /** `n` recorded wrong trees; 15 of them, 200 ms apart, spend one read's wait. */
   const wrong = (n: number, bundleId = LAB.bundleId) =>
     Array.from({ length: n }, () => {
       const p = record(IPHONE);
@@ -110,7 +106,7 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect((await source.read()).label).toBe('AveriLab');
     expect(said.mock.calls.flat().join('\n')).toMatch(/came 4\.3 s after/);
     resetSleeps();
-    expect((await source.read()).label).toBe('AveriLab'); // the right tree ended it: the next wrong one is waited on
+    expect((await source.read()).label).toBe('AveriLab');
     expect(sleeps).toEqual([200]);
   });
 
@@ -178,7 +174,7 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     );
     const error = expect.stringMatching(/after 5 attempts: WebDriverAgent read SpringBoard's tree/) as unknown;
     expect(frame).toMatchObject({ measured: { error } });
-    expect(reads()).toBe(waited + 4); // the first attempt's wait, then one read each
+    expect(reads()).toBe(waited + 4);
   });
 
   it('what it guards: handed on, that tree answers `absent:` of the app\'s own text with yes', () => {
@@ -245,7 +241,7 @@ describe('appUnderSpringBoard — told by the app switcher\'s card, not by words
     const p = record(IPHONE);
     const own = p.value.children![0].children![0];
     Object.assign(own, shown);
-    expect(appUnderSpringBoard(p)).toEqual(LAB); // listed but not visible: nothing is over the app
+    expect(appUnderSpringBoard(p)).toEqual(LAB);
     own.isVisible = '1';
     expect(appUnderSpringBoard(p)).toBeUndefined();
   });

@@ -8,13 +8,6 @@ import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { tagged } from '../helpers/covers.js';
 
-/**
- * React Native's covers (lab note LR3, docs/bugs/2026-10-19-lab-ios-wda-lists-react-native-views-by-their-frames-top-not-in-draw-order.md),
- * over the lab's rn-banner capture: each coloured target a Pressable (WDA's `Other`, no trait) and, as its LATER JSX
- * sibling, an opaque cover over its centre. WDA lists RN's views by their tops, in one run marked `readingOrder`:
- * T.cover "Saved" 31,100 and U.cover 31,280 (each 340x52, 10 pt above its target) BEFORE T 51,110 and U 51,290 (300x64);
- * C.cover 31,480 AFTER C 51,470. idb lists T.cover before T and neither bare cover.
- */
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const capture = async (name: string) => readFile(new URL(`../fixtures/truth/ios-rn-iphone17-ios27/${name}`, import.meta.url), 'utf8');
 const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
@@ -35,9 +28,6 @@ describe('rn-banner under WDA: a later sibling drawn over the target is its cove
     expect(tagged(drawOrder(t).exposure(target, IPHONE).covers)).toEqual([{ node: cover, order: 'untold', presented: false }]);
   });
 
-  // A run listed by tops cannot tell a sibling listed after the target from one drawn under it (views-drawn-over's A
-  // over the later-listed B), so it is an untold peer as T's and U's are — still refused unseen, and the eyes see it
-  // over C (the golden's C: "drawn over it as a screenshot shows"). ADR 0015's D84 amendment.
   it('C, the same bare View listed AFTER it (its top below C\'s): a cover whose order is not told, over its centre', async () => {
     const t = parseWdaSource(await capture('rn-banner.wda.json'));
     const [target, cover] = at(t, 'C');
@@ -47,12 +37,6 @@ describe('rn-banner under WDA: a later sibling drawn over the target is its cove
   });
 });
 
-/**
- * The same cell under uiautomator (lab note LR4, docs/bugs/2026-11-09-lab-android-uiautomator-lists-a-react-native-cover-before-its-target-so-it-is-tapped-and-measured.md):
- * AOSP lists a classic ViewGroup's children by location (adapters/android-accessibility-order.ts), every cover (left 73)
- * before its target (left 128) — C's too, whose top (1321) lies below C's (1293). The parser marks the run
- * `readingOrder`, so each cover is a peer whose order the eyes tell; seen over its target, it covers it.
- */
 describe('rn-banner under uiautomator: each cover, listed before its target, is a cover the eyes tell', () => {
   const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
   const android = async () => parseDump(await readFile(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-banner.xml', import.meta.url), 'utf8'));
@@ -91,10 +75,6 @@ describe('rn-field under WDA: a field\'s own floating label listed before it is 
   });
 });
 
-/**
- * Shapes on the rn-banner capture, edited: a cover NARROWER than its target is no
- * target's own content — only a field's own floating label is (ADR 0014's relation) — so it stays a cover.
- */
 describe('rn-banner edited: a cover narrower than its target is still its cover', () => {
   const edited = async (edit: (n: UiNode) => UiNode) => {
     const walk = (n: UiNode): UiNode => edit({ ...n, children: n.children.map(walk) });

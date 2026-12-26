@@ -11,7 +11,6 @@ import { overElement } from '../../src/verify/pixel-poll.js';
 import { colorSampleRect } from '../../src/verify/color-parity.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
 
-/** What the pixel assert's round says lies over `element` (verify/pixel-poll.ts#overElement) on the round's look of `tree` (ui-tree/look.ts#lookOn), the measurement reading `reads` (its rect when omitted) — with glyphs for the ocr assert. */
 const over = (adapter: Parameters<typeof overElement>[0] & Parameters<typeof lookOn>[0], tree: UiNode, element: UiNode, reads?: Reads, glyphs = false): Promise<string | undefined> =>
   overElement(adapter, lookOn(adapter, tree), element, { ...(reads !== undefined && { reads }), glyphs });
 
@@ -20,7 +19,6 @@ const json = async (file: string) => JSON.parse(await readFile(new URL(file, FIX
 const IPHONE: DeviceScreen = { width: 402, height: 874, statusBand: 62 };
 const PIXEL_3A: DeviceScreen = { width: 1080, height: 2220 };
 
-/** Every real tree the suite holds, with the screen its device reported. */
 async function fixtureTrees(androidBand?: number, androidNavigation?: number): Promise<[string, UiNode, DeviceScreen][]> {
   const trees: [string, UiNode, DeviceScreen][] = [];
   for (const file of (await readdir(FIXTURES)).filter((f) => f.startsWith('wda-source')).sort()) {
@@ -34,7 +32,6 @@ async function fixtureTrees(androidBand?: number, androidNavigation?: number): P
   return trees;
 }
 
-/** What a pixel standing says lies over its node: `the status bar`, `the navigation bar`, or the cover as its sentence names it (with its reach when that is not its frame). */
 const overIt = (s: PixelStanding): string => {
   if (s.kind === 'systemBar') return s.bar.edge === 'top' ? 'the status bar' : 'the navigation bar';
   if (s.kind === 'cut') return `cut at the navigation bar, in ${s.container.x},${s.container.y} ${s.container.width}x${s.container.height}`;
@@ -44,11 +41,6 @@ const overIt = (s: PixelStanding): string => {
   return `${nodeText(node).slice(0, -1)}${reach})`;
 };
 
-/**
- * Every node of area — not only the labelled or interactive ones — judged by its standing for the pixel assert
- * (ui-tree/standing.ts#Scene.standing, `{ of: 'pixel' }`) on the screen the assert judges in (the usable screen's
- * `oriented` box, else the tree's own): the misses, one line each, `<fixture>: <element> — <what lies over it>`.
- */
 async function sweep(androidBand?: number, reads: Reads = (r) => r, androidNavigation?: number): Promise<{ judged: number; misses: string[] }> {
   const misses: string[] = [];
   let judged = 0;
@@ -65,7 +57,6 @@ async function sweep(androidBand?: number, reads: Reads = (r) => r, androidNavig
   return { judged, misses };
 }
 
-/** The covers the misses name, with how many elements each was named over. */
 const coversNamed = (misses: readonly string[]): Record<string, number> => {
   const named: Record<string, number> = {};
   for (const m of misses) {
@@ -75,28 +66,18 @@ const coversNamed = (misses: readonly string[]): Record<string, number> => {
   return named;
 };
 
-/**
- * Round 8: the pixel assert's chrome over every node of every real tree the suite holds. The tap's cover question
- * (`exposure`) would fail ~30 nodes on things that take a touch and hide no pixel — the element's own content
- * listed beside it, a clickable layer, a 2-pt edge. What is left is chrome: CONTINUE, the floating tab bar,
- * Compose's top bar over a scrolled field, the RN debugger banner.
- */
-const OCR: Reads = (r: Rect): Rect => r; // the ocr assert reads the whole rect
+const OCR: Reads = (r: Rect): Rect => r;
 
 describe('Scene.standing for the pixel assert over every fixture node', () => {
   it('the ocr reader (the whole rect): the covers named are chrome only — nothing that takes a touch and hides no pixel', async () => {
     const { judged, misses } = await sweep(undefined, OCR);
     expect(judged).toBe(1855);
-    // Not Contacts' top bar ("Create contact") over the staged form's "First name" field `132,100 816x175`, dumped 142 px
-    // above its scroll view's top (242): only its drawn strip below 242 is read, which nothing covers (lab note LE1).
     expect(coversNamed(misses)).toEqual({
       'button "Continue to summary" (24,512 354x44, reaching 24,512 354x77)': 1,
       'button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)': 20,
-      // mp-native's payment-type chooser row over `Loan repayment` (24,435), listed after it in idb's reading order (L4's rule).
       'button "SWIFT payment" (45,453 312x52)': 1,
-      // …and `Loan repayment` itself over the chooser's SWIFT row: listed after it, holding its centre, a cover whose order is not told whatever the reading-order break says (ADR 0015, 2026-10-22; the eyes tell it).
       'button "Loan repayment, 17.07.2026, +602,00 EUR" (24,435 354x52)': 1,
-      'button (948,99 110x110)': 2, // Compose's top-bar button over the screen-sized root
+      'button (948,99 110x110)': 2,
       'container "!, Open debugger to view warnings." (10,787 382x49)': 4,
       'container (66,1840 948x248)': 6,
       'container id:nav.tab_cards (540,1876 219x176)': 1,
@@ -104,51 +85,37 @@ describe('Scene.standing for the pixel assert over every fixture node', () => {
       'other "More" (830,1926 77x77)': 9,
       'text "Phone (Mobile)" (176,1871 233x44)': 1,
       'text "Phone (Mobile)" (176,725 233x44)': 1,
-      // The RN lab app's fields over their own boxes (wda-source-rn-field.json): a field's pixels lie on its card.
       'textfield id:lab.rn-field.I.field (69,312 220x20)': 1,
       'textfield id:lab.rn-field.M.field (69,492 264x20)': 1,
       'textfield id:lab.rn-field.N.field (69,132 264x20)': 1,
-      // Nothing of the node on the screen (below the fold, or in a scroll view's content above it): no capture shows any
-      // of it — 105 — or, on the screen, nothing of it drawn: 38 nodes of MyPort's keyboard trees listed below their
-      // login ScrollView, laid out above the keyboard (0,0 402x539 / 402x566, 2FA's 402x518), the drawn frame's.
       offScreen: 143,
     });
-    // Every iOS window and screen-sized root reaches into the band: an ocr crop of it would read the clock (the RN lab app's ten among them, the A216 open cell's five).
     expect(misses.filter((m) => m.endsWith(' — the status bar'))).toHaveLength(205);
   });
 
   it('the colour reader (the part of the rect on the screen, inset 12 % a side): the same chrome, and a screen-sized root under the content listed over it', async () => {
     const { misses } = await sweep(undefined, colorSampleRect);
-    // Not Contacts' top bar ("Create contact") over the staged form's "First name" field `132,100 816x175`, dumped 142 px
-    // above its scroll view's top (242): only its drawn strip below 242 is read, which nothing covers (lab note LE1).
     expect(coversNamed(misses)).toEqual({
       'button "Continue to summary" (24,512 354x44, reaching 24,512 354x77)': 1,
       'button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)': 19,
-      // idb's Application node, judged as an element: every node of the flat list after it lies over its sample.
-      // …twice: it is also a cover of the chooser's SWIFT row, listed after it and holding its centre (ADR 0015's
-      // amendment; the eyes tell the order).
       'button "Loan repayment, 17.07.2026, +602,00 EUR" (24,435 354x52)': 2,
       'button "Priority*, Standard" (24,390 354x52)': 1,
       'button "Priority*, Standard" (24,399 354x52)': 1,
       'button "Priority*, Standard" (24,406 354x52)': 1,
       'button "Priority*, Standard" (24,414 354x52)': 1,
-      // mp-native's payment-type chooser row over `Loan repayment` (24,435), listed after it in idb's reading order (L4's rule).
       'button "SWIFT payment" (45,453 312x52)': 1,
       'text "Payee’s bank street & no.*" (42,759 192x20)': 1,
       'text "Payee’s city" (42,724 87x20)': 1,
       'text "The IBAN belongs to a country outside the SEPA area" (24,640 354x40)': 1,
       'textfield id:TextFieldWithComponentStyle (42,425 318x20)': 2,
-      // The RN lab app's fields over their own boxes, and M's over the screen-sized root's sample (wda-source-rn-field.json).
       'textfield id:lab.rn-field.I.field (69,312 220x20)': 1,
       'textfield id:lab.rn-field.M.field (69,492 264x20)': 2,
       'textfield id:lab.rn-field.N.field (69,132 264x20)': 1,
       'container (66,1840 948x248)': 8,
       'container id:nav.tab_cards (540,1876 219x176)': 1,
       'other "More" (830,1926 77x77)': 9,
-      offScreen: 143, // the same nodes as the ocr reader's: the sample is clipped to the screen before it is inset, so nothing of it shows exactly when nothing of the rect does
+      offScreen: 143,
     });
-    // Not the filter sheet's dim `PopoverDismissRegion -402,-874 1206x2622` (twice): its sample is the part of it on the
-    // screen inset — y 105–769, clear of the band — the region the sampler reads (verify/capture.ts#clipThenInset).
     expect(misses.filter((m) => m.endsWith(' — the status bar'))).toHaveLength(22);
   });
 
@@ -156,17 +123,12 @@ describe('Scene.standing for the pixel assert over every fixture node', () => {
     for (const reads of [OCR, colorSampleRect]) {
       const { misses } = await sweep(undefined, reads);
       const over = (element: string) => misses.filter((m) => m.includes(`: ${element} — `));
-      // WDA React Native: the field's own input box and label, the switcher's own flag and button.
       expect(misses.filter((m) => /login_username_field|login_password_field|language_switcher|twofactor_code_field/.test(m))).toEqual([]);
-      // idb: the account card and its own "Accounting Balance" text.
       expect(misses.filter((m) => m.startsWith('idb-modal chooser: button "My Account'))).toEqual([]);
-      // Compose: the card's and the rows' clickable layers over "1,121" and every "LR" avatar.
       expect(over('text "1,121" (385,290 145x69)')).toEqual([]);
       expect(misses.filter((m) => m.includes(': text "LR" '))).toEqual([]);
-      // 2 pt: "Amount*" under "Value*", `Payee’s country` ending 2 pt into CONTINUE.
       expect(over('text "Amount*" (42,283 51x15)')).toEqual([]);
       expect(over('button "Payee’s country" (24,730 354x52)')).toEqual([]);
-      // …and what is chrome still is: CONTINUE's frame inside a 52-pt row it hangs over, its reach not.
       expect(over('button "Payee’s country" (24,776 354x52)')).toEqual([
         expect.stringContaining('— button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)'),
       ]);
@@ -183,7 +145,6 @@ describe('Scene.standing for the pixel assert over every fixture node', () => {
   });
 });
 
-/** The owner's 2-unit edge (geometry.ts#PIXEL_OVERLAP_SLACK): ≤ 2 on the thin side is no cover, 3 is — for a cover and for the band alike. */
 describe('the 2-unit edge (the owner\'s decision)', async () => {
   const pos4 = (await json('idb-swift-form-scrolled-under-top-bar.json')).positions.pos4 as { AXLabel?: string; frame: { y: number } }[];
   const formWith = (label: string, y: number) => parseIdbDescribeAll(JSON.stringify(pos4.map((e) => (e.AXLabel === label ? { ...e, frame: { ...e.frame, y } } : e))));
@@ -200,7 +161,6 @@ describe('the 2-unit edge (the owner\'s decision)', async () => {
   });
 });
 
-/** draw-order.ts#paintsOver's two exemptions hold only on the element's own branch (`ownBranch`): met at a screen-sized ancestor, the same shapes are another layer of the screen. */
 describe('own content and clickable layers count only on the element\'s own branch', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const n = (role: string, r: ReturnType<typeof rect>, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
@@ -223,15 +183,11 @@ describe('own content and clickable layers count only on the element\'s own bran
     const card = n('container', rect(0, 0, 1080, 400), { children: [row, own] });
     expect(await judge(n('container', FULL, { children: [card] }), row)).toBeUndefined();
     const bar = n('container', rect(0, 66, 1080, 160), { children: [own] });
-    expect(await judge(n('container', FULL, { children: [n('container', FULL, { children: [row] }), bar] }), row)).toMatch(/^container \(0,66 1080x160\) is drawn over the element \(element 24,60 1000x200\)/); // the bar, on top at the row's centre
+    expect(await judge(n('container', FULL, { children: [n('container', FULL, { children: [row] }), bar] }), row)).toMatch(/^container \(0,66 1080x160\) is drawn over the element \(element 24,60 1000x200\)/);
   });
 });
 
 
-/**
- * Each probe is a shape that must fail closed — a sheet or a FAB is chrome even where it lies inside the element's
- * rect, and a screen-sized element is judged over what its reader reads.
- */
 describe('the round-2 probes: chrome inside the element\'s rect still counts', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const n = (role: string, r: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
@@ -311,25 +267,20 @@ describe('the round-2 probes: chrome inside the element\'s rect still counts', (
     const header = n('container', rect(0, 0, 402, 116), { identifier: 'header' });
     const pinnedHeader = n('application', rect(0, 0, 402, 874), { children: [header, n('scrollable', rect(0, 116, 402, 758))] });
     expect(await judge(IPHONE, pinnedHeader, header, colorSampleRect)).toBe(`the status bar is drawn over the element (element 0,0 402x116, status bar 0,0 402x62) — ${HEADER}`);
-    // The same shape inside a scroll view is a list's row, which `scroll_until … fully: true` lifts out of the band: its advice is the scroll.
     const scrolled = n('application', rect(0, 0, 402, 874), { children: [n('scrollable', rect(0, 0, 402, 874), { children: [header] })] });
     expect(await judge(IPHONE, scrolled, header, colorSampleRect)).toBe(
       'the status bar is drawn over the element (element 0,0 402x116, status bar 0,0 402x62) — the capture would show it, not the element; scroll_until the element with `fully: true` first and re-run — or, if no scroll moves it out from under that, assert something in it that lies clear of that',
     );
-    // A full-width surface laid to the screen's bottom in no scroll view (a bottom sheet) under the navigation bar, read whole (ocr): its advice leads with what to assert instead.
     const sheet = n('container', rect(0, 1100, 1080, 1120), { identifier: 'sheet' });
     const withSheet = n('container', rect(0, 0, 1080, 2220), { children: [n('scrollable', rect(0, 0, 1080, 2220)), sheet] });
     expect(await judge({ ...PIXEL_3A, navigationBand: 2154 }, withSheet, sheet)).toBe(
       'the navigation bar is drawn over the element (element 0,1100 1080x1120, navigation bar 0,2154 1080x66) — the capture would show it, not the element — ' +
         'assert something in it that lies clear of that (its content above the bar, say); no scroll moves an element laid to the screen\'s bottom edge out from under it',
     );
-    // Screen-sized below the bar (Android's content view, 97 % of the screen) under a dialog: the screen too.
-    // (The dialog's panel covers through its content, its button here — the tap's `contentFramed` row; a childless, non-interactive sibling laid on the element is read as on it — both stated residuals.)
     const content = n('container', rect(0, 66, 1080, 2154), { identifier: 'content', children: [n('text', rect(66, 300, 900, 100), { label: 'Body' })] });
     const dialog = n('container', rect(90, 400, 900, 1200), { label: 'Dialog', children: [n('button', rect(100, 1450, 880, 120), { label: 'OK' })] });
     const withDialog = n('container', rect(0, 0, 1080, 2220), { children: [content, dialog] });
     expect(await judge(PIXEL_3A, withDialog, content, colorSampleRect)).toBe(`button "OK" (100,1450 880x120) is drawn over the element (element 0,66 1080x2154) — ${NEVER}`);
-    // …a row in the same scroll view is scrolled clear.
     const row = n('container', rect(24, 30, 354, 52), { identifier: 'row' });
     const rowTree = n('application', rect(0, 0, 402, 874), { children: [n('scrollable', rect(0, 0, 402, 874), { children: [row] })] });
     expect(await judge(IPHONE, rowTree, row, colorSampleRect)).toBe(
@@ -346,10 +297,6 @@ describe('the round-2 probes: chrome inside the element\'s rect still counts', (
   });
 });
 
-/**
- * The screen a pixel assert judges in is ui-tree/usable-screen.ts#usableScreen's — the gesture
- * box's derivation. With the device silent, a window the tree vouches for is the screen, not the tree's largest node.
- */
 describe('the screen without the device: the window the tree vouches for (ui-tree/usable-screen.ts#usableScreenOf)', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const n = (role: string, r: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
@@ -360,8 +307,6 @@ describe('the screen without the device: the window the tree vouches for (ui-tre
     const pay = n('button', rect(24, 600, 354, 52), { label: 'Pay' });
     const window = n('application', rect(0, 0, 402, 874), { children: [n('scrollable', rect(0, 0, 402, 1300)), element, pay] });
     const tree = n('container', rect(0, 0, 0, 0), { children: [window] });
-    // Judged in the tree's screen (screenOf: the 402x1300 content), the page would be no screen-sized element and would
-    // be offered a scroll.
     expect(await over(silent, tree, element)).toMatch(
       /^button "Pay" \(24,600 354x52\) is drawn over the element \(element 0,40 402x834\) — the capture would show it, not the element — assert something in it that lies clear of that; no scroll moves the screen itself/,
     );
@@ -387,12 +332,6 @@ describe('the screen without the device: the window the tree vouches for (ui-tre
 });
 
 
-/**
- * The owner's decision: Android's status band reaches the pixel asserts. An
- * edge-to-edge app bar (Android 15+) laid from the screen's top under the 66-px band fails a colour assert closed —
- * kept — and the advice leads with what to assert instead: its title, which lies clear of the band and is judged on
- * its own.
- */
 describe('a full-bleed Android app bar under the 66-px band', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const n = (role: string, r: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
@@ -428,7 +367,6 @@ describe('a full-bleed Android app bar under the 66-px band', () => {
       ['Button', 'Close', null, 300, 120, 80, 44],
     ].map(([type, label, id, x, y, width, height]) => ({ type, AXLabel: label, AXUniqueId: id, AXValue: null, frame: { x, y, width, height } }))));
     const header = [...everyNode(tree)].find((x) => x.identifier === 'header')!;
-    // No band here (an app that hides the status bar): the cover alone is judged.
     expect(await over({ viewport: async () => ({ width: 402, height: 874 }) }, tree, header, colorSampleRect)).toBe(
       'button "Close" (300,120 80x44) is drawn over the element (element 0,0 402x200) — the capture would show it, not the element — ' +
         'assert something in it that lies clear of that (its title, say); no scroll moves an element laid from the screen\'s top edge out from under it',
@@ -436,12 +374,6 @@ describe('a full-bleed Android app bar under the 66-px band', () => {
   });
 });
 
-/**
- * D7 (N-b, the owner's decision): the Android navigation band reaches the pixel assert. What it reads overlapping the
- * band past the 2-px edge fails closed for either reader; an element that may be cut at the bar — its bottom on the
- * band's top, in a clipping scroller ending there too — fails an ocr assert closed, while a colour sample of what
- * shows is measured (D5).
- */
 describe('the Android navigation band (D7)', () => {
   const NAV = 2154;
   const navigation = (misses: readonly string[]) => misses.filter((m) => m.startsWith('android') && / — (the navigation bar|cut at the navigation bar)/.test(m)).map((m) => m.replace(/^android /, ''));
@@ -449,23 +381,18 @@ describe('the Android navigation band (D7)', () => {
   it('over every fixture node, with the band at 2154: the edge-to-edge Account Detail\'s rows lying in 2154–2220, and Contacts\' "Add fields" cut at it for the ocr reader only', async () => {
     const ocr = navigation((await sweep(66, OCR, NAV)).misses);
     const colour = navigation((await sweep(66, colorSampleRect, NAV)).misses);
-    // The ocr crop reads the whole rect: the content containers running to the screen's bottom, and the three nodes ending flush with the form's scroller at 2154.
-    // Contacts' "Add fields" containers dumped past that scroller's 2154 into the band (`132,2067 312x132`, `105,2047
-    // 261x132`) are cut at it too, by what of them is drawn (lab note LE1); the colour reader measures their drawn part.
     expect([ocr.length, colour.length]).toEqual([39, 22]);
     expect(ocr).toContain('contactsCreateStaged: container (132,2067 312x132) — cut at the navigation bar, in 0,242 1080x1912');
     expect(ocr).toContain('accountDetailTop: container id:transactions.list.row_4 (66,2152 948x68) — the navigation bar');
     expect(ocr).toContain('accountDetailTop: text "Loan repayment" (254,2199 298x21) — the navigation bar');
     expect(ocr).toContain('contactsCreateStaged: text "Add fields" (198,2106 180x48) — cut at the navigation bar, in 0,242 1080x1912');
     expect(colour.filter((m) => m.includes('cut at the navigation bar'))).toEqual([]);
-    // Without the band (an immersive app, a dump that does not say): nothing of it.
     expect(navigation((await sweep(66, OCR)).misses)).toEqual([]);
   });
 
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const n = (role: string, r: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
   const adapter = { viewport: async (): Promise<DeviceScreen> => ({ ...PIXEL_3A, statusBand: 66, navigationBand: NAV }) };
-  /** The triage's Settings shape: the list 0,596 1080x1558 (clipping) ending at the band, its last row's title 198,2105 428x49 flush with it. */
   const title = n('text', rect(198, 2105, 428, 49), { label: 'Sound & vibration' });
   const settings = n('container', rect(0, 0, 1080, 2220), { children: [n('container', rect(0, 596, 1080, 1558), { identifier: 'list', clipsDescendants: true, children: [n('container', rect(0, 2072, 1080, 82), { children: [title] })] })] });
 
@@ -488,10 +415,6 @@ describe('the Android navigation band (D7)', () => {
   });
 });
 
-/**
- * A pixel assert's element under a screen presented over its own (a modal's dim, a sheet: ADR 0018) — the remedy the
- * tap and `scroll_until` say: close that screen first; no `scroll_until … fully: true`, which cannot move it out from under it.
- */
 describe('the pixel assert under a presented screen (docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md)', () => {
   const IPHONE_ADAPTER = { viewport: async (): Promise<DeviceScreen> => IPHONE };
   const screens = stackedLayers;

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { knobs, selectBlocks, type KnobSpec } from '../../../scripts/truth/batch/select.js';
 
-// scripts/truth/batch/select.ts: which blocks a run does (ONLY=) and what its knobs are — both decided before any
-// device call, and a refusal exits 2 with "nothing was done". Pure: the env is a plain record.
-
 const BLOCKS = ['lab', 'kf', 'lvd62', 'T6', 'E5'] as const;
 
 describe('selectBlocks — ONLY=', () => {
@@ -41,7 +38,6 @@ describe('selectBlocks — ONLY=', () => {
   });
 });
 
-/** batch-12's knobs, a sample of each kind. */
 const SPEC = {
   counts: {
     KF_RUNS: { default: 1, min: 1 },

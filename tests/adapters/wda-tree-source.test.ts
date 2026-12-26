@@ -6,9 +6,6 @@ import { findAll } from '../../src/ui-tree/selectors.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { fakeExec, fakeFetch, fakeSpawn, opensSession, SESSION_OPENED, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
 
-// Raw /source envelope as WdaServer.source() returns it — the host-view
-// `Other` node carrying the identifier is what the wda path exists for. Its `sessionId: null` is stamped with the
-// session the start opened, as WDA stamps it (fakeFetch).
 const WDA_ENVELOPE = {
   value: {
     type: 'Application',
@@ -36,17 +33,11 @@ const WDA_ENVELOPE = {
   sessionId: null,
 };
 
-/** `GET /wda/activeAppInfo`'s envelope, as FBCustomCommands.m#handleActiveAppInfo answers it (WDA 16.1.7). */
 const ACTIVE_LAB = { value: { pid: 4242, bundleId: 'dev.averi.lab', name: '', processArguments: {} }, sessionId: null };
 
-/**
- * Every source a test made, its server stopped after it: each spawn adds a process 'exit' hook until stop() removes it.
- * Stopped through the private server field, not dispose(): dispose() is shutdown(), which awaits the runner's drain and
- * would add up to ~1.4 s to every test.
- */
+/** Stopped by the private server, not dispose(): that awaits the runner's drain, over a second a test. */
 const made: WdaTreeSource[] = [];
 
-/** A WdaTreeSource over `opts`, its server stopped after the test (afterEach below). */
 function tracked(opts: ConstructorParameters<typeof WdaTreeSource>[0]): WdaTreeSource {
   const source = new WdaTreeSource(opts);
   made.push(source);
@@ -57,23 +48,15 @@ afterEach(() => {
   for (const source of made.splice(0)) (source as unknown as { server: { stop(): void } }).server.stop();
 });
 
-/**
- * A REAL WdaServer behind the fakes that drive its own tests: /status is
- * refused until our fake spawn ran and again once that child was signalled (a later spawn answers)
- * (the port goes quiet the moment xcodebuild's teardown runs, as on the
- * happy path), /source answers the envelope.
- */
 async function setup(
   activeApp: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: ACTIVE_LAB }),
   sourceAnswer: () => { status: number; body?: unknown } = () => ({ status: 200, body: WDA_ENVELOPE }),
-  /** Wraps the fake fetch the server is given (D54's hung read). */
   wrap: (fn: FetchFn) => FetchFn = (fn) => fn,
 ) {
   const { dd } = await tempDerivedData(true);
   const spawner = fakeSpawn();
   const fetcher = fakeFetch((url, req) => {
     if (url.endsWith('/status')) {
-      // Alive while a spawned child is not yet signalled: a kill quiets the port, a fresh spawn answers again.
       return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
     }
     if (opensSession(url, req)) return SESSION_OPENED;
@@ -88,13 +71,8 @@ async function setup(
   return { source, spawner, fetcher, exec };
 }
 
-/** What `p` rejects with; undefined when it resolves. */
 const rejection = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as Error);
 
-/**
- * A source that read once, then a `call` whose request to a URL ending in `route` is held open: the source is
- * disposed while it waits, then the socket dies (ECONNRESET). Returns what `call` rejected with.
- */
 async function disposedMidCall(route: string, call: (source: WdaTreeSource) => Promise<unknown>) {
   let hold = false;
   let fail!: (err: Error) => void;
@@ -119,10 +97,10 @@ describe('WdaTreeSource — the WebDriverAgent adapter at the seam', () => {
     const { source, spawner, fetcher } = await setup();
     const tree = await source.read();
     await source.read();
-    expect(spawner.spawns).toHaveLength(1); // one server, reused across reads
+    expect(spawner.spawns).toHaveLength(1);
     expect(spawner.spawns[0].args).toContain('id=AAAA-1111');
     expect(fetcher.urls.filter((u) => u.endsWith(SOURCE_ROUTE))).toHaveLength(2);
-    expect(tree).toMatchObject({ role: 'container', label: 'MyPort' }); // Application root, not a synthetic wrapper
+    expect(tree).toMatchObject({ role: 'container', label: 'MyPort' });
     expect(findAll(tree, 'id:home.header')).toHaveLength(1);
     expect(findAll(tree, 'id:home.header')[0]).toMatchObject({ role: 'container', rect: { x: 0, y: 100, width: 402, height: 50 } });
     expect(findAll(tree, 'id:home.title')).toHaveLength(1);
@@ -143,15 +121,11 @@ describe('WdaTreeSource — the WebDriverAgent adapter at the seam', () => {
     await source.read();
     await source.dispose();
     expect(spawner.kills).toEqual(['SIGTERM']);
-    // The last request is the port probe shutdown() polls — proof the wait
-    // ran, i.e. dispose resolved on "port quiet", not on "signal sent".
+    // The last request is the port probe: dispose waited for a quiet port, not just the signal.
     expect(fetcher.urls.at(-1)).toMatch(/\/status$/);
   });
 
   it('after dispose the source is terminal: a read is refused with the deselected/shutting-down hint, never a fresh server', async () => {
-    // Reachable mid-flow: run_flow holds the adapter while a select_device
-    // evicts and disposes it. The refusal must name THAT, not WdaServer's
-    // "the process is exiting" — the process is not.
     const { source, spawner } = await setup();
     await source.read();
     await source.dispose();
@@ -202,7 +176,7 @@ describe('WdaTreeSource.bringUp — WebDriverAgent up without a tree read (treeS
 
   it('a WebDriverAgent that cannot come up fails it in WdaServer\'s words', async () => {
     const { dd } = await tempDerivedData(true);
-    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
+    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS }));
     const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await expect(source.bringUp()).rejects.toThrow(/but this session did not start it/);
   });
@@ -250,7 +224,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
 
   it('a start that fails rejects saying the launch touched nothing, WDA\'s error quoted and kept as the cause', async () => {
     const { dd } = await tempDerivedData(true);
-    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
+    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS }));
     const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     const err = (await source.startBeforeLaunch('com.app').catch((e: unknown) => e)) as Error;
     const cause = err.cause as Error;
@@ -260,7 +234,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
 
   it('a start that fails rejects with WDA\'s error, and is not kept: the read after it starts again', async () => {
     const { dd } = await tempDerivedData(true);
-    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
+    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS }));
     const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await expect(source.startBeforeLaunch('com.app')).rejects.toThrow(/but this session did not start it/);
     const probes = () => fetcher.urls.filter((u) => u.endsWith('/status')).length;
@@ -345,7 +319,6 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     expect(exec.calls).toEqual([]);
   });
 
-  // D54: the ask's own 2 s budget (ACTIVE_APP_TIMEOUT_MS), not /source's 30 s.
   it('the ask runs under its own 2 s budget', async () => {
     const { source } = await setup();
     await source.read();
@@ -371,10 +344,6 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     expect(asked(fetcher.urls)).toHaveLength(3);
   });
 
-  // T4: real envelopes, as WDA 16.1.7 answered them on the averi-lab iPhone 17 simulator (iOS 27.0): batch-4's D49
-  // (main 7e6d2d47) after averilab://cell/open from SpringBoard (the lab) and after https://example.com (Safari), and
-  // batch-5's D49A E2 (main 28c1d37d) with the "Open in “AveriLab”?" alert up (SpringBoard). Each has `name: ""`,
-  // `sessionId: null` and `processArguments` with empty `env` and `args` — what the hand-written ACTIVE_LAB abbreviates.
   it.each([
     ['wda-activeappinfo-lab-b4.json', 'dev.averi.lab'],
     ['wda-activeappinfo-mobilesafari-b4.json', 'com.apple.mobilesafari'],
@@ -398,7 +367,6 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     expect(await source.applicationLabel()).toEqual({ kind: 'unlabelled' });
   });
 
-  // ADR 0046's A191 amendment: an answer without the session our start opened names another runner's app, never ours.
   it.each([
     ['another runner\'s session', { ...ACTIVE_LAB, sessionId: 'D3A1C2B4-5E6F-4789-9ABC-DEF012345678' }],
     ['a null body', null],
@@ -412,8 +380,6 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     expect(asked(fetcher.urls)).toHaveLength(1);
   });
 
-  // ADR 0046's A217 amendment: WDA is up a moment before its start's session is open; a launch asking then waits for
-  // the session, so a stranger answering the port in that window is never read as the launched app.
   it.each([
     ['a stranger', { value: { bundleId: 'dev.averi.lab' }, sessionId: 'STRANGER' }, undefined],
     ['our runner, on its session', ACTIVE_LAB, 'dev.averi.lab'],
@@ -451,7 +417,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     const err = await rejection(source.applicationLabel());
     expect(err?.message).toMatch(words);
     expect(err?.message).toMatch(/xcodebuild log: .*averi-wda-AAAA-1111\.log/);
-    expect(asked(fetcher.urls)).toHaveLength(1); // one ask, no retry
+    expect(asked(fetcher.urls)).toHaveLength(1);
     expect(fetcher.urls.slice(before).filter((u) => !u.endsWith('/wda/activeAppInfo'))).toEqual([]);
     expect(spawner.spawns).toHaveLength(1);
     expect(spawner.kills).toEqual([]);
@@ -463,15 +429,14 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     await source.read();
     const first = await rejection(source.applicationLabel());
     expect(first?.message).toMatch(/activeAppInfo request failed/);
-    answer = { status: 200, body: ACTIVE_LAB }; // even an answering server: this child is not asked again until a read proves it
+    answer = { status: 200, body: ACTIVE_LAB };
     for (let i = 0; i < 2; i++) {
       const again = await rejection(source.applicationLabel());
-      expect(again).toBe(first); // the remembered error, so the launch's note still says it could not check
+      expect(again).toBe(first);
     }
     expect(asked(fetcher.urls)).toHaveLength(1);
-    // A restart is a new child: asked again.
     (source as unknown as { server: { stop(): void } }).server.stop();
-    expect(await source.applicationLabel()).toEqual({ kind: 'declined' }); // not up until a read starts it
+    expect(await source.applicationLabel()).toEqual({ kind: 'declined' });
     await source.read();
     expect(await source.applicationLabel()).toEqual({ kind: 'bundle', bundleId: 'dev.averi.lab' });
     expect(asked(fetcher.urls)).toHaveLength(2);
@@ -485,7 +450,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     await expect(source.applicationLabel()).rejects.toThrow(/activeAppInfo request failed/);
     (source as unknown as { server: { stop(): void } }).server.stop();
     source500 = true;
-    await expect(source.read()).rejects.toThrow(/HTTP 500/); // the restart reached /status, its /source failed
+    await expect(source.read()).rejects.toThrow(/HTTP 500/);
     expect(spawner.spawns).toHaveLength(2);
     answer = { status: 200, body: ACTIVE_LAB };
     expect(await source.applicationLabel()).toEqual({ kind: 'bundle', bundleId: 'dev.averi.lab' });
@@ -498,7 +463,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     await source.read();
     await expect(source.applicationLabel()).rejects.toThrow(/activeAppInfo request failed/);
     answer = { status: 200, body: ACTIVE_LAB };
-    await source.read(); // the same child (no restart) answered /source
+    await source.read();
     expect(spawner.spawns).toHaveLength(1);
     expect(await source.applicationLabel()).toEqual({ kind: 'bundle', bundleId: 'dev.averi.lab' });
     expect(asked(fetcher.urls)).toHaveLength(2);
@@ -541,7 +506,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     source500 = true;
     answer = { status: 200, body: ACTIVE_LAB };
     await expect(source.read()).rejects.toThrow(/HTTP 500/);
-    expect(spawner.spawns).toHaveLength(1); // the same child: a 500 on /source restarts nothing
+    expect(spawner.spawns).toHaveLength(1);
     expect(await rejection(source.applicationLabel())).toBe(first);
     expect(asked(fetcher.urls)).toHaveLength(1);
   });
@@ -570,11 +535,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
   });
 });
 
-// D54 (ADR 0032's D54 amendment): at a link's bound, with SpringBoard last named, ONE /source read for iOS's system
-// alert. It is an aid to the reply, not a read the agent asked for: it never starts or restarts WebDriverAgent, never
-// probes /status, and has its own short budget — a hung or failed read fails, and the wait falls back to its note.
 describe('WdaTreeSource.systemAlert — one short /source read, never a start or a restart (D54)', () => {
-  // The capture holds the envelope's value; WDA's answer carries the session id too (stamped: fakeFetch).
   const ALERT_ENVELOPE = { ...(JSON.parse(readFileSync(new URL('../fixtures/wda-capture-springboard-open-in-alert.json', import.meta.url), 'utf8')) as object), sessionId: null };
   const sources = (urls: string[]) => urls.filter((u) => u.includes('/source'));
 
@@ -630,7 +591,6 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
   it('a hung /source: aborted at its budget, then throws — no /status probe, no restart', async () => {
     let hang = false;
     let seen: AbortSignal | undefined;
-    // Once `hang` is set, /source never answers: it fails only when its signal aborts.
     const { source, spawner, fetcher } = await setup(undefined, undefined, (fn) => (url, init) => {
       if (!hang || !url.includes('/source')) return fn(url, init);
       fetcher.urls.push(url);
@@ -642,7 +602,7 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
     });
     await source.read();
     hang = true;
-    // Its budget runs out at once here: the signal comes pre-aborted, as it is at the budget.
+    // Pre-aborted: the budget runs out at once.
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')));
     const before = fetcher.urls.length;
     await expect(source.systemAlert()).rejects.toThrow(/\/source request failed on port \d+ \(udid AAAA-1111\): .*timeout/);
@@ -681,7 +641,6 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
   });
 });
 
-// D43 (ADR 0037's D43 amendment): the source also types what idb cannot — WdaServer.keys, on the one server it owns.
 describe('WdaTreeSource.typeWide — WdaServer.keys on the source\'s own server (D43)', () => {
   async function typingSetup(keys: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: { value: null, sessionId: null } })) {
     const { dd } = await tempDerivedData(true);
@@ -723,7 +682,7 @@ describe('WdaTreeSource.typeWide — WdaServer.keys on the source\'s own server 
     const before = fetcher.urls.length;
     const err = (await source.typeWide('Šťastný').catch((e: unknown) => e)) as Error;
     expect(err.message).toMatch(/deselected or averi is shutting down/);
-    expect(err.cause).toBeUndefined(); // released before the server is asked: no WdaServer error behind it
+    expect(err.cause).toBeUndefined();
     expect(fetcher.urls.slice(before)).toEqual([]);
   });
 
@@ -740,12 +699,8 @@ describe('WdaTreeSource.typeWide — WdaServer.keys on the source\'s own server 
 });
 
 describe('WdaTreeSource — a read already in flight when the source is disposed', () => {
-  // The common case during run_flow: the flow's adapter is mid-read when a
-  // select_device evicts and disposes it. WdaServer fails the read in its
-  // own words; the source must translate them into the deselection hint.
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-  /** /status answers once spawned until killed, and the start's session opens; /source is held open until `fail()` rejects it. */
   async function holdable(ready: boolean) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
@@ -767,7 +722,7 @@ describe('WdaTreeSource — a read already in flight when the source is disposed
   }
 
   it('mid-/source: dispose, then the socket dies — the read fails with the deselection hint, WdaServer\'s wording only as the cause', async () => {
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined); // WdaServer logs its one restart attempt
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const { source, spawner, sourceRequested, fail } = await holdable(true);
       const inflight = source.read();
@@ -777,15 +732,15 @@ describe('WdaTreeSource — a read already in flight when the source is disposed
       const err = await rejection(inflight);
       expect(err?.message).toMatch(/deselected or averi is shutting down; select the device again/);
       expect(err?.message).not.toMatch(/process is exiting/);
-      expect((err?.cause as Error)?.message).toMatch(/has been shut down/); // the server's reason is kept, underneath
-      expect(spawner.spawns).toHaveLength(1); // the "restart once" path did not resurrect a server
+      expect((err?.cause as Error)?.message).toMatch(/has been shut down/);
+      expect(spawner.spawns).toHaveLength(1);
     } finally {
       quiet.mockRestore();
     }
   });
 
   it('mid-startup: dispose while the read still waits for /status — the same hint, not "stopped during startup"', async () => {
-    const { source, spawner } = await holdable(false); // /status never answers: the read polls in awaitReady
+    const { source, spawner } = await holdable(false);
     const inflight = source.read();
     while (spawner.spawns.length === 0) await sleep(2);
     await source.dispose();
@@ -799,7 +754,7 @@ describe('WdaTreeSource — a read already in flight when the source is disposed
     const { source, sourceRequested, fail } = await holdable(true);
     const inflight = source.read();
     while (!sourceRequested()) await sleep(2);
-    fail(new Error('boom')); // /status still answers, so the server reports a wedged /source, no restart
+    fail(new Error('boom'));
     await expect(inflight).rejects.toThrow(/answered \/status but GET \/source did not complete \(boom\)/);
     await expect(inflight).rejects.not.toThrow(/select the device again/);
   });

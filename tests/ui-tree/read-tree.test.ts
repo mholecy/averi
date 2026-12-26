@@ -33,9 +33,6 @@ describe('readTreeOrMiss', () => {
     expect(read.error).toBeUndefined();
   });
 
-  // The rule the pollers depend on: a read that throws must come back as a
-  // VALUE (so the loop treats it as a miss and keeps waiting) while still
-  // carrying the reason (so a genuinely dead device stays diagnosable).
   it('reports a failed read as a value, preserving the message', async () => {
     const read = await readTreeOrMiss({
       uiTree: async () => {
@@ -46,7 +43,6 @@ describe('readTreeOrMiss', () => {
     expect(read.error?.message).toMatch(/null root node/);
   });
 
-  // Adapters shell out, and a rejected child process can surface as a string.
   it('wraps a non-Error rejection so callers can always read .message', async () => {
     const read = await readTreeOrMiss({
       uiTree: async () => {
@@ -57,8 +53,6 @@ describe('readTreeOrMiss', () => {
     expect(read.error?.message).toBe('adb: device offline');
   });
 
-  // Callers assign both fields each round, so `error` must be absent on
-  // success — that is what clears a previous round's error for free.
   it('leaves error unset on success so callers self-clear', async () => {
     let fail = true;
     const adapter = {
@@ -75,12 +69,8 @@ describe('readTreeOrMiss', () => {
   });
 });
 
-/** A failure no wait cures, as a platform declares one (the idb tree source's IdbNoFrontmostError is the real one). */
 class WedgedForTest extends PersistentReadError {}
 
-// The read seam decides both questions once (A1): is this failure a miss, and does any wait cure it? A failure that
-// heals comes back as a value (readTreeOrMiss) or wrapped by the caller (readTreeOrThrow); one no wait cures is THROWN, as
-// it came, so no reader has to recognise it and rethrow it.
 describe('the read seam throws a failure no wait cures', () => {
   const wedged = new WedgedForTest('the accessibility service is wedged until a reboot');
   const wedgedDevice = {
@@ -149,10 +139,6 @@ describe('pollTree — the one deadline loop', () => {
     if (outcome.timedOut) expect(outcome.readError?.message).toBe(`null root node (read ${reads})`);
   });
 
-  // D21: a read error that no wait cures — idb's wedged accessibility service — ends the poll at once, thrown as it
-  // came; polled instead, D20's scroll read it 133 times in 90 s. Even after good reads: it says the device's state,
-  // not the screen's, and the next read would say it again. Bounded to the two reads (D38,
-  // tests/helpers/terminal-read.ts).
   it('a PersistentReadError is thrown at once, not polled to the deadline — even after a tree was read', async () => {
     let reads = 0;
     const wedged = new PersistentReadError('wedged until a reboot');
@@ -163,7 +149,7 @@ describe('pollTree — the one deadline loop', () => {
           throw wedged;
         }),
       },
-      // Never satisfied, but it reads the tree: the bound's poisoned tree must be read to end the poll.
+      // Must read the tree: the poisoned one boundReads hands out past its bound ends the poll only when looked at.
       (t) => void t.role,
       { timeoutMs: 60_000, pollMs: 2 },
     );
@@ -180,15 +166,13 @@ describe('pollTree — the one deadline loop', () => {
           return tree;
         },
       },
-      () => undefined, // never satisfied
+      () => undefined,
       FAST,
     );
     expect(outcome).toMatchObject({ timedOut: true, readError: undefined });
     if (outcome.timedOut) expect(outcome.treesRead).toBeGreaterThan(0);
   });
 
-  // The optional-tap finding: a budget shorter than one device read must
-  // still get one honest look, and a 0 ms budget is a single probe.
   it('timeoutMs 0 is exactly one read and one evaluation, and that one can hit', async () => {
     let reads = 0;
     let evaluations = 0;
@@ -201,10 +185,6 @@ describe('pollTree — the one deadline loop', () => {
     expect(evaluations).toBe(2);
   });
 
-  // docs/bugs/2026-10-06-ios-idb-empty-tree-persists-on-pin-screen.md: the
-  // ladder refuses a destructive rung when the probe before it never read a
-  // tree, and the probe is a 0 ms poll — so its count must be exactly the one
-  // read it made, 0 when that read failed.
   it('timeoutMs 0 is one uiTree call, and treesRead says whether that one read a tree', async () => {
     let reads = 0;
     const unreadable = await pollTree(
@@ -251,7 +231,6 @@ describe('pollTree — the one deadline loop', () => {
     const outcome = await pollTree(
       {
         uiTree: async () => {
-          // read, fail, read, fail, fail, …: two trees in however many rounds
           const n = reads++;
           if (n === 0 || n === 2) return tree;
           throw new Error('transient');
@@ -265,15 +244,7 @@ describe('pollTree — the one deadline loop', () => {
     if (outcome.timedOut) expect(outcome.readError?.message).toBe('transient');
   });
 
-  // The loop's deadline rule — checked after each round, never before a
-  // read — is pinned here because two tightenings were tried and withdrawn:
-  // projecting the previous round's cost (a static element under a 600 ms
-  // dump threw after ONE read at 615 ms of a 1500 ms budget; a `wait:`
-  // landing at 8.5 s of 10 timed out at 9.6 s) and refusing a round after a
-  // pause that crossed the deadline (the same two cases, timed out AT the
-  // deadline where the shipped rule found them).
-  // A predicate that waits bounds its own wait with the deadline it is
-  // handed; the loop keeps the slack a late element is found by.
+  // The deadline is checked after each round, never before a read: tightened, a late element would be missed.
   it('a late round still inside the deadline IS taken: an element appearing at 2 s of 2.5 s is found by a read that ends past it', async () => {
     useVirtualTime();
     try {
@@ -283,13 +254,12 @@ describe('pollTree — the one deadline loop', () => {
         uiTree: async () => {
           const at = performance.now() - start;
           reads += 1;
-          vi.advanceTimersByTime(1000); // a slow dump
+          vi.advanceTimersByTime(1000);
           return { ...tree, children: at >= 2000 ? [tree] : [] };
         },
       };
       const outcome = await pollTree(adapter, (t) => (t.children.length > 0 ? 'found' : undefined), { timeoutMs: 2500, pollMs: 300 });
-      // Reads at 0, 1150 and 2300 (each 1 s, slower than the 300 ms poll, so only the 150 ms floor between them —
-      // pauseAfterRead, ADR 0029): the third starts inside the deadline, ends 800 ms past it, and finds it.
+      // Reads start at 0, 1150 and 2300: 1 s each, the 150 ms floor between them.
       expect(outcome).toEqual({ timedOut: false, value: 'found' });
       expect(reads).toBe(3);
     } finally {
@@ -309,7 +279,7 @@ describe('pollTree — the one deadline loop', () => {
         },
       };
       const outcome = await pollTree(adapter, () => undefined, { timeoutMs: 500, pollMs: 1000 });
-      // Read 0→300, pause of the 700 left of the poll →1000 (past the deadline), one more read →1300, then the check ends it.
+      // Read to 300, pause to 1000, one more read to 1300.
       expect(outcome.timedOut).toBe(true);
       expect(reads).toBe(2);
     } finally {
@@ -317,8 +287,6 @@ describe('pollTree — the one deadline loop', () => {
     }
   });
 
-  // A115: the deadline and the cadence are elapsed time, on the monotonic clock (util/clock.ts#monotonicNow). On the wall
-  // clock, one set back a minute during a read stretched a 1 s poll by that minute, and one set forward ended it unread.
   it('a wall clock set back or forward during a poll neither stretches nor cuts its deadline', async () => {
     useVirtualTime();
     try {
@@ -330,7 +298,6 @@ describe('pollTree — the one deadline loop', () => {
             return tree;
           },
         };
-        // Reads at 0, 500 and 1000 of the elapsed clock, then the deadline — whatever the wall clock did.
         expect(await pollTree(adapter, () => undefined, { timeoutMs: 1000, pollMs: 500 })).toMatchObject({ timedOut: true, treesRead: 3 });
       }
     } finally {
@@ -352,10 +319,7 @@ describe('pollTree — the one deadline loop', () => {
     expect(reads).toBe(1);
   });
 
-  // docs/adr/0029-poll-cadence-counts-the-read.md: the pause after a round is `pauseAfterRead` of the round's read —
-  // the rule, its floor and why are documented there, on ui-tree/read-tree.ts.
   describe('the cadence counts the read (ADR 0029)', () => {
-    /** A fake device whose every read costs `readMs` of virtual time, and the starts of its reads. */
     const timedAdapter = (readMs: number) => {
       const starts: number[] = [];
       return {
@@ -379,7 +343,6 @@ describe('pollTree — the one deadline loop', () => {
         const outcome = await pollTree(adapter, () => undefined, { timeoutMs: 1000, pollMs: 500 });
         expect(outcome.timedOut).toBe(true);
         expect(sleeps).toEqual([300, 300]);
-        // Reads start a whole pollMs apart, not pollMs after the last one ENDED (which was 0, 700, 1400).
         expect(starts.map((t) => t - start)).toEqual([0, 500, 1000]);
       } finally {
         vi.useRealTimers();
@@ -391,7 +354,7 @@ describe('pollTree — the one deadline loop', () => {
       resetSleeps();
       try {
         const start = performance.now();
-        const { adapter, starts } = timedAdapter(2300); // one uiautomator dump
+        const { adapter, starts } = timedAdapter(2300);
         const outcome = await pollTree(adapter, () => undefined, { timeoutMs: 5000, pollMs: 500 });
         expect(outcome.timedOut).toBe(true);
         expect(SETTLE_FLOOR_MS).toBe(150);
@@ -402,7 +365,6 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
-    // A247: a dump waits out its own second of quiet before it snapshots, so a settle's two are apart without the floor.
     const forASettle = { floorByRead: true };
     it('where the read itself settles (treeReadSettles), a settle has no floor: a slow read is followed by the next at once', async () => {
       useVirtualTime();
@@ -414,12 +376,10 @@ describe('pollTree — the one deadline loop', () => {
         expect(sleeps).toEqual([0]);
         expect(starts.map((t) => t - start)).toEqual([0, 2300]);
         resetSleeps();
-        // The same after a handed read, for a settle: 2300 ms long, it leaves nothing to wait out.
         const dumped = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() };
         await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => dumped }, ...forASettle });
         expect(sleeps).toEqual([0]);
         resetSleeps();
-        // Any other poll keeps the floor there, and a settle keeps it where the read does not settle.
         await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 2400, pollMs: 500 });
         await pollTree(adapter, () => undefined, { timeoutMs: 2400, pollMs: 500, ...forASettle });
         expect(sleeps).toEqual([150, 150]);
@@ -428,7 +388,6 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
-    // ADR 0050: a read that snapshots at its end is followed by one that answers at once on a screen still quiet.
     it('where the snapshot was the read\'s end (snapshotEndsRead), a settle pauses the whole cadence after a read of any length', async () => {
       useVirtualTime();
       resetSleeps();
@@ -438,7 +397,6 @@ describe('pollTree — the one deadline loop', () => {
         await pollTree(quick, () => undefined, { timeoutMs: 4000, pollMs: 500, ...forASettle });
         expect(sleeps).toEqual([500]);
         resetSleeps();
-        // The same after a handed read, less what has passed since it ended.
         const handedRead = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() - 100 };
         await pollTree(quick, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => handedRead }, ...forASettle });
         expect(sleeps).toEqual([400]);
@@ -473,10 +431,10 @@ describe('pollTree — the one deadline loop', () => {
       resetSleeps();
       try {
         await pollTree(timedAdapter(0).adapter, () => undefined, { timeoutMs: 200, pollMs: 100 });
-        expect(sleeps).toEqual([100, 100]); // reads at 0, 100, 200 (the deadline)
+        expect(sleeps).toEqual([100, 100]);
         resetSleeps();
         await pollTree(timedAdapter(2300).adapter, () => undefined, { timeoutMs: 5000, pollMs: 100 });
-        expect(sleeps).toEqual([100, 100]); // reads at 0, 2400, 4800: the 100, not the 150 floor
+        expect(sleeps).toEqual([100, 100]);
       } finally {
         vi.useRealTimers();
       }
@@ -489,25 +447,18 @@ describe('pollTree — the one deadline loop', () => {
         let first = true;
         const adapter = {
           uiTree: async () => {
-            if (first) vi.setSystemTime(Date.now() - 1000); // on the wall clock, the read "took" −1000 ms
+            if (first) vi.setSystemTime(Date.now() - 1000);
             first = false;
             return tree;
           },
         };
         await pollTree(adapter, () => undefined, { timeoutMs: 100, pollMs: 500 });
-        // The read took 0 ms of elapsed time: one pause of pollMs, one more read at 500, past the 100 ms deadline.
         expect(sleeps).toEqual([500]);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    // ADR 0029, R2 — the ACCEPTED RESIDUAL. The deadline is checked after each round; a cadence pausing the whole
-    // pollMs would push the last read's start up to pollMs later, past where the denser cadence puts it, and an element
-    // appearing at 2.5 s of a 3 s budget behind 1 s reads would be found by the read that pause happened to push to
-    // 2.6 s. The reads start at 0, 1150 and 2300; the third ends at 3300, past the deadline, and the poll times out.
-    // Neither cadence ever guaranteed finding an element that appears DURING the last read; the cure (always one read
-    // starting at or after the deadline) would cost a full read on every timeout, ensure_state's detect probe included.
     it('accepted residual (R2): an element appearing at 2.5 s of a 3 s budget behind 1 s reads is no longer found by a read the pause pushed late', async () => {
       useVirtualTime();
       try {
@@ -537,13 +488,12 @@ describe('pollTree — the one deadline loop', () => {
         const outcome = await pollTree(
           adapter,
           () => {
-            vi.advanceTimersByTime(1500); // the predicate's settled frame
+            vi.advanceTimersByTime(1500);
             return undefined;
           },
           { timeoutMs: 3000, pollMs: 500 },
         );
         expect(outcome.timedOut).toBe(true);
-        // Rounds of 100 + 1500 + 400: the pause is pollMs less the read's 100 ms, never less the predicate's 1500.
         expect(sleeps).toEqual([400]);
       } finally {
         vi.useRealTimers();
@@ -573,20 +523,18 @@ describe('pollTree — the one deadline loop', () => {
   });
 });
 
-// A31 (ADR 0033 amendment, reopening A7 slice B): what a caller learns of each read beside the predicate — its timing,
-// and a failed one, which the predicate never sees — without wrapping the adapter.
 describe('pollTree — the read observer', () => {
   it('is told of every fresh read before its predicate runs: when it started and ended, and the error of one that failed', async () => {
     useVirtualTime();
     resetSleeps();
     try {
-      const t0 = performance.now(); // a read's span is on the elapsed clock
+      const t0 = performance.now();
       const log: string[] = [];
       let reads = 0;
       const outcome = await pollTree(
         {
           uiTree: async () => {
-            vi.advanceTimersByTime(30); // each read takes 30 ms
+            vi.advanceTimersByTime(30);
             if (reads++ === 1) throw new Error('null root node');
             return tree;
           },
@@ -667,7 +615,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     expect(h.asked()).toBe(1);
   });
 
-  // A 0 ms budget still reads the device once, and the outcome counts that read only.
   it('a miss on the handed tree never ends the poll', async () => {
     const { adapter, reads } = counting();
     const seen: (string | null)[] = [];
@@ -681,7 +628,7 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     expect(reads()).toBe(1);
     expect(outcome).toMatchObject({ timedOut: true, treesRead: 1 });
     expect(outcome.timedOut && outcome.lastTree?.identifier).toBe('fresh');
-    expect(h.asked()).toBe(1); // asked once, never again on later rounds
+    expect(h.asked()).toBe(1);
   });
 
   it('an Undecided or a throw on the handed tree leaves nothing in the outcome', async () => {
@@ -701,7 +648,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
-  // A195 (ADR 0048): a user's pattern stopped at its bound is no verdict a fresh read may overwrite.
   it('a RegexTimeoutError on the handed tree propagates, with no device read', async () => {
     const { adapter, reads } = counting();
     const now = performance.now();
@@ -714,7 +660,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     expect(reads()).toBe(0);
   });
 
-  // A 2300 ms handed read is followed by the floor, less what has passed since it ended.
   it('the fresh read starts as after this poll\'s own previous round', async () => {
     useVirtualTime();
     resetSleeps();
@@ -724,7 +669,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: dumped.first });
       expect(sleeps).toEqual([SETTLE_FLOOR_MS - 40]);
       resetSleeps();
-      // A 100 ms handed read under a 500 ms poll that ended 50 ms ago: 400 − 50.
       const described = handing({ tree, startedAt: performance.now() - 150, endedAt: performance.now() - 50 });
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: described.first });
       expect(sleeps).toEqual([350]);
@@ -733,8 +677,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
-  // A247: the predicate judges each tree by itself, so nothing needs the two snapshots apart. Only the round after the
-  // handed one changes: the poll's own cadence does not.
   it('afterHandedMiss `read`: the fresh read follows the missed handed round at once, and later rounds keep the pause', async () => {
     useVirtualTime();
     resetSleeps();
@@ -750,8 +692,6 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
-  // A handed read stamped after now (it ended "5 s from now", a `first` whose span is on another clock than the
-  // poll's): nothing has passed, so the pause is the 100 ms read's 400 — not 5 s longer.
   it('a handed read that ends after now: the pause is its read\'s, never lengthened', async () => {
     useVirtualTime();
     resetSleeps();
@@ -787,17 +727,12 @@ describe('pollTimeoutMessage — the thrown timeout\'s shape, shared by the flow
     );
   });
 
-  // The idb empty-tree error puts its advice on a second line; inside the
-  // parenthesis it is indented under the cause, not flush left.
   it('a multi-line read error keeps its later lines inside the parenthesis, indented under the first', () => {
     expect(pollTimeoutMessage('state s', 300, new Error('idb returned an empty accessibility tree (an empty list)\nCompare with screenshot'))).toBe(
       'Timed out after 300ms waiting for state s\n  (last UI tree read failed: idb returned an empty accessibility tree (an empty list)\n   Compare with screenshot)',
     );
   });
 
-  // A hint about what the trees held is dropped when the last read failed —
-  // the reads are the story then. Conservative on purpose; the docblock
-  // says why.
   it('drops the hint when the last read failed — the read error is the whole "why"', () => {
     expect(pollTimeoutMessage('element id:"x"', 300, new Error('null root node'), ['no tree read contained id:"x"'])).toBe(
       'Timed out after 300ms waiting for element id:"x"\n  (last UI tree read failed: null root node)',

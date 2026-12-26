@@ -91,7 +91,7 @@ describe('ReaderSession', () => {
     const heard = (e: unknown) => void thrown.push(e);
     process.prependListener('uncaughtException', heard);
     try {
-      // It closes its stdin and lives on for a moment: the write fails first (EPIPE), the end comes after.
+      // The child closes its stdin and lives on a moment, so the write fails (EPIPE) before the end comes.
       const child = spawn(process.execPath, ['-e', "require('fs').closeSync(0); process.stdout.write('averi hello ok pid=7 sdk=33 bytes=0\\n\\n'); setTimeout(() => {}, 300)"], { stdio: 'pipe' });
       const reader = await ReaderSession.over(child);
       await expect(reader.read()).rejects.toMatchObject({ kind: 'gone' });

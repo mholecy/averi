@@ -11,10 +11,6 @@ import { FakeAdapter, node } from '../helpers/fake.js';
 import { paint, type Rgb } from '../helpers/pixels.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// Pixel asserts in a row share the settled frame of the one before (docs/adr/0030-a-read-is-handed-on-only-as-a-first-
-// sample-or-a-positive-verdict.md, amendment A250): only a pass is taken from it, and only a frame its tree describes
-// is given.
-
 beforeEach(() => useVirtualTime());
 afterEach(() => {
   vi.useRealTimers();
@@ -31,14 +27,9 @@ const at = (y: number, height = 20): Rect => ({ x: 0, y, width: 100, height });
 const TITLE: Part = { id: 'title', rect: at(0), colour: BLUE };
 const CARD: Part = { id: 'card', rect: at(60), colour: RED };
 
-/**
- * A device whose tree and frame both come from `parts` as they stand at that moment; `over` is painted on the frame and
- * is in no tree (an Android keyboard, a clock). `onCapture` runs before the nth capture is taken, `onRead` after the
- * nth read has its tree.
- */
+/** `over` is painted on the frame and is in no tree, as an Android keyboard is. */
 interface Costs {
   readonly readMs: number;
-  /** When in a read its tree is taken. */
   readonly snapMs: number;
   readonly captureMs: number;
 }
@@ -46,7 +37,6 @@ interface Costs {
 function device(parts: Part[] = [TITLE, CARD], costs: Costs = { readMs: 500, snapMs: 0, captureMs: 100 }) {
   const self = {
     parts,
-    /** What the screen shows now, where a test drives it by the clock. */
     now: undefined as (() => Part[]) | undefined,
     over: [] as (readonly [Rect, Rgb])[],
     trees: 0,
@@ -78,7 +68,6 @@ const hex = (c: Rgb): string => `#${c.map((v) => v.toString(16).padStart(2, '0')
 const colour = (id: string, c: Rgb, timeout?: string): AssertSpec => ({ element: { id }, color: { expected: hex(c) }, ...(timeout !== undefined && { timeout }) });
 const title = colour('title', BLUE);
 const card = colour('card', RED);
-/** Reads the text each element's colour stands for: `READY` where the region is red, nothing elsewhere. */
 const reading = (text: () => string, tookMs = 0): VerifierOptions['ocr'] => ({
   engine: {
     recognize: async (_png, regions) => {
@@ -152,7 +141,6 @@ describe('pixel asserts in a row', () => {
 
 describe('a round is handed on only when a capture before its tree equals its frame', () => {
   const MOVED: Part = { ...CARD, rect: at(120), colour: GREY };
-  /** The card moved down, something red where it was. It is never red itself in what follows. */
   const SHIFTED: Part[] = [TITLE, { id: 'banner', rect: CARD.rect, colour: RED }, MOVED];
 
   it('the screen changed between its tree and its frame: the next assert reads for itself', async () => {
@@ -164,7 +152,6 @@ describe('a round is handed on only when a capture before its tree equals its fr
   });
 
   it('the screen changed and came back while an earlier read missed: the last tree is of the screen between', async () => {
-    // The card lies where the banner put it in both trees; the last frame is the first capture's again.
     const before: Part[] = [TITLE, { ...CARD, colour: GREY }, { id: 'red', rect: at(120), colour: RED }];
     const between: Part[] = [{ ...TITLE, colour: WHITE }, { ...CARD, rect: at(120), colour: GREY }];
     const d = device(before);
@@ -201,12 +188,9 @@ describe('a round is handed on only when a capture before its tree equals its fr
     const d = device();
     d.onCapture = (n) => (d.over = [[at(180), [n, n, n]]]);
     expect(await run(d, [title, card])).toEqual([true, true]);
-    // Each reads twice: a region-only frame is measured at a rect two reads agree on.
     expect(d.trees).toBe(4);
   });
 
-  // By source: what a read and a capture cost, when in a read its tree is taken, the times a change may land (all three
-  // asserts' looks lie within them), and a timeout that fits the card's round.
   const SOURCES = {
     android: { costs: { readMs: 2300, snapMs: 1000, captureMs: 100 }, untilMs: 6000, timeout: '3s' },
     wda: { costs: { readMs: 700, snapMs: 350, captureMs: 200 }, untilMs: 3000, timeout: '1s' },
@@ -214,7 +198,6 @@ describe('a round is handed on only when a capture before its tree equals its fr
   };
   const BEFORE: Part[] = [TITLE, { ...CARD, colour: GREY }];
   const TEXT: Part = { id: 'late', rect: at(30), colour: BLUE };
-  /** Over the times a change may land, how many make the card pass as red: in a row, and each assert by itself. */
   const falsePasses = async ({ costs, untilMs }: { costs: Costs; untilMs: number }, specs: AssertSpec[], shown: (sinceMs: number) => Part[]) => {
     const wrong = { inARow: 0, apart: 0 };
     for (let changeAt = 0; changeAt <= untilMs; changeAt += 50) {
@@ -251,7 +234,6 @@ describe('a round is handed on only when a capture before its tree equals its fr
 describe('the keyboard of the frame', () => {
   const KEYBOARD: Rect = at(50, 150);
   const DOCKED = { state: 'shown', frame: KEYBOARD } as const;
-  /** The colour the keys show where the card lies. */
   const keys = colour('card', GREY, '1s');
 
   it('up in the frame, gone by the next assert: the keys are not measured as the card', async () => {

@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { AppHolder, ChooserSheet, LinkAlert } from '../../src/adapters/types.js';
 import { appHolderText, heldReadAdvice, holdsTheApp } from '../../src/interact/app-holder-text.js';
 
-// A10 (ADR 0041's and ADR 0032's A10 amendments): every word about what holds the app, pinned through the module's one
-// interface: the subject (a link or an app) and the closed answer. The kind of holder decides the wording; no platform
-// is passed. The expected strings are the replies' bytes, as ADR 0032's D54/D56/D57 and ADR 0041's D55/D55b/D55c state
-// them.
-
 const LINK = { link: 'averilab://d54' };
 const APP = { app: 'dev.averi.lab' };
 
@@ -21,7 +16,6 @@ const OPEN_IN: LinkAlert = {
 };
 const ANOTHER: LinkAlert = { title: 'Allow “Lab” to use your location?', buttons: [{ label: 'Allow Once', centre: { x: 201, y: 500 } }], asksForApp: false };
 
-/** D57's advice: a tap by the button's label first, its x and y the fallback, none by averi, and what the alert holds back. */
 const ALERT_ADVICE =
   'Answer it with tap text:"<label>" for the button you mean, or a tap at its x and y (averi taps nothing itself); ' +
   'every launch stays behind the alert until it is answered';
@@ -33,9 +27,6 @@ describe('no holder named: no text', () => {
   });
 });
 
-// D48, D49a: the wait did not confirm the app and knows no holder. The lead about what may hold it is these words; the
-// `detail` is the wait's own, about its tree source. The strings are the replies' bytes (tests/adapters/ios-deep-link.test.ts
-// pins them through a real adapter too).
 describe('nothing known to hold it: the foreground wait could not confirm the app (D48, D49a)', () => {
   const DETAIL = '3 s after opening averilab://d49 in dev.averi.lab, WebDriverAgent still read com.apple.MobileAddressBook as the active app';
   const SAW: AppHolder = { holder: 'unknown', wait: 'saw', app: 'dev.averi.lab', detail: DETAIL };
@@ -84,7 +75,6 @@ describe('nothing known to hold it: the foreground wait could not confirm the ap
   });
 });
 
-// A203: a wait a failed tree read stopped carries the read error's later lines; the text says its first line only.
 describe('heldReadAdvice: what the text leaves out of a failed read, for the reply\'s `↳ read error` line', () => {
   it("an unchecked wait's carried advice, and the text without it", () => {
     const stopped: AppHolder = { holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: 'x', readAdvice: 'Restart idb' };
@@ -99,8 +89,6 @@ describe('heldReadAdvice: what the text leaves out of a failed read, for the rep
     expect(heldReadAdvice({ holder: 'none' })).toBeUndefined();
   });
 
-  // Only an unchecked wait's: the types hold the field there alone, and this pins that the rule, not the field's
-  // presence, decides — an answer of another kind that somehow held one says none.
   it("never another kind's, whatever it holds", () => {
     const stray = (answer: object) => answer as AppHolder;
     expect(heldReadAdvice(stray({ holder: 'unknown', wait: 'saw', app: 'dev.averi.lab', detail: 'x', readAdvice: 'Restart idb' }))).toBeUndefined();
@@ -145,7 +133,6 @@ describe('a system alert holds it (D54, D56, D57)', () => {
       'iOS has not brought dev.averi.lab forward yet: a system alert is up, "Open in “AveriLab”?" — buttons "Cancel" at ' +
       `(127, 474), "Open" at (275, 474). ${ALERT_ADVICE} — then read again before trusting a read`;
     expect(appHolderText(APP, alertOf({ ...OPEN_IN, asksForApp: false }))).toBe(note);
-    // Never "it asks" for a launch: the alert belongs to something earlier, and may name another app (D56).
     expect(appHolderText(APP, alertOf(OPEN_IN))).toBe(note);
   });
 
@@ -192,7 +179,6 @@ describe('a chooser holds it, its sheet read (D55c)', () => {
     once: { label: 'Just once', centre: { x: 723, y: 2058 }, disabled: true },
     always: { label: 'Always', centre: { x: 936, y: 2058 }, disabled: true },
   };
-  /** The same chooser with a row selected (batch-11's selected tree): neither button marked. */
   const SELECTED: ChooserSheet = { ...SHEET, once: { ...SHEET.once, disabled: false }, always: { ...SHEET.always, disabled: false } };
   const LINK_HEAD =
     'Android has not opened averilab://shared/open yet: its chooser (android/com.android.internal.app.ResolverActivity) is in front, asking which app opens it. ';

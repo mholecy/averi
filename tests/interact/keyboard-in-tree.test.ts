@@ -14,17 +14,8 @@ import { boundReads } from '../helpers/terminal-read.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 
-// The IN-TREE model (interact/keyboard-in-tree.ts: iOS under WDA, the adapter
-// has no keyboard oracle), through the module's interface — tapElement,
-// fillField, resolveClearOfKeyboard, dismissKeyboard — on the fake without
-// one. The window model's pins are tests/interact/keyboard-window.test.ts.
-//
-// The one sleep owner (util/sleep.ts) is recorded, not waited on (as in
-// fill.test.ts): the hide delay is asserted as a delay in a sequence.
-// Time is virtual (tests/helpers/virtual-time.ts: the clocks ONLY) and each recorded sleep moves it by its own length (tests/helpers/sleep-recorder.ts's
-// clock rule), so every fake read takes exactly 0 ms and the settle pause is `pauseAfterRead` of it
-// (ui-tree/read-tree.ts, ADR 0029) whatever pollMs a test passes: on a real clock one at or above the floor would
-// lose a millisecond whenever a fake read straddled a tick.
+// Virtual time, so a fake read takes exactly 0 ms: on a real clock a tick inside a read shortens a pinned settle pause
+// by 1 ms.
 const { sleeps } = vi.hoisted(() => ({ sleeps: [] as number[] }));
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number) => {
@@ -40,15 +31,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * The measured SWIFT payment form under WDA (docs/bugs/2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar.md,
- * "Device check", iPhone 17, 402×874 pt), in pre-order: the title in the top bar at {135,73,131,22}, then the screen's
- * container holding the form's `scrollable 0 0 402 512` (its frame under the translucent bar, its first row at y 150,
- * `priority_select` at y 681 — centre (201,707), under the pad), then — when `toolbar` — SwiftUI's screen-sized
- * `toolbar 'Toolbar'` host, then the decimal pad's band {0,572,402,302}. A tap on the title hides the pad, as measured
- * with idb on the same screen, and the form is laid out to the screen's bottom again — until then `priority_select`
- * lies outside it, drawn nowhere (ui-tree/standing.ts, the drawn frame).
- */
 const SWIFT_TITLE_TAP: KeyboardDismissal = { kind: 'tap', target: { id: 'swift_payment.form.title' } };
 function swiftFormFake(toolbar: boolean): FakeAdapter {
   const full = { x: 0, y: 0, width: 402, height: 874 };
@@ -80,8 +62,6 @@ function swiftFormFake(toolbar: boolean): FakeAdapter {
     },
     'form',
     (tapped, self) => {
-      // The title hides the keyboard, and the form, laid out above it (it ends at 512), is laid out to the screen's
-      // bottom again: the select it drew nothing of is drawn.
       if (tapped !== 'swift_payment.form.title') return;
       dropBand(self.live());
       const scroll = [...everyNode(self.live())].find((n) => n.role === 'scrollable');
@@ -94,17 +74,6 @@ function swiftFormFake(toolbar: boolean): FakeAdapter {
   return fake;
 }
 
-/**
- * The Contacts "New Contact" sheet under WDA (UIKit, iPhone 17, iOS 27, measured 2026-10-09 05:30 UTC,
- * docs/bugs/2026-10-09-ios-wda-childless-toolbar-refuses-keyboard-dismissal.md), in pre-order: the title
- * `text 'New Contact' 149 89 104 22` inside `container id:"New Contact" 0 78 402 54`, the form's `scrollable 0 62 402 812`
- * with its rows (`add pronouns` at y 692 — centre (223,703), under the keyboard), then the two `toolbar 'Toolbar'`s
- * `0 83 402 48` and `0 62 402 812` (`bar` / `sheet` say which are there), each holding ONE empty `container` of its own rect
- * (as the raw `/source` at 347e70d has them: built childless, the fake would pass while the device refuses), then the
- * band `0 573 402 301`.
- * The fake's hit test lands on the identified title container; a tap there hides the keyboard (assumed — not tried on
- * the device).
- */
 const CONTACTS_TITLE_TAP: KeyboardDismissal = { kind: 'tap', target: { role: 'text', text: 'New Contact' } };
 function contactsSheetFake({ bar, sheet }: { bar: boolean; sheet: boolean }): FakeAdapter {
   const full = { x: 0, y: 0, width: 402, height: 874 };
@@ -148,20 +117,9 @@ function contactsSheetFake({ bar, sheet }: { bar: boolean; sheet: boolean }): Fa
   return fake;
 }
 
-/**
- * The in-tree keyboard (2026-10-07, docs/bugs/2026-10-05-ios-tap-lands-on-
- * soft-keyboard.md): the measured iOS login, in points — `login_submit` at
- * {36,547,141,48} (centre 107,571), the keyboard's band {0,539,402,335}
- * with the AutoFill bar, as the WDA source marks it (role `keyboard`,
- * tests/adapters/wda-source-keyboard.test.ts pins the parser). No oracle on
- * the adapter: the guard reads the band off the tree that resolved the
- * target, takes a second look when it covers, and there is nothing to press.
- */
 describe('tapElement — an in-tree keyboard (no oracle) covering the target: a refusal, nothing sent (2026-10-07)', () => {
-  /** The adapter's own sentence (DeviceAdapter.keyboardAdvice) — quoted, never composed, by the guard. */
   const ADVICE = 'no key hides it here, says the adapter';
   const iosFake = (band: Rect | null = IOS_LOGIN_BAND) => iosLoginFake({ band, keyboardAdvice: ADVICE });
-  /** Let the Nth tree read (1-based) see the screen changed by `change` — the keyboard leaving, the target going — without touching the live screen's earlier reads. */
   const onRead = (fake: FakeAdapter, n: number, change: (live: UiNode) => void) => {
     let reads = 0;
     const real = fake.uiTree.bind(fake);
@@ -170,7 +128,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       return real();
     };
   };
-  /** The refusal's shape; `configured` is the stage B clause — "no dismissal is configured", or the list that was and is not on screen. */
   const refusal = (configured: string) =>
     'The soft keyboard covers id:login_submit: the band it draws over [0,539][402,874] contains the tap point (107,571) on two looks ' +
     `${KEYBOARD_HIDE_DELAY_MS}ms apart; this adapter cannot hide it on its own (${ADVICE}), and ${configured}. Nothing was tapped: the tap would have pressed the ` +
@@ -183,10 +140,10 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     const events = recorded(fake);
     const error = (await tapElement(fake, 'id:login_submit', FAST).catch((e: unknown) => e)) as KeyboardWithoutDismissal;
     expect(error).toBeInstanceOf(KeyboardWithoutDismissal);
-    expect(error).not.toBeInstanceOf(AfterKeyboardDismissal); // nothing was pressed
+    expect(error).not.toBeInstanceOf(AfterKeyboardDismissal);
     expect(error.message).toBe(REFUSAL);
     expect(error.traceLine).toBe('the soft keyboard covered id:login_submit; no dismissal, nothing sent');
-    expect(events).toEqual(['read', 'read', 'read', 'read']); // two settle reads per look; the band came from those, no read of its own
+    expect(events).toEqual(['read', 'read', 'read', 'read']);
     expect(fake.taps).toEqual([]);
     expect(fake.keys).toEqual([]);
     expect(sleeps).toEqual([FAST.pollMs, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs]);
@@ -198,20 +155,10 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     await expect(tapElement(fake, 'id:login_submit', FAST)).rejects.toThrow(/; this adapter cannot hide it on its own, and no dismissal is configured\. Nothing was tapped/);
   });
 
-  /**
-   * Stage B: the configured dismissals. The guard's two looks
-   * are as above; on the second covering look the first usable strategy is
-   * tapped ONCE, the hide delay waited, the target resolved a third time
-   * and the band read off that look. The measured facts behind the
-   * strategies: a tap on the title hid the keyboard without submitting
-   * (K5b), the accessory Done hid the 2FA pad (K4), the return key submits
-   * (K5d). The fake's `onTap` plays the app: the title tap drops the band.
-   */
   describe('stage B — a configured dismissal is tapped first, once, and the target tapped after a third look', () => {
     const TITLE_TAP: KeyboardDismissal = { kind: 'tap', target: { id: 'login_title' } };
     const OTHER_TAP: KeyboardDismissal = { kind: 'tap', target: { id: 'twofactor_title' } };
     const ACCESSORY: KeyboardDismissal = { kind: 'accessory' };
-    /** The screen reacts to the dismissal tap as the measured app did (K5b): the keyboard's band is gone on the next read. */
     const hiding = (fake: FakeAdapter, on = 'login_title') => {
       fake.onTap = (id, self) => {
         if (id === on) dropBand(self.live());
@@ -236,7 +183,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       fake.onTap = (id, self) => {
         if (id === 'login_title') {
           dropBand(self.live());
-          self.live().children[2].rect.y = 600; // centre (107,624)
+          self.live().children[2].rect.y = 600;
         }
       };
       await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP] });
@@ -269,11 +216,10 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
 
     it('a configured element whose centre lies UNDER the band is skipped — it would be the very tap the guard refuses — and the next strategy is used', async () => {
       const fake = hiding(iosFake());
-      fake.live().children.push(node({ role: 'text', identifier: 'login_footer', rect: { x: 36, y: 600, width: 330, height: 24 } })); // centre (201,612): in the band
+      fake.live().children.push(node({ role: 'text', identifier: 'login_footer', rect: { x: 36, y: 600, width: 330, height: 24 } }));
       const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [{ kind: 'tap', target: { id: 'login_footer' } }, TITLE_TAP] });
       expect(fake.taps).toEqual(['login_title', 'login_submit']);
       expect(result.keyboardHidden).toBe(HIDDEN);
-      // …and alone it is as good as absent.
       const alone = iosFake();
       alone.live().children.push(node({ role: 'text', identifier: 'login_footer', rect: { x: 36, y: 600, width: 330, height: 24 } }));
       await expect(tapElement(alone, 'id:login_submit', { ...FAST, dismissals: [{ kind: 'tap', target: { id: 'login_footer' } }] })).rejects.toThrow(
@@ -283,7 +229,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     });
 
     it('the tap does NOT hide the keyboard, and no other strategy is usable (the second configured one absent, no scroll view for averi\'s own): AfterDismissalTap, exactly one strategy tap, the target untapped, every strategy passed over named, and the message says the screen may have changed', async () => {
-      const fake = iosFake(); // onTap does nothing: the band stays
+      const fake = iosFake();
       const events = recorded(fake);
       const error = (await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP, OTHER_TAP] }).catch((e: unknown) => e)) as AfterDismissalTap;
       expect(error).toBeInstanceOf(AfterDismissalTap);
@@ -297,7 +243,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
           'so id:login_submit is not under it',
       );
       expect(error.traceLine).toBe('the soft keyboard covered id:login_submit; tapped id:"login_title" to hide it, still covered');
-      expect(events).toEqual(['read', 'read', 'read', 'read', 'tap:201,303', 'read', 'read', 'read', 'read']); // two confirming looks after the tap, each a settled resolution
+      expect(events).toEqual(['read', 'read', 'read', 'read', 'tap:201,303', 'read', 'read', 'read', 'read']);
       expect(sleeps).toEqual([FAST.pollMs, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs]);
       expect(fake.taps).toEqual(['login_title']);
       expect(fake.keys).toEqual([]);
@@ -319,7 +265,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       expect(fake.taps).toEqual(['login_title']);
     });
 
-    // D42 (ADR 0036): a read no wait cures on the look after the move is not wrapped — isTerminal sees its class.
     it('a PersistentReadError on the look after the dismissal tap: thrown as it came, not wrapped in AfterDismissalTap', async () => {
       const fake = iosFake();
       const wedged = new PersistentReadError('wedged until a reboot');
@@ -367,13 +312,13 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       const first = twoTitles();
       const result = await tapElement(first, 'id:login_submit', { ...FAST, ambiguous: 'first', dismissals: [TITLE_TAP] });
       expect(first.tapPoints[0]).toEqual({ x: 201, y: 303 });
-      expect(result.keyboardHidden).toBe('the soft keyboard covered id:login_submit; hidden by tapping id:"login_title" (2 matches, the first) before tapping'); // the choice is in the trace
+      expect(result.keyboardHidden).toBe('the soft keyboard covered id:login_submit; hidden by tapping id:"login_title" (2 matches, the first) before tapping');
     });
 
     it('a configured element that is the keyboard\'s OWN UI is skipped even where it lies outside the band (constructed: an ofKeyboard subtree above the band) — the band check alone would let it through', async () => {
       const fake = hiding(iosFake());
       fake.live().children.push(
-        node({ role: 'container', ofKeyboard: true, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'text', identifier: 'kb_hide', rect: { x: 300, y: 500, width: 60, height: 30 } })] }), // centre (330,515): above the band at 539; a text, so not dropped as interactive
+        node({ role: 'container', ofKeyboard: true, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'text', identifier: 'kb_hide', rect: { x: 300, y: 500, width: 60, height: 30 } })] }),
       );
       const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [{ kind: 'tap', target: { id: 'kb_hide' } }, TITLE_TAP] });
       expect(fake.taps).toEqual(['login_title', 'login_submit']);
@@ -382,26 +327,19 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
 
     it('the strategies are judged on the SECOND look\'s tree: a title that is only there by then is used', async () => {
       const fake = hiding(iosFake());
-      const title = fake.live().children.shift()!; // no title on the first look…
-      onRead(fake, 3, (live) => live.children.unshift(title)); // …and there from the second look on
+      const title = fake.live().children.shift()!;
+      onRead(fake, 3, (live) => live.children.unshift(title));
       const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP] });
       expect(fake.taps).toEqual(['login_title', 'login_submit']);
       expect(result.keyboardHidden).toBe(HIDDEN);
     });
 
-    /**
-     * The resolution policy prefers the sole interactive
-     * match, so a `tap: { text: "Sign in" }` on a screen where a title and a
-     * BUTTON share the label would have tapped the button — the one thing a
-     * dismissal must never do. Interactive matches are dropped before any
-     * choice, in both ambiguity modes and on both callers.
-     */
     describe('a dismissal is never an interactive element', () => {
       const shared = () => {
         const fake = hiding(iosFake(), 'login_heading');
         fake.live().children.push(
-          node({ role: 'text', identifier: 'login_heading', label: 'Sign in', rect: { x: 36, y: 200, width: 330, height: 30 } }), // centre (201,215)
-          node({ role: 'button', identifier: 'login_cta', label: 'Sign in', rect: { x: 36, y: 400, width: 330, height: 48 } }), // the control: the same label, above the band
+          node({ role: 'text', identifier: 'login_heading', label: 'Sign in', rect: { x: 36, y: 200, width: 330, height: 30 } }),
+          node({ role: 'button', identifier: 'login_cta', label: 'Sign in', rect: { x: 36, y: 400, width: 330, height: 48 } }),
         );
         return fake;
       };
@@ -434,18 +372,12 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       });
     });
 
-    /**
-     * "There" is not "on screen" — WDA keeps off-screen nodes
-     * in the tree, and a title scrolled above the viewport or under an
-     * alert's text is still found by its selector. The tap point must lie
-     * inside the root's rect and must not be drawn over by later content.
-     */
     describe('a dismissal must be on screen and not drawn over', () => {
       const title = (fake: FakeAdapter) => fake.live().children[0];
 
       it('scrolled above the viewport (negative y): skipped as off screen, the next strategy used', async () => {
         const fake = hiding(iosFake(), 'login_footer');
-        title(fake).rect = { x: 36, y: -60, width: 330, height: 24 }; // centre (201,-48)
+        title(fake).rect = { x: 36, y: -60, width: 330, height: 24 };
         fake.live().children.push(node({ role: 'text', identifier: 'login_footer', rect: { x: 36, y: 500, width: 330, height: 24 } }));
         const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP, { kind: 'tap', target: { id: 'login_footer' } }] });
         expect(fake.taps).toEqual(['login_footer', 'login_submit']);
@@ -464,13 +396,13 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         };
         expect(await at({ x: 36, y: 900, width: 330, height: 24 })).toBe('off screen at (201,912)');
         expect(await at({ x: 400, y: 100, width: 100, height: 24 })).toBe('off screen at (450,112)');
-        expect(await at({ x: 0, y: 500, width: 2, height: 2 })).toBe('tapped'); // (1,501)
-        expect(await at({ x: 400, y: 100, width: 2, height: 2 })).toBe('tapped'); // (401,101): the last column of a 402-wide screen
+        expect(await at({ x: 0, y: 500, width: 2, height: 2 })).toBe('tapped');
+        expect(await at({ x: 400, y: 100, width: 2, height: 2 })).toBe('tapped');
       });
 
       it('drawn over by later content (an alert\'s text over the title): skipped naming what covers it', async () => {
         const fake = iosFake();
-        fake.live().children.push(node({ role: 'text', label: 'Session expired', rect: { x: 20, y: 280, width: 362, height: 120 } })); // a sheet's text over (201,303)
+        fake.live().children.push(node({ role: 'text', label: 'Session expired', rect: { x: 20, y: 280, width: 362, height: 120 } }));
         await expect(tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP] })).rejects.toThrow('(tap id:"login_title": covered by text "Session expired")');
         expect(fake.taps).toEqual([]);
       });
@@ -479,10 +411,10 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         const fake = hiding(iosFake());
         const [heading] = fake.live().children.splice(0, 1);
         fake.live().children.unshift(
-          node({ role: 'image', label: 'background', rect: { x: 0, y: 0, width: 402, height: 874 } }), // earlier sibling: beneath
-          node({ role: 'scrollable', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'container', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [{ ...heading, children: [node({ role: 'text', label: 'inner', rect: { ...heading.rect } })] }] })] }), // ancestors and a descendant
+          node({ role: 'image', label: 'background', rect: { x: 0, y: 0, width: 402, height: 874 } }),
+          node({ role: 'scrollable', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'container', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [{ ...heading, children: [node({ role: 'text', label: 'inner', rect: { ...heading.rect } })] }] })] }),
         );
-        fake.live().children.push(node({ role: 'container', rect: { x: 0, y: 0, width: 402, height: 874 } })); // a later Window's wrapper: structural
+        fake.live().children.push(node({ role: 'container', rect: { x: 0, y: 0, width: 402, height: 874 } }));
         fake.onTap = (id, self) => {
           if (id === 'login_title') dropBand(self.live());
         };
@@ -541,15 +473,8 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       });
     });
 
-    /**
-     * The picker asks the TAP's standing (ui-tree/standing.ts#Scene, `{ of: 'tap' }`) after its two keyboard checks:
-     * a dismissal is used when a tap on it would land on its centre, unmoved — what `tap` would count as a cover is a
-     * cover, and nothing else is. One test per shape whose answer that decided (docs/adr/0016-the-dismissal-picker-asks-
-     * the-tap-standing.md, its before/after table), each on a constructed WDA screen or a measured dump.
-     */
     describe('the tap\'s standing decides: what a tap would count as a cover, and only that (ADR 0016)', () => {
       const FULL = { x: 0, y: 0, width: 402, height: 874 };
-      /** The dismissal `tap id:<id>` on `screen` (a WDA band among its root's children) after a fill: `tapped (x,y)`, or the skip clause the warning gives. A tap there hides the keyboard. */
       const pickOn = async (screen: UiNode, id: string, device?: FakeAdapter['viewportSize']): Promise<string> => {
         const fake = new FakeAdapter({ screen }, 'screen', (_id, self) => dropBand(self.live()));
         fake.viewportSize = device;
@@ -560,23 +485,20 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         if (result.hiddenBy !== undefined) return `tapped (${fake.tapPoints[0].x},${fake.tapPoints[0].y})`;
         return result.warning?.match(/\(tap id:"[^"]*": (.*)\) — the next tap/)?.[1] ?? `unexpected: ${JSON.stringify(result)}`;
       };
-      /** The login screen's root with `children` laid in it, then the band {0,539,402,335}. */
       const screenOf = (...children: UiNode[]) => node({ role: 'container', rect: FULL, children: [...children, bandNode()] });
-      const loginTitle = (rect: Rect = { x: 36, y: 291, width: 330, height: 24 }, children: UiNode[] = []) => node({ role: 'text', identifier: 'login_title', label: 'Prihlásenie', rect, children }); // centre (201,303)
+      const loginTitle = (rect: Rect = { x: 36, y: 291, width: 330, height: 24 }, children: UiNode[] = []) => node({ role: 'text', identifier: 'login_title', label: 'Prihlásenie', rect, children });
       const dump = async (name: string) => parseWdaSource(await readFile(new URL(`../fixtures/wda-source-${name}.json`, import.meta.url), 'utf8'));
 
-      // A pin of UNCHANGED words: every skip clause the picker gave before ADR 0016 reads the same, each in the place it
-      // comes in the warning — the keyboard's own control (asked first, by the reading's `ofKeyboard`) among them.
       it('every skip clause reads in the order the strategies were configured', async () => {
         const text = (identifier: string, y: number, extra: Partial<UiNode> = {}) => node({ role: 'text', identifier, rect: { x: 36, y, width: 330, height: 24 }, ...extra });
         const screen = screenOf(
           node({ role: 'button', label: 'Submit', rect: { x: 36, y: 100, width: 330, height: 44 } }),
           text('twin', 160),
           text('twin', 200),
-          text('kb_hint', 240, { ofKeyboard: true }), // a keyboard-owned node clear of the band: the reading's, by its mark
-          text('in_band', 600), // centre (201,612), in the band {0,539,402,335}
-          text('above', -60), // centre (201,-48)
-          text('under_alert', 291), // centre (201,303)
+          text('kb_hint', 240, { ofKeyboard: true }),
+          text('in_band', 600),
+          text('above', -60),
+          text('under_alert', 291),
           node({ role: 'text', label: 'Session expired', rect: { x: 20, y: 280, width: 362, height: 120 } }),
         );
         const fake = new FakeAdapter({ screen }, 'screen');
@@ -611,10 +533,8 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         expect(fake.taps).toEqual([]);
       });
 
-      // A pin of UNCHANGED behaviour (ADR 0016, row 10): a centre in a system band is skipped as `off screen at (x,y)`,
-      // and the same title clear of any band is tapped.
       it('its centre in a system band reads as off the screen — iOS\'s status band (62 pt): "off screen at (x,y)", where a tap would press the status bar', async () => {
-        const screen = screenOf(loginTitle({ x: 36, y: 20, width: 330, height: 24 })); // centre (201,32)
+        const screen = screenOf(loginTitle({ x: 36, y: 20, width: 330, height: 24 }));
         expect(await pickOn(screen, 'login_title', { width: 402, height: 874, statusBand: 62 })).toBe('off screen at (201,32)');
         expect(await pickOn(screenOf(loginTitle({ x: 36, y: 20, width: 330, height: 24 })), 'login_title', { width: 402, height: 874 })).toBe('tapped (201,32)');
       });
@@ -627,7 +547,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       });
 
       it('a title listed in a scroll view but outside its frame — nothing of it drawn there — is skipped naming that scroll view, as the tap refuses it', async () => {
-        const list = node({ role: 'scrollable', identifier: 'list', rect: { x: 0, y: 100, width: 402, height: 150 }, children: [loginTitle()] }); // centre (201,303), below the list's 250
+        const list = node({ role: 'scrollable', identifier: 'list', rect: { x: 0, y: 100, width: 402, height: 150 }, children: [loginTitle()] });
         expect(await pickOn({ ...screenOf(list), unclippedFrames: true }, 'login_title')).toBe('outside its scroll view scrollable id:list (0,100 402x150) at (201,303)');
       });
 
@@ -646,16 +566,9 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         expect(await pickOn(screenOf(loginTitle(), node({ role: 'image', label: 'underline', rect: { x: 36, y: 291, width: 330, height: 24 } })), 'login_title')).toBe('tapped (201,303)');
       });
 
-      /**
-       * The explicit refusal (ADR 0016, residual 1, the owner's option (b)): a labelled control of exactly the title's
-       * frame, listed after it, is read by the tap as the title listed again (the `sameFrame` row) and excused — so a tap
-       * at the title's centre would press "Delete account". The picker refuses a candidate whose centre an excused
-       * INTERACTIVE node holds, naming it as a cover: a silently pressed control is worse than a skipped title.
-       */
       it('a labelled button of exactly the title\'s frame, listed after it, holds the centre the tap would press: skipped, covered by it — nothing tapped', async () => {
         const button = node({ role: 'button', label: 'Delete account', identifier: 'delete_account', rect: { x: 36, y: 291, width: 330, height: 24 } });
         expect(await pickOn(screenOf(loginTitle(), button), 'login_title')).toBe('covered by button "Delete account"');
-        // Two such controls: the one drawn on top — the last listed — is named, the one the tap would press.
         const under = node({ role: 'button', label: 'Edit', rect: { x: 36, y: 291, width: 330, height: 24 } });
         expect(await pickOn(screenOf(loginTitle(), under, button), 'login_title')).toBe('covered by button "Delete account"');
       });
@@ -679,7 +592,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       it('an INTERACTIVE row of a scroll view the title is not in, holding its centre, is excused as no cover, but the tap would press it: skipped, covered by the row (ADR 0016, the explicit refusal)', async () => {
         const form = node({ role: 'scrollable', rect: { x: 0, y: 0, width: 402, height: 512 }, children: [node({ role: 'button', label: 'Beneficiary', rect: { x: 16, y: 280, width: 370, height: 52 } })] });
         expect(await pickOn(screenOf(loginTitle(), node({ role: 'container', rect: FULL, children: [form] })), 'login_title')).toBe('covered by button "Beneficiary"');
-        // The same row under the title's left end only, clear of its centre (201,303): the tap presses the title.
         const aside = node({ role: 'scrollable', rect: { x: 0, y: 0, width: 402, height: 512 }, children: [node({ role: 'button', label: 'Beneficiary', rect: { x: 16, y: 280, width: 120, height: 52 } })] });
         expect(await pickOn(screenOf(loginTitle(), node({ role: 'container', rect: FULL, children: [aside] })), 'login_title')).toBe('tapped (201,303)');
       });
@@ -699,8 +611,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
 
       it('a centre covered with a large enough piece free — where a tap would MOVE — is skipped naming the cover over the centre, not the first or the last cover of the title, nor the last node drawn there: the dismissal is never aimed off its centre', async () => {
         const wrapped = node({ role: 'container', rect: { x: 36, y: 291, width: 330, height: 24 }, children: [loginTitle()] });
-        // Three covers of the title, in this order; only the middle one holds its centre (201,303). The pieces between
-        // them (104x24 and 106x24) are free, so a tap would move there.
         const left = node({ role: 'image', label: 'left', rect: { x: 36, y: 291, width: 40, height: 24 } });
         const badge = node({ role: 'image', label: 'badge', rect: { x: 180, y: 291, width: 40, height: 24 } });
         const right = node({ role: 'image', label: 'right', rect: { x: 326, y: 291, width: 40, height: 24 } });
@@ -712,22 +622,20 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         const el = (type: string, AXLabel: string | null, AXUniqueId: string | null, x: number, y: number, width: number, height: number) => ({ type, AXLabel, AXUniqueId, frame: { x, y, width, height } });
         const keys = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'].map((k, i) => el('Button', k, null, 2 + 40 * i, 780, 38, 46));
         const flat = parseIdbDescribeAll(JSON.stringify([el('Application', 'App', null, 0, 0, 402, 874), el('StaticText', 'Note', 'note', 42, 600, 120, 20), ...keys, el('Other', null, null, 0, 590, 402, 284)]));
-        flat.children.push(bandNode({ x: 0, y: 700, width: 402, height: 174 })); // the WDA band, below the note's centre (102,610)
+        flat.children.push(bandNode({ x: 0, y: 700, width: 402, height: 174 }));
         expect(await pickOn(flat, 'note')).toBe('under the keyboard');
       });
 
-      // A pin of UNCHANGED behaviour: the band's `frameOver` answers before the standing is asked, so a target in the
-      // measured input-accessory bar's slot is skipped under the keyboard — the bar itself never decides.
       it('unchanged — under the measured input-accessory bar (wda-source-myport-2fa-keyboard-toolbar.json: Toolbar → Other → Button "Done" at 0,518 402x48, in a keyboard Window): skipped "under the keyboard" — WDA\'s band takes in the accessory slot, so the bar, no cover of a target, never decides', async () => {
         const twofa = await dump('myport-2fa-keyboard-toolbar');
         const support = [...everyNode(twofa)].find((n) => n.label?.startsWith('Pri probléme'))!;
         support.identifier = 'support_text';
-        support.rect = { ...support.rect, y: 530 }; // its centre (201,550) in the bar's slot
+        support.rect = { ...support.rect, y: 530 };
         expect(await pickOn(twofa, 'support_text')).toBe('under the keyboard');
       });
 
       it('cut to a sliver at its scroll container\'s edge: skipped in the tap\'s own words (target-text.ts#cutSliverText)', async () => {
-        const clipping = node({ role: 'container', clipsDescendants: true, rect: { x: 0, y: 280, width: 402, height: 200 }, children: [loginTitle({ x: 36, y: 280, width: 330, height: 20 }, [node({ role: 'text', rect: { x: 36, y: 240, width: 330, height: 52 } })])] }); // its text runs on past the edge: the evidence of a cut
+        const clipping = node({ role: 'container', clipsDescendants: true, rect: { x: 0, y: 280, width: 402, height: 200 }, children: [loginTitle({ x: 36, y: 280, width: 330, height: 20 }, [node({ role: 'text', rect: { x: 36, y: 240, width: 330, height: 52 } })])] });
         expect(await pickOn(screenOf(clipping), 'login_title')).toBe(
           "cut at its scroll container's top edge (container 0,280 402x200); only a 330x20 part of it shows, 20 deep across that edge, under the 24 a tap needs",
         );
@@ -739,7 +647,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       let reads = 0;
       const real = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
-        if (++reads === 7) dropBand(fake.live()); // looks 1–2: reads 1–4; the tap; look 3 (first confirm): reads 5–6 still covered; look 4: reads 7–8 clear
+        if (++reads === 7) dropBand(fake.live());
         return real();
       };
       const events = recorded(fake);
@@ -753,7 +661,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     it('after the dismissal tap the band STAYS but the target has moved above it: the `clear` row on the confirming look — the target is tapped once, after ONE look, and the note says the keyboard is still up, not hidden', async () => {
       const fake = iosFake();
       fake.onTap = (id, self) => {
-        if (id === 'login_title') self.live().children[2].rect.y = 400; // the layout re-flows, the band does not go: centre (107,424) above 539
+        if (id === 'login_title') self.live().children[2].rect.y = 400;
       };
       const events = recorded(fake);
       const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [TITLE_TAP] });
@@ -804,24 +712,24 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
         });
         fake.platform = 'ios';
         fake.keyboard = undefined;
-        const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [ACCESSORY, TITLE_TAP] }); // no accessory on the login screen: the title
+        const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [ACCESSORY, TITLE_TAP] });
         expect(fake.tapPoints).toEqual([{ x: 201, y: 303 }, { x: 107, y: 571 }]);
-        expect(fake.taps).toEqual(['login_title', 'login_submit_label']); // the fake's hit test lands on the deepest identified node: the button's label, inside the button
+        expect(fake.taps).toEqual(['login_title', 'login_submit_label']);
         expect(result.keyboardHidden).toBe(HIDDEN);
       });
 
       it('the 2FA pad with the accessory configured: a target constructed under the band (the real submit sits above it, the screen shrinks to 518) is reached through Done {317,523} → the pad hidden (the dump swapped for the parked one)', async () => {
         const up = await fixture('2fa-keyboard-toolbar');
-        const submit = up.children[0].children[0].children[0]; // the app's Window's wrapper: a button of the app's, under the band
+        const submit = up.children[0].children[0].children[0];
         submit.children.push(node({ role: 'button', identifier: 'twofactor_footer', rect: { x: 36, y: 600, width: 330, height: 48 } }));
         const down = await fixture('2fa-keyboard-parked');
         down.children[0].children[0].children[0].children.push(node({ role: 'button', identifier: 'twofactor_footer', rect: { x: 36, y: 600, width: 330, height: 48 } }));
         const fake = new FakeAdapter({ up, down }, 'up', (id, self) => {
-          if (id === 'Toolbar') self.current = 'down'; // the fake's hit test lands on the identified Toolbar; Done itself has no identifier
+          if (id === 'Toolbar') self.current = 'down';
         });
         fake.platform = 'ios';
         fake.keyboard = undefined;
-        const result = await tapElement(fake, 'id:twofactor_footer', { ...FAST, dismissals: [TITLE_TAP, ACCESSORY] }); // no login_title on 2FA: the accessory
+        const result = await tapElement(fake, 'id:twofactor_footer', { ...FAST, dismissals: [TITLE_TAP, ACCESSORY] });
         expect(fake.tapPoints).toEqual([{ x: 349, y: 542 }, { x: 201, y: 624 }]);
         expect(result.keyboardHidden).toBe('the soft keyboard covered id:twofactor_footer; hidden by tapping the accessory toolbar\'s "Done" before tapping');
       });
@@ -843,7 +751,7 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
   it('the band STAYS but the target has moved above it by the second look (the keyboard-avoiding layout re-flowed): the `clear` row — the target is tapped where it is now, no strategy tapped, and the note says the keyboard is still up (the LEAVES case above drops the band and so pins `unknown`, not `clear`)', async () => {
     const fake = iosFake();
     onRead(fake, 3, (live) => {
-      live.children[2].rect.y = 400; // centre (107,424): above the band at 539, which is still in the tree
+      live.children[2].rect.y = 400;
     });
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [{ kind: 'tap', target: { id: 'login_title' } }] });
@@ -882,11 +790,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     expect(fake.keys).toEqual([]);
   });
 
-  // The read that installs the dead tree still returned a tree holding the
-  // target, so the second look DID find it once: that is the "found once,
-  // but no second read came" sentence, not the never-found one, with the
-  // read error beneath saying why no second agreeing read came (one more
-  // read was taken past the budget, and it failed too).
   it('a second look that reads a dead tree keeps the read error beneath the headline', async () => {
     const fake = iosFake();
     onRead(fake, 3, () => {
@@ -903,7 +806,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     ]);
   });
 
-  // D42 (ADR 0036): the same for the second look, before anything was pressed — not wrapped in KeyboardWithoutDismissal.
   it('a PersistentReadError on the second look: thrown as it came, not wrapped in KeyboardWithoutDismissal', async () => {
     const fake = iosFake();
     const wedged = new PersistentReadError('wedged until a reboot');
@@ -1015,7 +917,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
   });
 
   it('the guard\'s answer carries the node, its note, the point to tap and the tree the node was resolved in — nothing of the keyboard (in-tree clear, and oracle hidden)', async () => {
-    // The tree: the fill's proof of what the other inputs held before it typed (fill-type.ts).
     const clear = await resolveClearOfKeyboard(iosFake(), 'id:login_title', FAST);
     expect(Object.keys(clear)).toEqual(['node', 'note', 'point', 'tree']);
     const android = iosFake();
@@ -1033,13 +934,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
     expect(result.keyboardHidden).toBeUndefined();
   });
 
-  /**
-   * The keyboard's OWN controls: a tap on a key, on the
-   * accessory toolbar's Done, on the Passwords bar or on dictation lands
-   * inside the band and is what the user does — an OTP digit, the one
-   * non-submitting dismissal. The WDA source marks their Windows
-   * (`ofKeyboard`); the guard reads them as not covered. On the REAL dumps.
-   */
   describe('the keyboard\'s own controls are tappable on the real dumps — only the app\'s element under the band is refused', () => {
     const fixture = async (name: string) => parseWdaSource(await readFile(new URL(`../fixtures/wda-source-myport-${name}.json`, import.meta.url), 'utf8'));
     const onDump = async (name: string) => {
@@ -1052,15 +946,15 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
       const fake = await onDump(name);
       const events = recorded(fake);
       const { node: found, keyboardHidden } = await resolveClearOfKeyboard(fake, selector, FAST);
-      expect(events).toEqual(['read', 'read']); // one look, no delay
+      expect(events).toEqual(['read', 'read']);
       expect(keyboardHidden).toBeUndefined();
       return found;
     };
 
     it.each([
-      ['2fa-keyboard-toolbar', 'label:Done', { x: 317, y: 523, width: 64, height: 38 }], // the inputAccessoryView Done — the natural non-submitting dismissal, in a DIFFERENT Window than the band
+      ['2fa-keyboard-toolbar', 'label:Done', { x: 317, y: 523, width: 64, height: 38 }],
       ['2fa-keyboard-toolbar', 'id:Toolbar', { x: 0, y: 518, width: 402, height: 48 }],
-      ['2fa-keyboard-toolbar', 'label:1', { x: 4, y: 590, width: 133, height: 54 }], // an OTP digit
+      ['2fa-keyboard-toolbar', 'label:1', { x: 4, y: 590, width: 133, height: 54 }],
       ['login-keyboard-bar', 'label:Passwords', { x: 30, y: 539, width: 342, height: 44 }],
       ['login-keyboard-bar', 'label:q', { x: 4, y: 590, width: 40, height: 54 }],
       ['login-keyboard-bar', 'id:dictation', { x: 325, y: 805, width: 69, height: 70 }],
@@ -1086,12 +980,6 @@ describe('tapElement — an in-tree keyboard (no oracle) covering the target: a 
   });
 });
 
-/**
- * Stage B: the in-tree dismissal after a fill. One tree read;
- * a band → the configured strategy tapped once and one re-read to confirm;
- * no band → nothing. `enter` is never pressed on this path: it was
- * measured to SUBMIT the login from the password field (K5d).
- */
 describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
   const TITLE_TAP: KeyboardDismissal = { kind: 'tap', target: { id: 'login_title' } };
   const withBand = (reactsTo = 'login_title') => iosLoginFake({ onTap: hidesKeyboardOn(reactsTo) });
@@ -1125,7 +1013,6 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
 
   it('a tap strategy matching TWO neutral nodes: under `first` the first is tapped and the result says which; under `refuse` it is skipped with the count — a warning, no tap', async () => {
     const BY_LABEL: KeyboardDismissal = { kind: 'tap', target: { text: 'Prihlásenie' } };
-    /** A second title with the same label, clear of the band, after the first in tree order. */
     const twoTitles = () => {
       const fake = withBand();
       fake.live().children.push(node({ role: 'text', identifier: 'login_heading', label: 'Prihlásenie', rect: { x: 36, y: 330, width: 330, height: 24 } }));
@@ -1181,7 +1068,7 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
   });
 
   it('the strategy tap does not hide the keyboard and the next one is unusable: AfterDismissalTap — the screen was touched — naming the one passed over', async () => {
-    const fake = withBand('nothing'); // the band stays
+    const fake = withBand('nothing');
     const error = (await dismissKeyboard(fake, { ...FIRST, dismissals: [TITLE_TAP, { kind: 'tap', target: { id: 'login_password' } }] }).catch((e: unknown) => e)) as AfterDismissalTap;
     expect(error).toBeInstanceOf(AfterDismissalTap);
     expect(error.message).toBe(
@@ -1192,7 +1079,7 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
     );
     expect(error.traceLine).toBe('the soft keyboard was up after the fill; tapped id:"login_title" to hide it, still up');
     expect(fake.taps).toEqual(['login_title']);
-    expect(sleeps).toEqual([KEYBOARD_HIDE_DELAY_MS, KEYBOARD_HIDE_DELAY_MS]); // two confirming reads, then the refusal
+    expect(sleeps).toEqual([KEYBOARD_HIDE_DELAY_MS, KEYBOARD_HIDE_DELAY_MS]);
   });
 
   it('a confirming read that THROWS after the strategy tap (WDA or idb gone): AfterDismissalTap — the guard\'s one wrap — saying what was tapped, the read\'s error (its words, carried) as the cause, no second read or tap', async () => {
@@ -1213,16 +1100,13 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
     );
     expect(error.traceLine).toBe('the soft keyboard was up after the fill; tapped id:"login_title" to hide it, and the read after it failed');
     expect((error.cause as Error).message).toBe('WDA /source failed: connection refused\n(the session is gone)');
-    // Its later lines, said beneath the headline, carried (A165): a flow says them once.
     expect(readAdviceCarried(error)).toBe('(the session is gone)');
     expect(fake.taps).toEqual(['login_title']);
     expect(fake.keys).toEqual([]);
-    expect(reads).toBe(2); // the dismissal's read, then the first confirming read — which ends it: no second confirming read
+    expect(reads).toBe(2);
     expect(sleeps).toEqual([KEYBOARD_HIDE_DELAY_MS]);
   });
 
-  // D21: a read no wait cures (PersistentReadError — idb's wedged accessibility service) passes through
-  // the guard's wrap unchanged, so the read loops above and the flow engine's isTerminal still see its class.
   it('a confirming read that throws a PersistentReadError: thrown as it came, not wrapped in AfterDismissalTap', async () => {
     const fake = withBand();
     const real = fake.uiTree.bind(fake);
@@ -1240,7 +1124,7 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
     let reads = 0;
     const real = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      if (++reads === 3) dropBand(fake.live()); // read 1: the band; read 2 (first confirm): still; read 3: gone
+      if (++reads === 3) dropBand(fake.live());
       return real();
     };
     const events = recorded(fake);

@@ -4,22 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { readChooserPremise, readPremiseInto, rerunLine, type ChooserPremise } from '../../scripts/truth/chooser-premise.js';
 import { ACTIVITIES_COMMAND, AndroidLab, FOCUS_WINDOW_COMMAND, HOME_COMMAND, type Exec } from '../../scripts/truth/lab-device.js';
 
-// scripts/truth/chooser-premise.ts (T20a): the chooser group's premise, read once before its cases through an
-// AndroidLab over a fake adb — the API 33 reads batch-10 kept (tests/fixtures/batch) and T7b's review round 1 recorded
-// (docs/truth/live-records/t7b-chooser/review1-run-1.json: the launcher in front, its HOME read).
-
 const BATCH = join(import.meta.dirname, '..', 'fixtures', 'batch');
 const fixture = (name: string): string => readFileSync(join(BATCH, name), 'utf8');
 const BLOCK = fixture('dumpsys-package-preferred-api33-b10.txt');
 const SHARED = fixture('query-activities-api33-b10-shared.txt');
 const SERIAL = 'emulator-5554';
 const LAUNCHER = 'com.google.android.apps.nexuslauncher/.NexusLauncherActivity';
-/** T7b review round 1's launcher read, lc4' before its calls. */
 const LAUNCHER_WINDOW = `  mCurrentFocus=Window{651fa6b u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}\n  mFocusedApp=ActivityRecord{95524f u0 ${LAUNCHER}} t4862}\n`;
 const LAUNCHER_STACK = `      * Hist  #0: ActivityRecord{95524f u0 ${LAUNCHER}} t4862}\n`;
 const HOME = `priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\n${LAUNCHER}\n`;
 
-/** What each read answers: its stdout, or an Error adb would throw. */
 interface Answers {
   preferred: string | Error;
   handlers: string | Error;
@@ -29,7 +23,6 @@ interface Answers {
 }
 const FRESH: Answers = { preferred: BLOCK, handlers: SHARED, window: LAUNCHER_WINDOW, activities: LAUNCHER_STACK, home: HOME };
 
-/** The lab AVD over a fake adb: the guard's name, then the premise's reads; every call kept. */
 function fakeLab(answers: Partial<Answers> = {}) {
   const a = { ...FRESH, ...answers };
   const calls: string[][] = [];
@@ -80,7 +73,6 @@ describe('readChooserPremise: a fresh premise', () => {
   });
 });
 
-/** A lab entry under the block's `Schemes:`, in the dump's shape (lab-chooser.test.ts's labEntry, shortened). */
 const entry = (flag: 'true' | 'false' | 'none', component = 'dev.averi.lab/.Twin'): string =>
   ['      averilab:', `        9d3a2b9 ${component}`, `         mMatch=0x300000${flag === 'none' ? '' : ` mAlways=${flag}`}`, '          Scheme: "averilab"', '          Authority: "shared": -1'].join('\n');
 const withEntries = (...entries: string[]): string => BLOCK.replace('  Schemes:\n', `  Schemes:\n${entries.join('\n')}\n`);
@@ -88,7 +80,6 @@ const RERUN = 'node --import tsx scripts/truth/live.ts --serial emulator-5554 --
 const APK = 'fixtures/apps/android/build/outputs/apk/debug/AveriLab-debug.apk';
 const BUILD = 'build the APK first (from the checkout root, under JDK 17: cd fixtures/apps/android && ./gradlew assembleDebug), then';
 const FRESH_WHYS = ['no lab default (mAlways=true) for dev.averi.lab', '2 handlers for averilab://shared/open', 'no chooser on the stack', `HOME ${LAUNCHER}`];
-/** The fresh whys with `at` replaced. */
 const whys = (at: Record<number, string>): string => FRESH_WHYS.map((w, i) => at[i] ?? w).join('; ');
 const premiseOf = async (answers: Partial<Answers>) => (await readChooserPremise(fakeLab(answers).lab, chooser))!;
 
@@ -111,7 +102,6 @@ describe('readChooserPremise: a stale premise — the run fails, and the owner\'
     const why = premise.facts[0].why;
     expect(why.startsWith(`2 lab defaults (mAlways=true) for dev.averi.lab, first: 9d3a2b9 dev.averi.lab/.${'A'.repeat(177)}…`)).toBe(true);
     expect(why).toHaveLength('2 lab defaults (mAlways=true) for dev.averi.lab, first: '.length + 201);
-    // 200 characters exactly: whole, no `…`.
     const exact = (await premiseOf({ preferred: withEntries(entry('true', `dev.averi.lab/.${'B'.repeat(99)}`)) })).facts[0].why;
     expect(exact).toBe(`1 lab default (mAlways=true) for dev.averi.lab, first: 9d3a2b9 dev.averi.lab/.${'B'.repeat(99)} | mMatch=0x300000 mAlways=true | Scheme: "averilab" | Authority: "shared": -1`);
   });
@@ -172,7 +162,6 @@ describe('readChooserPremise: a last-chosen entry is a warning only', () => {
     ]);
     const two = await premiseOf({ preferred: withEntries(entry('false'), entry('false', 'dev.averi.lab/.MainActivity')) });
     expect(two.lines[1]).toMatch(/^Chooser premise: WARN — 2 last-chosen lab entries \(/);
-    // One WARN line, quoting the first entry only.
     expect(two.lines).toHaveLength(2);
   });
 

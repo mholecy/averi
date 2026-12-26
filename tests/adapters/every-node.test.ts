@@ -4,12 +4,9 @@ import { androidTrees } from '../helpers/android-trees.js';
 import { node, unwalkable } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
-// EVERY NODE (adapters/types.ts#everyNode): the one tree walk — the root, then each child's subtree in the order
-// listed, lazily, so a consumer that stops early never reads what it did not reach.
-
 const ids = (nodes: Iterable<UiNode>): (string | null)[] => [...nodes].map((n) => n.identifier);
 
-/** The plain recursive definition of pre-order: the oracle. */
+/** The oracle, written apart from the module under test. */
 const preOrder = (n: UiNode): UiNode[] => [n, ...n.children.flatMap(preOrder)];
 
 describe('everyNode — pre-order, the root first', () => {
@@ -60,7 +57,6 @@ describe('everyNode — pre-order, the root first', () => {
       expect(walked.every((n, i) => n === expected[i]), name).toBe(true);
       nodes += walked.length;
     }
-    // the sweep covers both platforms' corpora, thousands of nodes
     expect(trees.length).toBeGreaterThan(100);
     expect(nodes).toBeGreaterThan(5000);
   });
@@ -81,7 +77,6 @@ describe('everyNode — lazy', () => {
   });
 
   it('reads a node\'s children only once the consumer has had the node: children it replaces then are the ones walked', () => {
-    // the fakes drop a keyboard band this way, mid-walk (tests/helpers/fake.ts#dropBand)
     const tree = node({
       identifier: 'root',
       children: [node({ identifier: 'a', children: [node({ identifier: 'dropped' }), node({ identifier: 'kept' })] }), node({ identifier: 'b' })],

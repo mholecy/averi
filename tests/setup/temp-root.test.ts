@@ -6,11 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAlive, leftovers, staleRoots, tempRoot } from './temp-root.js';
 
-// tests/setup/temp-root.ts: what a run may leave in its temporary root — the fixed-name caches and the toolchains' own
-// folders — and everything else, which the run's teardown names and fails on (A131); the roots of runs no longer alive,
-// which a run's setup removes; the setup and its teardown themselves, run in this process; and a whole vitest run
-// under the suite's globalSetup, its exit code read from outside.
-
 describe('leftovers — what a run left in its temporary root that nothing allows', () => {
   it('the fixed-name caches, the WDA logs and the toolchains\' folders are allowed', () => {
     expect(
@@ -79,7 +74,6 @@ describe('isAlive — whether a pid names a running process', () => {
 describe('tempRoot — the setup and its teardown, in this process over a private host folder', () => {
   let host: string;
   let before: string | undefined;
-  /** The setup's teardown while it has not run: a test that fails before calling it leaves it to afterEach. */
   let pending: (() => void) | undefined;
   beforeEach(() => {
     before = process.env.TMPDIR;
@@ -123,12 +117,10 @@ describe('a vitest run under the suite\'s globalSetup (tests/setup/suite.global.
   afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
   const ARGS = [VITEST, 'run', '--root', FIXTURE, '--configLoader', 'runner'];
-  /** The environment of a `vitest run` of tests/fixtures/temp-root over `host` as its temporary folder. */
   const envOf = (fixture: Record<string, string>) => {
     const own = Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('AVERI_FIXTURE_'));
     return { ...Object.fromEntries(own), TMPDIR: host, AVERI_FIXTURE_CACHE: join(tmp, 'cache'), ...fixture };
   };
-  /** One such run to its end; its test leaks when `leak`. */
   const run = (leak: boolean) => {
     const fixture = { AVERI_FIXTURE_ROOT: join(tmp, 'root'), ...(leak && { AVERI_FIXTURE_LEAK: '1' }) };
     const child = spawnSync(process.execPath, ARGS, { env: envOf(fixture), encoding: 'utf8' });

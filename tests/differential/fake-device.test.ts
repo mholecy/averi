@@ -7,9 +7,6 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deviceCalls, installFakeDevice, pngSize, useDevice } from '../../scripts/differential/fake-device.js';
 
-// The fake device serving a ground-truth capture's screenshot (golden mode): the PNG the device showed, as it is, on
-// both platforms' screenshot commands — and never one whose size the profile does not say.
-
 const png = (width: number, height: number) => {
   const img = new PNG({ width, height });
   img.data.fill(0x7f);
@@ -93,7 +90,6 @@ describe('the fake device serving a capture\'s own dumpsys window displays (Cell
     await dump('input keyevent 4');
     expect(await dump('dumpsys window displays')).toBe(OWN);
     expect(await dump('dumpsys input_method | grep -m1 -w mInputShown')).toBe('mInputShown=false\n');
-    // Without its own dump, the stock IME-down one.
     useDevice({ platform: 'android', screen: { width: 1080, height: 2220 }, frame: { width: 1080, height: 2220 }, ime });
     await dump('input keyevent 4');
     expect(await dump('dumpsys window displays')).toMatch(/ITYPE_NAVIGATION_BAR frame=\[0,2154\]\[1080,2220\]/);

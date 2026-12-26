@@ -2,17 +2,11 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-// The lab apps' field formats (scripts/truth/schema.ts#FieldFormat) as the React Native app spells them
-// (fixtures/apps/rn/src/format.ts). Forms.kt#formatted and Forms.swift#formatted spell the same rules, and carry this
-// table in their comments: a change to one rule is a change to all three apps and to this table.
-//
-// The file is transpiled here, not imported: the RN app's tsconfig extends a package only its own node_modules hold
-// (the RN README's install), which a checkout of averi alone has not got. Its module is evaluated from a data: URL, so
-// fixtures/apps/rn/src/format.ts must stay import-free (no relative or package import resolves there): the first test
-// says so loudly.
+// Forms.kt#formatted and Forms.swift#formatted spell the same rules: change all three apps and this table together.
+// Transpiled and evaluated from a data: URL, not imported: the tsconfig of the RN app extends a package only its own
+// node_modules hold.
 type Format = (format: string | undefined, text: string) => string;
 const source = readFileSync(new URL('../../fixtures/apps/rn/src/format.ts', import.meta.url), 'utf8');
-/** Every import or re-export the RN format module would need resolved — none may be there. */
 const imports = ts.preProcessFile(source, true, true).importedFiles.map((f) => f.fileName);
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { formatted } = (imports.length > 0 ? { formatted: () => { throw new Error(`rn/src/format.ts imports ${imports.join(', ')}: it cannot be evaluated alone`); } } : await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)) as { formatted: Format };

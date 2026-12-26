@@ -8,16 +8,10 @@ import { fakeExec, fakeFetch, fakeSpawn, tempDerivedData } from '../helpers/fake
 import { IDB_TYPEABLE, WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { refusalOf } from '../../src/adapters/typeable.js';
 
-/**
- * `treeSource: auto` (A41a, docs/adr/0046-the-ios-tree-source-is-webdriveragent-when-it-comes-up.md): one source per
- * adapter, chosen at the first tree read by whether WebDriverAgent comes up, kept for the adapter's life.
- */
-
 const tree = (from: string): UiNode => ({ identifier: from, role: 'other', label: null, value: null, rect: zeroRect(), children: [] }) as unknown as UiNode;
 
 interface FakeWda extends WdaSide {
   bringUps: number;
-  /** How often startBeforeLaunch asked whether the build is cached. */
   cachedAsks: number;
   reads: number;
   typed: string[];
@@ -114,7 +108,7 @@ describe('AutoTreeSource — WebDriverAgent when it comes up, idb when it does n
     const auto = new AutoTreeSource({ wda, idb });
     expect((await auto.read()).identifier).toBe('idb');
     expect((await auto.read()).identifier).toBe('idb');
-    expect(wda.bringUps).toBe(1); // cached for the session: never asked again
+    expect(wda.bringUps).toBe(1);
     expect(wda.reads).toBe(0);
     expect(wda.disposed).toBe(1);
     expect(idb.reads).toBe(2);
@@ -151,7 +145,6 @@ describe('AutoTreeSource — WebDriverAgent when it comes up, idb when it does n
     expect(auto.kind).toBe('idb');
     expect(auto.settleCadenceMs).toBeUndefined();
     expect(auto.fallback).toBeUndefined();
-    // After WDA was chosen the label and the alert are WDA's.
     await auto.read();
     expect(await auto.applicationLabel()).toEqual({ kind: 'declined' });
     expect(await auto.systemAlert()).toEqual({ title: 'from wda', buttons: [] });
@@ -188,7 +181,7 @@ describe('AutoTreeSource — WebDriverAgent when it comes up, idb when it does n
     const note = fallen.fallback!.note;
     for (const text of ['Šťastný', 'a😀']) expect(refusalOf(text, fallen.typeable)).toBe(`${refusalOf(text, IDB_TYPEABLE)}\n⚠ ${note}`);
     expect(refusalOf('Novak', fallen.typeable)).toBeUndefined();
-    expect(fallen.typeable).toBe(fallen.typeable); // built once, with the fallback
+    expect(fallen.typeable).toBe(fallen.typeable); // The same object: built once, with the fallback.
   });
 
   it('released while choosing: the release is the answer, not a fallback to idb', async () => {
@@ -216,7 +209,6 @@ describe('AutoTreeSource — WebDriverAgent when it comes up, idb when it does n
   });
 });
 
-/** A promise the test settles: `settle()` resolves it, `fail(e)` rejects it. */
 function deferred(): { promise: Promise<void>; settle: () => void; fail: (e: Error) => void } {
   let settle!: () => void;
   let fail!: (e: Error) => void;
@@ -227,7 +219,6 @@ function deferred(): { promise: Promise<void>; settle: () => void; fail: (e: Err
   return { promise, settle, fail };
 }
 
-/** Lets every queued promise reaction and timer of this turn run: a background start gets as far as it can. */
 const drain = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('AutoTreeSource.startBeforeLaunch — the choice made before a launch, awaited (A41d)', () => {
@@ -239,7 +230,7 @@ describe('AutoTreeSource.startBeforeLaunch — the choice made before a launch, 
     let done = false;
     const starting = auto.startBeforeLaunch('com.app').then(() => (done = true));
     await drain();
-    expect([wda.bringUps, done]).toEqual([1, false]); // awaited: not done while WDA comes up
+    expect([wda.bringUps, done]).toEqual([1, false]);
     up.settle();
     await starting;
     expect(auto.kind).toBe('wda');
@@ -257,7 +248,7 @@ describe('AutoTreeSource.startBeforeLaunch — the choice made before a launch, 
     const second = auto.startBeforeLaunch('com.app');
     await drain();
     expect(wda.bringUps).toBe(1);
-    expect(wda.cachedAsks).toBe(0); // a choice in flight is joined, whatever the build
+    expect(wda.cachedAsks).toBe(0);
     up.settle();
     await Promise.all([first, second, reading]);
     expect(wda.bringUps).toBe(1);
@@ -304,7 +295,7 @@ describe('AutoTreeSource.startBeforeLaunch — the choice made before a launch, 
     const fellBack = new AutoTreeSource({ wda: failing, idb: fakeIdb() });
     await fellBack.read();
     await fellBack.startBeforeLaunch('com.app');
-    expect([failing.cachedAsks, failing.bringUps, wdaStarts]).toEqual([0, 1, 0]); // a fallback's WDA is not started again
+    expect([failing.cachedAsks, failing.bringUps, wdaStarts]).toEqual([0, 1, 0]);
   });
 
   it('WDA chosen and since gone: WDA\'s own start runs before the launch — restarted, and its failure is WDA\'s error', async () => {
@@ -322,7 +313,7 @@ describe('AutoTreeSource.startBeforeLaunch — the choice made before a launch, 
     expect([starts, wda.bringUps]).toEqual([['com.app'], 1]);
     fail = new Error('WDA did not answer /status on port 8100 within 60 s');
     await expect(auto.startBeforeLaunch('com.app')).rejects.toBe(fail);
-    expect(auto.kind).toBe('wda'); // never a switch to idb
+    expect(auto.kind).toBe('wda');
   });
 
   it('bounded by WDA\'s ready timeout: a real WdaTreeSource whose /status never answers falls back, its reason the timeout', async () => {

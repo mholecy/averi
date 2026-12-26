@@ -6,12 +6,7 @@ import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { WINDOW_MANAGER_WORD } from '../../scripts/truth/schema.js';
 import { drawnOverStrip } from '../helpers/android-dumps.js';
 
-// THE WINDOW MANAGER'S WORD ON THE FOCUSED WINDOW (ADR 0018, "Android's window by the window manager's word"):
-// `uiautomator dump` lists the active window only and its XML says nothing of the window itself, so a full-screen
-// dialog dumps as an app's screen. The window manager types every window: an activity's is TYPE_BASE_APPLICATION, a
-// Dialog's TYPE_APPLICATION (Compose's, AppCompat's, Material's, a bottom sheet's), a popup's a panel. The dumps are the
-// lab captures' own, read by FOCUSED_WINDOW_COMMAND right after the tree (averi_lab, API 33, 1080x2220:
-// tests/fixtures/truth/android-averi_lab-api33/<cell>.windows.txt).
+// uiautomator's XML does not say what kind of window it dumped; the window manager types it (ADR 0018).
 
 const dumpOf = (cell: string): string => readFileSync(new URL(`../fixtures/truth/android-averi_lab-api33/${cell}.windows.txt`, import.meta.url), 'utf8');
 const SCREEN = { width: 1080, height: 2220 };

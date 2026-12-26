@@ -7,11 +7,7 @@ import { endChildren } from './proc-cleanup.js';
 
 vi.setConfig({ testTimeout: 15_000, hookTimeout: 10_000 });
 
-// scripts/truth/batch/runner.ts on the real process seam: runBatch in a child of its own group, a Ctrl-C to that whole
-// group mid-block (b11-dry's int-d55 under the runner), and a run that ends by itself. The child is
-// tests/fixtures/batch/runner-child.ts; pids and markers go through files in a temp dir (the sandbox blocks ps and
-// pgrep). Every wait is bounded, and every child's group is killed in afterEach. In the normal suite only, as
-// abort-proc.test.ts: it starts processes.
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of runner.test.ts.
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'batch', 'runner-child.ts');
@@ -57,7 +53,6 @@ async function exited(run: ReturnType<typeof start>, ms = 9000) {
   if (r === 'late') throw new Error(`the child did not exit within ${ms} ms; stderr: ${run.stderr()}`);
   return r;
 }
-/** This run's meta folder: the one run-<id> under out/meta. */
 const meta = () => at('out', 'meta', readdirSync(at('out', 'meta'))[0]);
 const summary = () => readFileSync(join(meta(), 'summary.txt'), 'utf8').split('\n');
 

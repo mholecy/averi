@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { breakdown, busyMs, measure, median, summarize } from '../../scripts/perf/stats.js';
 
-// stats.ts: what one measured tool call adds up to, and what N repeats of it add up to. The numbers below are worked by
-// hand from the intervals, not recomputed the way the code computes them.
-
 describe('busyMs — the time at least one interval was open', () => {
   it('counts overlapping intervals once and adds the disjoint ones', () => {
     expect(busyMs([{ startMs: 0, endMs: 10 }, { startMs: 5, endMs: 20 }, { startMs: 30, endMs: 35 }])).toBe(25);
@@ -52,7 +49,6 @@ describe('measure — one window of one tool call', () => {
       hostMs: 200,
       sleeps: 2,
       sleptMs: 552,
-      // Open: 0–950 (a sleep spans 300–852, the calls the rest) and 1000–1200.
       unaccountedMs: 150,
     });
   });
@@ -60,7 +56,6 @@ describe('measure — one window of one tool call', () => {
   const call = (startMs: number, endMs: number) => ({ kind: 'adb', label: 'adb shell', startMs, endMs, ok: true });
   const sleep = (startMs: number, endMs: number) => ({ ms: endMs - startMs, caller: 'src/ui-tree/read-tree.ts:306', startMs, endMs });
   it('counts a call and a sleep that overlap once in what is accounted for', () => {
-    // Open 0–400 and 500–600: 500 of the 1000.
     expect(measure({ calls: [call(0, 300), call(500, 600)], sleeps: [sleep(200, 400)] }, 1000, 0)).toMatchObject({ deviceBusyMs: 400, sleptMs: 200, unaccountedMs: 500 });
   });
   it('leaves the CPU out of it: a tree parsed while a call was open is no time of its own', () => {

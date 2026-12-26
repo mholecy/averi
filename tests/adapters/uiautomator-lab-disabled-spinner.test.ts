@@ -5,20 +5,15 @@ import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 
-// What uiautomator says of a control its app disables (backlog D66, ADR 0042: a node its source marks not enabled is
-// said disabled) and of React Native's spinner (backlog D37/D50) — read from the lab's own captures (round w9, the
-// averi_lab AVD, API 33): base's open-disabled (Base.kt#DisabledScreen) and the React Native app's rn-disabled and
-// rn-spinner (fixtures/apps/rn/src/ReactNative.tsx#StaticScreen), through the real parser.
-
 const dump = (file: string): UiNode => parseDump(readFileSync(new URL(file, TRUTH), 'utf8'));
 
 describe('uiautomator `enabled="false"` → `disabled: true`, on the lab\'s captures (D66)', () => {
   it('open-disabled: Compose\'s Button(enabled = false) and the Views Button with isEnabled false are disabled; the enabled twin is not', () => {
     expect(said(dump('android-averi_lab-api33/open-disabled.xml'))).toEqual([
-      // A Compose Button dumps as a bare android.view.View, its text a TextView child (itself enabled="true").
+      // A Compose Button dumps as a bare android.view.View, its text a child that stays enabled.
       ['lab.open-disabled.off', 'container', null, true],
       ['lab.open-disabled.on', 'container', null, 'enabled'],
-      // The classic Button keeps its class, its text as drawn (allCaps).
+      // The classic Button's text as drawn (allCaps).
       ['lab.open-disabled.views-off', 'button', 'VIEWS DISABLED', true],
     ]);
   });

@@ -8,20 +8,6 @@ import { tapElement } from '../../src/interact/tap.js';
 import { drawnOverStrip } from '../helpers/android-dumps.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-/**
- * Android's status band END TO END through the real AndroidAdapter over a
- * scripted adb (docs/bugs/2026-10-10-android-tap-and-scroll-until-treat-
- * the-system-status-bar-as-app-screen.md): the adapter reads the status bar
- * out of `dumpsys window displays` (the real API 33 dump, its
- * `InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true`)
- * and the tap's on-screen rule and `scroll_until`'s stop — interact/'s, as
- * on iOS — judge Google Contacts' collapsed app bar against it. The rects
- * are the device check's (run10-android, #99/#145): the list `0,0
- * 1080x1977` scrollable, the app bar `0,0 1080x66`, its `All contacts` text
- * cut to `149,0 213x6`.
- */
-
-// The one sleep owner is recorded, not waited on — the settles are not this test's subject.
 vi.mock('../../src/util/sleep.js', () => ({ sleep: async () => {} }));
 
 const wmSize = 'adb -s emulator-5554 shell wm size';
@@ -44,12 +30,9 @@ const contacts = (rows: string) => `<?xml version='1.0' encoding='UTF-8' standal
 UI hierchary dumped to: /dev/tty`;
 const ROWS =
   `<node index="1" text="Alice" resource-id="" class="android.widget.TextView" package="com.google.android.contacts" content-desc="" bounds="${bounds(100, 300, 300, 60)}"/>` +
-  // An icon button at the Contacts toolbar's height, centre y 154, below the band (round 7's Contacts icons).
   `<node index="2" text="" resource-id="" class="android.widget.ImageButton" package="com.google.android.contacts" content-desc="Search" bounds="${bounds(966, 110, 88, 88)}"/>` +
-  // A back button where mp-native's sits, centre (77,154).
   `<node index="3" text="" resource-id="" class="android.widget.ImageButton" package="com.google.android.contacts" content-desc="Navigate up" bounds="${bounds(33, 110, 88, 88)}"/>`;
 
-/** `xml` is the tree every dump returns, or a function of the content's offset, which each `input swipe` moves by its dy. */
 const adapterOver = async (xml: string | ((offset: number) => string)) => {
   let offset = 0;
   const dump = await readFile(new URL('../fixtures/dumpsys-window-displays-api33-keyboard-hidden.txt', import.meta.url), 'utf8');
@@ -99,11 +82,6 @@ describe('Android\'s status band through AndroidAdapter and adb', () => {
     expect(calls.at(-1)).toBe('adb -s emulator-5554 shell input tap 77 154');
   });
 
-  /**
-   * The list as a scroller moves it (round 6b's rules, re-checked on Android as the note asks): `All contacts` laid out
-   * at `149,-49 213x55`, uiautomator cutting it to the list's top — `149,0 213x6` before any swipe — and each stroke
-   * moving it by its dy. The device check measured `fully: true` stopping at `149,149 213x55` after one stroke.
-   */
   const moving = (offset: number) => {
     const top = -49 + offset;
     const shown = Math.max(0, top);
@@ -133,10 +111,10 @@ describe('Android\'s status band through AndroidAdapter and adb', () => {
     const r = await scrollUntilVisible(adapter, 'text:"All contacts"', { eyes: NO_EYES, maxSwipes: 4, settleMs: 0, timeoutMs: 5_000 });
     const d = strokes(calls);
     expect(d.length).toBeGreaterThanOrEqual(1);
-    expect(d[0]).toBeGreaterThan(0); // turned: content drawn down, not up past the top
+    expect(d[0]).toBeGreaterThan(0);
     expect(r.swipes).toBe(d.length);
     const offset = d.reduce((a, b) => a + b, 0);
-    expect(-49 + offset + 55 / 2).toBeGreaterThanOrEqual(66); // the centre the tap would press, below the band
+    expect(-49 + offset + 55 / 2).toBeGreaterThanOrEqual(66);
   });
 
   it('a Compose list (no scrollable role, only uiautomator\'s scrollable="true") counts as a scroll view in the refusal\'s remedy', async () => {

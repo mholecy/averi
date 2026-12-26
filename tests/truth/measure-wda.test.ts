@@ -7,9 +7,6 @@ import { SOURCE_ROUTE, wdaProjectPath } from '../../src/adapters/wda.js';
 import { ACTIONS_ROUTE, BLOCKS, copyWda, differing, IDLE_REPEAT, IDLES, judgeIdle, measureWda, MOMENTS, OFFSETS_MS, PAIRS, patchedSource, READS, REST, type Build, type WdaGround } from '../../scripts/truth/measure-wda.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-// A252's legs off the device: the patch on the installed WebDriverAgent's own text, and both legs over a fake
-// WebDriverAgent with a clock of its own. What a read costs is what the owner's run is for.
-
 const HELPERS = 'WebDriverAgentLib/Categories/XCUIApplication+FBHelpers.m';
 const installed = dirname(wdaProjectPath());
 
@@ -51,24 +48,16 @@ describe('the patch', () => {
 
 interface Fake {
   misfit?: string;
-  /** A read's time by build, the big cell's. */
   cost?: (build: Build, block: number) => number;
-  /** The patched build still sends the key. */
   unpatched?: boolean;
-  /** The patched build's tree is another one. */
   otherTree?: boolean;
-  /** How long a read under 10 waits while the screen moves; `rest`: on the endless spinners. */
   waits?: number;
   rest?: number;
-  /** What each lab read takes on top. */
   jitter?: () => number;
-  /** No read meets the motion. */
   still?: boolean;
-  /** The setting is not taken. */
   deaf?: boolean;
   noStart?: string;
 }
-/** The motion of every moving cell, from the app's first word. */
 const MOVES = [400, 1000];
 
 function fake(o: Fake = {}) {
@@ -228,7 +217,6 @@ describe('a252-idle', () => {
   });
 
   describe('over noise', () => {
-    /** Park-Miller: uniform in [0, most), from a fixed seed. */
     const noise = (most: number, seed: number) => {
       let state = seed;
       return () => (most * (state = (state * 16807) % 2147483647)) / 2147483647;
@@ -238,7 +226,6 @@ describe('a252-idle', () => {
       const said: string[] = [];
       for (let i = 1; i <= RUNS; i++) {
         const a = await run({ ...o, jitter: noise(most, i * 7919) });
-        // What the batch reports: a leg with something missing is INCONCLUSIVE, whatever it says.
         said.push(a.missing.length > 0 && a.said!.startsWith('LEAVE') ? `CANNOT TELL, ${a.said}` : a.said!);
       }
       return { said, of: (word: string) => said.filter((s) => s.startsWith(word)).length };
@@ -258,7 +245,6 @@ describe('a252-idle', () => {
 });
 
 describe('judgeIdle', () => {
-  /** Every place read in the first pass with no wait but at push, 500 ms; there `second` as well, [under 10, under 0] a pair. */
   const judged = (pairs: { ms: [number, number]; at?: [number, number]; moving?: [boolean, boolean] }[], first10 = [350, 350, 350]) => {
     const row = (moment: string, offset: number | undefined, idle: number, ms: number, more: object) => ({ moment, cell: 'c', idle, ...(offset !== undefined && { offset, at: offset, differs: moment === 'launch' ? 0 : 2 }), ms, pass: 1, ...more });
     const first = [...MOMENTS.flatMap((m) => OFFSETS_MS.map((o) => [m.moment, o] as const)), ...REST.map((r) => [r.moment, undefined] as const)].flatMap(([m, o]) =>

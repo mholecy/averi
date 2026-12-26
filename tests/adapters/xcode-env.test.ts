@@ -1,15 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The probe's fallback: Xcode at its default location exists on this "host".
 vi.mock('node:fs', async (importOriginal) => ({ ...(await importOriginal<typeof import('node:fs')>()), existsSync: () => true }));
 import type { ExecFn, ExecOptions } from '../../src/adapters/exec.js';
 import { simctl } from '../../src/adapters/xcode-env.js';
 
-/**
- * xcode-env.ts#simctl, the one spelling of a simctl call: the argv after
- * `xcrun simctl`, the probe's DEVELOPER_DIR as the env, and a timeout only
- * when one is given.
- */
 describe('simctl', () => {
   beforeEach(() => vi.stubEnv('DEVELOPER_DIR', ''));
   afterEach(() => vi.unstubAllEnvs());
@@ -18,7 +12,7 @@ describe('simctl', () => {
     const calls: { cmd: string; args: string[]; opts?: ExecOptions }[] = [];
     const fn: ExecFn = async (cmd, args, opts) => {
       calls.push({ cmd, args, opts });
-      // xcode-select points at CommandLineTools: the probe falls back to /Applications/Xcode.app.
+      // As when xcode-select points at CommandLineTools.
       if (args[0] === '--find') throw new Error('xcrun: error: unable to find utility "simctl"');
       return { stdout: Buffer.from('ok'), stderr: '' };
     };

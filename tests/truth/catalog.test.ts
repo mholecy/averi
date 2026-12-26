@@ -3,9 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, captureRefusal, CATALOG_FILE, formatJson, generatedCatalog, loadCatalog, readFamilies, selectCells, type FamilyFile } from '../../scripts/truth/catalog.js';
 import { FAMILIES } from '../../scripts/truth/schema.js';
 
-// The catalog both lab apps bundle (fixtures/apps/cells.json) is generated from one file per family
-// (fixtures/apps/cells/<family>.json): committed up to date, every family filed once, every cell in one family.
-
 describe('the cell catalog', () => {
   it('the committed cells.json is what the family files generate (run scripts/truth/catalog.ts)', async () => {
     expect(await readFile(CATALOG_FILE, 'utf8')).toBe(await generatedCatalog());
@@ -171,7 +168,6 @@ describe('the cell catalog', () => {
     expect(() => buildCatalog([...all(), { family: 'nope' as never, note: '', cells: [] }])).toThrow('no family nope');
     const both = { tag: 'I', color: '#000000', slot: 0, declared: 'open' as const, text: 'Close', label: 'Close' };
     expect(() => buildCatalog(all([{ family: 'false-covers', note: '', cells: [{ id: 'z', layer: 'none', targets: [both] }] }]))).toThrow("cell z's I names both a text and a label");
-    // An absent target's direction (CatalogTarget.toward) goes with mayBeAbsent, both ways: golden asks scroll_until it.
     const card = { tag: 'C', color: '#000000', slot: 0, declared: 'open' as const, scrollView: 'carousel' };
     expect(() => buildCatalog(all([{ family: 'false-covers', note: '', cells: [{ id: 'z', layer: 'none', targets: [{ ...card, mayBeAbsent: true }] }] }]))).toThrow("cell z's C may be absent but names no `toward`");
     expect(() => buildCatalog(all([{ family: 'false-covers', note: '', cells: [{ id: 'z', layer: 'none', targets: [{ ...card, toward: 'right' }] }] }]))).toThrow("cell z's C names `toward` but may not be absent");
@@ -191,7 +187,6 @@ describe('the cell catalog', () => {
     expect(selectCells(c, { families: ['presented', 'base'], cells: ['open', 'form-picker', 'alert-dim'] }).map((x) => x.id)).toEqual(['open', 'alert-dim']);
     expect(() => selectCells(c, { families: ['edgez'] })).toThrow('no family edgez');
     expect(() => selectCells(c, { cells: ['nope'] })).toThrow('no cell nope');
-    // A family with no cell yet (here: edges with its cells left out).
     expect(() => selectCells({ ...c, cells: c.cells.filter((x) => x.family !== 'edges') }, { families: ['edges'] })).toThrow('no cell selected: families edges, cells any');
   });
 });
@@ -298,9 +293,6 @@ describe('L7: carousel-lazy and carousel-recycler (D37\'s snapping pager) and th
     const of = (id: string) => cells.find((c) => c.id === id)!;
     for (const id of ['carousel-lazy', 'carousel-recycler', 'carousel-lazy-free', 'carousel-recycler-free']) {
       expect(of(id)).toMatchObject({ family: 'edges', layer: 'none', platforms: ['android'] });
-      // C, the second card, may be absent (no frame, no node) at launch — the lazy list composes it only once it scrolls in
-      // (CatalogTarget.mayBeAbsent: the capture records it in CellTruth.absent), right of the first (`toward`, where
-      // scroll_until goes for it while it has no frame).
       expect(of(id).targets).toEqual(of('carousel-in-list').targets.map((t) => (t.tag === 'C' ? { ...t, mayBeAbsent: true, toward: 'right' } : t)));
       expect(captureRefusal(of(id), 'ios', undefined)).toBe('built for android only');
       expect(captureRefusal(of(id), 'android', 'gesture')).toBeUndefined();

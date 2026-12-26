@@ -1,12 +1,8 @@
 /**
- * The batches' one host-shell quoter: a word in a hand line a person pastes into their own shell — a RESTORE line, a
- * state file's clean command, a `pkill -f` pattern, a `defaults` key, a host path. A leaf: every batch module that
- * prints such a word imports it from here, none keeps a copy. The words an `adb` line carries are quoted by
- * src/adapters/adb-shell.ts's own (chooser-readers.ts#adbLine), which also quotes `=`: they reach the device's `sh`.
+ * For words a person pastes into the host's shell. A word for the device's sh goes through
+ * src/adapters/adb-shell.ts#shellQuote, which quotes `=` too.
  */
 
-/** A word single-quoted whatever it holds: nothing in it expands, a `'` written as `'\''`. */
 export const singleQuoted = (s: string): string => `'${s.replaceAll("'", "'\\''")}'`;
 
-/** A word as a shell reads it back: as given when plain, else single-quoted (singleQuoted). */
 export const shellQuote = (s: string): string => (/^[\w@%+=:,./-]+$/.test(s) ? s : singleQuoted(s));

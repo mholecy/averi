@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/adapters/types.js';
 import { flatListBarLine, frameText, rectText } from '../../src/ui-tree/geometry.js';
 
-/** geometry.ts's rect spellings, the words every sentence quotes a rect in (backlog D45); a node's name is tests/ui-tree/node-words.test.ts's. */
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
 describe('the rect spellings a sentence quotes (rectText, frameText)', () => {

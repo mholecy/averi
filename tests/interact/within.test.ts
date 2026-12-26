@@ -7,18 +7,9 @@ import { checkWithin, isRect, resolveWithin, WithinRefusedError } from '../../sr
 import { lookAt } from '../../src/ui-tree/look.js';
 import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 
-/**
- * `scroll_until`'s `within` (D78) resolved to the one scroll view its strokes go over until the target is read
- * (interact/within.ts#resolveWithin) — or refused before any swipe — over the lab app's real `scroll-bounded` trees:
- * Android's uiautomator dump (API 33: `upper` [0,303][1080,908], `lower` [0,1046][1080,1541], both ScrollViews, so
- * vertical by class), WDA's capture (iOS 27: `upper` 0,110 402x220, `lower` 0,380 402x180, vertical by their content's
- * extent) and idb's flat list of the same screen (no scroll view listed).
- */
-
 const ANDROID = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
 const WDA = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-scroll-bounded.json', import.meta.url), 'utf8'));
 const IDB = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/scroll-bounded.idb.json', import.meta.url), 'utf8'));
-/** The home screen as WDA read it on iOS 27: the icons `Maps` and `Calendar` are each listed twice, both 0×0 at 0,0. */
 const SPRINGBOARD = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-springboard-after-open-in-cancel.json', import.meta.url), 'utf8'));
 
 const UPPER: Rect = { x: 0, y: 303, width: 1080, height: 605 };
@@ -28,14 +19,12 @@ const WDA_LOWER: Rect = { x: 0, y: 380, width: 402, height: 180 };
 const ANDROID_SCREEN: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
 
-/** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its look, no keyboard. */
 const factsOf = (tree: UiNode) => lookAt(tree, { ofKeyboard: () => false });
 const list = (rect: Rect) => ({ role: 'scrollable', label: null, identifier: null, rect });
 
 describe('resolveWithin — a selector: the matched scroll view, or the nearest scroll view of the element it matches', () => {
   it('Android: a row of `lower` (S) names `lower`; a selector of the scroll view itself names it', () => {
     expect(resolveWithin(factsOf(ANDROID), 'id:lab.scroll-bounded.S', 'down', ANDROID_SCREEN)).toEqual({ rect: LOWER });
-    // A scroll view with no id or label: matched by its role and an exact rect is not a selector — the rect form is.
     expect(resolveWithin(factsOf(ANDROID), LOWER, 'down', ANDROID_SCREEN)).toEqual({ rect: LOWER });
   });
 
@@ -53,7 +42,6 @@ describe('resolveWithin — a selector: the matched scroll view, or the nearest 
   });
 
   it('a zero-area match is never named, as the tap names none: a 0×0 twin of `lower` leaves `lower` the one match', () => {
-    // The Android dump edited: `lower` takes the id `lab.list`, and a 0×0 view of the same id is laid just before it.
     const lower = /<node index="1" text="" resource-id="(")( class="android\.widget\.ScrollView"[^>]*bounds="\[0,1046\]\[1080,1541\]">)/;
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8');
     expect(xml).toMatch(lower);
@@ -178,11 +166,9 @@ describe('resolveWithin — the axis: a scroll view told to scroll only across t
 
 describe('resolveWithin — a scroll view wholly in iOS\'s home indicator zone is refused before any swipe (A221)', () => {
   it('its top at or below the gesture band\'s line: refused, naming it and the line; one point above it proceeds', () => {
-    // WDA's `lower` (0,380 402x180) against a line told at its top, and one point under it.
     expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, { line: 380, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
     expect(resolveWithin(factsOf(WDA), WDA_LOWER, 'up', PHONE, { line: 380, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
     expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, { line: 381, bottom: 874 })).toEqual({ rect: WDA_LOWER });
-    // No line told (Android, landscape, a line not cutting the gesture box): as before.
     expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE)).toEqual({ rect: WDA_LOWER });
   });
 
@@ -192,14 +178,11 @@ describe('resolveWithin — a scroll view wholly in iOS\'s home indicator zone i
     const tree: UiNode = { role: 'container', label: null, identifier: null, value: null, rect: PHONE, children: [feed] };
     expect(resolveWithin(factsOf(tree), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: carousel.rect, line: 840 } });
     expect(resolveWithin(factsOf(tree), 'id:feed', 'down', PHONE, { line: 840, bottom: 874 })).toEqual({ rect: PHONE });
-    // Wholly off the screen below (0,1200 402x150), or its top exactly at the screen's bottom: not in the zone —
-    // resolved, for the plan's `noRoom` to measure.
     for (const y of [1200, 874]) {
       const below: UiNode = { ...carousel, rect: { x: 0, y, width: 402, height: 150 } };
       const off: UiNode = { ...tree, children: [{ ...feed, children: [below] }] };
       expect(resolveWithin(factsOf(off), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toEqual({ rect: below.rect });
     }
-    // The last point above the bottom is in the zone.
     const last: UiNode = { ...tree, children: [{ ...feed, children: [{ ...carousel, rect: { x: 0, y: 873, width: 402, height: 150 } }] }] };
     expect(resolveWithin(factsOf(last), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toMatchObject({ refused: { of: 'zone', line: 840 } });
   });
@@ -222,7 +205,6 @@ describe('checkWithin — a string `within` parsed before anything is read, its 
     expect(() => checkWithin('text:"("')).not.toThrow();
     expect(() => checkWithin('id:lab.scroll-bounded.S label~"Target.*"')).not.toThrow();
     expect(() => checkWithin({ x: 0, y: 0, width: 1, height: 1 })).not.toThrow();
-    // An element spec (a flow's, D81): its fields are exact values, nothing to parse.
     expect(() => checkWithin({ text: '(' })).not.toThrow();
   });
 });

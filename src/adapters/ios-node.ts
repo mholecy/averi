@@ -1,35 +1,12 @@
 import { zeroRect, type Rect, type UiNode } from './types.js';
 
-/**
- * The normalized iOS node and its vocabulary — pure: no process, no device.
- * Both tree sources (ios-tree-source.ts for idb, wda-source.ts for WDA's
- * payload) build their nodes through normalizeIosElement, and flow/config.ts
- * takes the kind enum from here, so none of them needs to load exec or the
- * Xcode probe to parse a payload or a YAML file.
- */
-
-/**
- * The kind of a tree source — which backend reads the tree: idb's describe-all or WebDriverAgent's /source. What a
- * source says it is (ios-tree-source.ts#IosTreeSource.kind) and the one place the two literals are written.
- */
 export const IOS_TREE_SOURCE_KINDS = ['idb', 'wda'] as const;
 export type IosTreeSourceKind = (typeof IOS_TREE_SOURCE_KINDS)[number];
 
-/**
- * The configured setting — `app.ios.treeSource` in averi.yaml and the registry's cache key: a kind, or `auto`
- * (A41a, docs/adr/0046-the-ios-tree-source-is-webdriveragent-when-it-comes-up.md): WebDriverAgent when it can be
- * brought up, idb when it cannot, chosen once per adapter (auto-tree-source.ts).
- */
 export const IOS_TREE_SOURCE_SETTINGS = ['auto', ...IOS_TREE_SOURCE_KINDS] as const;
 export type IosTreeSourceSetting = (typeof IOS_TREE_SOURCE_SETTINGS)[number];
-/** A project that names no source gets `auto` (A41a); `idb` and `wda` pin one. */
 export const DEFAULT_IOS_TREE_SOURCE: IosTreeSourceSetting = 'auto';
 
-/**
- * iOS element `type` → normalized role vocabulary, shared by both tree
- * sources (wda-source.ts extends it with structural types only the nested
- * tree has). One owner per rule — two copies would drift.
- */
 export const IOS_ROLE_MAP: Record<string, string> = {
   Button: 'button',
   StaticText: 'text',
@@ -53,13 +30,6 @@ export const IOS_ROLE_MAP: Record<string, string> = {
   Other: 'container',
 };
 
-/**
- * What both backends report per element, once each has read its own field
- * names (idb: AXLabel/AXUniqueId/AXValue/frame; WDA: label/rawIdentifier/
- * value/rect). Every field is optional because both payloads omit or null
- * fields freely — the normalizer is where "absent, null and empty are all
- * null" is decided, once.
- */
 export interface RawIosElement {
   type?: string;
   label?: string | null;
@@ -68,16 +38,7 @@ export interface RawIosElement {
   rect?: Rect;
 }
 
-/**
- * The per-node rule both sources apply: role via the given map (unknown →
- * `other`; an OWN key only — a plain-object map answers `constructor` and
- * friends from its prototype, and a type named like one would produce a
- * node whose role is a function), empty/null/absent strings → null, rects
- * rounded to integer points (both backends emit fractional points;
- * selectors and the geometry layer want integers), a missing rect →
- * zeroRect(). The rect is a fresh object per node: nodes are mutated
- * downstream and must not share one.
- */
+/** The rect is a fresh object per node: nodes are mutated downstream. */
 export function normalizeIosElement(
   el: RawIosElement,
   roles: Record<string, string>,
@@ -100,13 +61,7 @@ export function normalizeIosElement(
   };
 }
 
-/**
- * The role a raw element of `type` takes under `roles`: its OWN key's value,
- * `other` for a type the map does not name or no type at all (the own-key
- * rule above: a plain-object map answers `constructor` from its prototype).
- * `normalizeIosElement`'s rule, exported for a parser that asks a raw
- * element's role before normalizing it.
- */
+/** An own key only: a plain-object map answers `constructor` from its prototype. */
 export function iosRoleOf(type: string | undefined, roles: Record<string, string>): string {
   return type !== undefined && Object.hasOwn(roles, type) ? roles[type] : 'other';
 }

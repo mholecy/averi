@@ -10,14 +10,6 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { idbSpinnerDescribeAll } from '../helpers/live-records.js';
 
-/**
- * The bare-tree rule against what the three sources REALLY return, run
- * through the real parsers (docs/bugs/2026-10-06-ui-snapshot-empty-right-
- * after-launch.md and its addendum). Every wrapper is named by its
- * framework, and a loaded screen can consist of labelled container/other
- * nodes only.
- */
-
 const FULL = { x: 0, y: 0, width: 402, height: 874 };
 const ZERO = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -46,7 +38,6 @@ describe('isBareTree: the empty / unrendered trees each source emits ARE bare', 
     expect(measured.rect).toEqual(ZERO);
     expect(measured.children).toEqual([expect.objectContaining({ role: 'other', label: null, rect: ZERO, children: [] })]);
     expect(isBareTree(measured)).toBe(true);
-    // The same with the app's name on it — the label of a 0×0 Application is not content.
     const labelled = parseIdbDescribeAll(JSON.stringify([{ type: 'Application', AXLabel: 'dbosbanking', AXFrame: '{{0, 0}, {0, 0}}', frame: ZERO }]));
     expect(isBareTree(labelled)).toBe(true);
   });
@@ -127,8 +118,6 @@ describe('isBareTree: loaded screens are NOT bare', () => {
     )))).toBe(false);
   });
 
-  // Screens whose content is labelled container/other nodes only — a
-  // roles-only rule would call all eight bare.
   it('idb UIKit: Heading + Cell rows + Link (Cell → container; Heading, Link → other)', () => {
     expect(isBareTree(idb(
       ax('Heading', 'Accounts', { x: 16, y: 60, width: 200, height: 30 }),
@@ -181,10 +170,10 @@ describe('isBareTree: what counts as content', () => {
 
   it('any readable or interactive role, even unlabeled; an image or progress indicator only when LABELLED — an identifier alone is the splash shape', () => {
     expect(isBareTree(under({ role: 'text', label: 'Enter your PIN' }))).toBe(false);
-    expect(isBareTree(under({ role: 'textfield' }))).toBe(false); // an empty, unlabeled field is still something to act on
-    expect(isBareTree(under({ role: 'scrollable' }))).toBe(false); // a scroll view is the app's own rendering
+    expect(isBareTree(under({ role: 'textfield' }))).toBe(false);
+    expect(isBareTree(under({ role: 'scrollable' }))).toBe(false);
     expect(isBareTree(under({ role: 'image', label: 'Bank logo' }))).toBe(false);
-    expect(isBareTree(under({ role: 'image', identifier: 'SplashScreenLogo' }))).toBe(true); // expo-splash-screen; Android 12+ system splash icon likewise
+    expect(isBareTree(under({ role: 'image', identifier: 'SplashScreenLogo' }))).toBe(true);
     expect(isBareTree(under({ role: 'image' }))).toBe(true);
     expect(isBareTree(under({ role: 'progress' }))).toBe(true);
     expect(isBareTree(under({ role: 'progress', label: 'In progress' }))).toBe(false);
@@ -193,12 +182,12 @@ describe('isBareTree: what counts as content', () => {
   it('a container/other counts with a label or value — not an identifier alone (the Android decor shape) — and only when not a wrapper by size', () => {
     expect(isBareTree(under({ role: 'container', identifier: 'home_root' }))).toBe(true);
     expect(isBareTree(under({ role: 'other', identifier: 'statusBarBackground' }))).toBe(true);
-    expect(isBareTree(under({ role: 'other', label: 'Log in' }))).toBe(false); // RN Pressable, UIKit Cell, Compose clickable
+    expect(isBareTree(under({ role: 'other', label: 'Log in' }))).toBe(false);
     expect(isBareTree(under({ role: 'other', value: 'x' }))).toBe(false);
     expect(isBareTree(under({ role: 'container', label: 'Current account, 1 200 EUR' }))).toBe(false);
-    expect(isBareTree(under({ role: 'other', label: 'Welcome screen', rect: FULL }))).toBe(true); // 100 %: a wrapper, whatever it says
-    expect(isBareTree(under({ role: 'other', label: 'Nearly full', rect: { x: 0, y: 60, width: 402, height: 814 } }))).toBe(true); // 93 %
-    expect(isBareTree(under({ role: 'other', label: 'Content area', rect: { x: 0, y: 120, width: 402, height: 700 } }))).toBe(false); // 80 %
+    expect(isBareTree(under({ role: 'other', label: 'Welcome screen', rect: FULL }))).toBe(true);
+    expect(isBareTree(under({ role: 'other', label: 'Nearly full', rect: { x: 0, y: 60, width: 402, height: 814 } }))).toBe(true);
+    expect(isBareTree(under({ role: 'other', label: 'Content area', rect: { x: 0, y: 120, width: 402, height: 700 } }))).toBe(false);
   });
 
   it('accepted cost: a labelled full-screen RN root alone is bare — one accessible root collapsing the screen cannot be checked from the tree anyway', () => {
@@ -208,8 +197,6 @@ describe('isBareTree: what counts as content', () => {
   it('no geometry at all (every rect zero-area) is the measured idb empty tree: a labelled structural node is a wrapper there, not content', () => {
     expect(isBareTree(node({ role: 'container', rect: ZERO, children: [node({ role: 'other', label: 'dbosbanking', rect: ZERO })] }))).toBe(true);
     expect(isBareTree(node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] }))).toBe(true);
-    // Non-structural content still counts without geometry; and a zero-rect
-    // labelled other beside a sized node is small, so it counts.
     expect(isBareTree(node({ role: 'container', rect: ZERO, children: [node({ role: 'text', label: 'Loading…', rect: ZERO })] }))).toBe(false);
     expect(isBareTree(node({ role: 'container', rect: FULL, children: [node({ role: 'other', label: 'Log in', rect: ZERO })] }))).toBe(false);
   });
@@ -221,18 +208,13 @@ describe('isBareTree: what counts as content', () => {
 });
 
 /**
- * SpringBoard's launch tree (docs/bugs/2026-10-08-ios-launch-transition-tree-
- * reads-as-rendered.md): measured on an iPhone 17 simulator, iOS 27.0, idb,
- * in the first ~2 s after launch_app — the status bar and the app's icon
- * zooming in, beside a full-screen Application labelled ' '. Rebuilt from the
- * note's printed tree as idb's raw elements, through the real parser.
+ * SpringBoard's launch transition as idb listed it (iPhone 17, iOS 27.0), rebuilt as raw elements:
+ * docs/bugs/2026-10-08-ios-launch-transition-tree-reads-as-rendered.md
  */
 const axv = (type: string, label: string | null, frame: { x: number; y: number; width: number; height: number }, id: string | null, value: string | null) => ({
   type, AXLabel: label, AXUniqueId: id, AXValue: value, frame,
 });
-// The note printed the normalized tree, so the status items' raw idb type is
-// not recorded — only that it normalized to `other`, i.e. it is no key of
-// IOS_ROLE_MAP (whose `Other` is `container`). 'StatusItem' stands in for it.
+// The raw idb type of the status items was not recorded: 'StatusItem' stands in for one IOS_ROLE_MAP does not know.
 const STATUS_BAR = [
   axv('StaticText', '18:29', { x: 50, y: 22, width: 48, height: 22 }, null, null),
   axv('StatusItem', 'Cellular', { x: 285, y: 25, width: 20, height: 14 }, null, 'No signal'),
@@ -242,19 +224,12 @@ const STATUS_BAR = [
 const LAUNCH_ICON = axv('Button', 'Skeleton Internal', { x: -2, y: 234, width: 406, height: 406 }, 'Skeleton Internal', null);
 const springBoard = (...els: Record<string, unknown>[]) =>
   parseIdbDescribeAll(JSON.stringify([axv('Application', ' ', FULL, null, null), ...STATUS_BAR, ...els]));
-/** A loaded PIN screen in idb's shape (constructed, not measured): the prompt and the keypad. */
+/** Constructed, not measured. */
 const PIN_SCREEN = [
   axv('StaticText', 'Enter your PIN to log in', { x: 40, y: 180, width: 322, height: 24 }, null, null),
   ...['1', '2', '3'].map((d, i) => axv('Button', d, { x: 40 + i * 110, y: 500, width: 100, height: 64 }, `pin_key_${d}`, null)),
 ];
 
-/**
- * A185: two or more leaves of the app's (its own id) its source marks clickable, of real area and no wrapper by size,
- * on a tree that shows no spinner, are something a user acts on — uiautomator's `clickable="true"`
- * (types.ts#UiNode.clickable, Android only). Measured over the truth corpus: of its bare trees only the lab's
- * views-drawn-over (four identified, unlabelled, clickable FrameLayouts — a rendered screen) holds them; no loading
- * capture does (rn-spinner's identified spinner host is not clickable, and its tree shows a spinner).
- */
 describe('isBareTree: two identified clickable leaves of real area, with no spinner, count (A185)', () => {
   const truthDump = (dir: string, cell: string) =>
     parseDump(readFileSync(new URL(`../fixtures/truth/${dir}/${cell}.xml`, import.meta.url), 'utf8'));
@@ -269,7 +244,6 @@ describe('isBareTree: two identified clickable leaves of real area, with no spin
   it('the lab\'s views-drawn-over (four identified, unlabelled, clickable FrameLayouts) is a rendered screen, not bare', () => {
     const tree = truthDump('android-averi_lab-api33', 'views-drawn-over');
     expect(isBareTree(tree)).toBe(false);
-    // So an id the screen does not hold is decided: absent, not `unknown`.
     expect(presenceVerdict([], tree)).toBe('no');
     expect(absenceVerdict([], { width: 1080, height: 2220 }, tree)).toBe('yes');
   });
@@ -307,7 +281,7 @@ describe('isBareTree: two identified clickable leaves of real area, with no spin
     const close = view(id('close'), '[960,160][1040,240]', 'ImageView');
     const help = view(id('help'), '[40,160][120,240]', 'ImageView');
     expect(bare(close, help, SPINNER)).toBe(true);
-    expect(bare(close, help)).toBe(false); // the spinner alone holds it bare
+    expect(bare(close, help)).toBe(false);
   });
 
   it('RN skeleton cards — clickable ViewGroups with ids holding plain Views, no spinner: still bare', () => {
@@ -328,11 +302,11 @@ describe('isBareTree: two identified clickable leaves of real area, with no spin
 describe('isBareTree: SpringBoard\'s launch tree on iOS 27 (measured 2026-10-08) is bare', () => {
   it('the 7-node read 0.3 s after launch_app — status bar + the zooming app icon — is bare, so presence and absence are both unknown', () => {
     const tree = springBoard(LAUNCH_ICON);
-    expect(treeShape(tree)).toBe('7 nodes (roles: other ×4, button ×1, container ×1, text ×1)'); // the note's timeline line
+    expect(treeShape(tree)).toBe('7 nodes (roles: other ×4, button ×1, container ×1, text ×1)');
     expect(isBareTree(tree)).toBe(true);
     const pin = (t: UiNode) => [...everyNode(t)].filter((n) => n.label === 'Enter your PIN to log in');
     expect(presenceVerdict(pin(tree), tree)).toBe('unknown');
-    expect(absenceVerdict(pin(tree), { width: 402, height: 874 }, tree)).toBe('unknown'); // the absent assert / detect that PASSED
+    expect(absenceVerdict(pin(tree), { width: 402, height: 874 }, tree)).toBe('unknown');
   });
 
   it('the 6-node reads at 1.5–2.1 s — the status bar alone — are bare', () => {
@@ -349,15 +323,15 @@ describe('isBareTree: SpringBoard\'s launch tree on iOS 27 (measured 2026-10-08)
 describe('isBareTree: a status bar is not a reason to call a loaded screen bare', () => {
   it('a loaded screen with a status bar and content is not bare (should a source ever put the status bar in an app\'s tree)', () => {
     expect(isBareTree(springBoard(...PIN_SCREEN))).toBe(false);
-    expect(isBareTree(springBoard(PIN_SCREEN[0]))).toBe(false); // one text below the band is content
-    expect(isBareTree(springBoard(LAUNCH_ICON, PIN_SCREEN[0]))).toBe(false); // a button is a launch icon only when ALONE
+    expect(isBareTree(springBoard(PIN_SCREEN[0]))).toBe(false);
+    expect(isBareTree(springBoard(LAUNCH_ICON, PIN_SCREEN[0]))).toBe(false);
     expect(isBareTree(springBoard(axv('Button', 'Log in', { x: 20, y: 600, width: 362, height: 48 }, null, null), axv('Button', 'Register', { x: 20, y: 660, width: 362, height: 48 }, null, null)))).toBe(false);
   });
 
   it('a loaded screen whose only content is ONE button: not bare without a status bar in its tree (the measured app trees have none); bare beside one — the accepted, safe cost', () => {
     const lone = axv('Button', 'Continue', { x: 20, y: 760, width: 362, height: 48 }, 'continue', null);
     expect(isBareTree(idb(lone))).toBe(false);
-    expect(isBareTree(idb(LAUNCH_ICON))).toBe(false); // even the measured icon's shape: without a status bar it is an app's button
+    expect(isBareTree(idb(LAUNCH_ICON))).toBe(false);
     expect(isBareTree(springBoard(lone))).toBe(true);
   });
 
@@ -366,7 +340,6 @@ describe('isBareTree: a status bar is not a reason to call a loaded screen bare'
     expect(isBareTree(parseDump(androidXml(
       '<node index="0" text="Settings" resource-id="" class="android.widget.TextView" package="md.bank.app" content-desc="" bounds="[48,40][600,140]"/>',
     )))).toBe(false);
-    // A time BELOW the band is the app's text, not a status bar.
     expect(isBareTree(idb(ax('StaticText', '18:29', { x: 40, y: 400, width: 100, height: 30 })))).toBe(false);
   });
 
@@ -382,11 +355,6 @@ describe('isBareTree: a status bar is not a reason to call a loaded screen bare'
   });
 });
 
-/**
- * With a clock found anywhere in a label inside the top 8 %, these loaded
- * screens — none with a status bar — would read bare. Each must stay
- * content.
- */
 describe('isBareTree: app content shaped like a clock is not a status bar', () => {
   const IPAD = { x: 0, y: 0, width: 1024, height: 1366 };
   const wdaOn = (rect: typeof IPAD, ...children: Record<string, unknown>[]) =>
@@ -427,7 +395,6 @@ describe('isBareTree: app content shaped like a clock is not a status bar', () =
   });
 });
 
-/** The status bar's edges: each pin fails if the band is widened or its gates are dropped. */
 describe('isBareTree: what the status bar takes, and no more', () => {
   const onSpringBoard = (...els: Record<string, unknown>[]) => springBoard(...els);
   const BUTTON = axv('Button', 'Start', { x: 20, y: 760, width: 362, height: 48 }, null, null);
@@ -472,7 +439,7 @@ describe('isBareTree: what the status bar takes, and no more', () => {
     expect(isBareTree(parseIdbDescribeAll(JSON.stringify([
       axv('Application', ' ', FULL, null, null),
       STATUS_BAR[0],
-      axv('StatusItem', '100 % battery power', { x: 341, y: 36, width: 29, height: 14 }, null, 'Not charging'), // ends at 50, the clock at 44
+      axv('StatusItem', '100 % battery power', { x: 341, y: 36, width: 29, height: 14 }, null, 'Not charging'),
       LAUNCH_ICON,
     ])))).toBe(true);
   });
@@ -481,14 +448,6 @@ describe('isBareTree: what the status bar takes, and no more', () => {
   });
 });
 
-/**
- * The screen sizes are judged against is geometry.ts#screenOf's: on a
- * rectless idb root, the largest rect ON LAYOUT. idb lists a medium-detent
- * sheet's dismiss region at the pixel-scale {-402,-874} 1206x2622 beside the
- * 402x874 Application
- * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json); read as
- * the screen, it would make the labelled Application small enough to count.
- */
 describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
   const SCRIM = ax('Group', 'dismiss popup', { x: -402, y: -874, width: 1206, height: 2622 }, 'PopoverDismissRegion');
   const labIdb = (cell: string): UiNode =>
@@ -528,12 +487,6 @@ describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
   });
 });
 
-/**
- * One reading of a bare tree, the one every sentence that reports it quotes (ui-tree/miss.ts#missNote,
- * mcp/tool-text.ts#snapshotNote, flow/engine.ts#describeUnreadCause): its shape, its cure (a presented layer listed
- * alone with no spinner is closed, anything else awaited), and what it holds worded by that. The sentences around it
- * stay their owners'.
- */
 describe('bareReadingOf: a bare tree read once, for every sentence that reports it', () => {
   it('a launch\'s bare decor: its shape, not presented alone, holding nothing of the app\'s', () => {
     const tree = parseDump(androidXml(''));

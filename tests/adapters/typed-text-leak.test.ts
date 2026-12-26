@@ -14,25 +14,15 @@ import { IDB_TYPING } from '../helpers/ios-typing.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-// The LEAK SWEEP (A17, ADR 0043's amendment): a typed text is out of every failure's words only because each typing
-// call site declares its word typed (ExecOptions.typed). Nothing recognises an argv by its shape, so a call site
-// that forgets is a leak no other test sees. Here both adapters' typeText runs through every way a typing fails
-// — the CLI, a real child, through the real exec (exit 1, exit 2, a silent exit, a timeout); on iOS also the idb
-// helper (a nonzero answer, silent or not, a death after it took the input, its timeout, a request it never took),
-// the helper off, and D24's split, failing on either of its two calls — and no piece of the text may stand in the
-// error's command, message or stack, in anything `inspect` prints of it, or in what the helper's channel published.
+// A typed text stays out of a failure only if the call site declares it typed; one that forgets is a leak no other test
+// sees.
 
-/**
- * iOS's text: each piece a string nothing else prints, so D24's first key alone ('^') is as findable as the rest.
- * ASCII, idb's set: a text idb cannot type goes to the tree source (IosTreeSource.typeWide), never to idb.
- */
+/** Each piece is a string nothing else prints, so the first key alone is findable too. */
 const IOS_TEXT = '^|hunter2~';
 const IOS_PIECES = ['^', '|', 'hunter2', '~'];
-/** Android's: ASCII (`input text`'s), one call per character, each a mark no message or stack holds. */
 const ANDROID_TEXT = '^|~';
 const ANDROID_PIECES = ['^', '|', '~'];
 
-/** The ways a CLI typing fails: a script run by the real exec in idb's or adb's place, the argv as the adapter built it. */
 const CLI_FAILURES = {
   'exit 1': 'echo "companion gone" >&2; exit 1',
   'exit 2': 'echo "usage: idb [-h]" >&2; echo "idb: error: refused" >&2; exit 2',
@@ -54,17 +44,13 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 let savedDeveloperDir: string | undefined;
 beforeEach(() => {
   savedDeveloperDir = process.env.DEVELOPER_DIR;
-  process.env.DEVELOPER_DIR = '/fake/Developer'; // the Xcode probe answers without exec
+  process.env.DEVELOPER_DIR = '/fake/Developer';
 });
 afterEach(() => {
   if (savedDeveloperDir === undefined) delete process.env.DEVELOPER_DIR;
   else process.env.DEVELOPER_DIR = savedDeveloperDir;
 });
 
-/**
- * An exec whose `failOn`-th typing (`idb ui text`, `adb … input text`) runs the failure's script through the real exec,
- * with the adapter's own args and options (its `typed`) and a short timeout; every other call answers empty.
- */
 function failingExec(failure: CliFailure, failOn: number): ExecFn {
   let typings = 0;
   const script = join(dir, `fail-${Object.keys(CLI_FAILURES).indexOf(failure)}`);
@@ -75,7 +61,6 @@ function failingExec(failure: CliFailure, failOn: number): ExecFn {
   };
 }
 
-/** The ways the idb helper answers a typing, each as IdbHelper.run would (a timeout rejects with its own error). */
 const HELPER_REPLIES = {
   'a nonzero answer': async () => ({ kind: 'answer', code: 1, stdout: Buffer.alloc(0), stderr: 'companion gone\n' }),
   'a silent nonzero answer': async () => ({ kind: 'answer', code: 1, stdout: Buffer.alloc(0), stderr: '' }),
@@ -84,7 +69,6 @@ const HELPER_REPLIES = {
   'its timeout': async (argv, typed) => Promise.reject(new IdbHelperTimeout(argv, typed)),
 } satisfies Record<string, (argv: readonly string[], typed?: readonly number[]) => Promise<IdbHelperReply>>;
 
-/** A helper that takes every call `run` is offered and answers it so — or `unsent`, then the CLI types it. */
 function fakeHelper(reply: (argv: readonly string[], typed?: readonly number[]) => Promise<IdbHelperReply> | undefined): IdbHelper {
   return { run: (argv: readonly string[], opts: { typed?: readonly number[] }) => reply(argv, opts.typed), warm: () => undefined, dispose: async () => {} } as unknown as IdbHelper;
 }
@@ -98,7 +82,6 @@ const NO_TREE: IosTreeSource = {
   ...IDB_TYPING,
 };
 
-/** What the helper's channel published while `run` ran. */
 async function published(run: () => Promise<unknown>): Promise<string> {
   const seen: (readonly string[])[] = [];
   const listen = (m: unknown) => void seen.push([...(m as IdbHelperCall).argv]);
@@ -113,11 +96,10 @@ async function published(run: () => Promise<unknown>): Promise<string> {
   return JSON.stringify(seen);
 }
 
-/** The failure, and every place it could show a piece of the text. */
 async function failureOf(typing: () => Promise<void>): Promise<{ error: ExecError; channel: string }> {
   let error: unknown;
   const channel = await published(() => typing().catch((e: unknown) => void (error = e)));
-  expect(error).toBeInstanceOf(ExecError); // it failed, and as a host command does
+  expect(error).toBeInstanceOf(ExecError);
   return { error: error as ExecError, channel };
 }
 
@@ -127,7 +109,6 @@ function expectNoPiece({ error, channel }: { error: ExecError; channel: string }
   expect(error.command).toContain('<typed text>');
 }
 
-/** An iOS adapter in an app seen dropping a tail (D24): its typing is the first key alone, then the rest. */
 async function splitting(exec: ExecFn, idbHelper?: IdbHelper): Promise<IosAdapter> {
   const adapter = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE, idbHelper });
   await adapter.launch('com.lab.rn');

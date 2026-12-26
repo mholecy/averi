@@ -9,23 +9,9 @@ import type { Device, DeviceAdapter, Platform } from '../../src/adapters/types.j
 import { FakeAdapter } from '../helpers/fake.js';
 import { device, recordingListing } from '../helpers/listing.js';
 
-/**
- * A registry over a device list that is mutable mid-test (devices boot and
- * vanish) — discovery is the real `discoveryOver` over a `recordingListing`,
- * so the bound check keeps its real steps; no adapter is built to ask it.
- * `onProbe` gates the listing — lets a test freeze a probe mid-flight.
- * `probes` records each listing's platform; `versions`, whether it asked for
- * OS versions. `iosBooted`
- * is the check's D22 proof (the bound simulator's device.plist): left out,
- * discovery is built without one; `plistReads` records each udid it was
- * asked about.
- */
 function makeRegistry(devices: Device[], onProbe?: () => Promise<void> | void, iosBooted?: (udid: string) => Promise<boolean>) {
   const bound: string[] = [];
   const created: FakeAdapter[] = [];
-  // Records what the registry asked for: `id+kind` on ios (the registry
-  // resolves the kind before calling, so the default is spelled out), a bare
-  // id on android (no tree source there).
   const factory = (platform: Platform, deviceId: string, opts?: AdapterOpts): DeviceAdapter => {
     bound.push(opts?.treeSource === undefined ? deviceId : `${deviceId}+${opts.treeSource}`);
     const adapter = new FakeAdapter({}, 'none');
@@ -54,7 +40,6 @@ describe('AdapterRegistry', () => {
     });
     const registry = new AdapterRegistry({ factory: () => new FakeAdapter({}, 'none'), discovery });
     expect((await registry.listAll()).map((d) => d.id)).toEqual(['sim']);
-    // A discovery that throws SYNCHRONOUSLY is the same event, not an escape from listAll.
     const throwsSync = discoveryOver((platform) => {
       if (platform === 'ios') throw new Error('xcrun not found');
       return Promise.resolve([device('phone')]);
@@ -76,16 +61,14 @@ describe('AdapterRegistry', () => {
     expect(created).toEqual([adapter]);
     expect(bound).toEqual(['phone']);
     expect(probes).toEqual(['android']);
-    expect(await registry.get('android', {})).toBe(adapter); // cached, but the binding is re-checked
+    expect(await registry.get('android', {})).toBe(adapter);
     expect(probes).toEqual(['android', 'android']);
   });
 
-  // D13: get() runs on every tool call, and reads nothing but
-  // ids and states — on Android a version is a getprop per attached device.
   it('get() lists without OS versions, on both its paths; select() and listAll() still ask for them', async () => {
     const { registry, versions } = makeRegistry([device('phone'), device('sim', 'booted', 'ios')]);
-    await registry.get('android', {}); // unbound: the auto-pick's listing
-    await registry.get('android', {}); // bound: the still-booted check
+    await registry.get('android', {});
+    await registry.get('android', {});
     expect(versions).toEqual([false, false]);
     versions.length = 0;
     await registry.select('android', 'phone');
@@ -120,10 +103,6 @@ describe('AdapterRegistry', () => {
     await expect(registry.select('android', 'phone')).rejects.toThrow(/offline/);
   });
 
-  // C5: adb lists a phone waiting on its RSA prompt as `unauthorized`, and a
-  // transport it cannot talk to as `offline`. The reply names the device and
-  // the state, and says what to do — the wording is
-  // adapters/discovery.ts#androidUnusable's, pinned there.
   describe('an Android device adb lists but cannot drive is named, with what to do — never picked', () => {
     const UNAUTHORIZED = /"R58M123" is unauthorized: .*accept the "Allow USB debugging\?" prompt.*`adb kill-server`/;
     const OFFLINE = /"emulator-5556" is offline: adb sees it but cannot talk to it\..*`adb kill-server && adb start-server`/;
@@ -180,8 +159,6 @@ describe('AdapterRegistry', () => {
     });
 
     it('a select() landing during an unbound probe that saw only an unauthorized phone wins over the refusal', async () => {
-      // The user accepts the prompt and selects the phone while get() waits on
-      // a listing taken before: get() must honour the binding, not throw.
       let release!: () => void;
       const gate = new Promise<void>((r) => { release = r; });
       let first = true;
@@ -225,16 +202,14 @@ describe('AdapterRegistry', () => {
     });
   });
 
-  // D22: a `simctl list devices` still-booted check would cost ~110 ms on every iOS tool call. Discovery's check owns
-  // the proof and its steps (pinned in adapters/discovery.test.ts); here, what the registry does with it.
   describe('the bound simulator proven booted from its device.plist (D22)', () => {
     it('proven booted: no listing, the same cached adapter, bound to the same simulator', async () => {
       const { registry, probes, bound, plistReads } = makeRegistry([device('sim', 'booted', 'ios')], undefined, async () => true);
-      const adapter = await registry.get('ios', {}); // unbound: the auto-pick lists, and asks no proof
+      const adapter = await registry.get('ios', {});
       expect(plistReads).toEqual([]);
       expect(await registry.get('ios', {})).toBe(adapter);
       expect(plistReads).toEqual(['sim']);
-      expect(probes).toEqual(['ios']); // the bound call listed nothing
+      expect(probes).toEqual(['ios']);
       expect(bound).toEqual(['sim+auto']);
     });
 
@@ -254,7 +229,7 @@ describe('AdapterRegistry', () => {
       await expect(registry.get('ios', {})).rejects.toThrow(
         'Selected ios device "sim" is no longer booted — reboot it or select_device another one',
       );
-      expect(probes).toEqual(['ios', 'ios']); // select's listing, then the check's
+      expect(probes).toEqual(['ios', 'ios']);
     });
 
     it('the server\'s registry is built on the real factory and discovery', () => {
@@ -268,13 +243,13 @@ describe('AdapterRegistry', () => {
         undefined,
         async () => (await gate, true),
       );
-      const first = (await registry.get('ios', {})) as FakeAdapter; // auto-binds a
+      const first = (await registry.get('ios', {})) as FakeAdapter;
       let release!: () => void;
       gate = new Promise((r) => { release = r; });
-      const racing = registry.get('ios', {}); // bound to a, frozen on a's proof
+      const racing = registry.get('ios', {});
       await Promise.resolve();
       gate = undefined;
-      await registry.select('ios', 'b'); // evicts a, binds b
+      await registry.select('ios', 'b');
       release();
       const adapter = await racing;
       expect(bound).toEqual(['a+auto', 'b+auto']);
@@ -287,26 +262,24 @@ describe('AdapterRegistry', () => {
   it('a vanished PINNED device is an error, not a silent fallback', async () => {
     const { registry, devices } = makeRegistry([device('phone'), device('emulator')]);
     await registry.select('android', 'phone');
-    devices.splice(0, 1); // phone disconnects
+    devices.splice(0, 1);
     await expect(registry.get('android', {})).rejects.toThrow(/no longer booted/);
   });
 
   it('a vanished auto-picked device falls back to the next booted one', async () => {
     const { registry, bound, devices } = makeRegistry([device('first'), device('second')]);
     await registry.get('android', {});
-    devices.splice(0, 1); // first disconnects
+    devices.splice(0, 1);
     await registry.get('android', {});
     expect(bound).toEqual(['first', 'second']);
   });
 
   it('caches per tree-source setting: same setting shares an instance, wda and idb get their own', async () => {
     const { registry, bound } = makeRegistry([device('sim', 'booted', 'ios')]);
-    // `{}` is a project that configures no setting: the default's instance.
     const dflt = await registry.get('ios', {});
     const wda = await registry.get('ios', { treeSource: 'wda' });
     expect(await registry.get('ios', { treeSource: 'wda' })).toBe(wda);
     expect(wda).not.toBe(dflt);
-    // an explicit auto IS the default (A41a) — no third instance; an explicit idb is one
     expect(await registry.get('ios', { treeSource: 'auto' })).toBe(dflt);
     const idb = await registry.get('ios', { treeSource: 'idb' });
     expect(idb).not.toBe(dflt);
@@ -343,7 +316,6 @@ describe('AdapterRegistry', () => {
     const fresh = await registry.get('ios', {});
     expect(fresh).not.toBe(fallen);
     expect(created).toHaveLength(3);
-    // A healthy adapter survives a re-select of its device.
     await registry.select('ios', 'sim');
     expect(await registry.get('ios', {})).toBe(fresh);
   });
@@ -358,7 +330,6 @@ describe('AdapterRegistry', () => {
     await registry.select('ios', 'b');
     expect(oldDefault.disposed).toBe(1);
     expect(oldWda.disposed).toBe(1);
-    // the new device gets fresh instances, disposed ones never resurface
     expect(await registry.get('ios', { treeSource: 'wda' })).not.toBe(oldWda);
     expect(created.filter((a) => a.disposed > 0)).toHaveLength(2);
   });
@@ -372,31 +343,27 @@ describe('AdapterRegistry', () => {
   });
 
   it('get() racing select() re-reads the binding — never resurrects the evicted adapter', async () => {
-    // get() captures the binding, then awaits a probe; select() runs to
-    // completion during that await (evicts device a, rebinds to b). Without
-    // the post-await re-read, get() resumes against the STALE binding and
-    // re-caches a fresh adapter for the deselected device — a zombie that is
-    // never disposed and shadows the user's explicit selection.
+    // select() must run to completion while get() awaits its probe: get() has already captured the old binding by then.
     let gate: Promise<void> | undefined;
     const { registry, bound, created } = makeRegistry(
       [device('a', 'booted', 'ios'), device('b', 'booted', 'ios')],
       () => gate,
     );
-    const first = (await registry.get('ios', {})) as FakeAdapter; // auto-binds a
+    const first = (await registry.get('ios', {})) as FakeAdapter;
     expect(bound).toEqual(['a+auto']);
 
     let release!: () => void;
     gate = new Promise((r) => { release = r; });
-    const racing = registry.get('ios', {}); // captures binding a, freezes on the probe
-    gate = undefined; // select()'s own probe must run through
-    await registry.select('ios', 'b'); // evicts + disposes a's adapter, binds b
+    const racing = registry.get('ios', {});
+    gate = undefined;
+    await registry.select('ios', 'b');
     expect(first.disposed).toBe(1);
 
     release();
     const resumed = (await racing) as FakeAdapter;
     expect(resumed).not.toBe(first);
-    expect(bound).toEqual(['a+auto', 'b+auto']); // no second adapter for the deselected a
-    expect(resumed).toBe(await registry.get('ios', {})); // and it IS b's cached adapter
+    expect(bound).toEqual(['a+auto', 'b+auto']);
+    expect(resumed).toBe(await registry.get('ios', {}));
     expect(created.filter((a) => a.disposed > 0)).toEqual([first]);
   });
 
@@ -406,7 +373,7 @@ describe('AdapterRegistry', () => {
       device('second', 'booted', 'ios'),
     ]);
     const orphan = (await registry.get('ios', { treeSource: 'wda' })) as FakeAdapter;
-    devices.splice(0, 1); // first disconnects
+    devices.splice(0, 1);
     const next = await registry.get('ios', { treeSource: 'wda' });
     expect(orphan.disposed).toBe(1);
     expect(next).not.toBe(orphan);
@@ -419,8 +386,6 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
     await registry.get('android', {});
     await registry.get('ios', { treeSource: 'wda' });
     expect(created).toHaveLength(2);
-    // An async dispose (the iOS wda variant shuts its WdaServer down) must be
-    // awaited, or process.exit would race the kill and orphan the WDA.
     let stopped = false;
     created[1].onDispose = () =>
       new Promise<void>((resolve) => setTimeout(() => { stopped = true; resolve(); }, 20));
@@ -443,15 +408,12 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
   });
 
   it('waits for an eviction still disposing — a shutdown just after a switch must not cut its teardown short', async () => {
-    // select() evicts the previous device's adapters without waiting for
-    // their disposals (an iOS/wda one stops its WebDriverAgent and polls the
-    // port); a shutdown that came right after must still wait for them.
     const { registry, created } = makeRegistry([device('a', 'booted', 'ios'), device('b', 'booted', 'ios')]);
     await registry.select('ios', 'a');
     await registry.get('ios', { treeSource: 'wda' });
     let release!: () => void;
     created[0].onDispose = () => new Promise<void>((r) => { release = r; });
-    await registry.select('ios', 'b'); // evicts a: its dispose is still running
+    await registry.select('ios', 'b');
     expect(created[0].disposed).toBe(1);
     let done = false;
     const closing = registry.shutdown().then(() => { done = true; });
@@ -460,21 +422,17 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
     release();
     await closing;
     expect(done).toBe(true);
-    // Deliberate private reach: an ended disposal leaves the set, or every
-    // switch in a long session would keep one promise forever.
+    // Deliberate private reach: a set that keeps ended disposals shows nowhere else.
     expect((registry as unknown as { evictions: Set<Promise<void>> }).evictions.size).toBe(0);
   });
 
   it('a get() parked on a probe when shutdown ran cannot cache a fresh adapter afterwards', async () => {
-    // Otherwise the in-flight tool call would create — and on iOS/wda spawn —
-    // exactly the server the shutdown just stopped, into a registry nobody
-    // disposes again.
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     let gated = true;
     const { registry, created } = makeRegistry([device('sim', 'booted', 'ios')], async () => { if (gated) await gate; });
     const inflight = registry.get('ios', { treeSource: 'wda' });
-    await new Promise((r) => setTimeout(r, 5)); // let it park on the probe
+    await new Promise((r) => setTimeout(r, 5));
     gated = false;
     await registry.shutdown();
     release();
@@ -486,17 +444,9 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
 });
 
 describe('defaultFactory — the wiring the injected factories above never see', () => {
-  // No device is touched. Which backend a kind gets is adapters/ knowledge and
-  // is pinned there (ios-tree-source.test.ts, createIosTreeSource); this file
-  // pins only what the registry adds: the bound device id goes through and
-  // android gets its own adapter. (There is no unbound call: the id is
-  // required by the type, and listing is DeviceDiscovery's.)
-
   it('a bound wda adapter is bound to the GIVEN device id — its WebDriverAgent holds that udid\'s port, not `booted`\'s', () => {
-    // The one consequence of the udid a wda source is constructed with that
-    // is visible without a device: WdaServer allocates its port per UDID at
-    // construction (wdaPortFor). After a reset, the FIRST udid asked for gets
-    // 8100 — so if construction asked for ours, ours already holds it.
+    // WdaServer allocates its port per udid at construction, and the first udid after a reset gets 8100: the only trace
+    // of the udid without a device.
     resetWdaPortAllocatorForTests();
     defaultFactory('ios', 'AAAA-1111', { treeSource: 'wda' });
     expect(wdaPortFor('AAAA-1111')).toBe(8100);
@@ -504,10 +454,6 @@ describe('defaultFactory — the wiring the injected factories above never see',
   });
 
   it("'idb' builds NO WebDriverAgent: no port is allocated for the device", () => {
-    // The inverse of the pin above, and the one that catches a factory that
-    // ignores the kind: with no wda source constructed, nothing has asked the
-    // allocator for this udid, so the first asker after the reset still gets
-    // 8100 — here, this test.
     resetWdaPortAllocatorForTests();
     defaultFactory('ios', 'AAAA-1111', { treeSource: 'idb' });
     expect(wdaPortFor('X')).toBe(8100);
@@ -532,12 +478,7 @@ describe('defaultFactory — the wiring the injected factories above never see',
   });
 
   it('a bound ios adapter reads with the kind it was built with — an omitted kind as idb', () => {
-    // Construction only: a wda source allocates a port and nothing else
-    // (the pins above rely on the same), so no WebDriverAgent, xcodebuild or
-    // idb is started here.
     resetWdaPortAllocatorForTests();
-    // Nothing above the adapter dispatches on the kind; the one thing it changes the adapter says is its keyboard
-    // advice (ios.ts#keyboardAdvice), so the wiring is read off that.
     const kindOf = (adapter: DeviceAdapter) => ((adapter as IosAdapter).keyboardAdvice.includes('with treeSource: idb no guard acts') ? 'idb' : 'wda');
     expect(kindOf(defaultFactory('ios', 'AAAA-1111'))).toBe('idb');
     expect(kindOf(defaultFactory('ios', 'AAAA-1111', { treeSource: 'idb' }))).toBe('idb');

@@ -6,7 +6,6 @@ const pass = { description: 'a', pass: true };
 const fail = { description: 'b', pass: false, detail: 'not found' };
 const HEALTH = 'appAlive: true';
 
-/** Only what the note reads off a frame: whether it held still, and over how many captures. */
 const frameOf = (stability: Frame['stability']): Frame => ({ stability, captures: 6 }) as Frame;
 const MOVING_NOTE =
   '⚠ frame: the screen did not settle: 6 captures, each different from the last, before the stability budget or the deadline ran out — an animation or live content; wait for it to finish or hide the live content and re-run — the last capture is returned as the best available';
@@ -19,7 +18,6 @@ describe('legText', () => {
     expect(legText({ asserts: [pass, pass], health: HEALTH })).toBe('All 2 asserts passed\nPASS  a\nPASS  a\nappAlive: true');
   });
 
-  // A165: an assert's detail quotes a failed read's first line; its later lines are said once, beneath the asserts.
   it('a read error\'s advice: one `↳ read error` line beneath the asserts, however many quote it, none a trace already says', () => {
     const unread = (description: string) => ({ description, pass: false, detail: 'not found within 5 s (last UI tree read failed: idb empty)', readAdvice: 'Compare with screenshot' });
     expect(legText({ asserts: [unread('a'), unread('b'), { ...unread('c'), readAdvice: 'Reboot it' }], health: HEALTH })).toBe(

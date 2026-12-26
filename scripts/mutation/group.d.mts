@@ -6,14 +6,12 @@ export declare const GROUP_ENV: 'AVERI_MUTATE_GROUP';
 export declare const GROUP_WORDS: string;
 export declare function isGroup(name: unknown): name is Group;
 
-/** One scope.json entry: a mutated module's direct tests (globs), its floor, its baseline and its group. */
 export interface ScopeEntry {
   readonly tests: readonly string[];
   readonly floor: number;
   readonly baseline: string;
   readonly group: Group;
 }
-/** scripts/mutation/scope.json, its groups checked (scopeErrors) before it is used. */
 export type Scope = Readonly<Record<string, ScopeEntry>>;
 
 export interface GroupFiles {

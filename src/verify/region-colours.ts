@@ -3,53 +3,30 @@ import type { Edge } from '../ui-tree/geometry.js';
 import { pngRegion, type EdgeBounds, type RgbaImage } from './capture.js';
 import { ciede2000, srgbToLab, type Rgb } from './ciede2000.js';
 
-/**
- * WHAT COLOURS A REGION OF THE SCREENSHOT SHOWS, pixel by pixel — the leaf the eyes' judges read by (verify/eyes.ts,
- * verify/listed-beside.ts): when two colours are one surface, when a line or a strip is one colour, and which exact
- * colours a region holds. Pure over a decoded png; it knows no question and no tree.
- */
-
-/**
- * Two colours read as one surface: CIEDE2000 within this — about one just-noticeable difference. Measured on the
- * lab's k7 stop (Android, emulator-5554, `form-keyboard` after one stroke): every row of the bar's padding is exactly
- * `#F2F2F7` (ΔE 0.00 to the colour beside `Continue`), the field's rows `#FFFFFF`, ΔE 3.64 from it.
- */
+/** CIEDE2000, about one just-noticeable difference. */
 export const EYES_SAME_DE = 1.0;
 
-/**
- * The surface's colour and the target's own must lie further apart than this for a band to be told from the target:
- * twice `EYES_SAME_DE`, so no row can read as both. k7's pair, `#F2F2F7` against `#FFFFFF`, lies 3.64 apart — told
- * apart here, though under the colour assert's own tolerance (color-parity.ts#DEFAULT_TOLERANCE_DE, 8) and in one
- * 4-bit bucket of its sampler (`sampleDominant`): a colour ASSERT could not tell them, a row-by-row reading against
- * the two references can, because a screenshot of a drawn surface is pixel-exact (no noise on the measured rows).
- * Closer pairs are `unjudged`, and the reply says the tree's claim could not be checked.
- */
+/** Twice `EYES_SAME_DE`, so that no pixel reads as both. */
 export const EYES_APART_DE = 2.0;
 
-/** A line (a row along a top or bottom edge, a column along a side edge), or a strip, is one colour when this share of its pixels lies within EYES_SAME_DE of it — an outline's few pixels at a line's ends aside. Counted pixel by pixel, unbucketed (`oneColour`). */
+/** Leaves room for an outline's few pixels at a line's ends. */
 export const LINE_SHARE = 0.9;
 
-/** A strip beside the neighbour or the target narrower than this (png px) is no plain surface to read: an antialiased edge. */
+/** In png pixels: a narrower strip may be an antialiased edge. */
 export const FLANK_MIN_PX = 4;
 
 export const distance = (a: Rgb, b: Rgb): number => ciede2000(srgbToLab(...a), srgbToLab(...b));
 
-/**
- * `bounds` is one colour with `ref`: LINE_SHARE of its pixels within EYES_SAME_DE of it, each pixel judged as it is —
- * never through `sampleDominant`'s 4-bit buckets, which put #FFFFFF and #F2F2F7 in one (a line half of each would read
- * one colour, its mean between them).
- */
+/** Pixel by pixel, not through `sampleDominant`, whose 4-bit buckets hold #FFFFFF and #F2F2F7 as one. */
 export function oneColour(png: RgbaImage, bounds: EdgeBounds, ref: Rgb): boolean {
   return nearShare(png, bounds, ref, EYES_SAME_DE) >= LINE_SHARE;
 }
 
-/** The share of `bounds`' pixels within `within` (ΔE00) of `ref` (`nearCount`'s); 0 for an empty one. */
 export function nearShare(png: RgbaImage, bounds: EdgeBounds, ref: Rgb, within: number): number {
   const { near, total } = nearCount(png, bounds, ref, within);
   return total === 0 ? 0 : near / total;
 }
 
-/** How many of `bounds`' pixels lie within `within` (ΔE00) of `ref`, of how many, each pixel judged as it is. */
 export function nearCount(png: RgbaImage, bounds: EdgeBounds, ref: Rgb, within: number): { readonly near: number; readonly total: number } {
   const { data, width } = png;
   const memo = new Map<number, boolean>();
@@ -71,7 +48,6 @@ export function nearCount(png: RgbaImage, bounds: EdgeBounds, ref: Rgb, within: 
   return { near, total };
 }
 
-/** The `i`-th one-pixel line of `r` from `edge` inward, across its whole extent. */
 export function lineOf(r: EdgeBounds, edge: Edge, i: number): EdgeBounds {
   switch (edge) {
     case 'bottom':
@@ -85,10 +61,8 @@ export function lineOf(r: EdgeBounds, edge: Edge, i: number): EdgeBounds {
   }
 }
 
-/** A region is mostly one surface when its dominant colour (`sampleDominant`) holds at least this share of it. */
 export const DOMINANT_SHARE = 0.5;
 
-/** The strips of `rects` beside a node, landed whole in the png, each at least FLANK_MIN_PX wide. */
 export function landBeside(png: RgbaImage, scale: number, rects: readonly Rect[]): EdgeBounds[] {
   return rects.flatMap((r) => {
     const at = pngRegion(r, scale, png);
@@ -96,7 +70,6 @@ export function landBeside(png: RgbaImage, scale: number, rects: readonly Rect[]
   });
 }
 
-/** Every pixel of `bounds`, row by row, as its colour packed in one number (`rgbOf`) — read off the png as it is, no bucket. */
 function eachPixel(png: RgbaImage, bounds: EdgeBounds, visit: (key: number, x: number, y: number) => void): void {
   const { data, width } = png;
   for (let y = bounds.y0; y < bounds.y1; y++) {
@@ -109,17 +82,14 @@ function eachPixel(png: RgbaImage, bounds: EdgeBounds, visit: (key: number, x: n
 
 const rgbOf = (key: number): Rgb => [key >> 16, (key >> 8) & 0xff, key & 0xff];
 
-/** The pixels of `bounds`, row by row. */
 export function pixelsOf(png: RgbaImage, bounds: EdgeBounds): Rgb[] {
   const out: Rgb[] = [];
   eachPixel(png, bounds, (key) => out.push(rgbOf(key)));
   return out;
 }
 
-/** An exact colour, and how often it occurs. */
 type ColourCount = readonly [Rgb, number];
 
-/** How often each exact colour occurs in `bounds`, outside every one of `except`. */
 export function colourCounts(png: RgbaImage, bounds: EdgeBounds, except: readonly EdgeBounds[] = []): ColourCount[] {
   const counts = new Map<number, number>();
   eachPixel(png, bounds, (key, x, y) => {
@@ -128,10 +98,8 @@ export function colourCounts(png: RgbaImage, bounds: EdgeBounds, except: readonl
   return [...counts].map(([key, n]) => [rgbOf(key), n]);
 }
 
-/** The commonest of `counts`, the first of equals; undefined when there is none. */
 export const commonest = (counts: readonly ColourCount[]): Rgb | undefined =>
   counts.reduce<ColourCount | undefined>((best, c) => (best === undefined || c[1] > best[1] ? c : best), undefined)?.[0];
 
-/** The commonest exact colour among `bounds`' pixels further than EYES_SAME_DE from `ref` (the ink over a control); `ref` when none is. */
 export const commonestApart = (png: RgbaImage, bounds: EdgeBounds, ref: Rgb): Rgb =>
   commonest(colourCounts(png, bounds).filter(([rgb]) => distance(rgb, ref) > EYES_SAME_DE)) ?? ref;

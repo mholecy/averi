@@ -17,22 +17,12 @@ import { coverNodes, tagged } from '../helpers/covers.js';
 
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
-/**
- * The draw-order module's interface (ui-tree/draw-order.ts): its questions, pinned on the measured device shapes where
- * a row cites one; the other rows are synthetic and say so.
- */
-
 const PAD = JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-number-pad.json', import.meta.url), 'utf8')) as { elements: unknown[] };
 const MODAL = JSON.parse(await readFile(new URL('../fixtures/idb-modal-listed-before-content.json', import.meta.url), 'utf8')) as { screens: Record<string, unknown[]> };
-/** mp-native's SWIFT form under idb at six scroll positions, rows under the top bar (device check C3-3, 2026-10-09). */
 const C33 = JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-scrolled-under-top-bar.json', import.meta.url), 'utf8')) as { positions: Record<string, unknown[]> };
-/** The iPhone 17's screen, 402x874 pt. */
 const IPHONE_BOX = rect(0, 0, 402, 874);
-/** Measured ui_snapshots of a layer stacked over a screen, under WDA (ADR 0018). */
 const STACKED = { screens: await stackedLayers() };
-/** mp-native's SWIFT form pushed over the tab host, the host's hidden tab bar listed after it (ADR 0019): the raw /source capture. */
 const SWIFT_PUSHED = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-swift-form-pushed.json', import.meta.url), 'utf8'));
-/** Contacts' discard popover with the keyboard down: the raw /source capture, parsed as ui_snapshot parses it. */
 const DISCARD_POPOVER_KEYBOARD_DOWN = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-contacts-discard-popover.json', import.meta.url), 'utf8'));
 
 describe('drawnOver — the nodes drawn over a clipping container (the floating tab bar)', () => {
@@ -41,10 +31,10 @@ describe('drawnOver — the nodes drawn over a clipping container (the floating 
   it('measured, mp-native Account Detail: the bar\'s unlabelled host and its tabs, after the list in the tree — never the list\'s own rows, nor anything before it, nor what misses it', () => {
     const row = uiNode({ role: 'container', identifier: 'transactions.list.row_0', rect: rect(0, 1112, 1080, 200), children: [uiNode({ role: 'other', label: 'Coffee', rect: rect(40, 1150, 400, 50) })] });
     const list = uiNode({ role: 'container', rect: LIST, clipsDescendants: true, children: [row] });
-    const header = uiNode({ role: 'other', label: 'Account', rect: rect(0, 300, 1080, 500) }); // before the list, and beside it
+    const header = uiNode({ role: 'other', label: 'Account', rect: rect(0, 300, 1080, 500) });
     const tab = uiNode({ role: 'container', identifier: 'nav.tab_home', rect: rect(66, 1876, 237, 176), children: [uiNode({ role: 'other', label: 'Home', rect: rect(100, 1990, 160, 40) })] });
     const host = uiNode({ role: 'container', rect: rect(66, 1840, 948, 248), children: [tab] });
-    const above = uiNode({ role: 'other', label: 'Toast', rect: rect(0, 100, 1080, 100) }); // after, but misses the list
+    const above = uiNode({ role: 'other', label: 'Toast', rect: rect(0, 100, 1080, 100) });
     const root = uiNode({ role: 'container', rect: rect(0, 0, 1080, 2220), children: [header, list, host, above] });
     expect(drawOrder(root).drawnOver(LIST)).toEqual([host, tab, tab.children[0]]);
   });
@@ -57,7 +47,7 @@ describe('drawnOver — the nodes drawn over a clipping container (the floating 
     const keys = uiNode({ role: 'container', rect: rect(0, 1398, 1080, 822), ofKeyboard: true, children: [uiNode({ role: 'button', label: 'q', rect: rect(0, 1500, 100, 100) })] });
     const root = uiNode({ role: 'container', rect: rect(0, 0, 1080, 2220), children: [list, spacer, flat, layer, keys] });
     expect(drawOrder(root).drawnOver(LIST)).toEqual([card]);
-    expect(drawOrder(root).drawnOver(rect(0, 825, 1080, 1000))).toBeUndefined(); // not asked of this tree — told apart from "nothing over it"
+    expect(drawOrder(root).drawnOver(rect(0, 825, 1080, 1000))).toBeUndefined();
   });
   it('the container is never the keyboard\'s own: a keyboard-marked clipping node of the rect is passed over — undefined alone, the later one of that rect otherwise', () => {
     const card = () => uiNode({ role: 'other', label: 'Snack', rect: rect(40, 1900, 1000, 120) });
@@ -104,10 +94,8 @@ describe('drawnOverAt — the node drawn over a container at a touch-down (the e
 describe('coversOf — what is drawn over a region of a node as a target, wherever the region lies (the uiautomator parser\'s widening)', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const LIST = rect(0, 401, 1080, 1753);
-  /** Account Detail's row_0 as dumped (cut at its sticky header's bottom, 480), and the strip its own content says it reaches above that. */
   const row = () => uiNode({ role: 'container', identifier: 'row_0', rect: rect(66, 480, 948, 66), children: [uiNode({ role: 'button', rect: rect(66, 403, 948, 143) })] });
   const STRIP = rect(66, 403, 948, 77);
-  /** The Android screen: a list holding `inList`, then `after` listed after it; the source's mark on the root, as the parser sets it. */
   const screen = (inList: UiNode[], ...after: UiNode[]) =>
     uiNode({ role: 'container', rect: rect(0, 0, 1080, 2220), paddedTouchTargets: true, children: [uiNode({ role: 'container', rect: LIST, clipsDescendants: true, children: inList }), ...after] });
   const header = () => uiNode({ role: 'container', identifier: 'date_header_0', rect: rect(0, 401, 1080, 79), children: [uiNode({ role: 'text', label: '17.07.2026', rect: rect(66, 415, 220, 50) })] });
@@ -141,7 +129,7 @@ describe('coversOf — what is drawn over a region of a node as a target, wherev
     const layer = uiNode({ role: 'container', rect: LIST, children: [fab] });
     const order = drawOrder(screen([r], layer));
     expect(order.coversOf(r, STRIP)).toEqual([]);
-    expect(order.drawnOver(LIST)).toContain(layer); // drawn over the list as a container: the column coversOf does not read
+    expect(order.drawnOver(LIST)).toContain(layer);
   });
 
   it('a bare structural overlay — childless, no label, no value, only an id — draws nothing either', () => {
@@ -163,16 +151,10 @@ describe('coversOf — what is drawn over a region of a node as a target, wherev
   });
 });
 
-/**
- * Where the two columns of `NOT_DRAWN` — a container's (`drawnOver`) and a target's (`exposure`) — read a row
- * differently, each kept as its caller has been measured against: one node, the same tree, two answers. Unifying a row
- * is a behaviour change, judged per row.
- */
 describe('the two questions disagree on purpose, per row', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const SCREEN = rect(0, 0, 400, 800);
   const LIST = rect(0, 0, 400, 600);
-  /** A clipping list holding the target, then `later` drawn after it — after the list, or `beside` the target inside it. */
   const ask = (later: UiNode, beside = false) => {
     const target = uiNode({ role: 'text', label: 'title', rect: rect(150, 280, 100, 40) });
     const list = uiNode({ role: 'container', rect: LIST, clipsDescendants: true, children: beside ? [target, later] : [target] });
@@ -181,10 +163,8 @@ describe('the two questions disagree on purpose, per row', () => {
     return { drawnOver: order.drawnOver(LIST), target: coverNodes(order.exposure(target, SCREEN).covers) };
   };
   const card = rect(100, 250, 200, 100);
-  /** Overlaps the target (150,280 100x40) without holding it whole. */
   const strip = rect(100, 300, 200, 50);
 
-  /** What the Compose tab-bar host holds: a tab, an identified `container` (its content off the target here). */
   const tab = () => uiNode({ role: 'container', identifier: 'nav.tab_home', rect: rect(0, 700, 10, 10) });
 
   it('structural: an unlabelled `container` with children is drawn over a container (the Compose tab-bar host) and over a target it does not hold whole', () => {
@@ -244,7 +224,6 @@ describe('the two questions disagree on purpose, per row', () => {
     expect(ask(sibling, true)).toEqual({ drawnOver: [], target: [] });
     const button = uiNode({ role: 'button', label: 'clear', rect: rect(160, 285, 50, 20) });
     expect(ask(button, true)).toEqual({ drawnOver: [], target: [button] });
-    // Not a sibling — after the list, inside the target's rect: a cover's part, so a cover.
     const elsewhere = label();
     expect(ask(elsewhere)).toEqual({ drawnOver: [elsewhere], target: [elsewhere] });
   });
@@ -255,37 +234,26 @@ describe('the two questions disagree on purpose, per row', () => {
     const wrapper = uiNode({ role: 'container', rect: rect(140, 270, 120, 60), children: [target, control] });
     const order = drawOrder(uiNode({ role: 'application', rect: SCREEN, children: [uiNode({ role: 'container', rect: LIST, clipsDescendants: true, children: [wrapper] })] }));
     expect({ drawnOver: order.drawnOver(LIST), target: coverNodes(order.exposure(target, SCREEN).covers) }).toEqual({ drawnOver: [], target: [] });
-    // The same control laid in the list beside the target: it does not span the list's width — a cover.
     const pinned = uiNode({ role: 'button', rect: rect(140, 270, 120, 60) });
     expect(ask(pinned, true)).toEqual({ drawnOver: [], target: [pinned] });
-    // After the list, holding the target: no sibling — a bar's button, a cover.
     const bar = uiNode({ role: 'button', rect: rect(140, 270, 120, 60) });
     expect(ask(bar)).toEqual({ drawnOver: [bar], target: [bar] });
   });
 });
 
-/**
- * The `target` column's rules on measured iOS shapes that sit over or around a target — rows answered for every
- * target, each asked here as `exposure(target, screen).covers`: the screen-sized host and its size edge, the itemless
- * toolbar (the Contacts sheet) and what makes a toolbar's item, the content-framed scroll view (the SWIFT form) and
- * what still covers as itself, and the measured input-accessory bar.
- * docs/adr/0016-the-dismissal-picker-asks-the-tap-standing.md ("What `shadowing` was measured on")
- */
 describe('the target column: the shared predicates, on measured hosts, toolbars, content-framed scroll views and the accessory bar', () => {
   const SCREEN = rect(0, 0, 400, 800);
-  /** A text node at 50,50 100x100 — the target — unless overridden. */
   const text = (partial: Partial<UiNode> = {}): UiNode => uiNode({ role: 'text', rect: rect(50, 50, 100, 100), ...partial });
   const screen = (...children: UiNode[]): UiNode => uiNode({ role: 'container', rect: SCREEN, children });
   const coversIn = (tree: UiNode, target: UiNode, within = SCREEN) => coverNodes(drawOrder(tree).exposure(target, within).covers);
 
   describe('a screen-sized host draws through its content, never through its own frame (docs/bugs/2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar.md)', () => {
-    /** A `toolbar` host of `height` holding a frame of its size and, in it, one item away from the target — so the itemless-toolbar rule cannot excuse it and the size rule alone decides. */
     const host = (height: number) =>
       uiNode({ role: 'toolbar', rect: rect(0, 0, 400, height), children: [uiNode({ role: 'container', rect: rect(0, 0, 400, height), children: [uiNode({ role: 'button', label: 'Done', rect: rect(300, 650, 80, 40) })] })] });
 
     it('the size rule\'s edge: exactly SCREEN_SIZED_FRACTION (0.9) of the screen is a host — no cover; just under it, the host and its frame cover as themselves', () => {
       const target = text({ label: 'title' });
-      expect(coversIn(screen(target, host(720)), target)).toEqual([]); // 400x720 = 288000 = 0.9 × 320000
+      expect(coversIn(screen(target, host(720)), target)).toEqual([]);
       const below = host(719);
       expect(coversIn(screen(target, below), target)).toEqual([below, below.children[0]]);
     });
@@ -327,11 +295,8 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
   });
 
   /**
-   * The Contacts "New Contact" sheet under WDA (UIKit, iPhone 17, iOS 27, 2026-10-09,
-   * docs/bugs/2026-10-09-ios-wda-childless-toolbar-refuses-keyboard-dismissal.md): after the title
-   * `text 'New Contact' 149 89 104 22` (in `container id:"New Contact" 0 78 402 54`), the form's `scrollable 0 62 402 812`,
-   * then two `toolbar 'Toolbar'`s, `0 83 402 48` and `0 62 402 812`, each holding one empty `Other` → `container` of its
-   * own rect; then the keyboard's band. Each toolbar alone had refused the title's dismissal as covered.
+   * The Contacts New Contact sheet under WDA:
+   * docs/bugs/2026-10-09-ios-wda-childless-toolbar-refuses-keyboard-dismissal.md
    */
   describe('an itemless toolbar covers nothing, whatever its size; a toolbar with any item covers as itself (the Contacts sheet, 2026-10-09)', () => {
     const full = rect(0, 0, 402, 874);
@@ -340,7 +305,6 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
     const title = uiNode({ role: 'text', label: 'New Contact', rect: rect(149, 89, 104, 22) });
     const titleBox = uiNode({ role: 'container', identifier: 'New Contact', rect: rect(0, 78, 402, 54), children: [title] });
     const form = uiNode({ role: 'scrollable', rect: SHEET, children: [uiNode({ role: 'textfield', identifier: 'First name', rect: rect(20, 300, 360, 44) })] });
-    /** The measured shape by default: one empty same-rect frame. */
     const frame = (r: UiNode['rect'], children: UiNode[] = []) => uiNode({ role: 'container', rect: r, children });
     const toolbar = (r: UiNode['rect'], children: UiNode[] = [frame(r)]) => uiNode({ role: 'toolbar', label: 'Toolbar', rect: r, children });
     const band = uiNode({ role: KEYBOARD_ROLE, ofKeyboard: true, rect: rect(0, 573, 402, 301) });
@@ -349,7 +313,7 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
 
     it('the measured shape — both toolbars — and each alone: nothing covers the title; nor does a childless toolbar, or one of empty frames nested to any depth', () => {
       expect(covers(app(toolbar(BAR), toolbar(SHEET)))).toEqual([]);
-      expect(covers(app(toolbar(BAR)))).toEqual([]); // the 48-pt one: a bar's size, which no screen-sized host rule excuses
+      expect(covers(app(toolbar(BAR)))).toEqual([]);
       expect(covers(app(toolbar(SHEET)))).toEqual([]);
       expect(covers(app(toolbar(BAR, [])))).toEqual([]);
       expect(covers(app(toolbar(BAR, [frame(BAR, [frame(BAR), frame(BAR, [frame(BAR)])])])))).toEqual([]);
@@ -358,7 +322,7 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
     it('`other` is not a frame — the role an iOS parser gives every type it does not map (a SegmentedControl, a Stepper) — so an unlabelled one is an item, and its toolbar covers as itself; through the WDA parser too', () => {
       const segmented = uiNode({ role: 'other', rect: rect(120, 90, 160, 32) });
       const bar = toolbar(BAR, [frame(BAR, [segmented])]);
-      expect(covers(app(bar))).toEqual([bar, bar.children[0]]); // the segment itself, an unlabelled structural leaf, is the `structural` row's
+      expect(covers(app(bar))).toEqual([bar, bar.children[0]]);
       const wdaRect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
       const parsed = parseWdaSource(
         JSON.stringify({
@@ -380,8 +344,8 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
         uiNode({ role: 'container', label: 'Draft', rect: elsewhere }),
         uiNode({ role: 'other', value: '1', rect: elsewhere }),
         uiNode({ role: 'container', identifier: 'save', rect: elsewhere }),
-        uiNode({ role: 'button', rect: elsewhere }), // an unlabelled control
-        uiNode({ role: 'image', rect: elsewhere }), // an unlabelled icon
+        uiNode({ role: 'button', rect: elsewhere }),
+        uiNode({ role: 'image', rect: elsewhere }),
       ];
       for (const item of items) {
         const nested = toolbar(BAR, [frame(BAR, [frame(BAR, [item])])]);
@@ -403,12 +367,6 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
       for (const cover of [image, label, button]) expect(covers(app(toolbar(BAR), cover))).toEqual([cover]);
     });
 
-    /**
-     * The one measured toolbar WITH an item: the 2FA screen's input-accessory bar, an opaque 48-pt bar. It lies in the
-     * keyboard's Window, which WDA's parser marks `ofKeyboard`, so as the tree comes it is the `keyboard` row's (ADR 0016,
-     * residual 2: with the band in, its slot is the band's). With the band's Window and that mark taken off, the bar is
-     * judged by the toolbar rows alone — and covers, being no itemless toolbar.
-     */
     it('measured, wda-source-myport-2fa-keyboard-toolbar.json: the input-accessory `Toolbar → Other → Button "Done"` at 0,518 402x48 covers the app\'s support text 16,547 370x40 under its slot, judged by its own rows — and is the keyboard\'s, no cover, as the tree comes', async () => {
       const tree = parseWdaSource(await readFile(new URL('../fixtures/wda-source-myport-2fa-keyboard-toolbar.json', import.meta.url), 'utf8'));
       const accessory = [...everyNode(tree)].find((n) => n.role === 'toolbar')!;
@@ -416,7 +374,7 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
       const support = [...everyNode(tree)].find((n) => n.label?.startsWith('Pri probléme'))!;
       expect(support.rect).toEqual(rect(16, 547, 370, 40));
       const withoutBand = { ...tree, children: tree.children.filter((w) => ![...everyNode(w)].some((n) => n.role === KEYBOARD_ROLE)) };
-      expect(coverNodes(drawOrder(withoutBand).exposure(support, full).covers)).toEqual([]); // the keyboard Window's mark: the `keyboard` row
+      expect(coverNodes(drawOrder(withoutBand).exposure(support, full).covers)).toEqual([]);
       const unmark = (w: UiNode): UiNode => {
         const copy = { ...w };
         delete copy.ofKeyboard;
@@ -427,11 +385,6 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
     });
   });
 
-  /**
-   * The SWIFT form under WDA (device check at e9e6509, the toolbar host's bug note): with the toolbar host excused, the
-   * form's `scrollable 0 0 402 512` — after the title, 58 % of the screen, its frame under the translucent top bar, its
-   * first row at y 150 — had covered the title at (201,84).
-   */
   describe('a scroll view with content covers only through that content, whatever its size (device check 2026-10-08)', () => {
     const full = rect(0, 0, 402, 874);
     const title = uiNode({ role: 'text', label: 'SWIFT PAYMENT', identifier: 'swift_payment.form.title', rect: rect(135, 73, 131, 22) });
@@ -455,20 +408,14 @@ describe('the target column: the shared predicates, on measured hosts, toolbars,
   });
 });
 
-/**
- * `exposure(node, within)` — what of a tap or scroll target shows inside the box its caller judges in (the screen, cut
- * above a witnessed keyboard), and where a tap on it should go (docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-
- * app-chrome.md). Each case is a measured shape from that note's device checks, abridged.
- */
+/** Measured shapes, abridged from docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md */
 describe('exposure — what of a target shows, and where a tap on it goes', () => {
   const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const IPHONE = rect(0, 0, 402, 874);
   const PIXEL = rect(0, 0, 1080, 2220);
-  /** The CONTINUE bar, measured at `24,780 354x44` (both tree sources). */
   const CONTINUE = rect(24, 780, 354, 44);
   const continueButton = () => uiNode({ role: 'button', label: 'Continue to summary', identifier: 'swift_payment.form.continue_button', rect: CONTINUE });
   const priority = (y: number) => uiNode({ role: 'button', identifier: 'swift_payment.form.priority_select', rect: rect(24, y, 354, 52) });
-  /** idb's FLAT list under a 0×0 root (adapters/ios-tree-source.ts#parseIdbDescribeAll): the Application first, CONTINUE last. */
   const idbForm = (...rows: UiNode[]) =>
     uiNode({
       role: 'container',
@@ -491,7 +438,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       expect(seen.largest).toEqual(rect(24, 771, 354, 9));
       expect(seen.shows).toBeCloseTo(9 / 52);
       expect(seen.tapAt).toBeUndefined();
-      expect(seen.minPiece).toBe(24); // 0.06 × 402, rounded
+      expect(seen.minPiece).toBe(24);
       expect(coverAtPoint(seen.covers, { x: 201, y: 797 })?.node.identifier).toBe('swift_payment.form.continue_button');
     });
 
@@ -502,7 +449,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const seen = drawOrder(idbForm(at754)).exposure(at754, IPHONE);
       expect(seen.largest).toEqual(rect(24, 754, 354, 26));
       expect(seen.tapAt).toEqual({ point: { x: 201, y: 767 }, moved: true, piece: rect(24, 754, 354, 26) });
-      // One point higher the centre (201,779) is clear of the bar: tapped where it always was.
       const at753 = priority(753);
       expect(drawOrder(idbForm(at753)).exposure(at753, IPHONE).tapAt).toEqual({ point: { x: 201, y: 779 }, moved: false });
     });
@@ -538,9 +484,9 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
 
   it('a cover in the middle of a target: the centre is covered, the largest piece beside it is tapped; a cover holding it whole leaves nothing', () => {
     const target = uiNode({ role: 'button', label: 'Wide', rect: rect(0, 100, 400, 100) });
-    const badge = uiNode({ role: 'button', label: 'badge', rect: rect(150, 80, 100, 140) }); // across it, top to bottom
+    const badge = uiNode({ role: 'button', label: 'badge', rect: rect(150, 80, 100, 140) });
     const seen = drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 400, 800), children: [target, badge] })).exposure(target, rect(0, 0, 400, 800));
-    expect(seen.largest).toEqual(rect(0, 100, 150, 100)); // of two equal pieces, the first found
+    expect(seen.largest).toEqual(rect(0, 100, 150, 100));
     expect(seen.tapAt).toEqual({ point: { x: 75, y: 150 }, moved: true, piece: rect(0, 100, 150, 100) });
     expect(seen.shows).toBeCloseTo(0.75);
     const sheet = uiNode({ role: 'image', label: 'sheet', rect: rect(0, 0, 400, 800) });
@@ -553,14 +499,12 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
     const target = uiNode({ role: 'button', label: 'Row', rect: rect(0, 500, 400, 100) });
     const bar = uiNode({ role: 'button', label: 'Bar', rect: rect(0, 580, 400, 60) });
     const tree = uiNode({ role: 'container', rect: rect(0, 0, 400, 800), children: [target, bar] });
-    const above = rect(0, 0, 400, 560); // the screen above a band whose top is at 560
+    const above = rect(0, 0, 400, 560);
     const seen = drawOrder(tree).exposure(target, above);
     expect(seen).toMatchObject({ covers: [], shows: 0.6, tapAt: { point: { x: 200, y: 550 }, moved: false } });
-    // The bar reaching up past the cut: only its part within counts, and the centre (200,550) is under it — the tap moves up.
     const tall = uiNode({ role: 'button', label: 'Bar', rect: rect(0, 540, 400, 100) });
     const cut = drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 400, 800), children: [target, tall] })).exposure(target, above);
     expect(cut).toMatchObject({ covers: [{ node: tall }], largest: rect(0, 500, 400, 40), tapAt: { point: { x: 200, y: 520 }, moved: true } });
-    // A centre outside `within` (under the cut) with nothing over it is still no tap point: the tap moves into what shows.
     const lower = rect(0, 0, 400, 540);
     expect(drawOrder(tree).exposure(target, lower).tapAt).toEqual({ point: { x: 200, y: 520 }, moved: true, piece: rect(0, 500, 400, 40) });
     const outside = drawOrder(tree).exposure(target, rect(0, 0, 400, 400));
@@ -594,11 +538,9 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
     const order = drawOrder(uiNode({ role: 'container', rect: PIXEL, children: [list, host] }));
     const seen = order.exposure(row, PIXEL);
     expect(coverNodes(seen.covers)).toEqual([host, tab, tab.children[0]]);
-    expect(seen.minPiece).toBe(65); // 0.06 × 1080, rounded
-    expect(seen.tapAt).toEqual({ point: { x: 33, y: 1940 }, moved: true, piece: rect(0, 1840, 66, 200) }); // the 66-px column left of the host
+    expect(seen.minPiece).toBe(65);
+    expect(seen.tapAt).toEqual({ point: { x: 33, y: 1940 }, moved: true, piece: rect(0, 1840, 66, 200) });
     expect(coverNodes(order.exposure(tab, PIXEL).covers)).toEqual([]);
-    // A small target above the tabs, wholly inside the host: the host holds it, but neither its list nor
-    // the screen — still a cover, at the band where the touch-down at y 1857 was swallowed.
     const amount = uiNode({ role: 'text', label: '-12,00 €', rect: rect(800, 1845, 200, 30) });
     const small = drawOrder(uiNode({ role: 'container', rect: PIXEL, children: [uiNode({ role: 'container', rect: rect(0, 825, 1080, 1395), clipsDescendants: true, children: [amount] }), host] }));
     expect(coverNodes(small.exposure(amount, PIXEL).covers)).toEqual([host]);
@@ -617,12 +559,9 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
   });
 
   describe('a floating tab bar covers what lies outside it, whatever the listing order (docs/bugs/2026-10-09-ios-floating-tab-bar-surface-above-its-buttons-takes-a-rows-tap.md)', () => {
-    /** mp-native Account Detail, iPhone 17 (idb and WDA, 2026-10-09 21:11 UTC): the four tab items, `37,755 82x64` … `283,755 82x64`. */
     const tabs = () => ['home', 'transactions', 'cards', 'more'].map((id, i) => uiNode({ role: 'button', label: id, identifier: `nav.tab_${id}`, rect: rect(37 + 82 * i, 755, 82, 64) }));
-    /** `transactions.list.row_3 24,721 354x52`, its centre (201,747) in the pill the bar draws ≈12 pt above its buttons. */
     const row3 = () => uiNode({ role: 'button', identifier: 'transactions.list.row_3', rect: rect(24, 721, 354, 52) });
     const title = () => uiNode({ role: 'text', label: 'Account', rect: rect(150, 70, 100, 22) });
-    /** idb's flat list, as measured: the Application, the tab items FIRST, then the content. */
     const idb = (...content: UiNode[]) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', label: 'mp-native', rect: IPHONE }), ...tabs(), ...content] });
 
     it('measured, idb (tabs listed before the content): row_3 is under the tab items and their reach 0.2 × 64 ≈ 13 pt above them — the 21-pt strip above is under the minimum, so it is refused; the cover at its centre is the Cards item, whose column x 201 the tap pressed', () => {
@@ -660,22 +599,21 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
 
     it('a row with its centre above the reach is tapped there; one with its centre in it is moved to a fingertip\'s piece above, or refused — never sent onto a tab', () => {
       const at = (y: number) => uiNode({ role: 'button', identifier: 'row', rect: rect(24, y, 354, 52) });
-      const moved = at(712); // centre 738 clear of the reach (742); a cover only over its bottom 22 pt
+      const moved = at(712);
       expect(drawOrder(idb(title(), moved)).exposure(moved, IPHONE).tapAt).toEqual({ point: { x: 201, y: 738 }, moved: false });
-      const lower = at(725); // centre 751 in the reach; the 17-pt strip above is too thin
+      const lower = at(725);
       expect(drawOrder(idb(title(), lower)).exposure(lower, IPHONE).tapAt).toBeUndefined();
-      const tall = uiNode({ role: 'button', identifier: 'card', rect: rect(24, 690, 354, 80) }); // centre 730 clear
+      const tall = uiNode({ role: 'button', identifier: 'card', rect: rect(24, 690, 354, 80) });
       expect(drawOrder(idb(title(), tall)).exposure(tall, IPHONE).tapAt).toMatchObject({ moved: false });
-      const tallLow = uiNode({ role: 'button', identifier: 'card', rect: rect(24, 700, 354, 90) }); // centre 745 under the reach: moved to the 42-pt strip above it
+      const tallLow = uiNode({ role: 'button', identifier: 'card', rect: rect(24, 700, 354, 90) });
       expect(drawOrder(idb(title(), tallLow)).exposure(tallLow, IPHONE).tapAt).toEqual({ point: { x: 201, y: 721 }, moved: true, piece: rect(24, 700, 354, 42) });
     });
 
     it('the tab items themselves stay tappable (device check M-1.5): a tab, its own label inside it, nothing of the bar over them — rows listed after the tabs are no cover of them', () => {
-      // row_4 runs under the bar, the list on past the screen (`date_header_5` at 876, as measured: so row_4 is not pinned).
+      // The list runs on past the screen: ending it at row_4 would make row_4 count as pinned.
       const tree = idb(title(), row3(), uiNode({ role: 'button', identifier: 'transactions.list.row_4', rect: rect(24, 817, 354, 52) }), uiNode({ role: 'text', identifier: 'transactions.list.date_header_5', rect: rect(0, 876, 402, 30) }));
       const order = drawOrder(tree);
       for (const tab of tree.children.filter((n) => n.identifier?.startsWith('nav.tab_'))) expect(order.exposure(tab, IPHONE)).toMatchObject({ covers: [], tapAt: { moved: false } });
-      // WDA: a tab's label inside its button — the bar's own; the items beside it are no cover.
       const label = uiNode({ role: 'text', label: 'Cards', rect: rect(220, 795, 44, 14) });
       const items = tabs();
       items[2] = uiNode({ ...items[2], children: [label] });
@@ -687,18 +625,17 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const row = row3();
       const with_ = (items: UiNode[]) => drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), ...items, title(), row] })).exposure(row, IPHONE);
       const item = (x: number, y = 755, w = 82, h = 64) => uiNode({ role: 'button', label: `i${x}`, rect: rect(x, y, w, h) });
-      expect(coverNodes(with_([item(37), item(119), item(201), item(283)]).covers)).toHaveLength(4); // the control: the shape
+      expect(coverNodes(with_([item(37), item(119), item(201), item(283)]).covers)).toHaveLength(4);
       for (const items of [
-        [item(37, 755, 160), item(201, 755, 160)], // two, wide enough together (320 of 402)
-        [item(37), item(119, 755, 82, 60), item(201), item(283, 755, 82, 60)], // two and two of unequal height
-        [item(37), item(119, 756), item(201), item(283, 756)], // two and two at unequal y
-        [item(37), item(100), item(201), item(283)], // overlapping
-        [item(37, 755, 60), item(119, 755, 60), item(201, 755, 60), item(283, 755, 60)], // 240 of 402: under 60 %
-        [item(37, 700), item(119, 700), item(201, 700), item(283, 700)], // bottom 764, above the band (786.6)
+        [item(37, 755, 160), item(201, 755, 160)],
+        [item(37), item(119, 755, 82, 60), item(201), item(283, 755, 82, 60)],
+        [item(37), item(119, 756), item(201), item(283, 756)],
+        [item(37), item(100), item(201), item(283)],
+        [item(37, 755, 60), item(119, 755, 60), item(201, 755, 60), item(283, 755, 60)],
+        [item(37, 700), item(119, 700), item(201, 700), item(283, 700)],
       ]) {
         expect(with_(items)).toMatchObject({ covers: [], tapAt: { moved: false } });
       }
-      // Not interactive: a text row of the same shape is no tab bar.
       expect(coverNodes(with_([37, 119, 201, 283].map((x) => uiNode({ role: 'text', label: `t${x}`, rect: rect(x, 755, 82, 64) }))).covers)).toEqual([]);
     });
 
@@ -719,7 +656,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const order = drawOrder(uiNode({ role: 'application', rect: IPHONE, children: [content, bar, sheet] }));
       expect(order.exposure(cancel, IPHONE)).toMatchObject({ covers: [], tapAt: { point: { x: 201, y: 811 }, moved: false } });
       expect(order.exposure(del, IPHONE)).toMatchObject({ covers: [], tapAt: { point: { x: 201, y: 746 }, moved: false } });
-      // The tab bar listed BEFORE row_3 in a nested tree is beneath it; the same order in idb's flat list is reading order, and the bar covers it.
       const row = row3();
       const nested = uiNode({ role: 'application', rect: IPHONE, children: [uiNode({ role: 'container', rect: rect(20, 743, 362, 76), children: tabs() }), uiNode({ role: 'scrollable', rect: IPHONE, children: [row] })] });
       expect(coverNodes(drawOrder(nested).exposure(row, IPHONE).covers)).toEqual([]);
@@ -803,12 +739,10 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const order = drawOrder(tree(background()));
       expect(order.exposure(region, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { moved: false } });
       expect(order.exposure(button, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { moved: false } });
-      // Something drawable at any depth — a label, an identifier, another role — and the wrapper covers, as the Compose tab-bar host does.
       for (const inner of [{ label: 'Badge' }, { identifier: 'bg' }, { role: 'image' }]) {
         const bg = background(inner);
         expect(coverNodes(drawOrder(tree(bg)).exposure(region, IPHONE).covers)).toContain(bg);
       }
-      // …and an identified background itself (the measured one has no identifier).
       const named = { ...background(), identifier: 'cell_bg' };
       expect(coverNodes(drawOrder(tree(named)).exposure(region, IPHONE).covers)).toContain(named);
     });
@@ -841,7 +775,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       it('the textfield holding the label\'s centre, the label overhanging it by a point above and below (446–468 against 447–467), is the label\'s own field (ADR 0014): nothing over the label, tapped at its centre (94,457), where the field takes the tap', () => {
         const text = label();
         expect(drawOrder(field(text, textfield(bar()))).exposure(text, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 94, y: 457 }, moved: false } });
-        // An overhang of 2 is the field's too; beyond it, a cover.
         const two = uiNode({ role: 'text', label: 'Payee’s name', rect: rect(42, 445, 103, 24) });
         expect(coverNodes(drawOrder(field(two, textfield(bar()))).exposure(two, IPHONE).covers)).toEqual([]);
       });
@@ -849,9 +782,9 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       it('…and no other control: a label overhanging by 3, one whose centre lies off the field, a labelled or valued field, a button of the field\'s rect — each still covers', () => {
         const at = (r: ReturnType<typeof rect>) => uiNode({ role: 'text', label: 'Payee’s name', rect: r });
         const cases: [UiNode, UiNode][] = [
-          [at(rect(42, 444, 103, 26)), textfield(bar())], // 3 above and below
-          [at(rect(42, 466, 103, 3)), textfield(bar())], // within the overhang, but its centre (94,468) below the field
-          [at(rect(42, 440, 103, 10)), textfield(bar())], // its centre (93,445) above the field
+          [at(rect(42, 444, 103, 26)), textfield(bar())],
+          [at(rect(42, 466, 103, 3)), textfield(bar())],
+          [at(rect(42, 440, 103, 10)), textfield(bar())],
           [label(), textfield(bar(), { label: 'Payee’s name' })],
           [label(), textfield(bar(), { value: 'ACME s.r.o.' })],
           [label(), uiNode({ role: 'button', rect: rect(42, 447, 318, 20) })],
@@ -877,8 +810,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
     });
 
     it('…and judged by ALL its content (placed.ts#framesOnly, D14): empty frames at any depth are excused; a drawable descendant at any depth — a child, or under a frame — and the labelled indicator covers as itself', () => {
-      // A labelled one: `structural` never excuses it, so only this row's `framesOnly` decides — no truth capture has
-      // the shape (golden's mutations of it at this call site left 0 changed).
       const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 470, 402, 52) });
       const frame = (...children: UiNode[]) => uiNode({ role: 'container', rect: rect(43, 512, 316, 3), children });
       const bar = (...children: UiNode[]) => uiNode({ role: 'container', label: 'Vertical scroll bar, 2 pages', rect: rect(0, 485, 402, 30), children });
@@ -895,7 +826,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const tree = (later: UiNode) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), children: [uiNode({ role: 'other', rect: IPHONE }), field, later] });
       expect(coverNodes(drawOrder(tree(label)).exposure(field, IPHONE).covers)).toEqual([]);
       expect(coverNodes(drawOrder(tree(header)).exposure(field, IPHONE).covers)).toEqual([header]);
-      // A pinned footer's text straddling the BOTTOM edge — narrower, its centre on the field — still covers.
       const footer = uiNode({ role: 'text', label: 'Total 120 CZK', rect: rect(24, 330, 250, 40) });
       expect(coverNodes(drawOrder(tree(footer)).exposure(field, IPHONE).covers)).toEqual([footer]);
     });
@@ -906,7 +836,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const header = uiNode({ role: 'text', label: 'SECTION', rect: rect(16, 770, 200, 40) });
       const tree = (later: UiNode) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), row, later] });
       for (const cover of [footer, header]) expect(coverNodes(drawOrder(tree(cover)).exposure(row, IPHONE).covers)).toEqual([cover]);
-      // What a field's own label repeats — its label, placeholder, value, or (idb) its identifier — is drawn on it.
       const field = uiNode({ role: 'textfield', identifier: 'iban_field', label: 'IBAN', placeholder: 'Enter IBAN', value: 'DE89', rect: rect(24, 300, 354, 56) });
       const on = (partial: Partial<UiNode>) => uiNode({ role: 'text', rect: rect(36, 310, 120, 18), ...partial });
       const withField = (text: UiNode) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [field, text] });
@@ -937,7 +866,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const tree = parseWdaSource(await readFile(new URL('../fixtures/wda-source-rn-myport.json', import.meta.url), 'utf8'));
       const screen = [...everyNode(tree)].find((n) => n.identifier === 'placeholder_screen')!;
       const exposure = drawOrder(tree).exposure(screen, tree.rect);
-      expect(exposure.covers.filter(({ node: n }) => n.role === 'text')).toEqual([]); // only the RN debugger's warning banner, 10,787 382x49, at the bottom
+      expect(exposure.covers.filter(({ node: n }) => n.role === 'text')).toEqual([]);
       expect(exposure.centreCover).toBeUndefined();
       expect(exposure.tapAt).toEqual({ point: { x: 201, y: 495 }, moved: false });
       expect(coverAtPoint(exposure.covers, { x: 201, y: 495 })?.node).toBeUndefined();
@@ -952,14 +881,12 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const debit = find((n) => n.identifier === 'swift_payment.form.debit_select');
       const priority = find((n) => n.identifier === 'swift_payment.form.priority_select');
       const iban = find((n) => n.role === 'textfield');
-      expect(coverNodes(drawOrder(tree).exposure(back, IPHONE).covers)).toEqual([]); // at rest, the row at y 150
-      debit.rect = { ...debit.rect, y: 40, height: 72 }; // scrolled up under the bar: 24,40 354x72 over BackButton (y 70) and the title (y 74)
+      expect(coverNodes(drawOrder(tree).exposure(back, IPHONE).covers)).toEqual([]);
+      debit.rect = { ...debit.rect, y: 40, height: 72 };
       iban.rect = { ...iban.rect, y: 27 };
       for (const target of [back, title]) expect(drawOrder(tree).exposure(target, IPHONE)).toMatchObject({ covers: [], tapAt: { moved: false } });
-      // The measured false refusals of the interim rule: a row whose top lies INSIDE Back's 70–98 (C3-3 positions 2, 4, 6).
       debit.rect = { ...debit.rect, y: 82, height: 20 };
       for (const target of [back, title]) expect(drawOrder(tree).exposure(target, IPHONE)).toMatchObject({ covers: [], tapAt: { moved: false } });
-      // CONTINUE (y 780) over priority_select (y 771): content over content — a cover, as measured.
       expect(drawOrder(tree).exposure(priority, IPHONE).covers.map(({ node: n }) => n.identifier)).toEqual(['swift_payment.form.continue_button']);
     });
 
@@ -968,23 +895,17 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const back = uiNode({ role: 'button', label: 'BackButton', rect: rect(30, 70, 28, 28) });
       const save = uiNode({ role: 'button', label: 'Save', rect: rect(330, 70, 50, 28) });
       const flat = (...children: UiNode[]) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [host, ...children] });
-      // A row lying on BackButton starts the content, even inside the band: no cover of the bar before it.
       const under = uiNode({ role: 'textfield', rect: rect(42, 82, 318, 20) });
       expect(coverNodes(drawOrder(flat(back, save, under)).exposure(back, IPHONE).covers)).toEqual([]);
-      // A row past the band starts it too; what follows is content, and content covers content.
       const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 300, 402, 60) });
       const bar = uiNode({ role: 'button', label: 'Pinned', rect: rect(0, 320, 402, 60) });
       expect(coverNodes(drawOrder(flat(back, row, bar)).exposure(row, IPHONE).covers)).toEqual([bar]);
-      // A sheet listed last that starts ABOVE a content target: the reading-order break — no cover of it, the stated
-      // residual the owner accepted
-      // (docs/bugs/2026-10-09-ios-idb-modal-listed-before-content-reads-covered-by-the-content-behind-it.md); over the
-      // bar it still is.
+      // An accepted residual:
+      // docs/bugs/2026-10-09-ios-idb-modal-listed-before-content-reads-covered-by-the-content-behind-it.md
       const sheet = uiNode({ role: 'button', label: 'Sheet', rect: rect(16, 200, 370, 400) });
       expect(coverNodes(drawOrder(flat(back, row, sheet)).exposure(row, IPHONE).covers)).toEqual([]);
-      // One that holds the row whole never breaks: a cover in its own right.
       const whole = uiNode({ role: 'button', label: 'Sheet', rect: rect(0, 200, 402, 400) });
       expect(coverNodes(drawOrder(flat(back, row, whole)).exposure(row, IPHONE).covers)).toEqual([whole]);
-      // A node of the bar lying on another (a badge on BackButton) starts the content — the stated miss: no cover of it.
       const badge = uiNode({ role: 'image', label: 'Badge', rect: rect(40, 70, 30, 20) });
       expect(coverNodes(drawOrder(flat(back, badge, row)).exposure(back, IPHONE).covers)).toEqual([]);
     });
@@ -1008,16 +929,14 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       expect(seen.tapAt).toEqual({ point: { x: 75, y: 88 }, moved: true, piece: rect(0, 70, 150, 36) });
     });
 
-    // firstContent's stated miss, pinned. A first row lying wholly inside the band and clear
-    // of the bar's items is read as the bar's, so content listed after it that ends inside the band is no cover of it.
     it('the residual, pinned: a first row wholly inside the band and clear of Back (120–160) is read as the bar\'s — a tip ending in the band over it reads clear; a menu reaching past the band still covers it', () => {
       const back = uiNode({ role: 'button', label: 'BackButton', rect: rect(30, 70, 28, 28) });
-      const first = uiNode({ role: 'button', label: 'First', rect: rect(0, 120, 402, 40) }); // ends at 160, inside the line at 174.8
+      const first = uiNode({ role: 'button', label: 'First', rect: rect(0, 120, 402, 40) });
       const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 300, 402, 60) });
       const flat = (later: UiNode) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), back, first, row, later] });
-      const tip = uiNode({ role: 'text', label: 'Tip', rect: rect(0, 130, 200, 20) }); // over First, ending at 150
-      expect(coverNodes(drawOrder(flat(tip)).exposure(first, IPHONE).covers)).toEqual([]); // the false "clear", stated in firstContent
-      const menu = uiNode({ role: 'button', label: 'Menu', rect: rect(150, 125, 240, 130) }); // reaches 255, past the line
+      const tip = uiNode({ role: 'text', label: 'Tip', rect: rect(0, 130, 200, 20) });
+      expect(coverNodes(drawOrder(flat(tip)).exposure(first, IPHONE).covers)).toEqual([]);
+      const menu = uiNode({ role: 'button', label: 'Menu', rect: rect(150, 125, 240, 130) });
       expect(coverNodes(drawOrder(flat(menu)).exposure(first, IPHONE).covers)).toEqual([menu]);
     });
 
@@ -1025,15 +944,15 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const back = uiNode({ role: 'button', label: 'BackButton', rect: rect(30, 70, 28, 28) });
       const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 300, 402, 60) });
       const flat = (later: UiNode) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), back, row, later] });
-      const short = uiNode({ role: 'textfield', rect: rect(20, 80, 318, 90) }); // 80–170
+      const short = uiNode({ role: 'textfield', rect: rect(20, 80, 318, 90) });
       expect(coverNodes(drawOrder(flat(short)).exposure(back, IPHONE).covers)).toEqual([]);
-      const long = uiNode({ role: 'textfield', rect: rect(20, 80, 318, 100) }); // 80–180
+      const long = uiNode({ role: 'textfield', rect: rect(20, 80, 318, 100) });
       expect(coverNodes(drawOrder(flat(long)).exposure(back, IPHONE).covers)).toEqual([long]);
     });
 
     it('a row reaching past the band\'s line starts the content: a text ending inside the band over its top covers it', () => {
       const back = uiNode({ role: 'button', label: 'BackButton', rect: rect(30, 70, 28, 28) });
-      const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 150, 402, 50) }); // 150–200, past the line at 174.8
+      const row = uiNode({ role: 'button', label: 'Row', rect: rect(0, 150, 402, 50) });
       const tip = uiNode({ role: 'text', label: 'Tip', rect: rect(0, 160, 200, 14) });
       const tree = uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), back, row, tip] });
       expect(coverNodes(drawOrder(tree).exposure(row, IPHONE).covers)).toEqual([tip]);
@@ -1083,7 +1002,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         const row = tree.children.find((n) => n.identifier === 'swift_payment.form.payee_country_select')!;
         const seen = drawOrder(tree).exposure(row, IPHONE);
         expect(seen.centreCover?.node.identifier).toBe('swift_payment.form.continue_button');
-        expect(seen.tapAt).toBeUndefined(); // 4 pt show above the bar
+        expect(seen.tapAt).toBeUndefined();
       });
     });
 
@@ -1095,12 +1014,9 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         const order = drawOrder(tree);
         const byId = (id: string) => tree.children.find((n) => n.identifier === id)!;
         expect(order.exposure(byId('accounts.detail.payment_type_sheet.row_own'), IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 201, y: 423 }, moved: false } });
-        // The break excuses row_0 as a cover, but the listing cannot tell a modal's row from a row of the list behind it where the two meet: a control that
-        // holds the centre is a cover whose order is not told (docs/adr/0015-flat-list-reading-order-break.md, the 2026-10-22 amendment).
         const swift = byId('accounts.detail.payment_type_sheet.row_swift');
         const row0 = byId('transactions.list.row_0');
         expect(tagged(order.exposure(swift, IPHONE).covers)).toEqual([{ node: row0, order: 'untold', presented: false }]);
-        // …and the screenshot sees row_0 under the chooser's row: nothing covers it, tapped at its centre.
         const HEX = { overlap: '#FFFFFF', own: '#FFFFFF', other: '#F5F5F5' };
         expect(drawOrder(tree, seenOrderOf(swift, [{ peer: row0, as: 'order', seen: 'over', ...HEX }])).exposure(swift, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 201, y: 479 }, moved: false } });
       });
@@ -1109,7 +1025,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         const tree = screenOf('chooser');
         const own = tree.children.find((n) => n.identifier === 'accounts.detail.payment_type_sheet.row_own')!;
         const icon = tree.children.find((n) => n.identifier === 'transactions.list.filter_icon')!;
-        icon.rect = { ...icon.rect, y: 400 }; // no longer above row_own: the list behind reads as drawn over it
+        icon.rect = { ...icon.rect, y: 400 };
         expect(drawOrder(tree).exposure(own, IPHONE).covers.map(({ node: n }) => n.identifier)).toEqual(['transactions.list.filter_icon', 'transactions.list.date_header_0', 'transactions.list.row_0']);
       });
 
@@ -1122,27 +1038,24 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       const app = uiNode({ role: 'other', label: 'app', rect: IPHONE });
       const flat = (...children: UiNode[]) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [app, ...children] });
       const row = uiNode({ role: 'button', label: 'Row', rect: rect(24, 400, 354, 52) });
-      const footer = uiNode({ role: 'text', label: 'Total 100 EUR', rect: rect(40, 420, 200, 20) }); // starts below Row's top: before the break
+      const footer = uiNode({ role: 'text', label: 'Total 100 EUR', rect: rect(40, 420, 200, 20) });
 
       it('before the break nothing changes, and a node of no area never breaks: a text after a 0×0 node still covers', () => {
         const above = uiNode({ role: 'text', label: 'Above', rect: rect(24, 300, 354, 20) });
         expect(coverNodes(drawOrder(flat(row, footer)).exposure(row, IPHONE).covers)).toEqual([footer]);
         expect(coverNodes(drawOrder(flat(row, above, footer)).exposure(row, IPHONE).covers)).toEqual([]);
         expect(coverNodes(drawOrder(flat(row, uiNode({ role: 'textfield', rect: rect(24, 300, 354, 0) }), footer)).exposure(row, IPHONE).covers)).toEqual([footer]);
-        // Its top AT the target\'s is no break.
         expect(coverNodes(drawOrder(flat(row, uiNode({ role: 'text', label: 'Level', rect: rect(380, 400, 20, 10) }), footer)).exposure(row, IPHONE).covers)).toEqual([footer]);
       });
 
       it('a node pinned at the bottom never breaks and is never past a break: CONTINUE over a label under it, after a field above it, covers it', () => {
         const label = uiNode({ role: 'text', label: 'Street', rect: rect(42, 807, 186, 20) });
-        const field = uiNode({ role: 'textfield', identifier: 'f', rect: rect(42, 600, 318, 20) }); // starts above: the break
+        const field = uiNode({ role: 'textfield', identifier: 'f', rect: rect(42, 600, 318, 20) });
         const bar = uiNode({ role: 'button', label: 'Go', rect: rect(24, 780, 354, 44) });
         expect(coverNodes(drawOrder(flat(label, field, bar)).exposure(label, IPHONE).covers)).toEqual([bar]);
-        // Nor does it break for what follows it: a badge listed after the bar, on the label, still covers it.
         const badge = uiNode({ role: 'text', label: '2', rect: rect(100, 810, 20, 12) });
         expect(coverNodes(drawOrder(flat(label, bar, badge)).exposure(label, IPHONE).covers)).toEqual([bar, badge]);
-        // A row cut by the screen\'s bottom (ending at 880, past 874) is not pinned: it starts above the label, so it breaks.
-        const cut = uiNode({ role: 'button', label: 'Cut', rect: rect(200, 800, 202, 80) }); // not holding the label whole
+        const cut = uiNode({ role: 'button', label: 'Cut', rect: rect(200, 800, 202, 80) });
         expect(coverNodes(drawOrder(flat(label, cut)).exposure(label, IPHONE).covers)).toEqual([]);
       });
 
@@ -1190,7 +1103,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         it('a lifted bar reaches down to the keyboard\'s top, not the screen\'s bottom: a row lying under the keyboard below the keys listed is no target of its reach', () => {
           const low = uiNode({ role: 'textfield', label: 'Low', rect: rect(24, 700, 354, 20) });
           const bar = uiNode({ role: 'button', label: 'Continue', rect: rect(24, 512, 354, 44) });
-          expect(coverNodes(drawOrder(flat(low, bar, ...keyboard())).exposure(low, IPHONE).covers)).toEqual([]); // the background is no cover in idb's list (the structural row)
+          expect(coverNodes(drawOrder(flat(low, bar, ...keyboard())).exposure(low, IPHONE).covers)).toEqual([]);
           const row = uiNode({ role: 'textfield', label: 'Row', rect: rect(24, 545, 354, 52) });
           expect(labels(coverNodes(drawOrder(flat(row, bar, ...keyboard())).exposure(row, IPHONE).covers))).toEqual(['Continue', '1', '2', '3']);
         });
@@ -1202,7 +1115,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
           for (const back of [uiNode({ role: 'other', rect: rect(2, 589, 402, 285) }), uiNode({ role: 'other', rect: rect(0, 589, 410, 285) }), uiNode({ role: 'other', rect: rect(0, 589, 402, 280) }), uiNode({ role: 'other', rect: rect(0, 100, 402, 774) }), uiNode({ role: 'other', label: 'Card', rect: rect(0, 589, 402, 285) }), uiNode({ role: 'image', rect: rect(0, 589, 402, 285) })]) {
             expect(drawOrder(flat(field, retry, ...keys, back)).exposure(field, IPHONE).covers.filter(({ node: n }) => n.role === 'button')).toEqual([]);
           }
-          // Without the background (a shape idb's keyboard never had in the 69 device dumps) the keys after a lifted bar are content: the residual.
           const bar = uiNode({ role: 'button', label: 'Continue', rect: rect(24, 500, 354, 44) });
           expect(coverNodes(drawOrder(flat(field, bar, ...keys)).exposure(field, IPHONE).covers)).toEqual([]);
         });
@@ -1216,8 +1128,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         const seen = drawOrder(tree).exposure(row, IPHONE);
         expect(coverNodes(seen.covers)).toEqual([toolbar]);
         expect(seen.tapAt).toBeUndefined();
-        // One ending below the band's line (174.8) is content, and breaks.
-        const low = uiNode({ role: 'other', label: 'Toolbar', rect: rect(0, 83, 300, 100) }); // not holding the row whole
+        const low = uiNode({ role: 'other', label: 'Toolbar', rect: rect(0, 83, 300, 100) });
         expect(coverNodes(drawOrder(flat(bar, row, low)).exposure(row, IPHONE).covers)).toEqual([]);
       });
 
@@ -1241,7 +1152,6 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         expect(seen.centreCover?.node.identifier).toBe(CONTINUE);
         expect(coverAtPoint(seen.covers, { x: 135, y: 827 })?.node.identifier).toBe(CONTINUE);
         expect([seen.shows, seen.tapAt]).toEqual([0, undefined]);
-        // Where it lay under the frame itself (42,807, centre 817): refused.
         label.rect = rect(42, 807, 186, 20);
         expect(drawOrder(tree).exposure(label, IPHONE)).toMatchObject({ shows: 0 });
       });
@@ -1258,7 +1168,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
 
       const app = uiNode({ role: 'other', label: 'app', rect: IPHONE });
       const flat = (...children: UiNode[]) => uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [app, ...children] });
-      const under = uiNode({ role: 'text', label: 'Under', rect: rect(42, 840, 150, 20) }); // below a bar at 780–824
+      const under = uiNode({ role: 'text', label: 'Under', rect: rect(42, 840, 150, 20) });
 
       it('only across its own x-range: a text beside it, below its top, is no cover\'s target', () => {
         const bar = uiNode({ role: 'button', label: 'Go', rect: rect(24, 780, 354, 44) });
@@ -1269,15 +1179,15 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
 
       it('narrow: a row of a list that runs on below it, a node that is not interactive, one ending above the band (821.6), one of no area (the `noArea` row), and any tree that is not a flat list reach no lower than their frame', () => {
         const row = uiNode({ role: 'button', label: 'Row', rect: rect(24, 780, 354, 44) });
-        const next = uiNode({ role: 'button', label: 'Next', rect: rect(24, 876, 354, 52) }); // the list runs on past the screen
+        const next = uiNode({ role: 'button', label: 'Next', rect: rect(24, 876, 354, 52) });
         expect(coverNodes(drawOrder(flat(under, row, next)).exposure(under, IPHONE).covers)).toEqual([]);
-        const flush = uiNode({ role: 'button', label: 'Flush', rect: rect(380, 824, 20, 52) }); // starts AT the row's bottom: the list runs on
+        const flush = uiNode({ role: 'button', label: 'Flush', rect: rect(380, 824, 20, 52) });
         expect(coverNodes(drawOrder(flat(under, row, flush)).exposure(under, IPHONE).covers)).toEqual([]);
         const text = uiNode({ role: 'text', label: 'Total', rect: rect(24, 780, 354, 44) });
         expect(coverNodes(drawOrder(flat(under, text)).exposure(under, IPHONE).covers)).toEqual([]);
-        const high = uiNode({ role: 'button', label: 'High', rect: rect(24, 776, 354, 44) }); // ends at 820
+        const high = uiNode({ role: 'button', label: 'High', rect: rect(24, 776, 354, 44) });
         expect(coverNodes(drawOrder(flat(under, high)).exposure(under, IPHONE).covers)).toEqual([]);
-        const flatLine = uiNode({ role: 'button', label: 'Line', rect: rect(24, 830, 354, 0) }); // no area: nothing to run down
+        const flatLine = uiNode({ role: 'button', label: 'Line', rect: rect(24, 830, 354, 0) });
         expect(coverNodes(drawOrder(flat(under, flatLine)).exposure(under, IPHONE).covers)).toEqual([]);
         const bar = uiNode({ role: 'button', label: 'Go', rect: rect(24, 780, 354, 44) });
         expect(coverNodes(drawOrder(flat(under, bar)).exposure(under, IPHONE).covers)).toEqual([bar]);
@@ -1357,10 +1267,8 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
     });
 
     /**
-     * The WDA SWIFT form: a full-screen content container holding the scroller, a later sibling of the title's ancestor, as
-     * the log of docs/bugs/2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar.md shows; the bar branch's rects are
-     * not logged, and are reconstructed from a real SwiftUI WDA capture (wda-source-skeleton-login.json's
-     * `NavigationStackHosting 0,62 402x44`, bar-sized).
+     * The log of docs/bugs/2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar.md gives no rects for the
+     * bar branch: they are taken from wda-source-skeleton-login.json.
      */
     const swiftForm = (scroller: UiNode, barHost: (bar: UiNode) => UiNode = (bar) => bar) => {
       const back = uiNode({ role: 'button', label: 'BackButton', rect: rect(30, 70, 28, 28) });
@@ -1463,18 +1371,10 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
   });
 });
 
-/**
- * A later STACKED screen-sized layer covers the screen beneath it through its OWN surface, when the layer carries
- * content (docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md): a node `structural`, `screenSizedHost` or `contentFramed` would excuse by its frame still covers a target
- * when, below the node holding both — inside one window — it lies in a screen-sized layer and the target in another
- * (`stackedScreens`, asked of the node), and the layer carries something drawable; a bare frame of the layer stays
- * excused. Measured on device ui_snapshots (tests/fixtures/wda-ui-snapshot-stacked-layers.json).
- */
 describe('exposure — a later stacked screen layer covers the screen beneath through its own surface (ADR 0018)', () => {
   const IPHONE = rect(0, 0, 402, 874);
   const screen = (key: string) => STACKED.screens[key];
   const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id || n.label === id)!;
-  /** An unidentified, unlabelled, unvalued `container` leaf — a bare frame. */
   const bareFrame = (n: UiNode) => n.role === 'container' && n.children.length === 0 && !n.identifier && !n.label && !n.value;
 
   it('measured, Finportal\'s RN transparent Modal (#248): lang_sk shows nothing — the dimming leaf `forgot_overlay` is on top at its centre; the layer\'s bare frames are no cover', () => {
@@ -1521,7 +1421,6 @@ describe('exposure — a later stacked screen layer covers the screen beneath th
   describe('the rule\'s edges, on synthetic trees', () => {
     const pay = () => uiNode({ role: 'button', label: 'Pay', rect: rect(24, 700, 354, 50) });
     const card = () => uiNode({ role: 'text', label: 'Reset account', rect: rect(16, 301, 370, 220) });
-    /** One window: the screen beneath (a full-screen layer holding `target`), then `layer`. */
     const window = (target: UiNode, layer: UiNode) =>
       uiNode({ role: 'container', label: 'MyPort', rect: IPHONE, children: [uiNode({ role: 'container', rect: IPHONE, children: [uiNode({ role: 'container', rect: IPHONE, children: [target] }), layer] })] });
     const covers = (tree: UiNode, target: UiNode) => coverNodes(drawOrder(tree).exposure(target, IPHONE).covers);
@@ -1567,13 +1466,13 @@ describe('exposure — a later stacked screen layer covers the screen beneath th
       const order = (...surface: UiNode[]) => tagged(drawOrder(window(target, uiNode({ role: 'container', rect: IPHONE, children: [...surface, card()] }))).exposure(target, IPHONE).covers);
       expect(order(dim)).toEqual([{ node: dim, order: 'drawn', presented: true }]);
       expect(order(dismissRegion)).toEqual([{ node: dismissRegion, order: 'drawn', presented: true }]);
-      const namedDim = uiNode({ role: 'other', label: 'Close dialog', rect: IPHONE }); // any label, not UIKit's only: an RN dim given an accessibilityLabel
+      const namedDim = uiNode({ role: 'other', label: 'Close dialog', rect: IPHONE });
       expect(order(namedDim)).toEqual([{ node: namedDim, order: 'drawn', presented: true }]);
       expect(order(labelledBanner, button)).toEqual([
         { node: labelledBanner, order: 'drawn', presented: false },
         { node: button, order: 'drawn', presented: false },
       ]);
-      const backdrop = uiNode({ role: 'button', label: 'Close', rect: IPHONE }); // a control filling the screen (an RN Pressable backdrop): a cover of its own, not a structural leaf
+      const backdrop = uiNode({ role: 'button', label: 'Close', rect: IPHONE });
       expect(order(backdrop)).toEqual([{ node: backdrop, order: 'drawn', presented: false }]);
     });
 
@@ -1608,7 +1507,7 @@ describe('exposure — a later stacked screen layer covers the screen beneath th
       const header = [...everyNode(login)].find((n) => n.role === 'container' && n.rect.height === 102)!;
       expect(coverNodes(drawOrder(login).exposure(header, IPHONE).covers)).toEqual([]);
       const image = uiNode({ role: 'image', label: 'Header', rect: rect(0, 0, 402, 102) });
-      const gradient = uiNode({ role: 'other', rect: rect(0, 0, 402, 877) }); // a screen-filling leaf of the content layer over the header: a surface, were the layers two screens
+      const gradient = uiNode({ role: 'other', rect: rect(0, 0, 402, 877) });
       const content = uiNode({ role: 'container', rect: rect(0, 0, 402, 877), children: [gradient, card()] });
       const scroll = uiNode({ role: 'scrollable', rect: IPHONE, children: [uiNode({ role: 'container', rect: IPHONE, children: [image] }), content] });
       const tree = uiNode({ role: 'container', label: 'MyPort', rect: IPHONE, children: [uiNode({ role: 'container', rect: IPHONE, children: [scroll] })] });
@@ -1625,18 +1524,9 @@ describe('exposure — a later stacked screen layer covers the screen beneath th
   });
 });
 
-/**
- * Where a stroke for a target would touch down, asked on the target's behalf: is that point on a surface of a screen
- * presented over the target's own (`presentedSurface`, ADR 0018)? `scroll_until` asks it before every stroke for a
- * target it has not judged in the viewport — one below the fold has no covers (`exposure` judges only what shows), so
- * the presented stop of a target in the viewport never sees it, and the stroke lands on the presented screen. Measured
- * on device ui_snapshots (tests/fixtures/wda-ui-snapshot-stacked-layers.json) and one raw /source capture
- * (tests/fixtures/wda-capture-contacts-discard-popover.json).
- */
 describe('presentedAt — the presented screen\'s surface at a point, asked for a target wherever it lies (ADR 0018)', () => {
   const screen = (key: string) => STACKED.screens[key];
   const find = (tree: UiNode, keep: (n: UiNode) => boolean) => [...everyNode(tree)].find(keep)!;
-  /** The touch-down of a 60 % stroke down over the 402x874 screen (stroke-plan.ts#scrollStroke). */
   const TOUCH_DOWN = { x: 201, y: 699 };
 
   it('measured, Contacts\' discard popover with the keyboard down: the sheet\'s cell "add instant message" at y 1306, below the fold, has no covers — and the stroke\'s touch-down lies on the action sheet WDA types in the popover\'s layer, reaching the whole screen (not on the popover\'s own dim, a node of that layer)', () => {
@@ -1707,11 +1597,6 @@ describe('presentedAt — the presented screen\'s surface at a point, asked for 
   });
 });
 
-/**
- * `presentedOver(node)` — `presentedAt` less the point: the presented screen's surface over the node wherever the node
- * lies. The same rule, so the same rows: what draws for the node as a target (the `target` column) and is a presented
- * screen's surface.
- */
 describe('presentedOver — the presented screen\'s surface over a node, geometry-free (ADR 0018)', () => {
   const screen = (key: string) => STACKED.screens[key];
   const find = (tree: UiNode, keep: (n: UiNode) => boolean) => [...everyNode(tree)].find(keep)!;
@@ -1752,12 +1637,6 @@ describe('presentedOver — the presented screen\'s surface over a node, geometr
   });
 });
 
-/**
- * A Compose `Button` reaches uiautomator as a wrapper holding its label text and, AFTER it, an unlabelled clickable
- * `button` of about the wrapper's rect; a list row's label node has the row's avatar text, one wrapper down, lying on it
- * (docs/bugs/2026-10-09-android-compose-button-text-refused-as-under-its-own-button.md — a regression of round 5's C3:
- * `tap text:"LOGIN"` refused, `scroll_until` calling it a layout defect, `fully: true` never stopping on a row).
- */
 describe('exposure — a Compose label\'s own control, a row\'s own content (2026-10-09)', () => {
   const PIXEL = rect(0, 0, 1080, 2220);
   const parse = (xml: string) => {
@@ -1765,17 +1644,13 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
     const find = (p: (n: UiNode) => boolean) => [...everyNode(tree)].find(p)!;
     return { tree, find, order: drawOrder(tree) };
   };
-  /**
-   * The round-5 ui_snapshots (tests/fixtures/android-ui-snapshot-compose.json), by screen — each root marked
-   * `paddedTouchTargets`, as the parser marks every uiautomator root (the snapshots predate the mark).
-   */
+  /** The snapshots predate the mark, so each root is given it here. */
   const snapshots = async (): Promise<Record<string, UiNode>> =>
     Object.fromEntries(
       Object.entries((JSON.parse(await readFile(new URL('../fixtures/android-ui-snapshot-compose.json', import.meta.url), 'utf8')) as { screens: Record<string, UiNode> }).screens).map(
         ([screen, tree]) => [screen, { ...tree, paddedTouchTargets: true as const }],
       ),
     );
-  /** Every text in `tree` with a later `button` sibling holding it whole — the shape the bug note measured. */
   const labelled = (tree: UiNode): UiNode[] =>
     [...everyNode(tree)].flatMap((parent) =>
       parent.children.filter((n, i) => n.role === 'text' && parent.children.slice(i + 1).some((b) => b.role === 'button' && b.rect.x <= n.rect.x && b.rect.y <= n.rect.y && b.rect.x + b.rect.width >= n.rect.x + n.rect.width && b.rect.y + b.rect.height >= n.rect.y + n.rect.height)),
@@ -1809,7 +1684,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       [rect(66, 1784, 948, 56), rect(66, 1784, 948, 143)],
       [rect(66, 2088, 948, 99), rect(66, 2044, 948, 143)],
     ]);
-    // The label nodes of the rows wholly in the list, clear of the tab bar: no cover — the avatar's text is their own.
     const order = drawOrder(accountDetail);
     const rows = [...everyNode(accountDetail)].filter((n) => n.role === 'other' && n.label?.startsWith('Loan repayment') && n.rect.y >= 401 && n.rect.y + n.rect.height <= 1840);
     expect(rows).toHaveLength(5);
@@ -1880,7 +1754,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
     const text = () => uiNode({ role: 'text', label: 'LOGIN', rect: TEXT });
     const button = (r = rect(44, 1402, 992, 121), partial: Partial<UiNode> = {}) => uiNode({ role: 'button', rect: r, ...partial });
     const WRAPPER = rect(44, 1397, 992, 132);
-    /** The label and `later` in `parent`'s rect, on a Compose screen (uiautomator's root mark, `paddedTouchTargets`). */
     const inParent = (target: UiNode, later: UiNode, parent = WRAPPER) =>
       uiNode({ role: 'container', rect: PIXEL, paddedTouchTargets: true, children: [uiNode({ role: 'container', rect: PIXEL, children: [uiNode({ role: 'container', rect: parent, children: [target, later] })] })] });
     const coversOf = (target: UiNode, later: UiNode, parent = WRAPPER) => coverNodes(drawOrder(inParent(target, later, parent)).exposure(target, PIXEL).covers);
@@ -1895,10 +1768,8 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       const target = text();
       const scrim = button(PIXEL);
       expect(coversOf(target, scrim, PIXEL)).toEqual([scrim]);
-      // Spanning a screen-sized layout's width, not screen-sized itself: the layout is no wrapper of it.
       const band = button(rect(0, 1300, 1080, 300));
       expect(coversOf(target, band, PIXEL)).toEqual([band]);
-      // Screen-sized itself, spanning a sheet's width and reaching past it.
       const past = button(PIXEL);
       expect(coversOf(target, past, rect(0, 400, 1080, 1820))).toEqual([past]);
     });
@@ -1911,7 +1782,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       }
       for (const said of [button(undefined, { label: 'LOG IN' }), button(undefined, { value: 'on' })]) expect(coversOf(target, said)).toEqual([said]);
       expect(coversOf(target, button(rect(44, 1300, 992, 300)))).toEqual([]);
-      // Spanning the width but missing the label's bottom: a cover.
       const low = uiNode({ role: 'text', label: 'LOGIN', rect: rect(481, 1500, 118, 25) });
       const upper = button(rect(44, 1397, 992, 110));
       expect(coversOf(low, upper)).toEqual([upper]);
@@ -1942,7 +1812,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
         expect(seen.covers.map(({ node: n }) => n.label)).toEqual([cta]);
         expect(seen.tapAt).toBeUndefined();
       }
-      // Unlabelled, LOG IN still covers: it does not span its layout's width, nor is it padded evenly on all four sides (40, 40, 940, 20).
       const { find, order } = parse(CLASSIC_VIEWS.loginImeUp);
       const login = find((n) => n.label === 'LOG IN');
       login.label = null;
@@ -1956,7 +1825,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       it('padded evenly, or within a pixel (a centred placement rounded — 126 px around 105 at 2.625 dp/px, insets 11 and 10): no cover', () => {
         expect(coversOf(icon(), button(rect(22, 99, 110, 110)), ICON_WRAPPER)).toEqual([]);
         expect(coversOf(icon(rect(43, 120, 63, 63)), button(rect(22, 99, 105, 105)), rect(11, 88, 126, 126))).toEqual([]);
-        // A 24-dp control padded to 48 dp at 2.625 px/dp: 63 px in 126, insets 32 and 31 — 2×32 is the side plus the rounding's pixel.
         expect(coversOf(icon(rect(51, 128, 47, 47)), button(rect(43, 120, 63, 63)), rect(11, 88, 126, 126))).toEqual([]);
       });
 
@@ -1967,10 +1835,8 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
         }
         const wide = button(rect(55, 132, 44, 44));
         expect(coversOf(icon(rect(66, 143, 22, 22)), wide, ICON_WRAPPER)).toEqual([wide]);
-        // The SHORTER side bounds it: insets of 30 around a 110×40 control (2×30 over 40, under 110).
         const flat = button(rect(41, 118, 110, 40));
         expect(coversOf(icon(rect(86, 128, 20, 20)), flat, rect(11, 88, 170, 100))).toEqual([flat]);
-        // Off by 2 px on either axis is off centre too (centre (77,154) → (79,154), (77,156)).
         for (const r of [rect(24, 101, 40, 40), rect(57, 101, 40, 40), rect(24, 134, 40, 40), rect(59, 134, 40, 40), rect(57, 136, 40, 40)]) {
           const later = button(rect(22, 99, 110, 110));
           expect(coversOf(icon(r), later, ICON_WRAPPER)).toEqual([later]);
@@ -1985,15 +1851,12 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       });
 
       it('only where measured — uiautomator\'s tree (`paddedTouchTargets`): under WDA an unlabelled button centred over a text with an even margin in its card stays a cover; spanning the card\'s width, it is the text\'s own control there too', () => {
-        // The same shape on the iPhone 17 under WDA: a card `Other` → its text, then an unlabelled overlay `Button` 8 pt in.
         const label = uiNode({ role: 'text', label: 'Cancel', rect: rect(40, 220, 40, 20) });
         const overlay = button(rect(20, 200, 80, 60));
         const card = uiNode({ role: 'container', rect: rect(12, 192, 96, 76), children: [label, overlay] });
         const wda = uiNode({ role: 'container', rect: rect(0, 0, 402, 874), children: [uiNode({ role: 'container', rect: rect(0, 0, 402, 874), children: [card] })] });
         expect(coverNodes(drawOrder(wda).exposure(label, rect(0, 0, 402, 874)).covers)).toEqual([overlay]);
-        // The mark alone makes it the label's own: the shape is the measured one.
         expect(coverNodes(drawOrder({ ...wda, paddedTouchTargets: true }).exposure(label, rect(0, 0, 402, 874)).covers)).toEqual([]);
-        // spansWidth is not gated: a text button's control (the card's x and width) is the text's own on any tree.
         const wide = button(rect(12, 200, 96, 60));
         const spanning = uiNode({ role: 'container', rect: rect(0, 0, 402, 874), children: [uiNode({ role: 'container', rect: rect(12, 192, 96, 76), children: [label, wide] })] });
         expect(coverNodes(drawOrder(spanning).exposure(label, rect(0, 0, 402, 874)).covers)).toEqual([]);
@@ -2024,7 +1887,6 @@ describe('exposure — a Compose label\'s own control, a row\'s own content (202
       const target = text();
       const later = button(rect(44, 1438, 992, 121));
       expect(coverNodes(drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: PIXEL }), target, later] })).exposure(target, PIXEL).covers)).toEqual([later]);
-      // Nor an icon's padded control: no node lies inside the 0×0 root (both below the top bar's band, so content).
       const icon = uiNode({ role: 'other', label: 'Cancel', rect: rect(44, 1121, 66, 66) });
       const padded = button(rect(22, 1099, 110, 110));
       expect(coverNodes(drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: PIXEL }), icon, padded] })).exposure(icon, PIXEL).covers)).toEqual([padded]);
@@ -2060,32 +1922,29 @@ describe('exposure.centreExcused — the later nodes the target column excused t
 
   it('counted at the node\'s reach: a keyboard-owned key pinned at the bottom of idb\'s flat list holds a text below its frame — excused, no cover, yet there', () => {
     const app = uiNode({ role: 'other', label: 'app', rect: IPHONE });
-    const under = uiNode({ role: 'text', label: 'Under', rect: rect(42, 840, 150, 20) }); // centre (117,850), below the key's frame (780–824)
+    const under = uiNode({ role: 'text', label: 'Under', rect: rect(42, 840, 150, 20) });
     const key = uiNode({ role: 'button', label: 'Done', ofKeyboard: true, rect: rect(24, 780, 354, 44) });
     const seen = drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [app, under, key] })).exposure(under, IPHONE);
     expect(seen).toMatchObject({ covers: [], centreExcused: [key], tapAt: { moved: false } });
   });
 
   it('only the excused that hold the centre — a cover there is a cover, not excused — and none when the centre lies outside `within`', () => {
-    const title = uiNode({ role: 'text', label: 'Title', rect: rect(100, 700, 200, 100) }); // centre (200,750)
-    const twin = uiNode({ role: 'button', label: 'Twin', rect: rect(100, 700, 200, 100) }); // the `sameFrame` row
-    const aside = uiNode({ role: 'button', label: 'Key', ofKeyboard: true, rect: rect(100, 700, 50, 30) }); // excused, off the centre
-    const bar = uiNode({ role: 'button', label: 'Bar', rect: rect(0, 745, 402, 10) }); // a cover across the centre
+    const title = uiNode({ role: 'text', label: 'Title', rect: rect(100, 700, 200, 100) });
+    const twin = uiNode({ role: 'button', label: 'Twin', rect: rect(100, 700, 200, 100) });
+    const aside = uiNode({ role: 'button', label: 'Key', ofKeyboard: true, rect: rect(100, 700, 50, 30) });
+    const bar = uiNode({ role: 'button', label: 'Bar', rect: rect(0, 745, 402, 10) });
     const order = drawOrder(uiNode({ role: 'container', rect: IPHONE, children: [title, twin, aside, bar] }));
     expect(order.exposure(title, IPHONE)).toMatchObject({ covers: [{ node: bar }], centreCover: { node: bar }, centreExcused: [twin] });
-    // The box ends at 740, above the centre: the twin still meets what shows, but no tap lands at the centre.
     expect(order.exposure(title, rect(0, 0, 402, 740))).toMatchObject({ covers: [], centreExcused: [] });
   });
 });
 
 describe('exposure — a React Native field\'s floating label is its own field\'s (the RN lab app, rn-field\'s N and M)', () => {
-  /** The RN lab app's rn-field under WDA (iPhone 17, iOS 27): each input inside an unnamed wrapper of its rect. Parsed afresh per case: the negatives edit it. */
+  /** Parsed afresh per case: the negatives edit it. */
   const wda = async () => parseWdaSource(await readFile(new URL('../fixtures/wda-source-rn-field.json', import.meta.url), 'utf8'));
-  /** The same screen under uiautomator (averi_lab, API 33, 1080x2220 at 2.75): the label 3 px past its EditText above and below. */
   const xml = async () => parseDump(await readFile(new URL('../fixtures/uiautomator-rn-field.xml', import.meta.url), 'utf8'));
   const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
   const exposed = (tree: UiNode) => drawOrder(tree).exposure(byId(tree, 'lab.rn-field.N'), tree.rect);
-  /** N's field and the unnamed wrapper WDA lists it in, as captured. */
   const wrapped = (tree: UiNode) => {
     const field = byId(tree, 'lab.rn-field.N.field');
     const wrapper = [...everyNode(tree)].find((n) => n.children.length === 1 && n.children[0] === field)!;
@@ -2098,7 +1957,6 @@ describe('exposure — a React Native field\'s floating label is its own field\'
     expect(wrapper).toMatchObject({ role: 'container', label: null, identifier: null, rect: field.rect });
     expect(exposed(tree)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 116, y: 143 }, moved: false } });
     expect(exposed(tree).centreExcused).toEqual(expect.arrayContaining([wrapper, field]));
-    // M, the multiline field: its text view's `Horizontal scroll bar` (69,499 264x10) over the label's centre too — no cover.
     const m = byId(tree, 'lab.rn-field.M');
     expect(drawOrder(tree).exposure(m, tree.rect)).toMatchObject({ covers: [], shows: 1, tapAt: { moved: false } });
   });
@@ -2144,7 +2002,6 @@ describe('exposure — a React Native field\'s floating label is its own field\'
     const saved = uiNode({ role: 'text', label: 'Draft saved', rect: rect(16, 400, 100, 20) });
     const editor = field(rect(0, 87, 402, 700));
     cases.push([saved, editor, editor]);
-    // A label at the top of a tall multiline field, its top at the field's: the residual, a cover (unmeasured).
     const hint = uiNode({ role: 'text', label: 'Message', rect: rect(16, 501, 140, 20) });
     const multiline = field(rect(0, 500, 402, 120));
     cases.push([hint, multiline, multiline]);
@@ -2204,11 +2061,6 @@ describe('minTapPiece: the least piece a tap may be aimed at, one formula for av
   });
 });
 
-/**
- * `exposure`'s own edges (ui-tree/draw-order.ts#drawOrder), each asked directly on a synthetic 400x800 screen
- * (`minTapPiece` 24): a node the tree does not hold, a node of no area, a piece exactly a fingertip wide or high, and
- * the `seenClear` row's list (A193: these were killed only by the interact group's tests).
- */
 describe('exposure — a stranger, no area, a piece of exactly minPiece, what the eyes saw clear (A193)', () => {
   const SCREEN_400 = rect(0, 0, 400, 800);
   const target = uiNode({ role: 'button', label: 'Wide', rect: rect(0, 100, 400, 100) });
@@ -2219,7 +2071,6 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
     const seen = drawOrder(tree).exposure(stranger, SCREEN_400);
     expect(seen).toMatchObject({ covers: [], centreExcused: [], seenClear: [], shows: 1, tapAt: { point: { x: 200, y: 350 }, moved: false } });
     expect(Object.hasOwn(seen, 'centreCover')).toBe(false);
-    // The same in idb's flat list, where what is listed before a target is read up to its place: a stranger has none.
     const flat = uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', label: 'app', rect: SCREEN_400 }), target] });
     expect(drawOrder(flat).exposure(stranger, SCREEN_400)).toMatchObject({ covers: [], seenClear: [], shows: 1 });
   });
@@ -2235,11 +2086,11 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
   });
 
   it('a piece exactly minPiece wide, or exactly minPiece high, is a fingertip\'s piece: the tap moves there', () => {
-    const right = uiNode({ role: 'button', label: 'badge', rect: rect(24, 80, 376, 140) }); // leaves 0,100 24x100
+    const right = uiNode({ role: 'button', label: 'badge', rect: rect(24, 80, 376, 140) });
     const wide = drawOrder(uiNode({ role: 'container', rect: SCREEN_400, children: [target, right] })).exposure(target, SCREEN_400);
     expect(wide.minPiece).toBe(24);
     expect(wide.tapAt).toEqual({ point: { x: 12, y: 150 }, moved: true, piece: rect(0, 100, 24, 100) });
-    const low = uiNode({ role: 'button', label: 'badge', rect: rect(0, 124, 400, 100) }); // leaves 0,100 400x24
+    const low = uiNode({ role: 'button', label: 'badge', rect: rect(0, 124, 400, 100) });
     const high = drawOrder(uiNode({ role: 'container', rect: SCREEN_400, children: [target, low] })).exposure(target, SCREEN_400);
     expect(high.tapAt).toEqual({ point: { x: 200, y: 112 }, moved: true, piece: rect(0, 100, 400, 24) });
   });
@@ -2254,7 +2105,7 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
   it('what is listed before it and drawn over it comes in listing order: a peer listed before the tab items, before them', () => {
     const tabs = ['home', 'transactions', 'cards', 'more'].map((id, i) => uiNode({ role: 'button', label: id, identifier: `nav.tab_${id}`, rect: rect(37 + 82 * i, 755, 82, 64) }));
     const row = uiNode({ role: 'button', identifier: 'transactions.list.row_3', rect: rect(24, 721, 354, 52) });
-    const peer = uiNode({ role: 'button', identifier: 'peer', rect: rect(100, 715, 200, 40) }); // holds the row's centre (201,747)
+    const peer = uiNode({ role: 'button', identifier: 'peer', rect: rect(100, 715, 200, 40) });
     const tree = { ...uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', label: 'mp-native', rect: IPHONE_BOX }), peer, ...tabs, row] }), readingOrder: true as const };
     const seen = drawOrder(tree).exposure(row, IPHONE_BOX);
     expect(seen.covers.map((c) => [c.node.identifier, c.order.kind])).toEqual([
@@ -2269,7 +2120,7 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
   it('seenClear lists what the eyes saw clear of the target — not a cover, not a node excused by another row', () => {
     const cover = uiNode({ role: 'button', label: 'Cover', rect: rect(300, 100, 100, 40) });
     const clear = uiNode({ role: 'button', label: 'Clear', rect: rect(0, 160, 100, 40) });
-    const words = uiNode({ role: 'text', label: 'Wide', rect: rect(150, 130, 100, 40) }); // its own words, at its centre
+    const words = uiNode({ role: 'text', label: 'Wide', rect: rect(150, 130, 100, 40) });
     const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target, words, cover, clear] });
     const eyes: SeenOrder = {
       ownWrappers: () => [],
@@ -2279,7 +2130,6 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
     expect(coverNodes(seen.covers)).toEqual([cover]);
     expect(seen.seenClear).toEqual([clear]);
     expect(seen.centreExcused).toEqual([words]);
-    // Without the eyes the same node is a cover, and nothing is seen clear.
     const unseen = drawOrder(tree).exposure(target, SCREEN_400);
     expect(coverNodes(unseen.covers)).toEqual([cover, clear]);
     expect(unseen.seenClear).toEqual([]);

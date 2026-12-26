@@ -18,8 +18,6 @@ describe('tap and type_text response lines', () => {
     expect(tapText('id:p', { note: 'a note', moved })).toBe(`Tapped id:p ${moved} (a note)`);
   });
 
-  // D66 (docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md): a tap on a node the tree marks
-  // disabled was sent, and says so on its own line below.
   it('tapText warns on its own line when the tapped node is marked disabled, after the moved part and the note', () => {
     const warn = '\n⚠ The tree marks the target disabled, the tap may do nothing; read again before relying on it.';
     expect(tapText('id:go', { disabled: true })).toBe(`Tapped id:go${warn}`);
@@ -29,8 +27,6 @@ describe('tap and type_text response lines', () => {
     expect(tapText('id:p', { note: 'a note', moved: 'at (1,2)' })).toBe('Tapped id:p at (1,2) (a note)');
   });
 
-  // The type_text reply WITH a selector is interact/fill-text.ts's, pinned
-  // beside the flow line in tests/interact/fill-text.test.ts.
   it('typedText (no selector: nothing read back) counts characters, singular for one', () => {
     expect(typedText(1)).toBe('Typed 1 character');
     expect(typedText(22)).toBe('Typed 22 characters');
@@ -67,7 +63,6 @@ describe('swipe response line', () => {
     expect(gestureZoneNote(up(201, 390), iphone)).toBeUndefined();
     expect(gestureZoneNote(up(201, 390), { ...iphone, width: 874, height: 402 })).toContain('(y ≥ 382)');
     expect(gestureZoneNote(right, { width: 402, height: 874 })).toBeUndefined();
-    // A height the sideways screen does not have, at either end: the screen is upright, the stroke running off its side.
     expect(gestureZoneNote({ from: { x: 50, y: 600 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
     expect(gestureZoneNote({ from: { x: 50, y: 390 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
     expect(gestureZoneNote({ from: { x: 50, y: 860 }, to: { x: 420, y: 860 } }, iphone)).toContain('(y ≥ 840)');
@@ -87,17 +82,17 @@ describe('swipe response line', () => {
       expect(sideGestureNote(drag(81, 1150, 320, 1150), insets)).toBeDefined();
       expect(sideGestureNote(drag(998, 1150, 760, 1150), insets)).toBeDefined();
       expect(sideGestureNote(drag(0, 1150, 1, 1150), insets)).toBeDefined();
-      expect(sideGestureNote(drag(40, 1150, 320, 1000), insets)).toBeDefined(); // diagonal, mainly sideways
+      expect(sideGestureNote(drag(40, 1150, 320, 1000), insets)).toBeDefined();
     });
 
     it('none at the measured stays (x 82, 997), outside, outward, vertical or exactly diagonal, nor in place', () => {
       expect(sideGestureNote(drag(82, 1150, 320, 1150), insets)).toBeUndefined();
       expect(sideGestureNote(drag(997, 1150, 760, 1150), insets)).toBeUndefined();
       expect(sideGestureNote(drag(100, 1150, 320, 1150), insets)).toBeUndefined();
-      expect(sideGestureNote(drag(40, 1150, 0, 1150), insets)).toBeUndefined(); // outward from the left
-      expect(sideGestureNote(drag(1040, 1150, 1080, 1150), insets)).toBeUndefined(); // outward from the right
-      expect(sideGestureNote(drag(40, 1400, 40, 900), insets)).toBeUndefined(); // vertical in the inset: the app's
-      expect(sideGestureNote(drag(40, 1400, 240, 1200), insets)).toBeUndefined(); // 45°: not mainly sideways
+      expect(sideGestureNote(drag(40, 1150, 0, 1150), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 1080, 1150), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1400, 40, 900), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1400, 240, 1200), insets)).toBeUndefined();
       expect(sideGestureNote(drag(40, 1150, 40, 1150), insets)).toBeUndefined();
     });
 
@@ -111,16 +106,11 @@ describe('swipe response line', () => {
 });
 
 describe('launch_app response line', () => {
-  // The app's own wording (the activity's last segment) is the launch's —
-  // tests/flow/launch.test.ts; what is pinned here is the reply's layout.
   it('names the app and the platform; nothing else without a note or a wipe', () => {
     expect(launchText('ios', { app: 'md.bank.app' })).toBe('Launched md.bank.app on ios');
     expect(launchText('android', { app: 'md.bank.app/.MainActivity' })).toBe('Launched md.bank.app/.MainActivity on android');
   });
 
-  // The launch's caveat (Launched.note — iOS's foreground wait giving up) on
-  // its own ⚠ line, as swipeText lays out its note; the wipe's sentence under
-  // it, labelled as the flow's trace line is.
   it("says (state cleared) after the platform, and puts the note, then the wipe, each on a ⚠ line of its own — the flow's order", () => {
     expect(
       launchText('ios', { app: 'com.apple.MobileAddressBook', note: 'the tree was still another app', wiped: 'app state wiped (1 this session)' }),
@@ -133,8 +123,6 @@ describe('launch_app response line', () => {
     expect(launchText('ios', { app: 'md.bank.app', note: undefined, wiped: undefined })).toBe('Launched md.bank.app on ios');
   });
 
-  // A203: a note that quotes a failed tree read's first line has its later lines beneath it, once, on A165's line —
-  // before the wipe's, the flow's order.
   it('a note quoting a failed read: its advice on a `↳ read error` line right under it, then the wipe', () => {
     expect(
       launchText('ios', { app: 'dev.averi.lab', note: 'could not check (idb: connection refused)', readAdvice: 'Restart idb: idb kill', wiped: 'app state wiped (1 this session)' }),
@@ -146,14 +134,11 @@ describe('launch_app response line', () => {
 });
 
 describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistinguishable from "no such element")', () => {
-  // The rule (what is bare) is ui-tree/bare-tree.ts, pinned against the real
-  // parsers in tests/ui-tree/bare-tree.test.ts; this file pins the words.
   const BARE_TAIL =
     'The accessibility tree is empty or unrendered: the screen may still be loading, or — measured on iOS idb 2026-10-06 — ' +
     'the tree stays empty for minutes on a rendered screen. Compare with screenshot: if the screen is rendered, the tree source is stuck, ' +
     'not the app — do not read the element as absent. assert polls (3 s by default; set "timeout" in the spec).';
   const ZERO = { x: 0, y: 0, width: 0, height: 0 };
-  /** The measured idb empty tree, normalized: a 0×0 root with one empty other child. */
   const emptyTree = () => node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] });
   const pinScreen = () => screen(el({ role: 'button', label: 'Forgot PIN?' }), el({ role: 'text', label: 'Enter your PIN' }));
   const match = (selector: string, ...matched: Omit<UiNode, 'children'>[]) => ({ selector, matched });
@@ -186,11 +171,6 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
     expect(snapshotNote(node({ role: 'container', rect: ZERO }))).toMatch(/^⚠ The tree is bare: 1 node, nothing of the app's/);
   });
 
-  /**
-   * Bare trees whose root is marked presented (tests/helpers/bare-presented.ts): an empty one is a rendered screen no
-   * wait changes, so the note says the presented layer, not "loading" or "stuck"; one holding a spinner is a layer
-   * still loading, and keeps the loading note.
-   */
   const PRESENTED_TAIL =
     "only a presented layer, listed alone and listing nothing of its own (the screen beneath it is not in this read). " +
     'The screen is rendered and no wait changes this read: close the layer, or compare with screenshot — do not read the element as absent.';
@@ -216,14 +196,12 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   });
 });
 
-// D49a: open_deep_link's reply — iOS's note for a link to the project's own scheme on its own ⚠ line.
 describe('deepLinkText', () => {
   it('without a note: the one line', () => {
     expect(deepLinkText('ios', 'averilab://d49', { holder: 'none' })).toBe('Opened averilab://d49 on ios');
     expect(deepLinkText('android', 'bank://home', { holder: 'none' })).toBe('Opened bank://home on android');
   });
 
-  // A203: a link's wait stopped by a failed tree read — the advice under the ⚠ line that quotes the read's first line.
   it('the wait stopped by a failed read: its advice on a `↳ read error` line under the ⚠ line, said once', () => {
     const text = deepLinkText('ios', 'averilab://d49', { holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: 'could not check (idb: connection refused)', readAdvice: 'Restart idb: idb kill' });
     expect(text).toBe(
@@ -239,8 +217,6 @@ describe('deepLinkText', () => {
         'is not running yet) — if iOS asks "Open in “…”?", answer it (a screenshot shows it)',
     );
   });
-  // D54: iOS's alert named — the headline says the link is not open yet, quotes the title and every button with its
-  // centre, and advises a tap by the button's label, or at those coordinates (D57); averi taps nothing.
   const alert = {
     title: 'Open in “AveriLab”?',
     buttons: [
@@ -272,8 +248,6 @@ describe('deepLinkText', () => {
     expect(deepLinkText('ios', 'averilab://d54', { holder: 'unknown', wait: 'not-asked', app: 'x' })).toMatch(/^Opened averilab:\/\/d54 on ios\n⚠ whether x came forward/);
   });
 
-  // D55 (ADR 0041): Android's "Open with" chooser in front — the headline says the link is not open yet, names the
-  // chooser by its component, and advises the pick, "Just once" and never "Always"; averi taps nothing.
   const RESOLVER = 'android/com.android.internal.app.ResolverActivity';
 
   it('the chooser in front: "Android has not opened <url> yet: its chooser (<component>) is in front …", the advice', () => {

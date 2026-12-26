@@ -47,66 +47,17 @@ import {
 } from './a41.js';
 import { averiServer, commitOf } from './session.js';
 
-/**
- * The A41b/A41c device probe (docs/plans/2026-10-30-performance-backlog.md): one mode per run, each writing its JSON to
- * `--out`, on the lab simulator only (lab-device.ts's guard: device-check's udid and any simulator not named
- * `averi-lab …` refused before any call). Run only by the batch, inside Gate C's harness — the idb modes before any
- * WebDriverAgent, the WDA modes inside a D43 window — never by hand on another simulator. The A41b table's
- * tree/tap/fill/scroll_until/ensure rows are scripts/perf/baseline.ts's own, run by the same batch; this file measures
- * what baseline.ts does not. Its records are a41.ts's types, its arithmetic a41.ts's, unit-tested; a41-report.ts sums
- * the files. `--repeat` defaults to a41.ts#A41_CHILDREN's.
- *
- *   node --import tsx scripts/perf/a41-probe.ts --mode hit-test --device <udid> --golden <golden --json> --out <file>
- *   node --import tsx scripts/perf/a41-probe.ts --mode wda-cold|auto-tap|cadence --device <udid> --out <file> [--repeat N]
- *
- * - `hit-test` (A41c, idb only): the targets from the golden's JSON (a41.ts#hitTargetsOf: the false-Tapped idb taps and
- *   their open controls); per cell the lab launched on it (the React Native lab for an `ios-rn` capture; not installed:
- *   its targets skipped, said), describe-all polled up to COVER_WAIT_MS until the cover is up (a41.ts#coverUp: the
- *   lab's `ready`, and every cover id the cell's recorded idb capture lists) — not up: its targets COVER_NOT_UP, never
- *   sound or unsound — then per target `--repeat` `idb ui describe-point X Y --json` at averi's stroke point through
- *   the CLI, and as many through a persistent idb helper (the process ADR 0032 runs; describe-point is on no allowlist
- *   of averi's, so the helper is driven directly — nothing in src/ changes). Each: its latency, what it named.
- * - `wda-cold` (A41b, under WDA): `--repeat` fresh MCP servers (treeSource wda, the lab's port and derived data) — each
- *   from a stopped WebDriverAgent with its build cached: the open cell launched outside the window, then ui_snapshot
- *   (the first read: WDA's start) and ui_snapshot again (warm), then the server closed (its shutdown stops the WDA it
- *   started and waits for the port). A WDA this server did not start is refused by WdaServer, never measured as cold.
- * - `auto-tap` (A41b, under `treeSource: auto`): `--repeat` fresh servers, each (a41.ts#AutoRun) — launch_app (the
- *   catalog; WDA's bring-up inside it), the first tap after it (`text:"open"`; leg (a) judges the two
- *   together, a41.ts#legAAnswer); untimed, the open cell waited for
- *   (`openSettled`), two warm taps on its A; launch_app again and the same first tap with WDA up; launch_app a third
- *   time, untimed the catalog waited for (`catalogSettled`), and the same catalog tap warm — the tap the first one is
- *   judged against. Then two more fresh servers each (A41b): launch_app (its time kept per repeat), no read
- *   until WAITED_GAP_MS after it replied, and the same first tap (leg (b)); and launch_app (a `clearState`
- *   one on the last repeat, a41.ts#clearsStateOn: auto-tap is the WDA block's last child, so no later session runs on
- *   the wiped app — A44) with the first read at once — its root's label and WDA's active bundle, the app in
- *   front after a launch that brought WDA up first. A reply that fell back to idb is marked; a41.ts leaves
- *   it out of WDA's numbers.
- * - `cadence` (A41b, ADR 0040, under WDA): MOTIONS × `--repeat` trials (20: D35's count) — the cell launched, one read
- *   before the trigger (WDA attached), the trigger (an idb swipe, as averi strokes), then WDA reads back to back for
- *   WINDOW_MS after it; each trial kept in the d35 fixture's shape (a41.ts#encodeRects). The settle is replayed offline
- *   (a41-report.ts → a41-settle.ts), never on the device. No trial recorded: the file still written (its errors), the
- *   exit a41.ts#PROBE_UNPROVEN_EXIT (A44).
- */
+/** docs/plans/2026-10-30-performance-backlog.md, A41b and A41c. */
 
-/** The trace's window after the trigger (d35's 3 s). */
 export const WINDOW_MS = 3000;
-/** How long the idb helper is given to come up before the helper path is said unavailable. */
 const HELPER_READY_MS = 20_000;
-/** describe-point's own budget (the CLI's describe-all is 15 s in averi). */
 const HIT_TIMEOUT_MS = 15_000;
-/** How long a hit-test cell's cover is polled for. */
 export const COVER_WAIT_MS = 3000;
-/** How long the open cell, or the catalog, is waited for before a warm tap (untimed). */
 const SETTLE_WAIT_MS = 10_000;
 /** The quiet after it is first listed: the transition's end. */
 const SETTLE_QUIET_MS = 1000;
 
-/**
- * The motions of the trace (D35's M1a, M1b, M2, as T5's fixture names them), each a fling inside its cell's scroller
- * at the lab's iPhone 17 points (tests/fixtures/truth/ios-iphone17-ios27/<cell>.state.json's scroll views):
- * sheet-long-list's list (0,62 402×812; rows listed with no identifier, kept by label), scroll-bounded's upper view
- * (0,110 402×220), carousel-in-list's carousel (24,138 354×85).
- */
+/** Each a fling inside its cell's scroller, in the lab's iPhone 17 points. */
 export const MOTIONS: readonly { motion: string; cell: string; from: Point; to: Point; durationMs: number; labels?: RegExp }[] = [
   { motion: 'M1a', cell: 'sheet-long-list', from: { x: 201, y: 700 }, to: { x: 201, y: 250 }, durationMs: 100, labels: /^Row \d+$/ },
   { motion: 'M1b', cell: 'scroll-bounded', from: { x: 201, y: 310 }, to: { x: 201, y: 130 }, durationMs: 100 },
@@ -122,17 +73,11 @@ const timed = async <T>(f: () => Promise<T>): Promise<{ ms: number; value: T }> 
 };
 const said = (e: unknown): string => firstLine(errorMessage(e));
 
-// ------------------------------------------------------------------------------------------------- the MCP side
-
 interface Session {
   call(tool: string, args: Record<string, unknown>): Promise<string>;
   close(): Promise<void>;
 }
 
-/**
- * A fresh averi server (session.ts#averiServer), as an agent's session starts: iOS adapters of `kind` on the lab's
- * WebDriverAgent port and derived data, the device selected. Its config: the lab app, `kind`.
- */
 async function session(device: string, kind: IosTreeSourceSetting): Promise<Session> {
   const dir = join(tmpdir(), `averi-a41-${process.pid}-${kind}`);
   await mkdir(dir, { recursive: true });
@@ -178,10 +123,6 @@ async function wdaCold(lab: IosLab, device: string, repeat: number): Promise<Col
   return runs;
 }
 
-/**
- * Untimed: ui_snapshot (its nodes as JSON) until it matches `listed` (at most SETTLE_WAIT_MS), then SETTLE_QUIET_MS;
- * whether it was seen.
- */
 async function settledOn(s: Session, listed: RegExp): Promise<boolean> {
   let seen = false;
   for (const end = performance.now() + SETTLE_WAIT_MS; !seen && performance.now() < end; ) {
@@ -192,7 +133,6 @@ async function settledOn(s: Session, listed: RegExp): Promise<boolean> {
   return seen;
 }
 
-/** WebDriverAgent's active app's bundle (GET /wda/activeAppInfo on the lab's port); undefined when it cannot say. */
 async function activeBundle(): Promise<string | undefined> {
   try {
     const res = await fetch(`http://127.0.0.1:${LAB_WDA_PORT}/wda/activeAppInfo`, { signal: AbortSignal.timeout(5000) });
@@ -203,14 +143,13 @@ async function activeBundle(): Promise<string | undefined> {
   }
 }
 
-/** The waited leg: a fresh `auto` server, launch_app, no read until WAITED_GAP_MS after it replied, the first tap. */
 async function waitedTap(stop: () => Promise<unknown>, device: string, run: AutoRun, tap: Record<string, unknown>): Promise<void> {
   let s: Session | undefined;
   try {
     s = await session(device, 'auto');
     await stop();
     run.waitedLaunch = await step(s, 'launch_app', { appId: LAB_APP.native.bundle }, (x) => !isError(x));
-    // From the reply, not the call (a41.ts#WAITED_GAP_MS; WDA is up before the reply, ADR 0046).
+    // From the reply, not the call: WDA is up before launch_app replies (docs/adr/0046).
     const replied = performance.now();
     await sleep(WAITED_GAP_MS);
     run.waitedGapMs = performance.now() - replied;
@@ -222,7 +161,6 @@ async function waitedTap(stop: () => Promise<unknown>, device: string, run: Auto
   }
 }
 
-/** The foreground leg: a fresh `auto` server, launch_app (wiping when `clearState`), the first read at once. */
 async function foreground(stop: () => Promise<unknown>, device: string, clearState: boolean): Promise<ForegroundRun> {
   const run: ForegroundRun = { clearState, expected: { label: LAB_APP.native.name, bundle: LAB_APP.native.bundle } };
   let s: Session | undefined;
@@ -287,8 +225,6 @@ async function autoTap(lab: IosLab, device: string, repeat: number): Promise<Aut
   return runs;
 }
 
-// -------------------------------------------------------------------------------------------------- the trace
-
 async function cadence(lab: IosLab, device: string, perMotion: number): Promise<{ trials: Trial[]; errors: string[] }> {
   const adapter = iosAdapterFor(device, 'wda', { port: LAB_WDA_PORT, derivedDataPath: LAB_WDA_DERIVED_DATA });
   const trials: Trial[] = [];
@@ -324,12 +260,7 @@ async function cadence(lab: IosLab, device: string, perMotion: number): Promise<
   return { trials, errors };
 }
 
-// ---------------------------------------------------------------------------------------------- the hit test
-
-/**
- * The persistent helper up, or false past HELPER_READY_MS: it starts on the first call it is offered and answers
- * undefined until ready.
- */
+/** The helper starts on the first call it is offered and answers undefined until ready. */
 async function helperUp(helper: IdbHelper, device: string, env: Record<string, string> | undefined): Promise<boolean> {
   const argv = withUdid(['ui', 'describe-all', '--json'], device).argv;
   for (const end = performance.now() + HELPER_READY_MS; performance.now() < end; await sleep(250)) {
@@ -353,7 +284,6 @@ async function probeOnce(run: () => Promise<string>, target: HitTarget, frame: R
   }
 }
 
-/** The cell's recorded idb capture (its cover ids' source); none readable: no cover id to ask for. */
 async function captureOf(t: HitTarget): Promise<IdbElementLike[]> {
   try {
     const v = JSON.parse(await readFile(join(ROOT, 'tests', 'fixtures', 'truth', t.run, `${t.cell}.idb.json`), 'utf8')) as unknown;
@@ -388,7 +318,6 @@ async function hitTest(device: string, golden: { results: GoldenResultLike[] }, 
         skip(mine, `the ${c.app} lab not launched on ${c.cell}: ${said(e)}`);
         continue;
       }
-      // The cover first: polled until up, at most COVER_WAIT_MS; a describe-all that fails skips this cell alone.
       const coverIds = coverIdsOf(await captureOf(c), c.cell);
       let all: IdbElementLike[] = [];
       let cover = { up: false, how: 'not read' };
@@ -431,13 +360,10 @@ async function hitTest(device: string, golden: { results: GoldenResultLike[] }, 
     }
   } finally {
     await helper.dispose();
-    // Both lab apps terminated (lab-device.ts#close: only one the guard cleared, and launched or not, a no-op at worst).
     for (const l of Object.values(labs)) await l.close().catch((e: unknown) => console.error(`close: ${errorMessage(e)}`));
   }
   return { helperReady, results };
 }
-
-// ------------------------------------------------------------------------------------------- the command line
 
 const USAGE = `usage: a41-probe.ts --mode ${PROBE_MODES.join('|')} --device <lab simulator udid> --out <file.json> [--repeat N] [--golden <golden --json file>]`;
 
@@ -471,11 +397,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     else {
       const { trials, errors } = await cadence(lab, device, repeat);
       await write({ windowMs: WINDOW_MS, motions: MOTIONS.map((m) => ({ ...m, labels: m.labels?.source })), errors, trials });
-      // No trial is no measurement (A44): the file kept with its errors, the run unproven, never 0.
+      // No trial is no measurement: the run is unproven, never 0.
       exit = cadenceExit(trials.length);
     }
   } finally {
-    // The lab app terminated, as live.ts closes its lab (lab-device.ts#close).
     await lab.close().catch((e: unknown) => console.error(`close: ${errorMessage(e)}`));
   }
   return exit;

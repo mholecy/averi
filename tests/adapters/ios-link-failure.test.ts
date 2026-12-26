@@ -3,10 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ExecError } from '../../src/adapters/exec.js';
 import { NoLinkHandlerError, noLinkHandler } from '../../src/adapters/ios-link-failure.js';
 
-/**
- * simctl's stderr for `openurl <udid> tel:+421900123456`, exit 115: batch-13 rerun 2, main 51778d00, iOS 27.0, idb, 2/2
- * byte-identical (the D65 probe's reply, its first line, exec's, cut off: it holds the udid). batch-9's D58 P3 reads the same.
- */
 const TEL_STDERR = readFileSync(new URL('../fixtures/simctl-openurl-tel-exit115-b13-stderr.txt', import.meta.url), 'utf8');
 const failed = (stderr: string, exitCode: number | null = 115, timedOut = false) => new ExecError({ command: 'xcrun simctl openurl U tel:+421900123456', exitCode, stderr, timedOut });
 

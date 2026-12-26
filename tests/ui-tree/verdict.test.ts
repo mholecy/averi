@@ -5,20 +5,10 @@ import type { UiNode } from '../../src/adapters/types.js';
 import { absenceVerdict, isBareTreeMemo, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * ui-tree/verdict.ts#absenceVerdict judges "visible" on the usable screen
- * (usable-screen.ts#usableScreenOf), not on the device's panel as built: a
- * phone held sideways reports its portrait size, and the tree's window says
- * which way up the screen stands.
- */
-
 const PORTRAIT = { width: 402, height: 874 };
 const box = (width: number, height: number) => ({ x: 0, y: 0, width, height });
-/** A rendered text at `x`,`y` (100x40): what the selector found. */
 const text = (x: number, y: number, label = 'Saved'): UiNode => node({ role: 'text', label, rect: { x, y, width: 100, height: 40 } });
-/** WDA's landscape root, 874x402 on the 402x874 panel — a window that witnesses the turn — over `children`. */
 const wdaLandscape = (...children: UiNode[]): UiNode => node({ role: 'container', rect: box(874, 402), children });
-/** idb's landscape window, made unreliable by a card straddling its right edge — a turn suggested, not witnessed. */
 const idbLandscape = (...children: UiNode[]): UiNode =>
   node({
     role: 'container',
@@ -72,8 +62,6 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
   });
 
   it('no usable screen (a device size that is not usable, an unbounded height) and a window the tree does not vouch for: judged on the raw viewport', () => {
-    // usableScreenOf answers undefined (types.ts#usableSize refuses the device, the idb window is unreliable), so the
-    // raw viewport is the one box — a match inside its width is visible, not absent for want of a box.
     const shown = text(0, 100);
     expect(absenceVerdict([shown], { width: 402, height: Number.POSITIVE_INFINITY }, idbLandscape(text(0, 300, 'Title'), shown))).toBe('no');
   });
@@ -87,10 +75,6 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
   });
 });
 
-/**
- * Counts reads of `tree`'s rect and children from now on: what any walk of it (isBareTree, inferScreenSize) touches
- * first.
- */
 function readsOf(tree: UiNode): () => number {
   let reads = 0;
   for (const key of ['rect', 'children'] as const) {
@@ -111,14 +95,6 @@ describe('isBareTreeMemo — asked once per tree object', () => {
   });
 });
 
-/**
- * idb's read of a medium-detent sheet presented over a scrolled host lists
- * the Application and the sheet's two dismiss regions alone, nothing of the
- * sheet's or the host's
- * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json): a
- * bare tree (ui-tree/bare-tree.ts#isBareTree), so neither question is
- * answered.
- */
 describe('presenceVerdict and absenceVerdict on an empty medium sheet', () => {
   const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));
 

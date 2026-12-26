@@ -6,57 +6,11 @@ import { failClosed } from './fail-closed.js';
 import { problemsThrownBy, positiveTolerance, type LayoutAnchor, type LayoutContract } from './layout-contract.js';
 import { headerWithRule, row as tableRow, type Column } from './table.js';
 
-/**
- * Deterministic color parity: sampled device fills vs the layout contract,
- * and vs the other platform. Port of the superrepo's
- * `scripts/color-parity.py` (the semantic source of truth; the script stays
- * as the offline/CI comparator over saved snapshots). averi holds the tree
- * AND the screenshot in one hand, so the rect→pixels join happens here.
- *
- * Why it exists: the screenshot judge cannot see that a card is `base.color4`
- * grey where iOS renders `base.color1` white — exactly that shipped past
- * every gate on 2026-08-13 (own-transfer form/summary cards, Android #CFCFD3
- * where iOS had #FDFDFD) and was caught only by the owner's eye. The color of
- * an anchored region is arithmetic — numbers over impressions.
- *
- * Semantics preserved from the script (live-validated on device 2026-08-14:
- * android scale 1.000 / ios scale 3.000, fixed build dE 0.00, reverted build
- * dE00(#CFCFD3, #FDFDFD) = 10.19):
- * - Dominant sampling: 12% per-edge inset, mode over 4-bit/channel quantized
- *   buckets; the reported hex is the MEAN of the winning bucket's pixels (a
- *   centroid is more honest than the bucket corner). `sample: "patches"` (4
- *   corners inset 15% + center, ~9x9 each, mode over the union) suits busy
- *   centers.
- * - dE(a,i) CIEDE2000 android-vs-ios is the PRIMARY axis (default tolerance
- *   8); each platform vs its contract target runs at 1.5x that — deliberately
- *   looser, because the app background is a gradient and translucent fills
- *   composite to different values per y-position, so both devices drift from
- *   the contract hex together while staying close to each other.
- * - Measured consequence: the real 2026-08-13 bug (10.19) is over the primary
- *   axis (8) but UNDER the default contract axis (12) — a single-platform run
- *   at defaults would MISS it, so the output says "consider tolerance_de: 6"
- *   when a platform is not provided and the tolerance is above 6.
- * - Scale is derived per platform at runtime, ONCE per captured frame
- *   (verify/capture.ts, verify/scale.ts): the device screen when it will
- *   say, the tree when it will not. Never hardcoded 2x/3x. Degenerate
- *   width/scale is an explicit failure, never a vacuous pass.
- * - An anchor PARTIALLY off-png is clamped and still sampled; when the clip
- *   removes >40% of the rect's area a note flags that the remaining sliver's
- *   dominant may be a neighbor's fill. Fully off-png → MISSING.
- * - Contract `bg` / `bg_dark` accept '#RRGGBB' / '#RRGGBBAA' (alpha dropped).
- *   Token names (`base.color1`) are SKIPPED with a note at this level — token
- *   resolution stays in the superrepo layer (resolve to hex before committing
- *   the contract); averi never reads platform definition files.
- *
- * Known limitations (accepted, same as the script): thin 1-2px strokes are
- * invisible to region sampling; gradients within one anchor produce a
- * dominant that depends on region size (fine for verdicts, don't over-read
- * the absolute hex); dark-mode targets need a device actually captured in
- * dark mode.
- */
-
 export const DEFAULT_TOLERANCE_DE = 8.0;
-/** vs-contract multiplier — gradient bg + composited translucent fills. */
+/**
+ * Looser than android-vs-ios: a gradient background and translucent fills drift both platforms from the contract
+ * together.
+ */
 export const CONTRACT_TOL_FACTOR = 1.5;
 const EDGE_INSET = 0.12;
 const PATCH_INSET = 0.15;
@@ -68,66 +22,27 @@ const TOKEN_RE = /^[a-z][a-z0-9]*\.color\d+$/;
 export type ColorTheme = 'light' | 'dark';
 export type ColorSampleMode = 'dominant' | 'patches';
 
-/** The frame's bounds (verify/capture.ts) — the sampler's regions carry no clipping of their own. */
 type Region = EdgeBounds;
 
-/** '#RRGGBB(AA)' → '#RRGGBB' uppercase (alpha dropped — see header). */
 export const normalizeHex = (raw: string): string => raw.slice(0, 7).toUpperCase();
 
-// ---------------------------------------------------------------- sampling
-
-/**
- * Anchor device rect -> clipped png-pixel region with the 12% edge inset, or
- * undefined when the rect is (effectively) outside the png — off-screen in
- * this capture. A PARTIALLY off-png rect is clamped and still sampled; the
- * caller notes it when the clip removes a meaningful share of the area,
- * because a thin remaining sliver can sample a neighbor's fill. The mapping
- * itself is the frame's (verify/capture.ts); the inset is this sampler's.
- */
 const sampleRegion = (rect: Rect, scale: number, img: RgbaImage): PngRegion | undefined =>
   pngRegion(rect, scale, img, EDGE_INSET);
 
 /**
- * The part of an element's rect the sampler reads, in tree units: the part of the rect on `screen` (the screen the
- * pixel assert judges, verify/pixel-poll.ts#judgeOver), inset EDGE_INSET a side of THAT — the sampler's own region
- * (`sampleRegion`, capture.ts#pngRegion: clipped to the png, then inset), from the same function
- * (capture.ts#clipThenInset), so the judge of what lies over what the colour assert reads
- * (verify/pixel-poll.ts#overElement) and the sampler read one region. `rect` is, for both, the element's part its
- * scroll views draw (ui-tree/scroll-clips.ts#Clips.drawnIn, the drawn frame: the standing asks this of it, and
- * the pixel poll measures it), so the scroll view's clip is shared as the screen's is. The png mapping's rounding is
- * left out (a fraction of a unit). When nothing of the rect lies on `screen`, the rect inset whole — off the screen as the rect
- * is, so the standing finds nothing of what it reads on the screen (ui-tree/standing.ts, its `offScreen` kind).
- * `patches` reads inside it too.
- *
- * ONE region assumes `screen` times the png scale IS the png: the judge clips to `screen` in units, the sampler to the
- * png in pixels. It holds for the usable screen's `oriented` box, the device's screen as the png is, and for the
- * tree's fallback box (usable-screen.ts#treeScreen, no device screen) while the root is the whole screen. It can
- * diverge, unmeasured on a device, where the box is not the screen: a root of no area fails open (the standing hands
- * the node's own rect, so nothing is clipped), and a root that is a crowned child window, or a window short of the
- * bars, clips the judge where the sampler does not.
+ * Must stay the region `sampleFill` reads (clip, then inset): the judge of what lies over the element asks this one.
  */
 export const colorSampleRect = (rect: Rect, screen: Rect): Rect => {
   const bounds = (r: Rect): EdgeBounds => ({ x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height });
   const asRect = (b: EdgeBounds): Rect => ({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 });
   const read = clipThenInset(bounds(rect), bounds(screen), EDGE_INSET, 'units');
   if (read !== undefined) return asRect(read);
-  // Nothing of it on the screen: the rect inset whole; a rect of no area as it is.
   return rect.width > 0 && rect.height > 0 ? asRect(insetBy(bounds(rect), EDGE_INSET, 'units')) : { ...rect };
 };
 
-/**
- * How much clipping, and how weak a mode, a sample can carry before its row
- * needs a caveat. Both at 40%: a sliver under 60% of its rect may be a
- * neighbour's fill; a dominant bucket under 40% is busy content.
- */
 const CLIPPED_CAVEAT = 0.4;
 const SHARE_CAVEAT = 0.4;
 
-/**
- * The caveats a sample carries, worded ONCE for the table row and the single
- * -element assert — two copies would drift apart (one telling the reader how
- * to recover, one not).
- */
 function sampleCaveats(region: PngRegion, sample: { share: number }): string[] {
   const notes: string[] = [];
   if (region.clipped > CLIPPED_CAVEAT) {
@@ -164,13 +79,6 @@ export function patchRegions(region: Region): Region[] {
   });
 }
 
-/**
- * Mode after quantizing to 4 bits/channel; the returned color is the MEAN of
- * the winning bucket's pixels. -> {rgb, share of region} or undefined when
- * the regions are empty. Alpha is ignored — screenshots are opaque; when
- * alpha < 255 appears the caller notes it, modeling compositing here would
- * be dishonest guessing.
- */
 export function sampleDominant(
   img: RgbaImage,
   regions: Region[],
@@ -219,8 +127,6 @@ export function sampleDominant(
   };
 }
 
-// ------------------------------------------------------- contract handling
-
 export function contractHasColorAnchors(contract: LayoutContract): boolean {
   return contract.anchors.some((a) => a.bg !== undefined || a.bg_dark !== undefined || a.sample !== undefined);
 }
@@ -235,7 +141,6 @@ function sampleModeOf(anchor: LayoutAnchor, id: string): ColorSampleMode {
 
 type ContractTarget = { kind: 'hex'; hex: string } | { kind: 'token'; token: string } | undefined;
 
-/** Resolved target for one anchor under one theme, or undefined (no bg declared). */
 function contractTargetOf(anchor: LayoutAnchor, id: string, theme: ColorTheme): ContractTarget {
   const key = theme === 'dark' ? 'bg_dark' : 'bg';
   const raw = anchor[key];
@@ -252,45 +157,12 @@ function contractTargetOf(anchor: LayoutAnchor, id: string, theme: ColorTheme): 
   );
 }
 
-/**
- * The theme a call runs under — light unless asked. One owner, because the
- * theme decides which contract key is READ (`bg` or `bg_dark`), and the
- * comparator and `validateColorContract` must never default differently.
- */
 const themeOf = (opts: ColorParityOptions): ColorTheme => opts.theme ?? 'light';
 
-/**
- * The primary-axis tolerance in force: the contract's `tolerance_de`, else
- * the default — and never a non-number. Shared by the comparator and
- * `validateColorContract`. The contract is its only source: no test-only
- * option stands beside it (rect-parity.ts#tolerancesOf has the account).
- */
 function toleranceDeOf(contract: LayoutContract): number {
   return positiveTolerance(contract.tolerance_de ?? DEFAULT_TOLERANCE_DE, 'color parity: tolerance_de');
 }
 
-/**
- * Every problem `compareColorParity` would raise about the CONTRACT's colour
- * fields — no capture, no device — so run/verify.ts can refuse a run before
- * its legs instead of reporting `FAILED:` after them.
- *
- * One owner per rule: the list is produced by the same three functions the
- * comparator reads the fields with (`toleranceDeOf`, `sampleModeOf`,
- * `contractTargetOf`), so the messages are the read-time ones byte for byte.
- * Rejected: a typed zod schema for these fields — a second copy of each rule,
- * with zod's wording instead of the comparator's (layout-contract.ts header).
- *
- * Takes the comparator's options because the theme decides WHICH key is read:
- * under 'light' (the only theme `verify` runs) a malformed `bg_dark` is never
- * parsed by the comparator, so it is not a problem here either — reporting it
- * would refuse a run whose table is entirely fine. It is one under 'dark'.
- *
- * Two deliberate differences from the read-time path, both in the direction
- * of saying more: this lists EVERY problem where the comparator stops at the
- * first, and it checks an anchor's target even when the anchor would turn out
- * MISSING on the device (the comparator only parses the target of an anchor
- * it sampled — a fact about the device, which this cannot know).
- */
 export function validateColorContract(contract: LayoutContract, opts: ColorParityOptions = {}): string[] {
   const theme = themeOf(opts);
   return problemsThrownBy('color parity: ', [
@@ -302,23 +174,18 @@ export function validateColorContract(contract: LayoutContract, opts: ColorParit
   ]);
 }
 
-// --------------------------------------------------------------- pipeline
-
 export interface ColorPlatformStats {
   platform: Platform;
   pngWidth: number;
   pngHeight: number;
   rootWidth: number;
   scale: number;
-  /** Any alpha < 255 in the png — alpha is ignored, RGB used as stored. */
   translucent: boolean;
-  /** How the scale was derived, when that is worth saying (see pngScale). */
   note?: string;
 }
 
 export interface ColorSample {
   hex: string;
-  /** Winning bucket's share of the sampled region (mode confidence). */
   share: number;
 }
 
@@ -329,7 +196,6 @@ export interface ColorFinding {
   comparison: ColorComparison;
   de: number;
   limit: number;
-  /** Measured hexes, e.g. "android #CFCFD3, ios #FDFDFD". */
   detail: string;
 }
 
@@ -341,7 +207,6 @@ export interface ColorRow {
   deAc?: number;
   deIc?: number;
   verdict: 'OK' | 'FAIL' | 'MISSING' | '—';
-  /** Per-platform absence reasons (also set when only ONE platform is absent). */
   absent?: Partial<Record<Platform, string>>;
 }
 
@@ -360,24 +225,10 @@ export interface ColorParityResult {
   pass: boolean;
 }
 
-/**
- * What varies between calls of the colour table that the contract cannot
- * say: the theme the captures were taken in. The tolerance is not here — it
- * belongs to the committed contract (`tolerance_de`), not to the caller of a
- * run, and tests set it there too.
- */
 export interface ColorParityOptions {
   theme?: ColorTheme;
 }
 
-/**
- * Per-platform scale and sanity, failing closed on anything degenerate: a
- * 0-width root or a 0-width png would make every region empty and every
- * comparison vacuous. The scale is the frame's — derived once at capture —
- * and this is where the color table's policy on a failed one lives: the
- * WHOLE table fails, because a png nothing can be measured against is not a
- * per-anchor problem.
- */
 function statsFor(platform: Platform, capture: MeasuredFrame): ColorPlatformStats {
   const { image, scale: scaled } = capture;
   if (scaled.error !== undefined) {
@@ -397,25 +248,10 @@ function statsFor(platform: Platform, capture: MeasuredFrame): ColorPlatformStat
     rootWidth: scaled.width,
     scale: scaled.scale,
     translucent,
-    // Which screen size the scale came from, whenever that is worth reading:
-    // a table quietly scaled off the tree is exactly the 2026-08-26 failure,
-    // and it looks like a good one. One owner for the wording: verify/scale.ts.
     note: scaled.note,
   };
 }
 
-/**
- * One rect's fill, sampled the ONE way the table row and the single-element
- * assert both sample: scale the rect into png pixels with the 12% inset,
- * split into patches when asked, take the dominant bucket, and word the
- * caveats — one chain, so the two cannot drift apart. Either the sample with
- * its caveats or why there is none — `off-png` (the rect lands nowhere on the
- * png: off-screen in this capture) or `empty` (nothing left after inset and
- * clamp) — never both; the callers word the absence, each in its own terms:
- * a MISSING cell in the table, a fail-closed sentence in the assert. The
- * scale and its policy stay with the callers too (the table fails a platform
- * closed on an unusable one in `statsFor`, the assert in its detail).
- */
 function sampleFill(
   png: RgbaImage,
   rect: Rect,
@@ -429,11 +265,6 @@ function sampleFill(
   return { hex: rgbToHex(s.rgb), share: s.share, caveats: sampleCaveats(region, s) };
 }
 
-/**
- * One anchor's fill on one platform: locate its rect, then `sampleFill`.
- * Returns either the sample or the reason it is absent — never both — plus
- * any caveats about how trustworthy the sample is.
- */
 function sampleAnchor(
   id: string,
   platform: Platform,
@@ -507,8 +338,6 @@ export function compareColorParity(
       continue;
     }
 
-    // Contract target: hex is used; a token name is skipped with a note —
-    // token resolution stays in the superrepo layer.
     let targetHex: string | undefined;
     const target = contractTargetOf(anchor, id, theme);
     if (target?.kind === 'token') {
@@ -578,8 +407,6 @@ export function compareColorParity(
   };
 }
 
-// -------------------------------------------------------------- rendering
-
 export function colorParityVerdict(r: ColorParityResult): string {
   if (r.pass) {
     const n = r.rows.filter((row) => row.verdict !== 'MISSING').length;
@@ -593,11 +420,6 @@ export function colorParityVerdict(r: ColorParityResult): string {
 
 const fde = (v: number | undefined): string => (v === undefined ? '—' : v.toFixed(2));
 
-/**
- * Fixed-width table close to the Python script's output:
- * anchor | android hex | ios hex | dE(a,i) | dE(a,c) | dE(i,c) | verdict,
- * then notes, MISSING and findings sections, and a verdict line.
- */
 export function formatColorParity(r: ColorParityResult): string {
   const lines: string[] = [];
   lines.push(
@@ -615,8 +437,6 @@ export function formatColorParity(r: ColorParityResult): string {
       lines.push(line + ')');
       continue;
     }
-    // An implausible scale is verify/scale.ts's to judge: it puts it on the
-    // scale's own note, printed below.
     let line = `${p}: png ${s.pngWidth}x${s.pngHeight}  root ${s.rootWidth}  scale ${s.scale.toFixed(3)}`;
     if (s.translucent) line += '   ! alpha<255 pixels present — alpha ignored, RGB used as stored';
     if (s.note !== undefined) line += `   ! ${s.note}`;
@@ -696,35 +516,16 @@ export function formatColorParity(r: ColorParityResult): string {
   return lines.join('\n');
 }
 
-// ------------------------------------------------------- the color assert
-
-/**
- * The head of the colour assert's miss on an element of no area (`evaluateColorAssert`): there is nothing to sample.
- * The one sentence head the troubleshooting reference quotes.
- */
 export const NO_AREA = 'the element has no area';
 
-/** Expected fill for a single element — the `color` assert spec's payload. */
 export interface ColorExpectation {
-  /** '#RRGGBB' or '#RRGGBBAA' (alpha dropped). Hex only — token names resolve in the superrepo layer. */
   expected: string;
-  /** Max CIEDE2000 (default 8). Compared DIRECTLY — no 1.5x contract slack here: the caller chose the hex. */
   deltaE?: number;
   sample?: ColorSampleMode;
-  /**
-   * Declarative annotation only: names the theme `expected` was authored for.
-   * averi does not switch device themes — the device must actually be
-   * captured in this theme for the check to mean anything.
-   */
+  /** An annotation only: averi does not switch the device to this theme. */
   theme?: ColorTheme;
 }
 
-/**
- * Single-element fill check: sample the element's region from the captured
- * frame and compare CIEDE2000 against the expected hex. Fails closed on a
- * frame whose scale could not be derived, an off-png rect, or an empty
- * region — never a vacuous pass.
- */
 export function evaluateColorAssert(
   rect: Rect,
   expectation: ColorExpectation,
@@ -739,12 +540,8 @@ export function evaluateColorAssert(
   const mode: ColorSampleMode = expectation.sample ?? 'dominant';
   const got = sampleFill(image, rect, scale, mode);
   if (got.absent !== undefined) {
-    // The fact found, no remedy: where the element lies and what to do is the pixel standing's to decide
-    // (ui-tree/standing.ts, `offScreen`, presented first), asked before any capture. The standing leaves a rect of NO
-    // AREA to the sampler (it is judged by its place) — the main way the sampler meets nothing to sample: Android's
-    // inverted bounds clamped flat (a Settings row's title `[198,297][324,58]`, `198,297 126x0`), idb's node listed
-    // as 0x0 once scrolled off the screen (`NO_AREA`). Else it meets an off-png rect only when the png's rows round a
-    // sliver to nothing, or the element moved between the read and the capture.
+    // A rect of no area does reach the sampler: Android lists inverted bounds clamped flat, idb a node scrolled off the
+    // screen as 0x0.
     const reason =
       !(rect.width > 0 && rect.height > 0) ? `${NO_AREA} (rect ${rectText(rect)}): collapsed, or a node listed as 0x0 once scrolled off the screen`
       : got.absent === 'off-png' ? `element rect is outside the screenshot (off-screen in this capture; scale ${scale.toFixed(3)})`
@@ -756,7 +553,6 @@ export function evaluateColorAssert(
   const de = deltaEHex(hex, expectedHex);
   const pass = de <= tol;
   const notes = [...got.caveats];
-  // Carries the implausible-scale remark too, when there is one (verify/scale.ts).
   if (scaled.note !== undefined) notes.push(scaled.note);
   return {
     pass,

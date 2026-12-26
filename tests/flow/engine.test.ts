@@ -17,14 +17,6 @@ import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { RegexTimeoutError } from '../../src/util/user-regex.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on
-// (tests/helpers/sleep-recorder.ts): every poll cadence and the fill's 350 ms
-// focus delay collapse to one macrotask yield, so EngineOptions needs no
-// test-only timing knob. Every test runs on virtual time
-// (tests/helpers/virtual-time.ts), and the recorder moves it by each sleep: a
-// deadline plays out in virtual time, the same rounds on any machine, and a
-// timeout costs no wall clock (T1). A fake that must outlast a budget moves
-// the clock itself (vi.advanceTimersByTime).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   useVirtualTime();
@@ -73,15 +65,11 @@ flows:
       - tap: { id: tab_payments }
 `);
 
-/** The environment every engine here resolves `${VAR}` from — a value, not process.env. */
 const TEST_ENV = { TEST_USER: 'alice@bank.md', TEST_PASSWORD: 'hunter2secret', TEST_PIN: '1234' };
-/** TEST_ENV without the named variables — for the "variable is not set" cases. */
 const envWithout = (...names: string[]) =>
   Object.fromEntries(Object.entries(TEST_ENV).filter(([k]) => !names.includes(k)));
 const FAST = {
   pollMs: 5, tapTimeoutMs: 200, waitTimeoutMs: 300, ensureTimeoutMs: 300, optionalTimeoutMs: 50, assertTimeoutMs: 100, pinKeyDelayMs: 1, env: TEST_ENV,
-  // A fresh session at every use — a spread or a direct pass — so no test
-  // inherits another's wipe count (EngineOptions.session is required).
   get session() {
     return new EngineSession();
   },
@@ -142,7 +130,7 @@ describe('run({ state }) — ensuring a state', () => {
       if (id === 'login_submit') self.current = 'pin_setup';
       if (id.startsWith('setup_key_')) {
         setupTaps++;
-        if (setupTaps === 8) self.current = 'dashboard'; // 4 digits × 2 rounds
+        if (setupTaps === 8) self.current = 'dashboard';
       }
     });
     await FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' });
@@ -151,8 +139,6 @@ describe('run({ state }) — ensuring a state', () => {
   });
 
   it('type_pin keypad matches digits by visible text when there are no ids', async () => {
-    // Real-world case (Finshape skeleton): Compose keypad digits are text
-    // nodes with no resource-id — only the label distinguishes them.
     resetLayout();
     const textKeys = ['1', '2', '3', '4'].map((d) =>
       el({ role: 'text', identifier: `key_${d}`, label: d }));
@@ -187,9 +173,6 @@ flows:
   });
 
   it('type_pin without keypad types digit-by-digit and strips formatting', async () => {
-    // Real-world case (Finshape skeleton iOS): 9-box OTP inputs auto-advance
-    // focus per digit and drop bulk-typed text; the credential is formatted
-    // "111-111-111" but only digits are keystrokes.
     resetLayout();
     const screens = {
       ...buildScreens(),
@@ -220,9 +203,6 @@ flows:
     expect(trace).toContainEqual({ action: 'type_pin', detail: '9 digits' });
   });
 
-  // D43a (ADR 0037): type_pin needs no assertTypeable — `\D` is ASCII-only in JS, so it strips every character but ASCII 0–9,
-  // so a non-ASCII digit (Arabic-Indic ٣, U+0663) is dropped as formatting, never sent to typeText; a value of only
-  // such digits has no digits at all and is refused before the first key.
   it('type_pin types only ASCII digits: a non-ASCII digit is stripped, a value of only those is refused', async () => {
     const cfg = (value: string) => parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -242,12 +222,6 @@ flows:
     expect(none.typed).toEqual([]);
   });
 
-  // Were the digits stripped and whatever was left typed, a value with none
-  // would type nothing, trace "0 digits" and pass, and the PIN be rejected a
-  // screen later. Refused on either path (keypad taps or keystrokes) as a
-  // config error — the step's ✗ line, no "0 digits" success line — quoting
-  // what the author wrote, never the value. (Nothing typed is not asserted:
-  // zero digits would type nothing without the refusal too.)
   describe('type_pin refuses a value with no digits before the first key', () => {
     const pinCfg = (value: string, keypad = false) =>
       parseConfig(`
@@ -314,19 +288,13 @@ flows:
     expect(fake.taps).toContain('promo_close');
   });
 
-  // Regression: on a real Android device one uiautomator dump runs 1-3s —
-  // longer than the whole optional budget. The instant FakeAdapter above can
-  // never catch that, so this one makes each tree read outlast
-  // optionalTimeoutMs: the presence check must still succeed (resolvePresent's
-  // pollTree completes at least one read before checking its deadline) and the tap
-  // must then run on the full tap timeout, not the optional budget.
   it('optional tap lands even when one tree read outlasts the optional budget', async () => {
     const fake = new FakeAdapter(buildScreens(), 'promo', (id, self) => {
       if (id === 'promo_close') self.current = 'dashboard';
     });
     const slowRead = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20);
       return slowRead();
     };
     const cfg = parseConfig(`
@@ -348,7 +316,7 @@ flows:
     const slowRead = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       reads++;
-      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20);
       return slowRead();
     };
     const cfg = parseConfig(`
@@ -366,11 +334,6 @@ flows:
     expect(trace.some((t) => t.action === 'optional' && t.detail?.includes('skipped'))).toBe(true);
   });
 
-  // A platform override's tap (`{android: {tap}}`, the shape SETUP.md recommends) is the same optional tap once
-  // unwrapped for this platform (engine.ts#FlowEngine.platformVariant): probed within optionalTimeoutMs, one slow read
-  // and not the tap budget's three, and skipped naming its selector. An override with no variant for this platform is
-  // still the override's own `skip`, and reads nothing.
-  /** A flow `dismiss` of one `optional:` holding `step`. */
   const dismissFlow = (step: string) => parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -386,7 +349,7 @@ flows:
       const slowRead = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
         counter.reads++;
-        vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+        vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20);
         return slowRead();
       };
       return counter;
@@ -419,9 +382,6 @@ flows:
     });
   });
 
-  // The presence window is the `optional:`'s own step's alone (engine.ts#FlowEngine.runOptionalSteps): a step nested
-  // in it — here in a `branch:`'s `do:` — waits its own budget, the tap budget, never optionalTimeoutMs. Virtual time
-  // (instant reads) measures the wait; the absent target is skipped "(not present)" either way.
   it.each([
     ['a tap', 'tap: { id: promo_close }'],
     ['a fill', 'fill: { id: promo_close, value: "1" }'],
@@ -439,10 +399,6 @@ flows:
     expect(trace.filter((t) => t.action === 'optional')).toEqual([{ action: 'optional', detail: 'skipped step (not present)' }]);
   });
 
-  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, whose
-  // presence probe (engine.ts#FlowEngine.probedTap) runs inside runStep like any step, its ✗ line is the tap's, as a
-  // nested step's would be — not the enclosing `✗ optional`. The override row pins the same line for a platform
-  // override's tap, which is probed the same way through its variant (engine.ts#FlowEngine.platformVariant).
   it.each([
     ['an optional tap', 'tap: { id: promo_close }'],
     ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],
@@ -458,18 +414,11 @@ flows:
     ]);
   });
 
-  // A network-gated interstitial can take far longer than optionalTimeoutMs
-  // to exist at all. `timeout:` on the tap widens the presence window; without
-  // it the same late element is (correctly, per the default budget) skipped.
   it('optional tap timeout: widens the presence window for a late interstitial', async () => {
     const lateFake = () => {
       const fake = new FakeAdapter(buildScreens(), 'promo', (id, self) => {
         if (id === 'promo_close') self.current = 'dashboard';
       });
-      // Anchor the appear-deadline to the FIRST read, not construction, and
-      // keep it 10x the default budget: the "defaulted" half below relies on
-      // the presence poll's deadline (~50ms) firing before the element exists,
-      // so the margin must absorb CI event-loop stalls between setup and poll.
       let appearAt: number | undefined;
       const realRead = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
@@ -517,8 +466,6 @@ flows:
 });
 
 describe('reach: is an escalation ladder, not a script', () => {
-  // The 2026-08-26 finding: a cheap, idempotent prelude cannot protect a
-  // destructive flow behind it if every rung runs unconditionally.
   const cfgYaml = `
 app:
   android: { package: md.bank.app }
@@ -550,15 +497,13 @@ flows:
     });
     const trace = await FlowEngine.run(cfg, fake, FAST, { state: 'logged_in' });
     expect(fake.taps).toEqual(['not_now']);
-    expect(fake.launches).toEqual([]); // no clearState → no burned device registration
+    expect(fake.launches).toEqual([]);
     expect(trace.at(-1)).toEqual({ action: 'state logged_in', detail: 'reached after dismiss_prompt' });
   });
 
   it('escalates to the next flow when the cheap one did not get there', async () => {
-    const fake = new FakeAdapter(screens(), 'biometrics_prompt'); // tapping changes nothing
+    const fake = new FakeAdapter(screens(), 'biometrics_prompt');
     await expect(FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' })).rejects.toThrow(/Timed out/);
-    // Twice: once as rung 1, once in the recovery pass after the final wait
-    // timed out (see 'the ladder gets one recovery pass' below).
     expect(fake.taps).toEqual(['not_now', 'not_now']);
     expect(fake.launches).toEqual([
       { appId: 'md.bank.app', clearState: true, activity: undefined, intent: undefined },
@@ -566,11 +511,6 @@ flows:
   });
 
   it('WARNS before running a destructive rung, not after the wipe', async () => {
-    // The 2026-08-27 finding: an inactivity timeout made the ladder escalate
-    // CORRECTLY into a wipe that destroyed a still-valid device registration.
-    // The engine cannot tell "log in from scratch" from "re-authenticate an
-    // already-registered device" — only the config can — so the fix is to
-    // announce the cost while a human watching the run can still interrupt.
     const fake = new FakeAdapter(screens(), 'biometrics_prompt');
     const error = await FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
     const trace = (error as FlowError).trace;
@@ -578,13 +518,11 @@ flows:
     const wiped = trace.findIndex((t) => t.detail?.includes('app state wiped') === true);
     expect(warned).toBeGreaterThanOrEqual(0);
     expect(wiped).toBeGreaterThanOrEqual(0);
-    expect(warned).toBeLessThan(wiped); // pre-flight, not post-hoc
-    // ...and it names the cure, which lives in the config, not the engine.
+    expect(warned).toBeLessThan(wiped);
     expect(trace[warned].detail).toMatch(/non-destructive rung declared BEFORE this one/);
   });
 
   it('stays SILENT about destructiveness on a rung that does not wipe', async () => {
-    // The negative half: warning on every rung would train the reader to skip it.
     const fake = new FakeAdapter(screens(), 'biometrics_prompt', (id, self) => {
       if (id === 'not_now') self.current = 'dashboard';
     });
@@ -593,13 +531,6 @@ flows:
   });
 
   describe('a rung whose `requires` leads to a wipe is not itself the wipe', () => {
-    // Measured 2026-10-05: a one-tap navigation flow requiring a logged-in
-    // state printed "this rung is DESTRUCTIVE" on every call, because the
-    // recovery-pass predicate follows `requires` and the login at the end of
-    // that ladder wipes. The next trace line was "already active" — nothing
-    // could have wiped. A warning that fires on every harmless navigation is
-    // not read on the call that does wipe, so the pre-flight line must speak
-    // only for the rung's OWN steps; the nested ladder warns for its own.
     const yaml2 = `
 app:
   android: { package: md.bank.app }
@@ -645,10 +576,7 @@ flows:
     });
 
     it('warns ONCE, naming the rung that wipes, when `requires` does escalate into the login', async () => {
-      // The device is logged out: `goto_transfers` → `requires: logged_in` →
-      // nested ladder → `login`. The warning belongs to `login`, right before
-      // its launch — not to `goto_transfers`, whose own steps are one tap.
-      const fake = new FakeAdapter(screens2(), 'biometrics_prompt'); // tapping changes nothing
+      const fake = new FakeAdapter(screens2(), 'biometrics_prompt');
       const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'transfers' }).catch((e: unknown) => e);
       const trace = (error as FlowError).trace;
       const warnings = destructiveWarnings(trace);
@@ -656,14 +584,10 @@ flows:
       const warned = trace.indexOf(warnings[0]);
       const wiped = trace.findIndex((t) => t.detail?.includes('app state wiped') === true);
       expect(wiped).toBeGreaterThanOrEqual(0);
-      expect(warned).toBeLessThan(wiped); // still pre-flight
+      expect(warned).toBeLessThan(wiped);
     });
 
     describe('entered through run_flow, two levels deep — the measured shape', () => {
-      // The incident was `run_flow goto_swift_payment_form`: the called flow
-      // requires a state whose rung (`goto_payment_type_chooser`, here
-      // `goto_transfers`) requires logged_in. The called flow is not a rung,
-      // so the false warning was on the INNER rung, one level down.
       const cfg3 = parseConfig(`${yaml2}  goto_swift:
     requires: transfers
     steps:
@@ -685,7 +609,7 @@ flows:
       });
 
       it('warns only on the login when logged out', async () => {
-        const fake = new FakeAdapter(screens3(), 'biometrics_prompt'); // tapping changes nothing
+        const fake = new FakeAdapter(screens3(), 'biometrics_prompt');
         const error = await FlowEngine.run(cfg3, fake, { ...FAST, reachRecheckMs: 20 }, { flow: 'goto_swift' }).catch((e: unknown) => e);
         const trace = (error as FlowError).trace;
         expect(destructiveWarnings(trace).map((t) => t.action)).toEqual(['⚠ reach login']);
@@ -694,13 +618,9 @@ flows:
   });
 
   it('escalates when the cheap flow THROWS, and says so in the trace', async () => {
-    // The everyday shape: the prelude taps an interstitial that is not there,
-    // so its `tap:` times out. Aborting the ladder here would mean the prelude
-    // only works on the runs that did not need it.
     const noPrompt = { ...screens(), biometrics_prompt: screen(el({ role: 'text', identifier: 'something_else' })) };
     const fake = new FakeAdapter(noPrompt, 'biometrics_prompt');
     await expect(FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' })).rejects.toThrow(/Timed out/);
-    // it did not stop at the failed rung — login ran
     expect(fake.launches).toEqual([
       { appId: 'md.bank.app', clearState: true, activity: undefined, intent: undefined },
     ]);
@@ -715,9 +635,6 @@ flows:
     expect(entry?.detail).toMatch(/failed, escalating to login — /);
   });
 
-  // A19: were a duration not one schema, `timeout: 5 sec` would load clean and parseDuration throw a plain Error when
-  // the rung ran — not terminal (engine.ts#isTerminal), so the ladder would escalate past the typo into the clearState
-  // login. The config never loads, so the ladder never meets it; the empty taps and launches are a sanity check.
   it('a bad duration never reaches the ladder: the config is refused at load', async () => {
     const fake = new FakeAdapter(screens(), 'biometrics_prompt');
     const typo = cfgYaml.replace('- tap: { id: not_now }', '- tap: { id: not_now, timeout: 5 sec }');
@@ -729,9 +646,6 @@ flows:
   });
 
   it('a rung that threw AFTER reaching the state does not escalate', async () => {
-    // The trap the escalation could re-open: the prelude gets home and then
-    // dies on a later step. Escalating there runs the destructive flow on a
-    // session that is already fine — the original finding, one level deeper.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -757,10 +671,6 @@ flows:
   });
 
   it('a CONFIG mistake in a rung aborts the ladder — it must not buy a wipe', async () => {
-    // Escalation is for "the cheap flow did not fit the screen". An undeclared
-    // credential is not that: the destructive flow cannot fix it and usually
-    // hits it too, so escalating would wipe app state to re-run a step that
-    // could never have worked. Measured before this rule: it did exactly that.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -805,8 +715,6 @@ flows:
   });
 
   it('gives the between-flows detect a grace window instead of one probe', async () => {
-    // The screen lands two polls after the flow returns: a single probe would
-    // miss it and escalate straight into the destructive flow.
     const fake = new FakeAdapter(screens(), 'biometrics_prompt', (id, self) => {
       if (id !== 'not_now') return;
       let probes = 0;
@@ -822,7 +730,6 @@ flows:
   });
 });
 
-/** Screens where the interstitial exists only AFTER the destructive rung ran. */
 const lateInterstitial = () => {
   resetLayout();
   const screens = {
@@ -844,9 +751,6 @@ const lateInterstitial = () => {
 
 describe('the ladder gets one recovery pass, over the repeatable rungs only', () => {
 
-  // A195 (ADR 0048): a recovery re-run whose `match` stops at util/user-regex.ts's bound is not a failed probe for a
-  // trace line (engine.ts#FlowEngine.attempt): it fails the call saying so. `check` fails plainly on the first screen
-  // (no not_now), escalating to login; after login, not_now's label stops the pattern.
   it('a recovery re-run whose match stops at its bound fails the call with that, not "waiting for state"', async () => {
     resetLayout();
     const fake = new FakeAdapter(
@@ -882,12 +786,6 @@ flows:
     expect(error.message).not.toMatch(/waiting for state/);
     expect(fake.launches).toHaveLength(1);
   });
-  // The mirror of the escalation finding, measured the same day: `login` ends,
-  // the biometrics interstitial arrives a network round-trip later — after
-  // login's own `optional:` windows closed — and `dismiss_prompt`, the exact
-  // cure, has already been consumed. One ensure_state call failed; an
-  // immediately repeated, identical one passed, because it restarted the
-  // ladder from rung 1.
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -907,8 +805,8 @@ flows:
   it('converges in ONE call, and the destructive rung still runs exactly once', async () => {
     const fake = lateInterstitial();
     const trace = await FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' });
-    expect(fake.launches).toHaveLength(1); // one wipe, not two
-    expect(fake.taps).toEqual(['not_now']); // rung 1 re-ran, and only after the wait timed out
+    expect(fake.launches).toHaveLength(1);
+    expect(fake.taps).toEqual(['not_now']);
     expect(trace.at(-1)).toEqual({
       action: 'state logged_in',
       detail: 'reached after recovery dismiss_prompt',
@@ -916,11 +814,6 @@ flows:
   });
 
   it('never re-runs a destructive rung, even when it is not last', async () => {
-    // "Non-last" is a convention about cheap preludes, not an invariant: a
-    // clearState login can sit at index 0. Re-running it is a second wipe.
-    // The last rung uses `optional:` so it COMPLETES and the pass arms in the
-    // final wait's catch. The throwing-last-rung path reaches the same filter
-    // by its own route, and has its own case in the describe below.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -939,19 +832,13 @@ flows:
     const fake = lateInterstitial();
     const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/waiting for state logged_in/);
-    // no ↻ line: the only candidate was filtered out, so the pass had nothing
-    // to run. Without the filter it would re-run login and wipe a second time.
     const trace = (error as FlowError).trace;
     expect(trace.some((t) => t.action.startsWith('↻ recovery'))).toBe(false);
-    expect(fake.launches).toHaveLength(1); // the wipe was never repeated
+    expect(fake.launches).toHaveLength(1);
   });
 
   it('sees a clearState nested inside branch/optional, not just at top level', async () => {
-    // The recursive walk is the drift-prone part: a wipe buried in a branch arm
-    // is still a wipe, and classifying it as cheap is how the recovery pass
-    // would turn into a second registration burn. The branch condition holds on
-    // every screen ON PURPOSE — a classifier that stops at the top level really
-    // does wipe twice here, so this test fails when the recursion is removed.
+    // The branch condition holds on every screen on purpose: a classifier that stops at the top level then wipes twice.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -977,13 +864,10 @@ flows:
       'home',
     );
     await expect(FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' })).rejects.toThrow(/waiting for state logged_in/);
-    expect(fake.launches).toHaveLength(1); // ran as rung 1; the pass would not touch it
+    expect(fake.launches).toHaveLength(1);
   });
 
   it('spends its single pass across nested requires, not once per state', async () => {
-    // `requires` nests a state's ladder inside a reach flow, so "at most once" has
-    // to mean once per tool call. The inner state consumes the pass; the outer
-    // one must then fail without a second.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1013,13 +897,10 @@ flows:
     const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
     const passes = (error as FlowError).trace.filter((t) => t.action.startsWith('↻ recovery'));
     expect(passes).toHaveLength(1);
-    expect(passes[0]?.action).toBe('↻ recovery gated'); // the inner one spent it
+    expect(passes[0]?.action).toBe('↻ recovery gated');
   });
 
   it('spends its single pass across a run\'s state AND flow — one per tool call, a verify leg included', async () => {
-    // A verify leg with a state and a flow is ONE run: two entries, each with
-    // its own budget, would give the flow's `requires` a second pass after
-    // the state had spent the first.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1052,9 +933,8 @@ flows:
     const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in', flow: 'behind_gate' })
       .catch((e: unknown) => e);
     const passes = (error as FlowError).trace.filter((t) => t.action.startsWith('↻ recovery'));
-    expect(passes.map((t) => t.action)).toEqual(['↻ recovery logged_in']); // the state spent it; gated gets none
+    expect(passes.map((t) => t.action)).toEqual(['↻ recovery logged_in']);
     expect((error as FlowError).message).toMatch(/waiting for state gated/);
-    // ...and the trace says so, rather than reading as `requires:` not getting recovery at all.
     expect((error as FlowError).trace).toContainEqual({
       action: '↻ no recovery gated',
       detail: expect.stringMatching(/ — the run's one recovery pass was already spent on logged_in$/),
@@ -1081,7 +961,7 @@ flows:
 `);
     const fake = lateInterstitial();
     await expect(FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' })).rejects.toThrow(/Timed out/);
-    expect(fake.taps).toEqual([]); // the interstitial was tappable; the flag kept us off it
+    expect(fake.taps).toEqual([]);
   });
 
   it('follows requires: a prelude that needs a clearState state is not cheap', async () => {
@@ -1106,7 +986,6 @@ flows:
 `);
     const fake = lateInterstitial();
     await expect(FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' })).rejects.toThrow(/Timed out/);
-    // prelude ran once as rung 1 (wiping via requires), and was not re-run
     expect(fake.launches).toHaveLength(2);
   });
 
@@ -1118,22 +997,18 @@ flows:
         dashboard: screen(el({ identifier: 'dashboard_root' })),
       };
     };
-    const fake = new FakeAdapter(screens(), 'stuck'); // tapping never gets home
+    const fake = new FakeAdapter(screens(), 'stuck');
     const error = await FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/Timed out after \d+ms waiting for state logged_in/);
     const trace = (error as FlowError).trace;
     expect(trace.find((t) => t.action.startsWith('↻ recovery'))?.detail).toMatch(
       /re-running dismiss_prompt once/,
     );
-    // rung 1 ran twice — ladder + recovery — and stopped there
     expect(fake.taps).toEqual(['not_now', 'not_now']);
     expect(fake.launches).toHaveLength(1);
   });
 
   it('re-checks detect after a recovery rung that threw', async () => {
-    // The ladder's own rule, mirrored: a rung may reach the state and then die
-    // on a later step. Escalating — or here, giving up — on that is how the
-    // cure gets thrown away one step after it worked.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1158,8 +1033,6 @@ flows:
   });
 
   it('a throwing recovery rung never replaces the original timeout', async () => {
-    // What the caller must see is "I never got to logged_in", not whatever the
-    // last-ditch re-run happened to trip over on its way to failing anyway.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1177,8 +1050,6 @@ flows:
 `);
     const fake = lateInterstitial();
     const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
-    // The headline is the real failure; the rung's own error is trace detail
-    // (guard appends the whole trace to the message, so assert the first line).
     const headline = (error as Error).message.split('\n')[0];
     expect(headline).toMatch(/^Timed out after \d+ms waiting for state logged_in/);
     expect(headline).not.toMatch(/never_there/);
@@ -1187,8 +1058,6 @@ flows:
   });
 
   it('does not fire when the state has a single reach flow', async () => {
-    // Nothing to re-run: the only rung IS the anchor. Guards against a
-    // recovery pass quietly re-running a lone login.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1210,12 +1079,6 @@ flows:
 });
 
 describe('the last rung THROWING gets the same two chances as any other rung', () => {
-  // The gap 0.5.0 shipped with, measured on device against it: the recovery
-  // pass armed only in the final wait's catch, and a throwing last rung was
-  // rethrown before ever reaching that wait. Real configs walk straight into
-  // it — a login flow's success criterion is spelled as the flow's OWN
-  // trailing `wait: { state: ... }`, so a late interstitial makes the rung
-  // throw rather than the ladder time out. Same incident, no `↻ recovery`.
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1234,13 +1097,10 @@ flows:
 `);
 
   it('converges in ONE call, and the destructive rung still runs exactly once', async () => {
-    // The positive case of the throw path: were a throwing last rung to skip the recovery pass, this would fail
-    // (no `↻ recovery`), and the never-re-runs-a-destructive-rung case below would pass with the destructiveness
-    // filter deleted.
     const fake = lateInterstitial();
     const trace = await FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' });
-    expect(fake.launches).toHaveLength(1); // one wipe, not two
-    expect(fake.taps).toEqual(['not_now']); // rung 1 re-ran, after the last rung threw
+    expect(fake.launches).toHaveLength(1);
+    expect(fake.taps).toEqual(['not_now']);
     expect(trace.find((t) => t.action === '↻ recovery logged_in')?.detail).toMatch(
       /^login failed — re-running dismiss_prompt once/,
     );
@@ -1251,10 +1111,6 @@ flows:
   });
 
   it('re-checks detect for the throwing rung before anything else', async () => {
-    // The smaller half of the same rethrow: the ladder re-checks `detect`
-    // after a rung that failed, because a flow can REACH the state and then
-    // die on a later step. Single-rung on purpose: the recovery pass has
-    // nothing to run here, so only the detect can make this pass.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1276,7 +1132,7 @@ flows:
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
       const launched = await launch(appId, opts);
-      fake.current = 'dashboard'; // the state IS reached when the trailing tap dies
+      fake.current = 'dashboard';
       return launched;
     };
     const trace = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' });
@@ -1285,14 +1141,8 @@ flows:
   });
 
   it('checks detect BEFORE re-running anything — the order is load-bearing', async () => {
-    // The two probes are not commutative, and getting them backwards is worse
-    // than doing nothing: the state can already be on screen when the rung
-    // dies, and a recovery rung is a real tap on a real device. Here the
-    // dashboard carries its own `not_now` banner, so a pass that runs first
-    // taps a LIVE screen and navigates off the very state that was reached —
-    // turning a success into a failure, and spending the one recovery pass to
-    // do it. Swapping the two lines in salvageThrowingLastRung survives every
-    // other test in this file.
+    // The dashboard carries its own `not_now` banner on purpose: a recovery pass that runs before the state probe taps
+    // it and leaves the state already reached.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1313,7 +1163,6 @@ flows:
     const fake = new FakeAdapter(
       {
         logged_out: screen(el({ role: 'button', identifier: 'login_button' })),
-        // the banner sits ON the dashboard, and dismissing it navigates away
         dashboard: screen(el({ identifier: 'dashboard_root' }), el({ role: 'button', identifier: 'not_now' })),
         elsewhere: screen(el({ identifier: 'some_other_screen' })),
       },
@@ -1325,19 +1174,16 @@ flows:
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
       const launched = await launch(appId, opts);
-      fake.current = 'dashboard'; // reached, and then the rung dies on its next step
+      fake.current = 'dashboard';
       return launched;
     };
     const trace = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' });
     expect(trace.at(-1)).toEqual({ action: 'state logged_in', detail: 'reached after login' });
-    expect(fake.taps).toEqual([]); // nothing was touched on the live screen
-    expect(trace.some((t) => t.action.startsWith('↻ recovery'))).toBe(false); // pass still unspent
+    expect(fake.taps).toEqual([]);
+    expect(trace.some((t) => t.action.startsWith('↻ recovery'))).toBe(false);
   });
 
   it('keeps the SetupError abort: a config mistake still buys no recovery', async () => {
-    // The ladder exempts SetupError because re-running flows cannot fix a
-    // broken descriptor. Salvage must inherit that exactly — an undeclared
-    // credential in the last rung is not something rung 1 can clear.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1360,9 +1206,6 @@ flows:
   });
 
   it('never re-runs a destructive rung, even when the LAST rung is what threw', async () => {
-    // The filter is what makes the pass safe on a throw at all: "non-last" is
-    // a convention about cheap preludes, and a clearState login can sit at
-    // index 0. Without it this run wipes twice.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1383,12 +1226,10 @@ flows:
     expect((error as Error).message).toMatch(/waiting for state logged_in/);
     const trace = (error as FlowError).trace;
     expect(trace.some((t) => t.action.startsWith('↻ recovery'))).toBe(false);
-    expect(fake.launches).toHaveLength(1); // the wipe was never repeated
+    expect(fake.launches).toHaveLength(1);
   });
 
   it('reports the failing rung, not whatever the salvage tripped over', async () => {
-    // The caller must see why the login failed. The last-ditch re-run is
-    // diagnostics and lives in the trace.
     const cfg2 = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1408,8 +1249,8 @@ flows:
     const fake = lateInterstitial();
     const error = await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e);
     const headline = (error as Error).message.split('\n')[0];
-    expect(headline).toMatch(/nothing_like_this/); // the last rung's own failure
-    expect(headline).not.toMatch(/never_there/); // not the salvage's
+    expect(headline).toMatch(/nothing_like_this/);
+    expect(headline).not.toMatch(/never_there/);
     const trace = (error as FlowError).trace;
     expect(trace.find((t) => t.action === '⚠ recovery dismiss_prompt')?.detail).toMatch(/never_there/);
     expect(fake.launches).toHaveLength(1);
@@ -1418,9 +1259,6 @@ flows:
 
 describe('a failing flow carries its trace', () => {
   it('appends the steps that ran to the error message, and keeps them structured', async () => {
-    // The PIN keypad accepts the taps but the app never advances — the shape
-    // of the finding: a timeout whose message alone says nothing about how far
-    // the reach flow got.
     const fake = new FakeAdapter(buildScreens(), 'pin_login');
     const error = await FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FlowError);
@@ -1440,8 +1278,7 @@ describe('a failing flow carries its trace', () => {
   });
 
   it('does not dress the environment line up as a step when nothing else ran', async () => {
-    // Needs a config that actually LOGS an environment line, or the filter it
-    // is testing is never reached and the assertion holds for the wrong reason.
+    // The config must log an environment line, or the filter is never reached.
     const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1455,7 +1292,6 @@ flows:
 `);
     const fake = new FakeAdapter(buildScreens(), 'dashboard');
     const error = await FlowEngine.run(cfg, fake, FAST, { flow: 'nope' }).catch((e: unknown) => e);
-    // the environment line WAS logged — the filter is what keeps it out
     expect((error as FlowError).trace).toEqual([
       { action: 'environment staging', detail: 'overrides: username' },
     ]);
@@ -1487,8 +1323,6 @@ flows:
         'app state wiped (data container deleted) — anything the app persisted, ' +
         'a device registration included, is gone (1 this session)',
     });
-    // A second tool call is a fresh engine; the count is the SESSION's, which
-    // is the only scale at which a finite resource can be budgeted.
     const second = await FlowEngine.run(cfg, fake, { ...FAST, session }, { flow: 'cold' });
     expect(second.at(-2)?.detail).toContain('(2 this session)');
     expect(session.clearStateCount).toBe(2);
@@ -1532,10 +1366,6 @@ flows:
     expect(trace).toContainEqual({ action: 'launch', detail: 'md.bank.app/.MainActivity (state cleared)' });
   });
 
-  // Decided: app.android.activity applies only when the step names neither
-  // an activity nor an intent — the launch_app rule, the one rule
-  // (flow/launch.ts#resolveLaunchActivity). The adapter scopes the
-  // activity-less intent to the package (tests/adapters/android.test.ts).
   it('a step with an intent and no activity launches with the intent alone — app.android.activity stays out of it', async () => {
     const cfg = parseConfig(`
 app:
@@ -1552,9 +1382,6 @@ flows:
     expect(trace).toContainEqual({ action: 'launch', detail: 'md.bank.app' });
   });
 
-  // The launch's caveat (AppHolder's `unknown` — iOS's foreground wait giving
-  // up, adapters/ios-foreground.ts) is a ⚠ line right under the launch line,
-  // in launch_app's words; the flow goes on.
   it("the launch's note is a `⚠ launch` line right under the launch line, and the flow goes on; no note, no line", async () => {
     const cfg = parseConfig(`
 app:
@@ -1581,8 +1408,6 @@ flows:
     expect(quiet.filter((t) => t.action === '⚠ launch')).toEqual([]);
   });
 
-  // The order launch_app's reply mirrors (mcp/tool-text.ts#launchText): the
-  // launch, its caveat, then the wipe — each qualifying the line above it.
   it('a wiping launch with a note: launch, ⚠ launch, ⚠ clearState — in that order', async () => {
     const cfg = parseConfig(`
 app:
@@ -1603,9 +1428,6 @@ flows:
 });
 
 describe('transient UI-tree read failures', () => {
-  // After launch (clearState especially) the app has no window for a few
-  // seconds and uiautomator reports "null root node" — a wait: whose whole
-  // purpose is polling must survive that, not die on its first read.
   const NULL_ROOT = 'uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.';
 
   const failingTree = (fake: FakeAdapter, failures: number) => {
@@ -1617,9 +1439,6 @@ describe('transient UI-tree read failures', () => {
     };
   };
 
-  // `warm` is a non-destructive rung on purpose: a DESTRUCTIVE
-  // rung behind a probe that never read a tree is refused instead of run —
-  // tests/flow/unread-tree-ladder.test.ts pins that side.
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1654,15 +1473,12 @@ flows:
 
   it('ensure_state treats an unreadable detect probe as "not in state" and runs the reach flows', async () => {
     const fake = new FakeAdapter(buildScreens(), 'dashboard');
-    failingTree(fake, 1); // exactly the first probe fails — the cold-launch case
+    failingTree(fake, 1);
     const trace = await FlowEngine.run(cfg, fake, FAST, { state: 'home' });
     expect(fake.launches).toEqual([{ appId: 'md.bank.app', clearState: false, activity: undefined, intent: undefined }]);
     expect(trace).toContainEqual({ action: 'state home', detail: 'reached after warm' });
   });
 
-  // A detect probe that swallowed its read error would make a device that was
-  // gone look exactly like "not in this state", and the ladder escalate with
-  // nothing in the trace saying it had never been asked.
   it('a detect probe that cannot read the tree says so in the trace — the ladder still runs, the reason is no longer silent', async () => {
     const fake = new FakeAdapter(buildScreens(), 'dashboard');
     failingTree(fake, Number.POSITIVE_INFINITY);
@@ -1672,7 +1488,7 @@ flows:
       action: '⚠ detect',
       detail: 'element id:"dashboard_root" treated as not detected — last UI tree read failed: ' + NULL_ROOT,
     });
-    expect(fake.launches).toHaveLength(1); // the reach flow ran
+    expect(fake.launches).toHaveLength(1);
   });
 
   it('a detect probe that reads fine and simply misses adds NO such line', async () => {
@@ -1709,11 +1525,9 @@ describe('secrets', () => {
     const screens = buildScreens();
     const fake = new FakeAdapter(screens, 'fresh_login', (id, self) => {
       if (id === 'login_submit') self.current = 'pin_setup';
-      // PIN setup never completes → wait for logged_in times out after typing secrets
     });
     await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
       .rejects.toThrow(/Timed out/);
-    // and the message must not contain any secret
     await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
       .rejects.not.toThrow(/hunter2secret/);
   });
@@ -1721,7 +1535,6 @@ describe('secrets', () => {
   it('a typing that fails on part of a secret (ADR 0023\'s first key alone, a retyped tail, Android\'s one character) leaves no part of it: redaction matches only the whole', async () => {
     const fake = new FakeAdapter(buildScreens(), 'fresh_login');
     fake.typeText = async () => {
-      // As the adapter's exec throws it (A17): the call declared the text typed, so its command shows <typed text>.
       throw typingExecError('idb', ['ui', 'text', '--udid', 'U', '--', '2secret'], [5], 1, '');
     };
     const failed = await FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }).then(() => undefined, (e: unknown) => e as Error);
@@ -1729,13 +1542,9 @@ describe('secrets', () => {
     expect(failed?.message).not.toContain('2secret');
   });
 
-  // Secrets were replaced one after another, so one secret's stars broke another's match and the rest of it showed:
-  // ["1234", "123456"] left "***56", ["abcd", "cdef"] over "abcdef" left "***ef", and a short secret inside a long one
-  // left the long one's ends. Every place any secret matches is starred at once, whatever order they were registered in.
   it.each([
     ['one secret the prefix of another', { A: '1234', B: '123456' }, 'code 123456 refused', 'code *** refused'],
     ['two secrets that overlap', { A: 'abcd', B: 'cdef' }, 'got abcdef back', 'got *** back'],
-    // Matches that only touch are two secrets side by side, starred apart.
     ['two secrets that only touch', { A: 'ab', B: 'cd' }, 'got abcd back', 'got ****** back'],
     ['a short secret inside a long one', { A: '23', B: '12345' }, 'saw 12345 twice', 'saw *** twice'],
     ['a secret overlapping itself', { A: 'aa', B: 'zz' }, 'aaa|zz zz', '***|*** ***'],
@@ -1780,9 +1589,8 @@ flows:
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'scroll_up' });
     expect(fake.swipes).toHaveLength(2);
     const { from, to } = fake.swipes[0];
-    expect(from.x).toBe(to.x); // vertical gesture
-    expect(to.y).toBeGreaterThan(from.y); // finger moves down
-    // A box witnessed as the screen has no note: the line is plain, no ⚠.
+    expect(from.x).toBe(to.x);
+    expect(to.y).toBeGreaterThan(from.y);
     expect(trace).toContainEqual({ action: 'swipe', detail: 'down ×2' });
   });
 
@@ -1845,13 +1653,13 @@ flows:
       - tap: { id: dup }
 `);
     const trace = await FlowEngine.run(c, fake, FAST, { flow: 'f' });
-    expect(points).toEqual([{ x: 50, y: first.rect.y + 5 }]); // the first button's centre, not the second's
-    expect(trace).toContainEqual({ action: 'tap', detail: 'id:"dup"' }); // byte-identical to a one-match tap
+    expect(points).toEqual([{ x: 50, y: first.rect.y + 5 }]);
+    expect(trace).toContainEqual({ action: 'tap', detail: 'id:"dup"' });
   });
 
   it('does not tap an element while it is still moving (launch animation)', async () => {
     resetLayout();
-    const positions = [100, 160, 220, 220, 220]; // animates, then settles at 220
+    const positions = [100, 160, 220, 220, 220];
     let poll = 0;
     const target = el({ role: 'button', identifier: 'tab_payments' });
     const dash = screen(
@@ -1867,9 +1675,8 @@ flows:
     }
     const fake = new AnimatedFake({ dashboard: dash }, 'dashboard');
     await FlowEngine.run(CONFIG, fake, FAST, { flow: 'goto_transfers' });
-    // tapped exactly once, at the settled position
     expect(fake.taps).toEqual(['tab_payments']);
-    expect(poll).toBeGreaterThanOrEqual(4); // needed at least two identical polls after moving
+    expect(poll).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -1882,7 +1689,6 @@ flows:
       - scroll_until: { element: { id: submit_button }, maxSwipes: 4, timeout: 2s }
 `);
 
-  /** Fake whose target starts below the fold and moves up per swipe. */
   function scrollingFake(startY: number, perSwipe = 600, height = 40) {
     resetLayout();
     const target = node({
@@ -1901,10 +1707,9 @@ flows:
   }
 
   it('swipes until the element intersects the viewport', async () => {
-    const fake = scrollingFake(3100); // needs 2 swipes to get under y=2000
+    const fake = scrollingFake(3100);
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' });
     expect(fake.swipes).toHaveLength(2);
-    // content below → finger moves up
     expect(fake.swipes[0].to.y).toBeLessThan(fake.swipes[0].from.y);
     expect(trace).toContainEqual({
       action: 'scroll_until',
@@ -1912,8 +1717,6 @@ flows:
     });
   });
 
-  // D81: the step's `within` reaches the scroll (interact/within.ts) — a spec that names no scroll view stops it
-  // before any swipe, said as the MCP tool's refusal is, the spec said as the step's element is.
   it('`within` reaches the scroll: one that matches nothing stops it before any swipe', async () => {
     const withinCfg = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -1929,9 +1732,6 @@ flows:
     expect(fake.swipes).toHaveLength(0);
   });
 
-  // D81 (the coordinator's decision): inside `optional:` a `within` that names no scroll view
-  // fails the flow — an authoring error no screen cures — unless it is `absent`, which is skipped like an absent
-  // interstitial. Over android scroll-bounded's real dump (`upper` and `lower`, both vertical) and idb's flat list.
   describe('`within` refused inside `optional:`', () => {
     const BOUNDED = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
     const IDB = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/scroll-bounded.idb.json', import.meta.url), 'utf8'));
@@ -1955,7 +1755,6 @@ flows:
         detail: 'skipped step (scroll_until id:"lab.scroll-bounded.O" stopped before any swipe — within id:"nope" matches nothing in the tree, so it names no scroll view — give an element spec of the scroll view or of an element inside it)',
       });
       expect(fake.swipes).toHaveLength(0);
-      // The step after it ran (the fake records the node it hit at the tap's point).
       expect(fake.taps).toHaveLength(1);
     });
 
@@ -1973,9 +1772,6 @@ flows:
       expect(fake.taps).toHaveLength(0);
     });
 
-    // D80: the named list IS on this screen, but the keyboard (its top at 1100) leaves it 54 of its height — no room for
-    // a swipe. Not an absent interstitial: skipping it would run on as if the list had been scrolled. An earlier step
-    // hides the keyboard, so the flow fails naming that — said as its own reason, not "no screen cures".
     it('noRoom (the keyboard over the named list): fails the flow, not skipped — no swipe sent, nothing after it run, the way out a step that hides the keyboard', async () => {
       const fake = new FakeAdapter({ s: withAfter(BOUNDED) }, 's');
       fake.attachKeyboard({ state: 'shown', frame: { x: 0, y: 1100, width: 1080, height: 1120 } }, 'shown');
@@ -1987,8 +1783,6 @@ flows:
       expect(fake.taps).toHaveLength(0);
     });
 
-    // A221: the named carousel lies wholly in iOS's home indicator zone (its top 846, the line 840): on this screen, so
-    // not skipped, and terminal as `noRoom` is — an earlier step brings it above the line.
     it('zone (the named list wholly in iOS\'s home indicator zone): fails the flow, not skipped — no swipe sent, nothing after it run', async () => {
       const phone = { x: 0, y: 0, width: 402, height: 874 };
       const carousel = node({ role: 'scrollable', identifier: 'carousel', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 846, width: 402, height: 28 } });
@@ -2005,8 +1799,6 @@ flows:
     });
   });
 
-  // D81: a flow names elements by spec — the exhausted reply's way into a list it never swiped
-  // asks for a spec of it, not the rect a flow cannot give.
   it('a flow\'s exhausted reply names the list beside by spec, never by rect', async () => {
     const BOUNDED = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
     const fake = new FakeAdapter({ s: BOUNDED }, 's');
@@ -2032,11 +1824,6 @@ flows:
     });
   });
 
-  // ---- the 2026-08-27 finding: "visible" meant INTERSECTS, and said so to nobody.
-  // A row clipped by the floating bottom-nav bar stopped the loop, reported a
-  // bare "visible", and the next rect assert measured the CLIPPED box — sending
-  // the investigation at the app's row-height logic, which was correct.
-
   const cfgFully = parseConfig(`
 app: { android: { package: md.bank.app } }
 flows:
@@ -2046,20 +1833,16 @@ flows:
 `);
 
   it('reports the CLIPPED fraction instead of a bare "visible" when the element straddles an edge', async () => {
-    // 40px tall, stopping at y=1970 in a 1000x2000 viewport → a quarter of it below the fold, its centre on screen.
     const fake = scrollingFake(2570);
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' });
     const row = trace.find((t) => t.action.endsWith('scroll_until'));
     expect(row?.detail).toContain('CLIPPED at bottom');
     expect(row?.detail).toContain('75% of it is in the viewport');
-    // The caller is told what it costs them, in the terms of their next call.
     expect(row?.detail).toContain('will measure the CLIPPED box');
-    // ...and the row is marked, so it is visible in a long trace.
     expect(row?.action).toBe('⚠ scroll_until');
   });
 
   it('a stop with part of the element under a bar the app draws over it is marked ⚠ and says so (2026-10-09)', async () => {
-    // 60 px tall at y 1900, its centre (50,1930) clear of a bar at 1940–2000 laid after it: a plain stop, its bottom covered.
     const fake = scrollingFake(1900, 600, 60);
     fake.live().children.push(node({ role: 'button', label: 'Continue', identifier: 'continue', rect: { x: 0, y: 1940, width: 1000, height: 60 } }));
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' });
@@ -2073,7 +1856,7 @@ flows:
   it('fully: true keeps swiping past a clipped stop until the element is entirely inside', async () => {
     const fake = scrollingFake(2580);
     const trace = await FlowEngine.run(cfgFully, fake, FAST, { flow: 'to_submit' });
-    expect(fake.swipes).toHaveLength(2); // the default would have stopped at 1
+    expect(fake.swipes).toHaveLength(2);
     expect(trace).toContainEqual({
       action: 'scroll_until',
       detail: 'id:"submit_button" fully visible after 2 swipes',
@@ -2081,10 +1864,7 @@ flows:
   });
 
   it('fully: true names the real defect when the content is exhausted and the element STAYS clipped', async () => {
-    // The measured shape: a scroll container with no clearance for an overlay.
-    // No amount of swiping can reveal the last row, so more swipes is the wrong
-    // diagnosis and the message must say which one is right.
-    const fake = scrollingFake(1980, 0); // clipped at bottom, swipes move nothing
+    const fake = scrollingFake(1980, 0);
     await expect(FlowEngine.run(cfgFully, fake, FAST, { flow: 'to_submit' })).rejects.toThrow(
       /CLIPPED at bottom, 50% of it is in the viewport, and the content is exhausted/,
     );
@@ -2094,15 +1874,9 @@ flows:
   });
 
   it('never rounds a clipped element up to a reassuring 100%', async () => {
-    // A sub-pixel clip is still a clip: the line exists to say something is
-    // missing, so "CLIPPED at bottom, 100% of it is in the viewport" would
-    // contradict itself in the one place a reader is looking for the shortfall.
-    //
-    // The element must be TALL enough for the clamp to be reachable: at 400 px
-    // high with 399 inside, the fraction is 99.75% and rounds to 100. A 40 px
-    // element tops out at 97.5% and would pass this test with the clamp
-    // deleted — a pin that cannot fail cannot distinguish itself from no check.
-    const fake = scrollingFake(1601, 600, 400); // 399 of 400 px inside → 99.75%
+    // 400 px high with 399 inside is 99.75 %, which rounds to 100: a 40 px element tops out at 97.5 % and never reaches
+    // the clamp.
+    const fake = scrollingFake(1601, 600, 400);
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' });
     const row = trace.find((t) => t.action.endsWith('scroll_until'));
     expect(row?.detail).toContain('CLIPPED at bottom');
@@ -2118,7 +1892,7 @@ flows:
   });
 
   it('fails after maxSwipes with a diagnosis of the last tree', async () => {
-    const fake = scrollingFake(50_000, 10); // never gets there in 4 swipes
+    const fake = scrollingFake(50_000, 10);
     await expect(FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' })).rejects.toThrow(
       /scroll_until id:"submit_button" failed after 4 swipes \(maxSwipes\) — element in tree but never intersected/,
     );
@@ -2126,18 +1900,14 @@ flows:
 
   it('reports when the element never appeared at all', async () => {
     resetLayout();
-    // A rendered form (its title a text of the app's): on a bare one no swipe is drawn, and the bound says the bare
-    // read.
     const fake = new FakeAdapter({ form: screen(el({ identifier: 'form_root' }), el({ role: 'text', label: 'Form' })) }, 'form');
     await expect(FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' })).rejects.toThrow(
       /element never appeared in the tree/,
     );
   });
 
-  // 2026-10-08 (docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md):
-  // the keyboard on the line — and ⚠ only where it leaves the result unproven.
   it('a stop clipped at a docked soft keyboard\'s edge is ⚠ and names the keyboard; one cleared above it is a plain line', async () => {
-    const clipped = scrollingFake(1380); // 1380–1420 straddles the keyboard's top edge at 1400
+    const clipped = scrollingFake(1380);
     clipped.attachKeyboard({ state: 'shown', frame: { x: 0, y: 1400, width: 1000, height: 600 } }, 'shown');
     expect(await FlowEngine.run(cfg, clipped, FAST, { flow: 'to_submit' })).toContainEqual({
       action: '⚠ scroll_until',
@@ -2145,7 +1915,7 @@ flows:
         'id:"submit_button" visible after 0 swipes — CLIPPED at bottom, 50% of it is in the viewport above the soft keyboard over ' +
         '[0,1400][1000,2000]. A rect assert or screenshot on this element will measure the CLIPPED box',
     });
-    const lifted = scrollingFake(1500); // wholly under the keyboard: one swipe lifts it above
+    const lifted = scrollingFake(1500);
     lifted.attachKeyboard({ state: 'shown', frame: { x: 0, y: 1400, width: 1000, height: 600 } }, 'shown');
     expect(await FlowEngine.run(cfg, lifted, FAST, { flow: 'to_submit' })).toContainEqual({
       action: 'scroll_until',
@@ -2209,7 +1979,7 @@ flows:
   it('clear: true through YAML wipes the pre-filled value before typing, and the trace says how many characters it cleared', async () => {
     const fake = formFake('2.50');
     const trace = await FlowEngine.run(cfg('{ id: amount_input, value: "7", clear: true }'), fake, FAST, { flow: 'f' });
-    expect(fake.deletes).toEqual([4]); // "2.50".length — the step's `clear` reached the fill
+    expect(fake.deletes).toEqual([4]);
     expect(fake.typed).toEqual(['7']);
     expect(fake.focused?.value).toBe('7');
     expect(trace).toContainEqual({ action: 'fill', detail: 'id:"amount_input" = 7 (cleared 4 characters first)' });
@@ -2221,13 +1991,13 @@ flows:
     await expect(
       FlowEngine.run(cfg('{ id: nope, value: "1" }'), fake, { ...FAST, tapTimeoutMs: 120 }, { flow: 'f' }),
     ).rejects.toThrow(/Timed out after 120ms waiting for element id:"nope" to appear/);
-    expect(Date.now() - started).toBeLessThan(FAST.waitTimeoutMs); // not some other budget
+    expect(Date.now() - started).toBeLessThan(FAST.waitTimeoutMs);
     expect(fake.taps).toEqual([]);
   });
 
   it('dismissKeyboard presses AFTER the text landed, never before', async () => {
     const fake = formFake();
-    fake.attachKeyboard(); // an Android fake: the dismissal is `back`
+    fake.attachKeyboard();
     const order: string[] = [];
     const typeText = fake.typeText.bind(fake);
     fake.typeText = async (t: string) => {
@@ -2242,14 +2012,9 @@ flows:
       fake,
       FAST, { flow: 'f' });
 
-    // Dismissing first would close the keyboard the typing needs.
     expect(order).toEqual(['type:2.50', 'key:back']);
   });
 
-  // The fill's mechanics (clear retries, verified typing, the masked-value
-  // length rule, autofill/re-entry re-reads, per-platform keyboard dismissal)
-  // are pinned in tests/interact/fill.test.ts. What stays here is the STEP:
-  // the YAML reaching the fill, and the trace it writes.
   const appendBullets = (fake: ReturnType<typeof formFake>) => {
     fake.typeText = async (text: string) => {
       fake.typed.push(text);
@@ -2258,8 +2023,6 @@ flows:
   };
 
   it('typing onto a pre-filled masked field without clear is a legal APPEND — it passes, with a ⚠ fill warning', async () => {
-    // The length rule cannot see content, so it cannot tell this from a correct
-    // fill (finportal 2026-09-17: the backend said invalid_grant). The trace says it.
     const fake = formFake('•'.repeat(20));
     appendBullets(fake);
     const trace = await FlowEngine.run(cfg('{ id: amount_input, value: "hunter2-password" }'), fake, FAST, { flow: 'f' });
@@ -2277,7 +2040,7 @@ flows:
       keys.push(k);
     };
     fake.typeText = async (text: string) => {
-      fake.typed.push(text); // nothing lands
+      fake.typed.push(text);
     };
     await expect(
       FlowEngine.run(cfg('{ id: amount_input, value: "12.34", dismissKeyboard: true }'), fake, FAST, { flow: 'f' }),
@@ -2287,7 +2050,6 @@ flows:
 
   it('the ⚠ fill warning is in the trace even when dismissing the keyboard then throws', async () => {
     const fake = formFake('•'.repeat(20));
-    // An Android fake (window state unknown → back): the in-tree model presses no key (stage B)
     fake.attachKeyboard();
     appendBullets(fake);
     fake.pressKey = async () => {
@@ -2301,8 +2063,6 @@ flows:
     expect(trace[1].detail).toContain('typing APPENDS');
   });
 
-  // Measured 2026-09-17 (finportal): steps logged only on success, so the trace
-  // ended on `fill: id:"login_username"` while the PASSWORD fill was failing.
   it('the FAILING step is named in the trace with a ✗ line', async () => {
     const fake = formFake('9.99');
     fake.typeText = async (text: string) => {
@@ -2336,8 +2096,6 @@ flows:
 
   it('a failure swallowed by `optional` — even through a `branch` — logs `skipped`, never ✗', async () => {
     const fake = formFake('9.99');
-    // A wait's timeout, not a fill that did not land: that one fails the flow
-    // (the table below). This test is about the branch in between.
     const c = parseConfig(`
 app: { android: { package: md.bank.app } }
 flows:
@@ -2354,11 +2112,6 @@ flows:
     expect(trace).toContainEqual({ action: 'optional', detail: expect.stringMatching(/^skipped step \(Timed out after 20ms /) });
   });
 
-  /**
-   * One fact, one table: an `optional:` step is skipped "(not present)"
-   * exactly when the interaction module threw ElementNotFoundError, and with
-   * its own headline otherwise — every row is still skipped, none ✗.
-   */
   describe('optional: — "(not present)" only when interact never found the element', () => {
     const optionalFlow = (inner: string) =>
       parseConfig(`
@@ -2375,9 +2128,6 @@ flows:
       return trace.filter((t) => t.action === 'optional').map((t) => t.detail);
     };
 
-    // Android lists the active window only: under a dialog the screen beneath was never seen, so the target is not
-    // known absent — skipped with the presented headline, not "(not present)", and the flow runs on
-    // (docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md).
     it('an Android tap whose target is not in a tree listing a presented dialog alone: skipped with the presented headline, the flow continues', async () => {
       const raw = readFileSync(new URL('../fixtures/uiautomator-lab-alert-dim.xml', import.meta.url), 'utf8');
       const fake = new FakeAdapter({ dialog: parseDump(raw.slice(0, raw.lastIndexOf('>') + 1)) }, 'dialog');
@@ -2390,11 +2140,6 @@ flows:
       expect(trace.some((t) => t.action.startsWith('wait'))).toBe(true);
     });
 
-    // A window the dump does not mark (form-picker's fully expanded sheet): the presence check's ElementNotFoundError
-    // carries the active-window hint (ui-tree/miss.ts#ACTIVE_WINDOW_HINT; pinned in
-    // tests/adapters/android-presented-window.test.ts, resolvePresent on form-picker). It is absence, so the step is
-    // skipped "(not present)" — with the hint after it, once: the interstitial may lie beneath a sheet the tree does
-    // not list.
     const formPickerTree = (): UiNode => {
       const raw = readFileSync(new URL('../fixtures/uiautomator-lab-form-picker.xml', import.meta.url), 'utf8');
       return parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
@@ -2411,9 +2156,6 @@ flows:
       expect(await skipOf(formPicker(), 'scroll_until: { element: { id: lab.form-picker.nope }, maxSwipes: 1 }')).toEqual([`skipped step (not present) (${ACTIVE_WINDOW_HINT})`]);
     });
 
-    // The window manager's word (ADR 0018, "Android's window by the window manager's word"): asked after the wait, it
-    // types form-picker's sheet a Dialog's window, so a flow's `wait:` and an optional step's skip say the presented
-    // remedy instead of the hint.
     it('with the window manager\'s word that the sheet is a Dialog\'s window: a skipped wait: and tap say the presented remedy, no hint', async () => {
       const stacked = (): FakeAdapter => {
         const fake = formPicker();
@@ -2421,7 +2163,6 @@ flows:
         return fake;
       };
       const [wait] = await skipOf(stacked(), 'wait: { element: { id: lab.form-picker.name }, timeout: 50ms }');
-      // The sheet holds its own list: the name may be a row of it not laid out yet, so the scroll is said first.
       expect(wait).toContain('(the tree lists only the window on top: scroll_until it in that window\'s own list first; if it is not there, a sheet or modal is presented over it — close it first)');
       expect(wait).not.toContain(ACTIVE_WINDOW_HINT);
       const [tap] = await skipOf(stacked(), 'tap: { id: lab.form-picker.name }');
@@ -2429,9 +2170,6 @@ flows:
       expect(tap).not.toContain(ACTIVE_WINDOW_HINT);
     });
 
-    // A presented layer listed alone is no absence (ui-tree/miss.ts#missSawScreen, A150): nobody saw the screen beneath,
-    // so scroll_until's bound there is a plain Error and its skip is the stop's own line, the note inside it once.
-    // Before A150 it was ElementNotFoundError: `skipped step (not present) (a sheet or modal is presented over it, …)`.
     it('an optional scroll_until bound on the window typed stacked: skipped with its own line, never "(not present)"', async () => {
       const fake = formPicker();
       fake.focusedWindow = async () => ({ of: 'stacked', frame: { x: 0, y: 0, width: 1080, height: 2220 }, screen: { width: 1080, height: 2220 } });
@@ -2440,10 +2178,6 @@ flows:
       ]);
     });
 
-    // The window manager is asked for every wait with a target, bare or not (A150, ui-tree/miss.ts#missOf decides what
-    // its word changes): a bare decor it types `stacked` is a presented layer with nothing of its own — "close it
-    // first", as tap and assert say there — and the optional wait's skip carries that note once after its headline.
-    // Before A150 the window manager was not asked and the skip was the headline alone.
     it('a wait: whose every read was bare, the window typed stacked: the presented note after the headline, the window manager asked once', async () => {
       const bare = parseDump(`<?xml version='1.0' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" clickable="false" bounds="[0,0][1080,2220]" /></hierarchy>`);
       const fake = new FakeAdapter({ s: bare }, 's');
@@ -2456,8 +2190,6 @@ flows:
       expect(asked).toHaveLength(1);
     });
 
-    // A target matched only at 0×0 is absence too ("(not present)"), and the skip says what the wait's message says
-    // beneath it (ui-tree/miss.ts's zero-area note): it may be scrolled off — scroll_until it first.
     it('an optional tap whose target matched only 0×0 nodes: skipped (not present) with the zero-area note after it', async () => {
       resetLayout();
       const fake = new FakeAdapter({ s: screen(node({ identifier: 'ghost', rect: { x: 0, y: 0, width: 0, height: 0 } })) }, 's');
@@ -2520,8 +2252,6 @@ flows:
       expect(fake.typed).toEqual([]);
     });
 
-    // Owner's decision: a fill that failed on its VALUE fails the flow, like a
-    // tap refused on a present element — a half-typed login must not run on.
     const notSkipped = async (fake: FakeAdapter, inner: string) => {
       const error = (await FlowEngine.run(optionalFlow(`${inner}\n      - tap: { id: submit_button }`), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
       expect(error).toBeInstanceOf(FlowError);
@@ -2543,12 +2273,9 @@ flows:
             'fill: typed 5 characters but the field shows 4 — the field did not change: the typing did not reach it, or the field refused it (content withheld from this error)',
         },
       ]);
-      expect(fake.taps).toEqual(['amount_input']); // never the step after it
+      expect(fake.taps).toEqual(['amount_input']);
     });
 
-    // docs/bugs/2026-10-09-android-fill-into-a-field-that-drops-everything-
-    // reads-exposes-no-value.md (F-1.1): the EMPTY field (null value) that
-    // dropped every character read "exposes no value" and the flow went on.
     it('a fill into an EMPTY field that drops every character: fails the flow — shows 0, its value did not land', async () => {
       const fake = formFake(null);
       fake.typeText = async (text: string) => {
@@ -2569,7 +2296,7 @@ flows:
       const fake = formFake('9.99');
       fake.clearText = async (count: number) => {
         fake.deletes.push(count);
-        if (fake.focused) fake.focused.value = (fake.focused.value ?? '').slice(0, -1); // one character per round
+        if (fake.focused) fake.focused.value = (fake.focused.value ?? '').slice(0, -1);
       };
       const error = await notSkipped(fake, 'fill: { id: amount_input, value: "1", clear: true }');
       expect(error.message).toMatch(/^optional step not skipped: its field is present, but its value did not land — fill: field still shows /);
@@ -2633,10 +2360,9 @@ flows:
       expect(fake.swipes).toEqual([]);
     });
 
-    // Owner's decision: a refusal on a PRESENT element is never skipped.
     it('a tap on an element BELOW THE FOLD is not (not present): it was found — the off-screen refusal fails the flow, not skipped, nothing tapped', async () => {
       const fake = formFake();
-      fake.live().children.push(node({ role: 'button', identifier: 'promo_close', rect: { x: 40, y: 2100, width: 100, height: 40 } })); // below the 1000x2000 screen
+      fake.live().children.push(node({ role: 'button', identifier: 'promo_close', rect: { x: 40, y: 2100, width: 100, height: 40 } }));
       const error = (await FlowEngine.run(optionalFlow('tap: { id: promo_close }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
       expect(error).toBeInstanceOf(FlowError);
       expect(error.trace.slice(1)).toEqual([
@@ -2650,10 +2376,6 @@ flows:
       expect(fake.taps).toEqual([]);
     });
 
-    // Owner decision
-    // (docs/bugs/2026-10-09-android-tap-on-a-sliver-at-scroll-container-edge-reports-tapped-and-does-nothing.md): a
-    // target cut to a sliver by its scroll container's edge is a refusal on a present element — terminal in an
-    // optional:.
     it('a tap on an element cut to a sliver at its scroll container\'s edge: refused, the flow fails — not skipped, nothing tapped', async () => {
       const fake = formFake();
       const toggle = node({ role: 'container', identifier: 'details_toggle', rect: { x: 40, y: 1950, width: 900, height: 50 }, children: [node({ role: 'button', rect: { x: 40, y: 1962, width: 900, height: 38 } })] });
@@ -2673,14 +2395,12 @@ flows:
       expect(fake.taps).toEqual([]);
     });
 
-    // A button pinned under iOS's status bar (centre in the band) is an OffScreenRefusal on
-    // a present element — terminal in an optional:, the owner's safe direction — and its remedy offers no scroll_until.
     it('a tap on an element pinned under iOS\'s status bar: refused, the flow fails — not skipped, nothing tapped — and the line says it is pinned', async () => {
       const fake = formFake();
       fake.platform = 'ios';
       fake.keyboard = undefined;
       fake.viewportSize = { width: 1000, height: 2000, statusBand: 62 };
-      fake.live().children.push(node({ role: 'button', identifier: 'promo_close', rect: { x: 900, y: 10, width: 80, height: 40 } })); // centre (940,30)
+      fake.live().children.push(node({ role: 'button', identifier: 'promo_close', rect: { x: 900, y: 10, width: 80, height: 40 } }));
       const error = (await FlowEngine.run(optionalFlow('tap: { id: promo_close }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
       expect(error).toBeInstanceOf(FlowError);
       expect(error.trace.slice(1)).toEqual([
@@ -2706,8 +2426,6 @@ flows:
       ]);
     });
 
-    // A165: a skip line quotes the read error's first line; its later lines (the advice) are said once per reply,
-    // on a line of their own right after the first quote — never once per skip.
     it('a read error\'s later lines: one `↳ read error` line after the first skip that quotes it, none after the second', async () => {
       const fake = formFake();
       fake.uiTree = async () => {
@@ -2763,8 +2481,6 @@ flows:
       expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
     });
 
-    // The review's probes of A165: the advice rides on the error as data (ui-tree/miss.ts#UnreadError), and the failing
-    // run's error drops the trace's line only when it carries the very same words — never by a substring of its text.
     const failingAfterOptional = (optional: string, wait: string) =>
       parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -2798,7 +2514,6 @@ flows:
         if (offline) throw new Error('device offline\nhome');
         return read();
       };
-      // The `type:` step between the two reads no tree: the device comes back with its keystrokes.
       const typeText = fake.typeText.bind(fake);
       fake.typeText = async (text: string) => {
         offline = false;
@@ -2844,10 +2559,7 @@ flows:
       expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
     });
 
-    // A fill whose re-read after the focus tap fails: its sentence quotes the read error's first line, and the advice
-    // goes beneath it once, carried (interact/fill.ts#FillValueFailure's cause, ui-tree/miss.ts#withReadAdvice).
     const deadThenFill = (fake: FakeAdapter, error: string) => {
-      // Dead for the optional skip; alive from the `type:` step (it reads no tree) until the fill's focus tap.
       let phase: 'dead' | 'alive' = 'dead';
       const real = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
@@ -2900,7 +2612,6 @@ flows:
 
     it('…and a run that passes returns its trace redacted with the secrets it resolved after the line was logged', async () => {
       const fake = formFake('');
-      // Dead for the optional skip only: alive from the `type:` step on, so the fill lands.
       let dead = true;
       const real = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
@@ -2917,10 +2628,6 @@ flows:
       expect(JSON.stringify(trace)).not.toContain('hunter2secret');
     });
 
-    // A CONFIG refusal is not an absent interstitial. Skipped, an empty secret
-    // inside `optional:` would let the flow run on with the login half-typed;
-    // it fails the flow with its own refusal, the ✗ on the step that raised
-    // it, and no skip line.
     describe('a config refusal inside optional: fails the flow, never skipped', () => {
       const credentialFlow = (inner: string) =>
         parseConfig(`
@@ -2952,9 +2659,6 @@ flows:
       });
     });
 
-    // A failure after the element was found stays another error. The tap's own
-    // resolution never saw it, but the presence check did — so the skip quotes
-    // the tap. A platform override's tap is the same probed tap, so it says the same.
     it.each([
       ['a tap', 'tap: { id: submit_button }'],
       ['a platform override\'s tap', 'android: { tap: { id: submit_button } }'],
@@ -3012,8 +2716,6 @@ flows:
     expect(fake.typed).toEqual([]);
   });
 
-  // D43a (ADR 0037): a character the adapter cannot type is refused the same way, before anything is typed — and,
-  // as the control character's refusal, it fails the flow (a type: is not marked; its plain error ends the run).
   it('a type: step holding a character the adapter cannot type is refused before anything is typed', async () => {
     const c = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3044,7 +2746,6 @@ flows:
     expect(fake.taps).toEqual([]);
   });
 
-  // D43 (ADR 0037's D43 amendment): over an adapter that types it (WDA_TYPEABLE), the same steps type the value.
   it('over WDA\'s set, a type: and a fill: step with Šťastný are typed, not refused', async () => {
     const c = parseConfig(`
 app: { ios: { bundleId: md.bank.app } }
@@ -3077,12 +2778,6 @@ flows:
     expect(trace).toContainEqual({ action: 'fill', detail: 'id:"amount_input" = ***' });
   });
 
-  // docs/bugs/2026-10-07-ios-fill-empty-value-fails-in-idb.md:
-  // "" is typed as a no-op on both platforms, so a credential whose
-  // variable is set but EMPTY (`TEST_PIN=` in .env.averi) must fail the step
-  // before the device is touched — it would otherwise pass as `***` and the
-  // bank would reject it one screen later. A literal "" is a different thing:
-  // a clear, or a focus without typing, and stays a passing step.
   it('a credential whose variable is set but empty fails the fill before the field is tapped', async () => {
     const cfgSecret = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3101,9 +2796,6 @@ flows:
     expect(fake.typed).toEqual([]);
   });
 
-  // A credential DECLARED as "" never meets the variable check: unrefused, it
-  // would be typed as nothing and the fill pass as `***`. Refused before the
-  // field is tapped, like the empty variable above.
   it('a credential declared as "" fails the fill before the field is tapped', async () => {
     const cfgSecret = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3133,13 +2825,10 @@ flows:
     const fake = formFake('9.99');
     const trace = await FlowEngine.run(cfgLiteral, fake, FAST, { flow: 'f' });
     expect(fake.taps).toEqual(['amount_input']);
-    expect(fake.deletes).toEqual([4]); // "9.99".length
+    expect(fake.deletes).toEqual([4]);
     expect(trace).toContainEqual({ action: 'fill', detail: 'id:"amount_input" =  (cleared 4 characters first)' });
   });
 
-  // docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md:
-  // `fill: text:"Value*" = 7.25 (cleared)` was printed from the step's
-  // `clear`, on a label node no read-back could see.
   describe('the measured iOS idb floating label (2026-10-08)', () => {
     const iosCfg = (fill: string) =>
       parseConfig(`
@@ -3185,8 +2874,8 @@ flows:
       fake.clearText = async (count: number) => {
         fake.deletes.push(count);
         const f = fake.live().children.find((n) => n.role === 'textfield')!;
-        f.value = (f.value ?? '').slice(0, -5) || null; // only 5 of the 7 went
-        f.rect = { ...f.rect, y: 200 }; // and the keyboard pushed the form up
+        f.value = (f.value ?? '').slice(0, -5) || null;
+        f.rect = { ...f.rect, y: 200 };
       };
       const trace = await FlowEngine.run(iosCfg('{ role: textfield, text: "XX12345", value: "", clear: true }'), fake, FAST, { flow: 'f' });
       expect(trace).toContainEqual({
@@ -3202,7 +2891,6 @@ flows:
       expect(trace.some((t) => t.action === '⚠ fill')).toBe(false);
     });
 
-    // iOS device check (2026-10-08, re-run at e9e6509): an id appearing while typing made the identity fallback refuse.
     it('the screen changes while typing: a ⚠ fill line that the field could not be found again, and no not-a-textfield line', async () => {
       const fake = idbFloatingLabelFake('IBAN*', 'XX12345');
       const origType = fake.typeText.bind(fake);
@@ -3262,8 +2950,6 @@ ${assert}
     ]);
   });
 
-  // A195 (ADR 0048): a `match` stopped at util/user-regex.ts's bound is no verdict, so not an absent element for
-  // `optional:` to skip (engine.ts#isTerminal). A lookahead keeps the pattern off the linear engine.
   it('a match stopped at its bound inside `optional:` fails the flow saying so, never a skip', async () => {
     const screens = { slow: screen(el({ identifier: 'slow_label', label: `${'e'.repeat(30)}!` })) };
     const flow = parseConfig(`
@@ -3280,8 +2966,6 @@ flows:
     expect((error as FlowError).trace?.some((t) => t.action === 'optional')).toBe(false);
   });
 
-  // The engine reads the cause chain (engine.ts#noVerdictIn): an error a stopped match caused is no verdict either,
-  // and not a tap refused on a present element — it fails the flow as it came, never as "optional step not skipped".
   it('inside `optional:`, an error a stopped match caused fails the flow as it came, not as a refused tap', async () => {
     const fake = new FakeAdapter({ s: screen(el({ identifier: 'go' })) }, 's');
     const stopped = new RegexTimeoutError('^(?=e)(\\w+\\s?)+$', '', 'eee!');
@@ -3303,9 +2987,6 @@ flows:
 });
 
 describe('absent detect conditions', () => {
-  // The transactions_list ambiguity: Card Detail embeds the same list, so
-  // "row present" alone matches both screens; "row present AND card face
-  // absent" is the discriminator.
   const cfg = parseConfig(`
 app: { android: { package: md.bank.app } }
 states:
@@ -3319,14 +3000,11 @@ states:
 
   function fakeOn(screenName: 'transactions' | 'cards' | 'cards_offscreen') {
     resetLayout();
-    // The row is a rendered `text`: a screen of identified-but-unlabeled
-    // `other` nodes alone is BARE (ui-tree/bare-tree.ts), and an absence on a
-    // bare tree is not "yes".
+    // A rendered `text`: a screen of unlabelled `other` nodes alone is a bare tree, where an absence is no answer.
     const row = () => el({ role: 'text', identifier: 'row_0' });
     const screens = {
       transactions: screen(row()),
       cards: screen(el({ identifier: 'card_face' }), row()),
-      // iOS-style: card face still in the tree but pushed off-viewport → counts as absent
       cards_offscreen: screen(
         node({ identifier: 'card_face', rect: { x: 0, y: -300, width: 100, height: 100 } }),
         row(),
@@ -3382,10 +3060,6 @@ describe('failure modes', () => {
   });
 });
 
-/**
- * One tool call = one engine run: a run names a state, a flow or both, and
- * owns one trace for all of it.
- */
 describe('run — the one entry', () => {
   it('a state and a flow in one run: a failing flow\'s FlowError carries the state\'s lines too', async () => {
     const fake = new FakeAdapter(buildScreens(), 'dashboard');
@@ -3411,10 +3085,6 @@ describe('run — the one entry', () => {
     expect(trace.at(-1)?.action).toBe('flow goto_transfers');
   });
 
-  // Two shapes, not two runtime checks: the constructor is private, so the
-  // static `run` is the only way in and an engine cannot be run twice; and a
-  // request must name a state or a flow. `npm run lint` type-checks this file,
-  // so each @ts-expect-error fails the build the day its rule loosens.
   it('the engine is only reachable through one run, and a run must name something', () => {
     // @ts-expect-error — a request must name a state, a flow, or both
     const nothing: RunRequest = {};
@@ -3453,21 +3123,17 @@ flows:
       - type: { value: $password }
 `);
 
-  // The environments' variables on top of the base ones — a value handed to
-  // the engine, so no test here sets or scrubs the process environment.
   const ENV_USERS = { ...TEST_ENV, TEST_ALFONS_USER: 'martha.key', TEST_STARTERKIT_USER: 'starter.user' };
   const MULTI = { ...FAST, env: ENV_USERS };
 
   it('types the selected environment’s username and the shared password', async () => {
     const fake = new FakeAdapter(buildScreens(), 'fresh_login');
     await FlowEngine.run(MULTI_ENV, fake, { ...MULTI, environment: 'starterkit' }, { flow: 'type_username' });
-    // username from the environment, password inherited from base credentials
     expect(fake.typed).toEqual(['starter.user', 'hunter2secret']);
   });
 
   it('switching environment switches the username without touching averi.yaml', async () => {
     const fake = new FakeAdapter(buildScreens(), 'fresh_login');
-    // AVERI_ENV comes from the same environment value (.env.averi can set it), not from the process
     await FlowEngine.run(MULTI_ENV, fake, { ...MULTI, env: { ...ENV_USERS, AVERI_ENV: 'alfons_dev' } }, { flow: 'type_username' });
     expect(fake.typed[0]).toBe('martha.key');
   });
@@ -3479,8 +3145,6 @@ flows:
   });
 
   it('an environment that overrides nothing is still the first trace line, with no detail', async () => {
-    // Pins the no-override form of the line (the names come from
-    // Credentials.overriddenNames; the wording must not move).
     const cfg = { ...MULTI_ENV, environments: { ...MULTI_ENV.environments, mirror: { credentials: {} } } };
     const fake = new FakeAdapter(buildScreens(), 'fresh_login');
     const trace = await FlowEngine.run(cfg, fake, { ...MULTI, environment: 'mirror' }, { flow: 'type_username' });
@@ -3525,8 +3189,6 @@ flows:
 
   it('takes the FIRST matching arm when several conditions hold', async () => {
     resetLayout();
-    // Both arms' conditions are satisfiable on this screen — declaration order
-    // decides, which is how a flow author expresses precedence.
     const fake = new FakeAdapter(
       { both: screen(el({ identifier: 'pin_keyboard' }), el({ identifier: 'username_field' })) },
       'both',
@@ -3538,9 +3200,8 @@ flows:
 
   it('falls through to a later arm when the earlier condition does not hold', async () => {
     resetLayout();
-    // A rendered `textfield`: on a screen of identified-but-unlabeled `other`
-    // nodes alone (a BARE tree) arm 1 would be `unknown`, and an earlier arm
-    // that is `unknown` holds the round (runBranch) — nothing would be taken.
+    // A rendered `textfield`: a screen of unlabelled `other` nodes alone is a bare tree, where arm 1 would be `unknown`
+    // and hold the round.
     const fake = new FakeAdapter({ fresh: screen(el({ role: 'textfield', identifier: 'username_field' })) }, 'fresh');
     await FlowEngine.run(cfg, fake, FAST, { flow: 'f' });
     expect(fake.taps).toEqual(['username_field']);
@@ -3548,7 +3209,6 @@ flows:
 });
 
 describe('tap: / fill: on a target under the app\'s chrome — the trace says where the tap went, or the step fails naming the cover (2026-10-09)', () => {
-  // docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md; the rule is pinned in tests/interact/resolve.test.ts.
   const form = (y: number, more: Record<string, UiNode> = {}) =>
     new FakeAdapter(
       {
@@ -3583,7 +3243,6 @@ flows:
       { action: 'flow f', detail: 'done' },
     ]);
     expect(tapped.tapPoints).toEqual([{ x: 201, y: 767 }]);
-    // The eyes are wired into every flow tap (ADR 0024), asked only of a cover the listing does not order: none here.
     expect(tapped.screenshots).toHaveLength(0);
     const filled = form(754);
     const trace = await FlowEngine.run(flow('fill: { id: priority, value: "x" }'), filled, FAST, { flow: 'f' });
@@ -3595,15 +3254,9 @@ flows:
     const error = (await FlowEngine.run(flow('tap: { id: priority }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as Error;
     expect(error.message).toContain('id:"priority" is under button "Continue to summary" (24,780 354x44) at its centre (201,797), drawn over it; only a 354x9 part of it shows');
     expect(fake.tapPoints).toEqual([]);
-    // An ordinary cover (listed after it, in draw order): the eyes wired, never asked — no screenshot.
     expect(fake.screenshots).toHaveLength(0);
   });
 
-  // Owner's decision (docs/bugs/2026-10-09-android-compose-button-
-  // text-refused-as-under-its-own-button.md, item 3): `optional:` skips an
-  // ABSENT element only. One that is present and refused a tap is the
-  // interstitial itself — skipped, mp-native's login_registered rung would
-  // run on into its `wait:` and the ladder escalate to the registering login.
   describe('inside optional: a covered target fails the flow, never skipped — an absent one still is', () => {
     const NOT_SKIPPED = 'failed — optional step not skipped: its element is present, but the tap was refused — id:"priority" is under button "Continue to summary" (24,780 354x44) at its centre (201,797), drawn over it';
     const failedLines = (error: FlowError) => error.trace.filter((t) => t.action.startsWith('✗') || t.action === 'optional');
@@ -3627,7 +3280,7 @@ flows:
       expect(error).toBeInstanceOf(FlowError);
       expect(error.message).toMatch(/^optional step not skipped: its element is present, but the tap was refused — id:"priority" is under button/);
       expect(failedLines(error)).toEqual([{ action: failedLine, detail: expect.stringContaining(NOT_SKIPPED) as string }]);
-      expect(fake.tapPoints).toEqual([]); // neither the refused target nor the step after it
+      expect(fake.tapPoints).toEqual([]);
       expect(fake.typed).toEqual([]);
     });
 
@@ -3662,7 +3315,7 @@ flows:
         const error = (await FlowEngine.run(ladder, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e)) as FlowError;
         expect(error).toBeInstanceOf(FlowError);
         expect(error.message).toMatch(/^optional step not skipped: its element is present, but the tap was refused/);
-        expect(fake.launches).toEqual([]); // no clearState → no spent device registration
+        expect(fake.launches).toEqual([]);
         expect(error.trace.filter((t) => t.action.startsWith('⚠ reach') || t.action.startsWith('↻') || t.action.startsWith('salvage'))).toEqual([]);
         expect(failedLines(error)).toEqual([{ action: '✗ tap id:"priority"', detail: expect.stringContaining(NOT_SKIPPED) as string }]);
         expect(fake.tapPoints).toEqual([]);
@@ -3675,10 +3328,6 @@ flows:
         expect(fake.launches).toEqual([{ appId: 'md.bank.app', clearState: true, activity: undefined, intent: undefined }]);
       });
 
-      // Only `optional:` turns the refusal terminal: a rung's plain tap that
-      // is refused fails the rung, and the ladder escalates as it always has.
-      // Pins both halves — `isTerminal` NOT listing interact's refusal, and
-      // runStep wrapping it only at `swallowDepth > 0`.
       it('the same refusal on a NON-optional tap fails the rung, and the ladder escalates to the next rung', async () => {
         const plain = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3702,8 +3351,6 @@ flows:
         expect(JSON.stringify(error.trace)).not.toContain('optional step not skipped');
       });
 
-      // The probe is OptionalNotSkipped's alone: a SetupError is a broken
-      // descriptor and fails the call even on a screen already in the state.
       it('a rung that reached the state and THEN raised a SetupError: no probe rescues it, the call fails', async () => {
         const broken = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3741,8 +3388,6 @@ flows:
         expect(error.trace.some((t) => t.action === 'state logged_in')).toBe(false);
       });
 
-      // Terminal is "never escalate past it", not "never look". A rung that reached the state before a TRAILING
-      // optional tap was refused has done its job — the ladder's post-failure probe sees it, and the call passes.
       it('a rung that reached the state before its trailing optional tap was refused: the probe sees it, the call passes, no escalation', async () => {
         const reached = parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -3769,7 +3414,7 @@ flows:
             node({ role: 'button', label: 'Pay', identifier: 'pay', rect: { x: 24, y: 780, width: 354, height: 44 } }),
           ],
         });
-        const fake = form(100, { home }); // priority clear of continue here, so the tap on continue lands on it
+        const fake = form(100, { home });
         fake.onTap = (id, self) => {
           if (id === 'continue') self.current = 'home';
         };
@@ -3782,9 +3427,6 @@ flows:
         ]);
       });
 
-      // Owner's decision: a fill that failed on its VALUE inside
-      // `optional:` is the same terminal finding — no escalation, no salvage,
-      // and the ladder's detect probe still runs first.
       describe('an optional fill whose value did not land, or was refused: terminal the same way', () => {
         const fillLadder = (head: string) =>
           parseConfig(`
@@ -3802,7 +3444,6 @@ ${head}
     steps:
       - launch: { clearState: true }
 `);
-        // The field shows "" and typing never reaches it: a read-back mismatch.
         const dropsTyping = (fake: FakeAdapter) => {
           const field = fake.live().children?.find((c) => c.identifier === 'priority');
           if (field) field.value = '';
@@ -3866,9 +3507,6 @@ ${head}
 });
 
 describe('tap: / fill: under the Android soft keyboard — the one trace line that says the keyboard was hidden', () => {
-  // The measured screen (finportal login, 1080x2220, 2026-10-03); the policy
-  // itself is pinned in tests/interact/keyboard-window.test.ts. Here: the STEP, and
-  // the trace it writes.
   const KEYBOARD = { x: 0, y: 1285, width: 1080, height: 935 };
   function loginFake() {
     const fake = new FakeAdapter(
@@ -3885,9 +3523,8 @@ describe('tap: / fill: under the Android soft keyboard — the one trace line th
       },
       'login',
     );
-    fake.attachKeyboard(); // Android: the oracle is there, answering `unknown` until a test sets it
+    fake.attachKeyboard();
     fake.onKey = (key, self) => {
-      // adjustResize: the keyboard goes, everything below the password field moves down 300 px.
       if (key === 'back') for (const n of self.live().children.slice(1)) n.rect.y += 300;
     };
     return fake;
@@ -3901,8 +3538,6 @@ flows:
       - ${step}
 `);
 
-  // D66 (docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md): the flow's `tap:` step says
-  // what the MCP tap's reply says, as a `⚠ tap` line before the tap line; the tap is sent and the flow goes on.
   it('a tap on a node marked disabled: one ⚠ tap line with the tap reply\'s words, the tap sent, the flow done', async () => {
     const fake = new FakeAdapter({ s: screen(node({ role: 'button', identifier: 'go', rect: { x: 100, y: 200, width: 40, height: 20 }, disabled: true })) }, 's');
     const trace = await FlowEngine.run(flow('tap: { id: go }'), fake, FAST, { flow: 'f' });
@@ -3915,7 +3550,6 @@ flows:
     expect(fake.tapPoints).toEqual([{ x: 120, y: 210 }]);
   });
 
-  // D66, decided: quiet suppresses the tap line, not the warning — as the keyboard's ⚠ tap line.
   it('an optional tap: on a present node marked disabled, the ⚠ tap line too, the tap sent', async () => {
     const fake = new FakeAdapter({ s: screen(node({ role: 'button', identifier: 'promo_close', rect: { x: 100, y: 200, width: 40, height: 20 }, disabled: true })) }, 's');
     const trace = await FlowEngine.run(flow('optional:\n          - tap: { id: promo_close }'), fake, FAST, { flow: 'f' });
@@ -3952,7 +3586,7 @@ flows:
       { action: 'flow f', detail: 'done' },
     ]);
     expect(fake.keys).toEqual(['back']);
-    expect(fake.tapPoints).toEqual([{ x: 249, y: 1766 }]); // 1400 + 300 + 66, not the stale 1466
+    expect(fake.tapPoints).toEqual([{ x: 249, y: 1766 }]);
   });
 
   it.each([
@@ -4003,7 +3637,6 @@ flows:
       /In a flow: no step can recover this — the screen keeps a keyboard that back does not close over id:"login_submit" — fix the screen \(or the test data\) so the target is not under the keyboard$/,
     );
     expect(fake.taps).toEqual([]);
-    // The ⚠ line is worded for the ATTEMPT and precedes the ✗ line.
     expect(error.trace.slice(1).map((t) => t.action)).toEqual(['⚠ tap', '✗ tap id:"login_submit"']);
     expect(error.trace[1].detail).toBe('the soft keyboard covered id:"login_submit"; back pressed');
   });
@@ -4012,8 +3645,8 @@ flows:
     const fake = loginFake();
     const raced = new FakeAdapter({ login: fake.live(), previous: screen(node({ role: 'text', identifier: 'previous_title' })) }, 'login');
     raced.backTo = 'previous';
-    raced.attachKeyboard({ state: 'unknown' }, 'shown'); // the input method agrees, wrongly: nothing could have vetoed this back
-    raced.attachedKeyboard.state = async () => ({ state: 'shown', frame: KEYBOARD }); // the adapter saw one; none is up when back lands
+    raced.attachKeyboard({ state: 'unknown' }, 'shown');
+    raced.attachedKeyboard.state = async () => ({ state: 'shown', frame: KEYBOARD });
     const error = (await FlowEngine.run(flow('tap: { id: login_submit }'), raced, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
     expect(raced.current).toBe('previous');
     expect(error.trace.slice(1)).toEqual([
@@ -4028,8 +3661,6 @@ flows:
     ]);
   });
 
-  // D42 (ADR 0036): the guard's look after back passes a read no wait cures through as it came, so the step's error is
-  // terminal (engine.ts#isTerminal) — the ladder neither escalates to the next rung nor salvages the one that failed.
   it('a wedged read on the look after back stops the ladder: no escalation, no salvage, the wedged error is the answer', async () => {
     const fake = loginFake();
     fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD };
@@ -4113,8 +3744,6 @@ flows:
     expect(fake.typed).toEqual([]);
   });
 
-  // Nothing was sent and the target resolved, so it is a refusal on a
-  // PRESENT element — not skipped.
   it('an optional: tap refused that way is NOT skipped: ⚠ tap, then its ✗ saying it was not skipped, nothing sent', async () => {
     const fake = loginFake();
     fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD };
@@ -4141,7 +3770,7 @@ flows:
 
   it('fill … dismissKeyboard: true with a stale window state: the witness denies the keyboard and no back is pressed', async () => {
     const fake = loginFake();
-    fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: { ...KEYBOARD, y: 1900, height: 320 } }; // not over the field: the fill itself meets no keyboard
+    fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: { ...KEYBOARD, y: 1900, height: 320 } };
     fake.attachedKeyboard.witnessAnswers.current = 'hidden';
     await FlowEngine.run(flow('fill: { id: login_password, value: "123456", dismissKeyboard: true }'), fake, FAST, { flow: 'f' });
     expect(fake.keys).toEqual([]);
@@ -4174,7 +3803,7 @@ flows:
   it('a tap: on a node below the screen fails with the off-screen refusal BEFORE the keyboard is asked — no back, no ⚠ tap, nothing tapped (2026-10-08)', async () => {
     const fake = loginFake();
     fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD };
-    fake.live().children[1].rect = { x: 99, y: 2300, width: 300, height: 132 }; // centre (249,2366), below the 2220-px screen
+    fake.live().children[1].rect = { x: 99, y: 2300, width: 300, height: 132 };
     const error = (await FlowEngine.run(flow('tap: { id: login_submit }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
     expect(error.trace.slice(1)).toEqual([
       {
@@ -4186,8 +3815,6 @@ flows:
     expect(fake.taps).toEqual([]);
   });
 
-  // A refusal on a present element fails the flow even inside `optional:`
-  // (owner's decision), and its ✗ is the one line.
   it('an optional tap: whose target the keyboard\'s re-layout moved off screen AFTER back: the ✗ line says back was pressed, not skipped', async () => {
     const fake = loginFake();
     fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: KEYBOARD };
@@ -4210,9 +3837,6 @@ flows:
     expect(fake.taps).toEqual([]);
   });
 
-  // The remedy after back is judged in the tree that holds the node handed
-  // back (the guard's second look) — in the first read's tree it is not found, and the wording would fall back to
-  // "both".
   it('an optional tap: whose target the re-layout after back pinned under a status band: the remedy reads the second look\'s tree — pinned, no scroll_until', async () => {
     const fake = loginFake();
     fake.viewportSize = { width: 1080, height: 2220, statusBand: 62 };
@@ -4300,7 +3924,7 @@ flows:
     ]);
     expect(fake.keys).toEqual(['back']);
     expect(fake.taps).toEqual(['pin_key_1', 'pin_key_2', 'pin_key_3', 'pin_key_1']);
-    expect(fake.attachedKeyboard.windowAnswers.queries).toBe(5); // one per digit, plus the re-check after the one dismissal
+    expect(fake.attachedKeyboard.windowAnswers.queries).toBe(5);
   });
 
   it('a step that SUCCEEDS without the keyboard being confirmed gone traces the "could not be read" sentence, once, and no ✗', async () => {
@@ -4327,13 +3951,6 @@ flows:
 });
 
 describe('wait: timeout on an id iOS idb cannot see — the message names the likely cause', () => {
-  // Measured 2026-10-05 (docs/bugs/2026-10-06-wait-timeout-no-hint-for-ids-idb-cannot-see.md):
-  // a `wait` on an id set on a SwiftUI container timed out after 30 s with
-  // only "Timed out … waiting for element" while the screen was showing —
-  // idb never exposes container identifiers, so the id was in NO tree read.
-  // Indistinguishable from a slow screen without this hint. The tree source is
-  // read from the tree's own mark (UiNode.flatList, idb's dialect: ui-tree/miss.ts),
-  // not from the adapter or averi.yaml.
   const cfgFor = (ios: string, step: string) =>
     parseConfig(`
 app:
@@ -4344,7 +3961,6 @@ flows:
       - ${step}
 `);
   const waitOn = (selector: string) => `wait: { element: { ${selector} }, timeout: 60 }`;
-  /** The screen shows one button, `debit_select` — the id idb DOES expose in the measured case — in idb's flat list (marked) or a tree of no such mark. */
   const fakeOn = (platform: 'android' | 'ios', flatList: boolean) => {
     resetLayout();
     const tree = screen(el({ role: 'button', identifier: 'debit_select' }));
@@ -4352,7 +3968,6 @@ flows:
     fake.platform = platform;
     return fake;
   };
-  /** The failure's message — the headline, any hint beneath it, then the trace the FlowError appends. */
   const failure = async (cfg: ReturnType<typeof parseConfig>, fake: FakeAdapter): Promise<string> => {
     const error = await FlowEngine.run(cfg, fake, FAST, { flow: 'f' }).then(
       () => undefined,
@@ -4399,8 +4014,6 @@ flows:
     expect(message).not.toContain(HINT);
   });
 
-  // An optional step's skip line says idb's dialect after its own words, as each step's reply does: the wait's after its
-  // timeout, the tap's and scroll_until's after "(not present)" (the miss each error carries, ui-tree/miss.ts).
   it('optional steps under idb: the wait, the tap and scroll_until each skip with the note after their own words', async () => {
     const skipOf = async (inner: string) => {
       const trace = await FlowEngine.run(cfgFor('', `optional:\n          - ${inner}`), fakeOn('ios', true), FAST, { flow: 'f' });
@@ -4414,22 +4027,15 @@ flows:
 
   describe('waitTimeoutHint — the condition, pure', () => {
     const id = { element: { id: 'x' } };
-    /** A rendered idb read that lists other identifiers (the button idb does show). */
     const idbList = markIdbDialect(screen(el({ role: 'button', identifier: 'debit_select' })));
-    /** A rendered idb read that lists no identifier on any element (the lab's UIKit table, docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md). */
     const idbNoIds = markIdbDialect(screen(el({ role: 'text', label: 'Target R' }), el({ role: 'text', label: 'Row 2' })));
     it('idb\'s note, with the flow advice after the unlisted-id one, only for a non-absent element condition whose SOLE selector is an id, on a tree idb gave — and its miss to carry', () => {
       expect(waitTimeoutHint(id, { tree: idbList })).toEqual({ hint: `${missNote({ of: 'idUnlisted', id: 'x' })}, or wait on an id idb does list`, miss: { of: 'idUnlisted', id: 'x' } });
-      // A read that lists no identifier at all: its own note, which names text:/label: — no advice to wait on an id idb shows.
       expect(waitTimeoutHint(id, { tree: idbNoIds })).toEqual({ hint: missNote({ of: 'noIdListed', id: 'x' }), miss: { of: 'noIdListed', id: 'x' } });
       expect(waitTimeoutHint(id, { tree: screen(el({ role: 'text', label: 'Home' })) })).toEqual({ hint: undefined, miss: { of: 'none' } });
-      // A bare idb read (a launch's): its ids say nothing of the screen — no note of idb's dialect, the bare note
-      // (ui-tree/miss.ts's `bare`; before A150 it said nothing, its miss `none`).
       const bareIdb = waitTimeoutHint(id, { tree: markIdbDialect(screen()) });
       expect(bareIdb.miss?.of).toBe('bare');
       expect(bareIdb.hint).toMatch(/^the last UI tree read was bare, .* a longer timeout may be all it needs$/);
-      // No tree read: `unread`, its words the read error's first line — pollTimeoutMessage drops the hint and says the
-      // error whole, and the wait throws a plain Error, so neither reaches a reply.
       expect(waitTimeoutHint(id, {})).toEqual({ hint: undefined, miss: { of: 'unread' } });
       expect(waitTimeoutHint(id, { readError: new Error('gone\nadvice') }).hint).toBe('last UI tree read failed: gone');
       expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, { tree: idbList })).toEqual({});
@@ -4443,7 +4049,6 @@ flows:
     });
 
     it('the active-window hint, and its miss to carry, for any present-element condition whose last tree lists the active window only — never for an absent one, a state, or another tree', () => {
-      // Rendered: a bare tree's miss is `bare` before `activeWindow` (ui-tree/miss.ts#missOf's order).
       const activeOnly = { ...screen(el({ role: 'text', label: 'Home' })), activeWindowOnly: true as const };
       expect(waitTimeoutHint({ element: { text: 'x', role: 'button' } }, { tree: activeOnly })).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
       expect(waitTimeoutHint(id, { tree: activeOnly })).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
@@ -4452,8 +4057,6 @@ flows:
     });
   });
 
-  // ADR 0043: a failed read's raw error (an ExecError's stderr, command and cause) never rides out on the error a wait
-  // throws — the message says it, and no miss is carried (ui-tree/miss.ts#CarriedMiss).
   describe('waitTimeoutError — the error a wait throws at its timeout, pure', () => {
     const failed = new Error('adb: device offline\nstderr: the raw failure');
     const rendered = markIdbDialect(screen(el({ role: 'button', identifier: 'debit_select' })));
@@ -4476,14 +4079,6 @@ flows:
   });
 });
 
-/**
- * The in-tree keyboard (iOS; docs/bugs/2026-10-05-ios-tap-lands-
- * on-soft-keyboard.md): the WDA source marks the band the keyboard covers
- * (role `keyboard`), the adapter has no oracle, and the guard REFUSES a
- * target under it — nothing to press. The policy is pinned in
- * tests/interact/keyboard-in-tree.test.ts; here: the STEP, and the trace it writes
- * through the same `tracingDismissal` path as every KeyboardGuardError.
- */
 describe('tap: / fill: under the iOS in-tree keyboard — the ⚠ line says nothing was sent, before the ✗ (2026-10-07)', () => {
   function iosFake(band = true) {
     return iosLoginFake(band ? {} : { band: null });
@@ -4552,8 +4147,6 @@ ${steps}
     expect(fake.taps).toEqual([]);
   });
 
-  // The target resolved on both looks and nothing was sent — a refusal on a
-  // PRESENT element, so the step fails the flow.
   it('an optional: tap under the band with no dismissal is NOT skipped: ⚠ tap, then its ✗ saying it was not skipped', async () => {
     const fake = iosFake();
     const error = (await FlowEngine.run(flow('      - optional:\n          - tap: { id: login_submit }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
@@ -4572,7 +4165,6 @@ ${steps}
     let reads = 0;
     const real = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      // read 1: the presence check; 2–3: the settled pair; 4: the guard's second look
       if (++reads === 4) fake.live().children = fake.live().children.filter((c) => c.identifier !== 'login_submit');
       return real();
     };
@@ -4584,8 +4176,6 @@ ${steps}
     expect(fake.taps).toEqual([]);
   });
 
-  // A165: the keyboard guard's error wraps the second look's failure (its `cause`), its message keeping the read
-  // error's later lines (interact/keyboard-model.ts#failedLookMessage) — the advice is carried through the cause.
   const deadAt = (fake: ReturnType<typeof iosFake>, from: () => boolean) => {
     const real = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
@@ -4608,7 +4198,6 @@ ${steps}
 
   it('…and the same failure not optional, after an optional skip advised that read error: said once, in its message', async () => {
     const fake = iosFake();
-    // Dead for the optional tap; alive from the `type:` step (it reads no tree) until the tap's second look.
     let alive: number | undefined;
     deadAt(fake, () => alive === undefined || ++alive >= 3);
     const typeText = fake.typeText.bind(fake);
@@ -4624,12 +4213,6 @@ ${steps}
     expect(error.trace.map((t) => t.action)).toEqual(['flow f', 'optional', 'type', '⚠ tap', '✗ tap id:"login_submit"']);
   });
 
-  /**
-   * Stage B: `app.ios.keyboardDismiss` reaches the guard through the engine —
-   * converted once in the constructor, passed to every tap and fill and to
-   * the post-fill dismissal. The policy is pinned in
-   * tests/interact/keyboard-in-tree.test.ts; here the STEP and its trace lines.
-   */
   describe('with app.ios.keyboardDismiss configured (stage B)', () => {
     const configured = (steps: string, dismiss = '[{ tap: { id: login_title } }, { accessory: true }]') =>
       parseConfig(`
@@ -4639,7 +4222,6 @@ flows:
     steps:
 ${steps}
 `);
-    /** The app as measured (K5b): a tap on the title hides the keyboard — the band is gone on the next read. */
     const hidingFake = () => {
       const fake = iosFake();
       fake.onTap = hidesKeyboardOn('login_title');
@@ -4661,7 +4243,7 @@ ${steps}
     });
 
     it('a tap: whose dismissal does not hide the keyboard: ⚠ tap … still covered, then the ✗ naming the tap that was sent; the target untapped', async () => {
-      const fake = iosFake(); // the band stays
+      const fake = iosFake();
       const error = (await FlowEngine.run(configured('      - tap: { id: login_submit }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
       expect(error.trace.slice(1)).toEqual([
         { action: '⚠ tap', detail: 'the soft keyboard covered id:"login_submit"; tapped id:"login_title" to hide it, still covered' },
@@ -4699,7 +4281,7 @@ ${steps}
     });
 
     it('fill … dismissKeyboard: true whose dismissal tap does not hide the keyboard: a ⚠ fill line naming the tap, then the ✗', async () => {
-      const fake = iosFake(); // the band stays
+      const fake = iosFake();
       const error = (await FlowEngine.run(configured('      - fill: { id: login_password, value: secret, dismissKeyboard: true }'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
       expect(error).toBeInstanceOf(FlowError);
       expect(error.trace.slice(1)).toEqual([
@@ -4779,14 +4361,6 @@ ${steps}
 });
 
 describe('a reach rung whose requires: re-enters the state being ensured', () => {
-  // Not a config error (flow/config.ts, rejectDetectCycles): the mutual
-  // login/logout shape works from either state on the loop. From a third
-  // screen, unguarded, the nested ladder would re-run the same first rung
-  // forever — no step runs between the two entries, so the screen never
-  // changes and the call would hang. The re-entry fails the rung that closed
-  // the loop (a ReentryError naming it, NOT terminal): the ladder escalates as
-  // for any failed rung, and with no rung left the call fails fast with that
-  // error.
   const LOOP = parseConfig(`
 app: {}
 states:
@@ -4824,13 +4398,6 @@ flows:
     expect(trace.at(-1)).toEqual({ action: 'state login_screen', detail: 'reached after logout' });
   });
 
-  /**
-   * Counts tree reads, and flips the fake to a screen the ensured state
-   * detects (`home` by default) at read `flipAt` (100 by default) — far past
-   * anything the guarded engine reads. Without the guard the loop then ends by itself and the
-   * test fails by ASSERTION, rather than spinning the worker until the heap
-   * is gone.
-   */
   const countReads = (fake: FakeAdapter, detected = 'home', flipAt = 100) => {
     const read = fake.uiTree.bind(fake);
     const counter = { reads: 0 };
@@ -4859,18 +4426,11 @@ flows:
         'no state on this loop is on screen, so its rungs can only call each other; start from a screen one of them detects, or drop the requires: that closes the loop',
     );
     expect(fake.taps).toEqual([]);
-    // Bounded: each state is on the ensuring stack at most once, so the
-    // failure is bounded by the product of the loop's rung counts (one rung
-    // each here); no step runs in a re-entry subtree, so it costs reads only.
     expect(counter.reads).toBeLessThan(20);
-    // Not terminal: each ladder logged its failed rung and went on to salvage.
     expect(e.trace.map((t) => t.action)).toEqual(expect.arrayContaining(['⚠ reach logout', '⚠ reach login']));
   });
 
   it('escalates to a declared fallback rung past the loop', async () => {
-    // `reach: [login, hard_login]`: login's requires: closes the loop on a
-    // third screen, and hard_login — the fallback the author declared for
-    // exactly a screen login cannot handle — still gets its turn.
     const cfg = parseConfig(`
 app: {}
 states:
@@ -4901,14 +4461,6 @@ flows:
   });
 
   it('lets a re-entered state that IS detected by now answer "already active"', async () => {
-    // A cold launch can render between two probes: the first read is the
-    // third screen, the third read is home. The re-entry check sits after the
-    // entry probe, so the loop then unwinds as it would from the logged-in
-    // side. That is also its cost: the OUTER entry's read was stale, so the
-    // call pays a spurious logout and login to end up where the app already
-    // was — pinned below rather than hidden. With a destructive unwinding
-    // rung (a `reset` launching with clearState) the same stale read costs a
-    // wipe of a logged-in app, as it did on fb171ef (1225d63 on main).
     const fake = loopFake('onboarding');
     const read = fake.uiTree.bind(fake);
     let reads = 0;
@@ -4952,9 +4504,6 @@ flows:
   });
 
   it('still refuses a destructive next rung on an unread screen — escalation meets the never-wipes-blind check', async () => {
-    // Every read is bare, so the re-entry says the loop's states could not be
-    // READ, and the escalation into the destructive g is refused by the
-    // second look, as any destructive rung on an unread probe is.
     const cfg = parseConfig(`
 app: {}
 states:
@@ -4965,8 +4514,6 @@ flows:
 `);
     resetLayout();
     const fake = new FakeAdapter({ splash: screen(), s: screen(el({ identifier: 's_root', role: 'text', label: 'S' })) }, 'splash');
-    // The second look polls its whole window (~60 reads here), so the flip
-    // sits further out.
     const counter = countReads(fake, 's', 1_000);
     const e = await failure(FlowEngine.run(cfg, fake, { ...FAST, reachRecheckMs: 20 }, { state: 's' }));
     expect(e.message).toMatch(/Refused to run reach flow "g" for state "s"/);
@@ -4978,9 +4525,6 @@ flows:
     expect(counter.reads).toBeLessThan(1_000);
   });
 
-  // Only NESTING counts. Each of the two below ensures one state twice inside
-  // another's ladder, one after the other, with the state not detected on the
-  // second entry: a stack that forgot to pop would call that a re-entry.
   const SEQ = (reach: string) => parseConfig(`
 app: {}
 states:
@@ -4995,7 +4539,6 @@ flows:
   const seqFake = () => {
     resetLayout();
     let gone = 0;
-    // `go` leads away from t the first time (s not reached) and into s the second.
     return new FakeAdapter(
       {
         a: screen(el({ role: 'button', identifier: 'to_t_btn', label: 'To T' }), el({ role: 'button', identifier: 'stall_btn', label: 'Stall' })),
@@ -5025,8 +4568,6 @@ flows:
   });
 });
 
-// THE ORDER SEEN (ADR 0024) reaches a flow's tap: the engine wires the eyes into every tap (its `acting`), so the lab's
-// menu row W — listed in reading order before the row C it is drawn over — is tapped once the screenshot shows it on top.
 describe('a flow tap on a control the listing does not order — the eyes wired', () => {
   it('blur-menu (idb): tap W → W tapped at its centre, one screenshot taken', async () => {
     const lab = (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url));
@@ -5108,9 +4649,6 @@ flows:
   });
 });
 
-// D35 → L5 (ADR 0040): an engine built WITHOUT pollMs (production) leaves the settle cadence to the adapter's fact —
-// a flow tap's and fill's settle — while its own 500 still paces everything else: the fill's value poll (passed
-// explicitly), `wait:`, the `optional:` probe and detect. An engine given pollMs pins it everywhere.
 describe('the settle cadence is the adapter\'s when the engine pins none (ADR 0040)', () => {
   const cfg = parseConfig(`
 app:
@@ -5142,7 +4680,6 @@ flows:
 `);
   const PRODUCTION = (): EngineOptions => ({ env: TEST_ENV, session: new EngineSession() });
 
-  /** A fake over a start screen (a button, a field) whose `go` leads home; `fact` is its settle cadence. */
   const device = (fact: number | undefined) => {
     resetLayout();
     const fake = new FakeAdapter(
@@ -5173,7 +4710,7 @@ flows:
     lateTyping(fake);
     await FlowEngine.run(cfg, fake, PRODUCTION(), { flow: 'fill_it' });
     expect(fake.typed).toEqual(['abc']);
-    expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 500]); // the settle, the focus delay, one value-poll round
+    expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 500]);
   });
 
   it('a `wait:` step is not a settle: it polls at 500 whatever the fact', async () => {
@@ -5213,9 +4750,6 @@ flows:
   });
 });
 
-// A202: a failure's own line — `✗ <step>`, `⚠ reach <rung>`, `⚠ recovery <rung>` — quotes a read error the failure
-// carries after its headline, as the `optional:` skip line does: "Timed out … to appear" alone is a slow screen's words
-// on a device that was never read. The read error's later lines are said once per reply (A165's `↳ read error` line).
 describe('a failure line quotes the read error its failure carries (A202)', () => {
   const OFFLINE = 'device offline\nReconnect it: adb reconnect';
   const QUOTE = '(last UI tree read failed: device offline)';
@@ -5238,7 +4772,6 @@ flows:
     steps:
       - wait: { element: { id: home }, timeout: 50ms }
 `);
-  /** A device whose reads fail with OFFLINE while `offline`; `type: down` / `type: up` take it down and bring it back. */
   const flaky = (offline: boolean) => {
     resetLayout();
     const fake = new FakeAdapter({ out: screen(el({ role: 'button', identifier: 'login' })), home: screen(el({ role: 'button', identifier: 'home' }), el({ role: 'button', identifier: 'menu' })) }, 'out');
@@ -5302,7 +4835,7 @@ flows:
     const typeText = fake.typeText.bind(fake);
     fake.typeText = async (text: string) => {
       await typeText(text);
-      state.offline = true; // `up` brings nothing back here
+      state.offline = true;
     };
     const error = (await FlowEngine.run(ladder, fake, FAST, { state: 'home' }).catch((e: unknown) => e)) as FlowError;
     expect(error).toBeInstanceOf(FlowError);
@@ -5314,8 +4847,6 @@ flows:
   });
 });
 
-// A203: a launch whose foreground wait a failed tree read stopped — its `⚠ launch` line quotes the read's first line,
-// the advice it carries said once per run on the `↳ read error` line beneath the first.
 describe('a launch note that quotes a failed read says its advice once (A203)', () => {
   const twice = parseConfig(`
 app: { ios: { bundleId: dev.averi.lab } }

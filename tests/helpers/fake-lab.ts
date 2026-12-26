@@ -3,18 +3,8 @@ import type { LabDevice, RawTree } from '../../scripts/truth/lab-device.js';
 import type { FocusRead, HomeRead } from '../../scripts/truth/lab-device.js';
 import type { LabApp, LabState } from '../../scripts/truth/schema.js';
 
-/**
- * A lab device with no device (scripts/truth/lab-device.ts#LabDevice), for the live golden's cycle
- * (scripts/truth/run-case.ts): what it answers is scripted, and everything asked of it lands in `log`. `FakeLab` is the iOS shape; `FakeAndroidLab` adds
- * what run-case.ts asks only of the Android lab (the raw swipe, the guard before a panel read, the IME's touchable region, Gboard's mode,
- * the focus read, the launcher start and the BACK of the chooser group). Capture's own fakes
- * (tests/truth/truth.test.ts, geometry.test.ts) script a screen and a tap's outcome; this one scripts a case's reads.
- */
-
 export interface FakeLabScript {
-  /** What `launch` answers. */
   launched: LabState;
-  /** What each `state()` answers, in turn; past the end, the last one again (a case's reads run out, the app does not). */
   states?: readonly (LabState | undefined)[];
 }
 
@@ -74,17 +64,11 @@ export class FakeLab extends ScriptedLab {
 }
 
 export interface FakeAndroidLabScript extends FakeLabScript {
-  /** What each `imeTouchable()` answers, in turn (past the end, the last again); an Error is thrown. */
   touchable?: readonly (string | Error)[];
-  /** Thrown by the raw swipe (a pre-drag that fails). */
   swipeFails?: Error;
-  /** Thrown by the guard (a device the lab refuses). */
   guardFails?: Error;
-  /** What each `focus()` answers, in turn (past the end, the last again). */
   focus?: readonly FocusRead[];
-  /** What `toLauncher()` answers: the HOME activity's read. */
   home?: HomeRead;
-  /** What `gboardMode()` answers (Gboard's keyboard_mode lines); an Error is thrown. Unset: a floating Gboard's line. */
   gboard?: string | Error;
 }
 

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeElementSpec, type ElementSpec } from '../../src/ui-tree/element-spec.js';
 
-/**
- * ui-tree/element-spec.ts#describeElementSpec: the one rendering of a spec, in flow traces and assert descriptions
- * alike. It says the selector fields only: an extended step payload (`fill` with its `value`, `tap` with its
- * `timeout`) handed over unstripped must not put the value — which may be a credential — on a trace line.
- */
+/** The value of a fill may be a credential: it must not reach a trace line. */
 describe('describeElementSpec', () => {
   it('says every selector field set, in the order the spec gives them, and skips the unset ones', () => {
     expect(describeElementSpec({ id: 'login_button', role: 'button' })).toBe('id:"login_button" role:"button"');

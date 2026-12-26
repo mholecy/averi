@@ -1,10 +1,6 @@
 import { spawn } from 'node:child_process';
 
-/**
- * The host's half of the reader's protocol (adapters/android-reader/AveriReader.java states it): one reader's process,
- * asked through the `adb shell` child it runs in. When one is started, trusted, given up and replaced is
- * android-reader.ts#AndroidReader's; scripts/truth/measure-reader.ts measures through the same session.
- */
+/** The host's half of the protocol of adapters/android-reader/AveriReader.java. */
 
 const MAIN = 'dev.averi.reader.AveriReader';
 
@@ -17,7 +13,6 @@ export interface Answer {
 
 const HEAD = /^averi (\S+) (ok|error)((?: [a-z]+=\S*)*) bytes=(\d+)$/;
 
-/** The answers in a reader's stdout, however its chunks fall; a line that is no answer's head is kept in `noise`. */
 export class Frames {
   readonly noise: string[] = [];
   private rest = Buffer.alloc(0);
@@ -44,7 +39,6 @@ export class Frames {
   }
 }
 
-/** What the reader needs of the `adb shell` child it talks through; a ChildProcess is one. */
 export interface ReaderChild {
   readonly pid?: number;
   readonly stdin: { write(text: string): unknown; end(): unknown; on(event: 'error', heard: (e: Error) => void): unknown };
@@ -55,9 +49,9 @@ export interface ReaderChild {
   kill(signal: 'SIGKILL'): unknown;
 }
 
-/** The words adapters/android-reader/AveriReader.java gives for a failure of its own. */
+/** Must match the words of adapters/android-reader/AveriReader.java. */
 const SAID_KINDS = ['busy', 'not-quiet', 'null-root', 'connect-timeout', 'cache', 'bad-request', 'failed'] as const;
-/** The reader's own word, or the host's: `gone` (its process ended), `no-answer` (nothing within the bound). */
+/** `gone` and `no-answer` are the host's own words: the process ended, or said nothing within the bound. */
 export type FailureKind = (typeof SAID_KINDS)[number] | 'gone' | 'no-answer';
 const saidKind = (said: string | undefined): FailureKind => SAID_KINDS.find((kind) => kind === said) ?? 'failed';
 
@@ -68,15 +62,13 @@ export class ReaderFailure extends Error {
   }
 }
 
-/** The device command that runs the reader pushed to `remote`. */
 export const readerCommand = (remote: string, idleMs: number): string => `export CLASSPATH=${remote}; exec app_process / ${MAIN} ${idleMs}`;
-/** A process of the reader as the device's ps and /proc name it. */
 export const READER_PROCESS = 'AveriReader';
 
 export const spawnReader = (serial: string, remote: string, idleMs: number): ReaderChild =>
   spawn('adb', ['-s', serial, 'shell', readerCommand(remote, idleMs)], { stdio: ['pipe', 'pipe', 'pipe'] });
 
-/** One read: the XML, the `connection` it came by (the reader's count of them), the device's own times (`quiet` the wait, `walk` the walk, events `during` it) and the host's whole time. */
+/** Times in ms, measured on the device except `hostMs`; `connection` is the reader's count of its connections. */
 export interface TreeRead {
   xml: string;
   connection: number;
@@ -87,18 +79,14 @@ export interface TreeRead {
   hostMs: number;
 }
 
-/** How long a request without a wait of its own is given, and how long the child is given to end by itself. */
 const ANSWER_MS = 10_000;
 const END_MS = 2_000;
-/** A read's quiet and the longest it waits for it: `uiautomator dump`'s own `waitForIdle(1000, 10000)`. */
+/** What `uiautomator dump` waits for: AOSP's `waitForIdle(1000, 10000)`. */
 export const QUIET_MS = 1_000;
 export const MAX_WAIT_MS = 10_000;
-/** What a read may take beyond its wait: the reader's 2 s without a window, then the walk and the way back. */
 const READ_SLACK_MS = 5_000;
 
-/** One reader's process, from its hello to its end. */
 export class ReaderSession {
-  /** The reader's process on the device. */
   devicePid = 0;
   private readonly frames = new Frames();
   private readonly waiting = new Map<string, { done: (a: Answer) => void; failed: (e: Error) => void; timer: NodeJS.Timeout }>();
@@ -112,7 +100,6 @@ export class ReaderSession {
       for (const a of this.frames.push(chunk)) this.settle(a.id, (w) => w.done(a));
     });
     child.stderr.on('data', (chunk) => (this.said = (this.said + chunk.toString('utf8')).slice(-2000)));
-    // A write to a child that has gone: its close says it.
     child.stdin.on('error', () => undefined);
     this.ended = new Promise((resolve) => {
       const over = (why: string) => {
@@ -125,7 +112,6 @@ export class ReaderSession {
     });
   }
 
-  /** The child taken over and its hello heard; one that says none in time is killed. */
   static async over<S extends ReaderSession>(this: new (child: ReaderChild) => S, child: ReaderChild, helloMs = ANSWER_MS): Promise<S> {
     const reader = new this(child);
     try {
@@ -162,11 +148,7 @@ export class ReaderSession {
     return a;
   }
 
-  /**
-   * The tree once the screen has been quiet for `quietMs` (0 answers at once), counted from `sinceMs` ago at the
-   * earliest: the end of the host's last action, none by default. Gives up its wait after `maxMs`, and the reader after
-   * `boundMs`.
-   */
+  /** `sinceMs`: how long ago the quiet may start counting at the earliest; -1 for no such limit. */
   async read(quietMs = QUIET_MS, sinceMs = -1, maxMs = MAX_WAIT_MS, boundMs = maxMs + READ_SLACK_MS): Promise<TreeRead> {
     const from = performance.now();
     const { facts, body } = await this.ask('read', [quietMs, Math.floor(sinceMs), maxMs], boundMs);
@@ -174,7 +156,6 @@ export class ReaderSession {
     return { xml: body, connection: n('connection'), connect: n('connect'), quiet: n('quiet'), walk: n('walk'), during: n('during'), hostMs: Math.round(performance.now() - from) };
   }
 
-  /** Whether its process has ended. */
   get isGone(): boolean {
     return this.gone !== undefined;
   }
@@ -183,12 +164,10 @@ export class ReaderSession {
     await this.ask('release');
   }
 
-  /** Whether it holds UiAutomation now. */
   async holds(): Promise<boolean> {
     return (await this.ask('ping')).facts.held === 'true';
   }
 
-  /** Its stdin ended, which ends it; killed when that does not. */
   async close(endMs = END_MS): Promise<'ended' | 'killed'> {
     if (this.gone !== undefined) return 'ended';
     this.child.stdin.end();

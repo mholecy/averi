@@ -11,50 +11,22 @@ import { ocrSkip, probeHarness } from '../differential/ocr-probe.js';
 import { keyOf, WORKING_TREE, type SideRun } from './side-run.js';
 
 /**
- * calibrate's side cache (calibrate.ts `--cache`, `--no-cache`): a side's run (SideRun) kept on disk under a key that
- * changes whenever anything the run could depend on changes — so a warm run replays only what changed, and a stale
- * entry can never stand in for a harness change. The key (sideKeys) is the side and the harness:
- *
- *   the side      a commit's full SHA (its src never changes); the working tree's every file under src/ as on disk
- *   the harness   every file under scripts/differential, scripts/truth and tests/differential/golden (but the table,
- *                 scripts/truth/calibration.json, which golden never reads: the verdicts are judged from the runs anew
- *                 every time; and the Markdown, which no run reads); the corpus and the rest of tests/fixtures (the
- *                 fake device's dumpsys captures); the src THIS checkout's harness loads itself (harnessImports:
- *                 recorded-source.ts's dialect marks, replies.ts's hints — what a fix there changes for every side);
- *                 the checkout's own package-lock.json, package.json and tsconfig.json (CHECKOUT_FILES); the node
- *                 version; and the host's `ocr` rows (thisHost): skipped, and why (a run in a sandbox skips them), or
- *                 asked — and then the recognizer that reads them, the swiftc toolchain compiling it and the macOS build
- *                 whose Vision runs it (the cached `ocr` replies are its readings)
- *
- * Only a side that loaded is kept: one that did not may have failed itself (killed, a checkout git refused), and is run
- * again next time. Nor one whose `ocr` rows its golden process decided otherwise than the key's host (decidedAsHost):
- * each process probes for itself, after calibrate's own probe made the key. An entry is the side's checks as the run
- * kept them, in its order — what results() reads.
+ * The key must cover everything that a run depends on, or a stale entry stands in for a change. A side that did not
+ * load is never kept: it may have failed itself.
  */
 
-/** A side's run that loaded: the only kind the cache keeps. */
 export type LoadedRun = Extract<SideRun, { checks: unknown }>;
 
-/** Where the runs are kept: a run by its key, or undefined when none is. */
 export interface SideCache {
   get(key: string): Promise<LoadedRun | undefined>;
   put(key: string, run: LoadedRun): Promise<void>;
 }
 
-/**
- * The host's part of the key: the node that runs golden, and its `ocr` rows — skipped (why), or asked and read by this
- * recognizer (the toolchain that compiles it, the macOS build whose Vision runs it).
- */
 export interface Host {
   node: string;
   ocr: { skipped: string } | { asked: string };
 }
 
-/**
- * This host as a golden process here sees it: this node, and the harness's own OCR probe (ocr-probe.ts#probeHarness,
- * what golden.ts#ocrAvailability decides by) — the rows skipped, or asked and the recognizer's toolchain and macOS
- * build (`sw_vers -buildVersion`; the kernel's version where that does not answer).
- */
 export async function thisHost(exec: HostExec = processExec): Promise<Host> {
   const probe = await probeHarness(exec);
   const skipped = ocrSkip(probe);
@@ -66,7 +38,6 @@ export async function thisHost(exec: HostExec = processExec): Promise<Host> {
   return { node: process.version, ocr: { asked: `${probe.toolchain?.trim() ?? 'swiftc'}; ${build}` } };
 }
 
-/** The host's processes, as the probe runs them (ocr-probe.ts#probeRecognizer). */
 type HostExec = Parameters<typeof probeHarness>[0];
 const processExec: HostExec = async (cmd, args) => {
   const { stdout, stderr } = await promisify(execFile)(cmd, args, { encoding: 'buffer' });
@@ -74,10 +45,8 @@ const processExec: HostExec = async (cmd, args) => {
 };
 
 /**
- * Whether `run`'s `ocr` rows were decided as `host` says (thisHost, the key's): every one asked where the host asks
- * them, every one skipped for the host's reason where it skips them. golden decides per process (golden.ts
- * #ocrAvailability, the same probe), so a process can disagree with the probe that made the key, and its run is then no
- * run of that key. Where the host asks the rows such a process fails instead (goldenEnv).
+ * golden probes per process, so a process may disagree with the probe that made the key: its run is then no run of that
+ * key.
  */
 export const decidedAsHost = (run: LoadedRun, host: Host): boolean => {
   const skip = 'skipped' in host.ocr ? host.ocr.skipped : undefined;
@@ -85,42 +54,24 @@ export const decidedAsHost = (run: LoadedRun, host: Host): boolean => {
 };
 
 /**
- * The environment a side's golden process runs in: `env`, and where the host asks the `ocr` rows, `GOLDEN_OCR=require`
- * — a process whose own probe finds no recognizer (Vision refuses now and then with many at work at once) fails, and is
- * run once more (calibrate-run.ts#runSide), instead of answering with those rows skipped.
+ * Vision refuses now and then under load: a process that finds no recognizer must fail and be run again, not skip the
+ * rows.
  */
 export const goldenEnv = (host: Host, env: Record<string, string | undefined>): Record<string, string | undefined> =>
   'asked' in host.ocr ? { ...env, GOLDEN_OCR: 'require' } : { ...env };
 
-/**
- * The checkout's own files every run is loaded by, besides the harness's: the lock (the dependencies), package.json
- * (its `type`, how node loads every module) and tsconfig.json (how tsx compiles the harness and the working tree's
- * src). A commit side's own are in its SHA; these are this checkout's, which runs every side.
- */
 const CHECKOUT_FILES = ['package-lock.json', 'package.json', 'tsconfig.json'] as const;
 
-/** The harness's directories, every file of which is in the key. */
 export const HARNESS_DIRS = ['scripts/differential', 'scripts/truth', 'tests/differential/golden', 'tests/fixtures'] as const;
-/**
- * In the harness's directories but no input of a run: the table calibrate judges the runs by, and the Markdown (the
- * READMEs: a run reads none).
- */
+/** calibrate judges by the table after the runs, and no run reads Markdown. */
 const isInput = (file: string) => file !== 'scripts/truth/calibration.json' && !file.endsWith('.md');
-/** The process every side runs: where harnessImports starts. */
 const GOLDEN = 'scripts/differential/golden.ts';
-/** Where the harness loads the side's own src, by a path it computes from the side's root: the side's part of the key. */
+/** Loads the side's src by a computed path, which the side's part of the key covers. */
 const SIDE_LOADER = 'scripts/differential/side.ts';
 
-/** Every file under `dir` (none when it is not there), absolute. */
 const filesUnder = (dir: string): string[] =>
   !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)]));
 
-/**
- * The relative specifiers a module loads at run time, as TypeScript parses them: an `import … from`, a bare `import`,
- * an `export … from`, an `import x = require()`, and a literal `import()` or `require()` — not an `import type` or
- * `export type … from`, which the run never loads. A computed `import()` or `require()` is an error — the closure would
- * miss what it loads, and the key with it — but in SIDE_LOADER (`computed: 'the side'`), whose are the side's src.
- */
 function runTimeImports(file: string, computed: 'error' | 'the side'): string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
@@ -141,11 +92,6 @@ function runTimeImports(file: string, computed: 'error' | 'the side'): string[] 
   return found.filter((s) => s.startsWith('./') || s.startsWith('../'));
 }
 
-/**
- * The files of this checkout a golden process loads, from GOLDEN through every run-time import (a `.js` specifier is
- * its `.ts` source), as paths relative to `repo`. The side's own src is loaded by path (side.ts#loadSide), so it is not
- * among them: that is the side's part of the key.
- */
 export function harnessImports(repo: string, entry = GOLDEN): string[] {
   const seen = new Set([resolve(repo, entry)]);
   const queue = [...seen];
@@ -161,7 +107,6 @@ export function harnessImports(repo: string, entry = GOLDEN): string[] {
   return [...seen].map((f) => relative(repo, f)).sort();
 }
 
-/** A digest of `files` (relative to `repo`): each one's path and content, in sorted order, and `extra` lines. */
 function digestOf(repo: string, files: Iterable<string>, extra: readonly string[] = []): string {
   const hash = createHash('sha256');
   for (const f of [...new Set(files)].sort()) hash.update(`${f}\0`).update(createHash('sha256').update(readFileSync(join(repo, f))).digest('hex')).update('\n');
@@ -169,7 +114,6 @@ function digestOf(repo: string, files: Iterable<string>, extra: readonly string[
   return hash.digest('hex');
 }
 
-/** The harness's part of the key (the module doc): what every side's run depends on besides the side's own src. */
 export function harnessDigest(repo: string, corpus: string, host: Host): string {
   const dirs = [...HARNESS_DIRS, corpus].flatMap((d) => filesUnder(join(repo, d)).map((f) => relative(repo, f)));
   const own = CHECKOUT_FILES.filter((f) => existsSync(join(repo, f)));
@@ -180,10 +124,6 @@ export function harnessDigest(repo: string, corpus: string, host: Host): string 
   );
 }
 
-/**
- * Each side's key: the side (a commit's full SHA by `commitOf`, the working tree's src/ as on disk) and the harness's
- * digest. undefined when the side is no commit `commitOf` knows: such a side is run, never kept.
- */
 export function sideKeys(repo: string, harness: string, commitOf: (side: string) => string | undefined): (side: string) => string | undefined {
   let workingTree: string | undefined;
   return (side) => {
@@ -192,10 +132,7 @@ export function sideKeys(repo: string, harness: string, commitOf: (side: string)
   };
 }
 
-/**
- * The cache in `dir`, one JSON file per key; written whole or not at all (several sides finish at once, two sides of
- * one key among them: each write stages a file of its own).
- */
+/** Staged and renamed: several sides finish at once, two of one key among them. */
 export function sideCache(dir: string): SideCache {
   const path = (key: string) => join(dir, `${key}.json`);
   let staged = 0;

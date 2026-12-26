@@ -6,10 +6,6 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { coverNodes, tagged } from '../helpers/covers.js';
 import { node } from '../helpers/fake.js';
 
-// Draw order's `hidden` row (ui-tree/draw-order.ts#NOT_DRAWN): a node of a HIDDEN SUBTREE (`UiNode.hidden`, set by the
-// WDA parser) is no cover of a target, unless it is the surface of a screen presented over the target's.
-// docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md
-
 const capture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-${name}.json`, import.meta.url), 'utf8'));
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -49,7 +45,6 @@ describe('a hidden subtree is no cover of a target', () => {
     };
     const differ = a.flatMap((n, i) => (said(oa, n) === said(ob, b[i]) ? [] : [desc(n)]));
     expect(differ).toEqual([]);
-    // Not vacuous: the tab buttons are covered by nothing, and something on the screen is covered.
     expect(a.some((n) => oa.exposure(n, IPHONE).covers.length > 0)).toBe(true);
   });
 
@@ -82,10 +77,9 @@ describe('…except the surface of a screen presented over the target\'s, which 
     const tree = await capture('contacts-discard-popover');
     const table = [...everyNode(tree)].find((n) => n.role === 'scrollable' && desc(n) === 'scrollable 0,62 402x812')!;
     expect(table.hidden).toBe(true);
-    const row = [...everyNode(tree)].find((n) => n.label === 'a' && n.role === 'container')!; // the list's section header `a`, 0,116 402x38
+    const row = [...everyNode(tree)].find((n) => n.label === 'a' && n.role === 'container')!;
     const seen = drawOrder(tree).exposure(row, IPHONE);
     expect(coverNodes(seen.covers)).not.toContain(table);
-    // Every one of them a surface of the presented sheet's layer.
     expect(tagged(seen.covers).map((c) => ({ ...c, node: desc(c.node) }))).toEqual(
       ['container 0,0 402x874', 'container New Contact 0,78 402x54', 'button close 20,82 36x36', 'button Done 346,82 36x36', 'other Are you sure you want to discard this new contact? 10,78 240x169'].map((node) => ({ node, order: 'drawn', presented: true })),
     );

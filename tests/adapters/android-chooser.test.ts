@@ -5,31 +5,15 @@ import { CHOOSER_FOCUS_COMMAND } from '../../src/adapters/android-wm.js';
 import { everyNode, type ChooserSheet, type UiNode } from '../../src/adapters/types.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// D55 (ADR 0041): Android's "Open with" chooser in front after a deep link, judged by the focused component alone.
-// dumpsys-window-focus-api33-resolver.txt is the two focus lines batch-9's D55 probe recorded (averi_lab, API 33,
-// main e734fedf) right after averi's open_deep_link of averilab://shared/open, a link two lab activities handle: the
-// values as recorded, the two-space indent of `dumpsys window displays` restored. The probe kept no more of the dump.
-// The keyboard fixtures are whole `dumpsys window displays` dumps with an app in front.
-// D55r: the dumpsys-window-focus-api33-b10-*.txt fixtures are batch-10's E1 reads (averi_lab, API 33, main 139256a2):
-// CHOOSER_FOCUS_COMMAND as the probe read it right after averi's open_deep_link replied ("Opened" each time; averi's
-// own read was not recorded): -chooser after averilab://shared/open from the launcher with both lines naming the
-// chooser (run 2), -chooser-window-null the one run whose window was still `null` (run 1), -lab-window-null after
-// averilab://cell/open, one handler (control 1).
+// The focus and resolver fixtures were captured on averi_lab (API 33).
 
 const fixture = (name: string) => readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
 const RESOLVER = 'android/com.android.internal.app.ResolverActivity';
 const LAB = 'dev.averi.lab/.MainActivity';
-/** The chooser as the focused window, batch-9's record. */
 const CHOOSER_WINDOW = `Window{56b9ca0 u0 ${RESOLVER}}`;
-/** The launcher's focus as batch-9 recorded it before the link. */
 const LAUNCHER_FOCUS = '  mCurrentFocus=Window{9d5e433 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}\n';
 
-/**
- * `mFocusedApp`'s ActivityRecord in each API's shape: API 33 closes the component with a brace
- * (`… <component>} t2590}`: batch-9's and batch-10's every read), API 36 with a space (`… <component> t2}`: the
- * API 36 fixture). Every synthetic case below that writes an `mFocusedApp` line runs against both.
- */
-/** A read's focus lines alone (`mCurrentFocus`, `mFocusedApp`), in order: its header and blank tail dropped. */
+/** API 33 closes the mFocusedApp component with a brace, API 36 with a space. */
 const focusLines = (read: string) => read.split('\n').filter((line) => /mCurrentFocus=|mFocusedApp=/.test(line));
 
 const SHAPES = [
@@ -67,22 +51,6 @@ describe('chooserInFocus — batch-10\'s reads at averi\'s reply (D55r, API 33, 
   });
 });
 
-// T4: more of the batches' real reads, as the device printed them (`dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'`,
-// no display header), each fed to chooserInFocus:
-// - dumpsys-window-focus-api33-b10-launcher.txt: batch-10's D55 E2 read before the link (averi_lab, API 33, main
-//   139256a2), the launcher in front, `mFocusedApp` in API 33's brace shape (`…NexusLauncherActivity} t1620}`);
-// - dumpsys-window-focus-api33-b4-chrome-firstrun.txt: batch-4's D55 read after `am start -a VIEW -d
-//   https://example.com` (averi_lab, API 33), one handler, Chrome's FirstRunActivity in front;
-// - dumpsys-window-focus-api33-b10-after-launch-{intent,monkey}.txt: batch-10's D55 E4 reads 1.5 s after a launch_app
-//   (D55b's cases, android.test.ts): the chooser still in front;
-// - dumpsys-window-focus-api33-b11-after-launch-{intent-start,intent-start-chooser-window,monkey}.txt: batch-11's
-//   D55b reads, averi's own CHOOSER_FOCUS_COMMAND (display header and all) right where D55b reads it — at the `-p`
-//   start's return (run 1, the window `null`, as in 7 of 10; run 2, the chooser's own window, as in the other 3) and
-//   after monkey's exit 251 (run 1 of 3);
-// - cmd-package-resolve-activity-api33-b10-{two,one}-handler(s).txt: batch-10's D55 E3 reads of `cmd package
-//   resolve-activity --brief -a android.intent.action.VIEW -d <url>` (the same bytes 3 of 3 times each, 21–28 ms).
-//   These are SHAPE RECORDS for a parser that does not exist yet (ADR 0041's documented fallback, not built): averi
-//   never asks resolve-activity, so their pins guard no averi code and kill no mutant.
 describe('chooserInFocus — T4: the batches\' other real focus reads (API 33, brace shape, no display header)', () => {
   it('the launcher in front, both lines its own (batch-10, before the link): undefined', async () => {
     const read = await fixture('dumpsys-window-focus-api33-b10-launcher.txt');
@@ -144,7 +112,6 @@ describe('`cmd package resolve-activity --brief` — batch-10\'s two shapes, rec
 });
 
 describe('chooserInFocus — a whole API 33 dump, with its `Display: mDisplayId=0` header', () => {
-  /** The keyboard-hidden dump with each focus line the given read holds put in place of the dump's own. */
   const withFocus = async (read: string) =>
     focusLines(read).reduce(
       (dump, line) => dump.replace(line.includes('mCurrentFocus=') ? /^ {2}mCurrentFocus=.*$/m : /^ {2}mFocusedApp=.*$/m, line),
@@ -206,7 +173,6 @@ describe('chooserInFocus — no `mFocusedApp` line: the focused window decides',
 });
 
 describe.each(SHAPES)('chooserInFocus — synthetic `mFocusedApp` lines, the %s shape', (_api, record) => {
-  /** Synthetic focus lines, in the dump's shape: `mCurrentFocus` naming a window, `mFocusedApp` an activity. */
   const focus = (window: string, app: string) => `  mCurrentFocus=${window}\n  mFocusedApp=${record(app)}\n`;
 
   describe('an app or the launcher the focused activity is no chooser', () => {
@@ -270,7 +236,7 @@ describe.each(SHAPES)('chooserInFocus — synthetic `mFocusedApp` lines, the %s 
   });
 
   describe('API 29\'s `mFocusedApp`, an ActivityRecord inside an AppWindowToken (AOSP 10\'s shape, the record as above)', () => {
-    /** API 29 prints the focused app as its window token: `AppWindowToken{… token=Token{… ActivityRecord{…}}}`. */
+    /** API 29 prints the focused app as its window token. */
     const api29 = (window: string, app: string) =>
       `  mCurrentFocus=${window}\n  mFocusedApp=AppWindowToken{8a2c1f0 token=Token{4b3e2d1 ${record(app)}}}\n`;
 
@@ -309,8 +275,6 @@ describe.each(SHAPES)('chooserInFocus — synthetic `mFocusedApp` lines, the %s 
       expect(chooserInFocus(display(1, CHOOSER_WINDOW, CHOOSER_APP) + display(0, LAB_WINDOW, LAB_APP))).toBeUndefined();
     });
 
-    // A35: the one display rule (android-wm.ts#defaultDisplayBlock) reads display 0 alone (no device has lacked a
-    // display 0: Display.DEFAULT_DISPLAY always exists).
     it('no display 0 among the headers: no pair, so no chooser', () => {
       expect(chooserInFocus(display(1, CHOOSER_WINDOW, CHOOSER_APP) + display(2, LAB_WINDOW, LAB_APP))).toBeUndefined();
       expect(chooserInFocus(display(10, LAB_WINDOW, LAB_APP) + display(1, CHOOSER_WINDOW, CHOOSER_APP))).toBeUndefined();
@@ -325,11 +289,7 @@ describe('CHOOSER_FOCUS_COMMAND — each display\'s header and focus lines of `d
   });
 });
 
-// D55b, D73 (ADR 0041's amendments): monkey's refusal with the chooser also in front, a thrown error and so worded here,
-// pinned whole (D55's first mutation run lost two mutants to unpinned advice strings). The chooser's other words:
-// tests/interact/app-holder-text.test.ts (A10).
 describe('D55b — monkey\'s refusal: chooserAlsoInFront', () => {
-  /** The advice both launch paths share: neutral on whose intent the chooser answers (it may be another link's). */
   const LAUNCH_ADVICE =
     'Take a ui_snapshot, tap the app you mean, then its "Just once" button if it shows one (never "Always": it ' +
     "changes the device's default for the intent it answers); press_key back drops the chooser. averi taps nothing itself.";
@@ -339,17 +299,11 @@ describe('D55b — monkey\'s refusal: chooserAlsoInFront', () => {
   });
 });
 
-// D55c (ADR 0041's D55c amendment): the chooser's own tree, judged by resource id alone (chooserSheet), and the replies'
-// words for it — the sheet quoted, and the advice to tap a row's centre and then id:button_once. Read only after the
-// focus read named the chooser (android.test.ts pins the calls). uiautomator-lab-resolver.xml is batch-10's E2 capture
-// of the fresh layout (android-resolver-tree.test.ts pins its parse); uiautomator-lab-resolver-selected.xml is batch-11's
-// E2 dump of the same chooser after one tap at row 2's centre: the buttons enabled, nothing else changed.
 describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', () => {
   const dumped = async (name: string): Promise<UiNode> => {
     const raw = await fixture(name);
     return parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
   };
-  /** The fixture's tree, parsed fresh for each case (a case may change it). */
   const fresh = () => dumped('uiautomator-lab-resolver.xml');
   const byId = (root: UiNode, id: string) => [...everyNode(root)].filter((n) => n.identifier === id);
   const one = (root: UiNode, id: string): UiNode => {
@@ -373,7 +327,7 @@ describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', (
     expect(one(tree, 'button_once').rect).toEqual({ x: 604, y: 1983, width: 238, height: 149 });
     const sheet = chooserSheet(tree);
     expect(sheet).toEqual(SHEET);
-    // A row with no `text2` has no `detail` key at all (toEqual alone would take `detail: undefined` for it).
+    // toEqual alone would take an undefined detail for a missing one.
     expect(Object.keys(sheet?.apps[0] ?? {})).toEqual(['label', 'centre']);
   });
 
@@ -414,7 +368,6 @@ describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', (
     expect(Object.keys(chooserSheet(tree)?.apps[1] ?? {})).toEqual(['label', 'centre']);
   });
 
-  /** Each shape the guard refuses: anything but the measured layout fails open (undefined, today's reply). */
   const UNRECOGNISED: [string, (tree: UiNode) => void][] = [
     ['no `resolver_list`', (t) => { one(t, 'resolver_list').identifier = null; }],
     ['two `resolver_list`s', (t) => { one(t, 'profile_pager').children.push({ ...one(t, 'resolver_list'), children: [] }); }],
@@ -430,10 +383,8 @@ describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', (
     ['two `button_always`s', (t) => { one(t, 'button_bar').children.push(leaf('button_always', 'Always')); }],
     ['a `button_once` with no label', (t) => { one(t, 'button_once').label = ''; }],
     ['a `button_always` with no label', (t) => { one(t, 'button_always').label = null; }],
-    // resolver_list_with_default (AOSP android13 core/res/res/layout/resolver_list_with_default.xml): the last-chosen
-    // app's `icon` and `title` in a header above the list (batch-13's real trees: the D55d cases below). Quoting the
-    // list's rows alone there would hide the preselected app, so an `icon` or a `text1` outside the list is not the
-    // fresh layout.
+    // AOSP's resolver_list_with_default puts the last-chosen app in a header above the list: quoting the rows alone
+    // would hide it.
     ['an `icon` outside the list (the with_default header)', (t) => { one(t, 'title_container').children.unshift(leaf('icon', '')); }],
     ['a `text1` outside the list', (t) => { one(t, 'button_bar').children.push(leaf('text1', 'AveriLab')); }],
   ];
@@ -448,11 +399,6 @@ describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', (
     expect(chooserSheet(await dumped('uiautomator-lab-open.xml'))).toBeUndefined();
   });
 
-  // D55d (ADR 0041's D55d amendment): resolver_list_with_default as batch-13 rerun 1 captured it, after a "Just once"
-  // on each link (uiautomator-lab-resolver-with-default-{shared,pair}.xml, whole trees). The header holds the
-  // last-chosen app's `icon` and a `title`, not a `text1`: the header `icon` alone is what rejects the layout, so the
-  // counterfactual below (that one node removed) names it. The real trees kill no mutant the synthetic `icon` case
-  // above misses, and can never kill the `text1` half of the rule.
   describe.each([
     ['shared', 25, { label: 'AveriLab', centre: { x: 540, y: 2074 } }],
     ['pair', 26, { label: 'AveriLab', detail: 'AveriLab twin', centre: { x: 540, y: 2074 } }],
@@ -462,7 +408,6 @@ describe('D55c — chooserSheet: the chooser\'s fresh layout, by resource id', (
       const inList = new Set(everyNode(one(tree, 'resolver_list')));
       return [...everyNode(tree)].filter((n) => !inList.has(n));
     };
-    /** The `icon`s outside the list: the with_default header's. */
     const headerIcons = (tree: UiNode): UiNode[] => outsideList(tree).filter((n) => n.identifier === 'icon');
 
     it('undefined: the reply fails open to D55\'s', async () => {

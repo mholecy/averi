@@ -12,55 +12,28 @@ import { NO_SERIAL, type BatchConfig, type NeedResult } from './runner-lines.js'
 import { stateOf } from './run-dir.js';
 import { exitText, failedCall, nameInLine } from './words.js';
 
-/**
- * The lab emulator's plumbing around a batch's Android blocks (T2 S6b): the `android` need — the lab guard, this run's
- * build installed (`install -r`), the installed APK pulled and its cells.json byte-equal to main's catalog, the handler
- * counts read — and its cheap recheck (`adb get-state`, `pm path`); a need on the handler counts a block expects (D55:
- * shared 2, cell 1); the tri-state reads around a block (the role holders, the clipboard: unread is never unchanged); a
- * tree kept with its fitness as a fixture said; the probe's own state restore (S5's StateRestore) as a bounded child;
- * and the chooser's stretch: the window opened, the work, the cleanup's line and hand lines. What is decided and said
- * is lab-chooser.ts's and lab-lines.ts's; the calls go through lab-emu.ts's guarded LabEmu.
- */
-
 export const ANDROID_NEED = 'android';
-/** The URLs whose handlers the check counts (shared 2, cell 1 on main's lab). */
 export const HANDLER_URLS: readonly string[] = ['averilab://shared/open', 'averilab://cell/open'];
-/** The chooser's dirty window's name. */
 export const CHOOSER_WINDOW = 'D55 chooser';
-/** The lab emulator as the how names it (lab-device.ts#LAB_AVD). */
 export const LAB_EMULATOR = `${LAB_AVD} emulator`;
 
 const countText = (n: number | { why: string }): string => (typeof n === 'number' ? `${n}` : `not read (${n.why})`);
 
 export interface AndroidLabOptions {
-  /** This run's build (lab-build.ts#LabBuild.android): asked by the need itself, installed `-r` before the check when met. */
   build?: BuildRef;
-  /** A build that failed makes the need not met (default: the APK already installed is used). */
   requireBuild?: boolean;
-  /** The URLs whose handlers are counted (HANDLER_URLS unless given). */
   handlers?: readonly string[];
-  /** The wait after a key event (tests pass one that does not wait). */
   settle?: (ms: number) => Promise<unknown>;
 }
 
 export interface AndroidLab {
   need: NeedSpec;
-  /** The APK pulled at the check: the one a reinstall puts back. */
   pulled(): string | undefined;
-  /** The handler counts read at the check, by URL. */
   counts(): Readonly<Record<string, number | { why: string }>>;
-  /** The lab emulator over a block's (or a need's) calls, guarded; why not. */
   open(c: { bounded: Run; config: BatchConfig; fs: BatchFs }): Promise<Opened<LabEmu>>;
-  /** A need on the handler counts a block expects (`{url: n}`), read again each time it is asked. */
   handlersNeed(expect: Readonly<Record<string, number>>): NeedSpec;
 }
 
-/**
- * The lab emulator kit. The need's check: the serial given and guarded; this run's build
- * installed (`adb install -r`, the install bound); the lab installed (`get-state` first, then `pm path`); its APK
- * pulled into the lab folder (a fresh file) and its assets/cells.json main's catalog byte for byte, a copy kept; the
- * handler counts read and kept (android-handlers.txt). Its `alive`: the guard, `get-state` and `pm path`.
- */
 export function androidLab(o: AndroidLabOptions = {}): AndroidLab {
   let pulled: string | undefined;
   const counts: Record<string, number | { why: string }> = {};
@@ -70,7 +43,6 @@ export function androidLab(o: AndroidLabOptions = {}): AndroidLab {
     const r = await LabEmu.open(c.config.serial, c.bounded, { fs: c.fs, settle: o.settle ?? pause });
     return r.ok ? { ok: true, value: r.emu } : r;
   };
-  /** The installed APK pulled, its cells.json main's, the handlers counted: its how part, or why not. */
   const cells = async (c: NeedCtx, emu: LabEmu): Promise<{ how: string } | { why: string }> => {
     const installed = await labInstalled(emu);
     if (installed.state !== 'installed') return { why: installed.state === 'missing' ? 'the lab APK is not installed (pm path)' : `whether the lab is installed is unknown (${installed.why})` };
@@ -125,23 +97,13 @@ export function androidLab(o: AndroidLabOptions = {}): AndroidLab {
   };
 }
 
-// ------------------------------------------------------------------------------------------ the tri-state reads
-
-/** The reads a block asks for around it: each by the label its line gets. */
 export interface ReadLabels {
-  /** The browser role holder (batch-9's read; API 33: `Unknown command`, unread). */
   roles?: string;
-  /** The clipboard (batch-9's D43 read; API 33: no shell implementation, unread). */
   clipboard?: string;
 }
 
 const READS: Readonly<Record<keyof ReadLabels, (emu: LabEmu) => Promise<ShellRead>>> = { roles: readRoleHolders, clipboard: readClipboard };
 
-/**
- * The tri-state reads around a block's work (batch-9's D43/D55 reads): each asked read before and after, compared —
- * unchanged OK, CHANGED an ERROR, unread a WARN `not compared`, never OK (lab-chooser.ts#comparedLine) — each line one
- * of the block's verdict lines. The work's result is passed back.
- */
 export async function withReads<T>(ctx: BlockCtx, emu: LabEmu, labels: ReadLabels, work: () => Promise<T>): Promise<T> {
   const asked = (Object.keys(READS) as (keyof ReadLabels)[]).filter((k) => labels[k] !== undefined);
   const before = new Map<keyof ReadLabels, ShellRead>();
@@ -151,12 +113,6 @@ export async function withReads<T>(ctx: BlockCtx, emu: LabEmu, labels: ReadLabel
   return r;
 }
 
-// ------------------------------------------------------------------------------------------------- the trees
-
-/**
- * A tree (a uiautomator dump, a resolver) kept in the block's folder, a fresh file, as evidence — and whether it is fit
- * to commit as a fixture as it is (lab-chooser.ts#sanitizeFixture: no device path, not the serial), said in a NOTE.
- */
 export function keepTree(ctx: Pick<BlockCtx, 'dir' | 'fs' | 'step'>, name: string, text: string, serial: string): { path: string; fit: boolean } {
   const path = freshIn(ctx.fs, ctx.dir, name);
   ctx.fs.createExclusive(path, text);
@@ -165,28 +121,16 @@ export function keepTree(ctx: Pick<BlockCtx, 'dir' | 'fs' | 'step'>, name: strin
   return { path, fit: s.ok };
 }
 
-// ---------------------------------------------------------------------------------------- the probe's restore
-
 export interface ProbeRestoreOptions {
-  /** The checkout the probe imports from: its cwd, where `--import tsx` resolves. */
   repo: string;
-  /** The probe's file (a scratch probe, outside the repo). */
   probe: string;
-  /** Its device flags (`--serial <emu>`, `--apk <file>`): before `--state <file>`. */
   args: readonly string[];
   stateFile: string;
-  /** Its bound. */
   secs: number;
   fs: BatchFs;
-  /** The probe's run that writes its state file, for a hand line (lab-emu.ts#StateRestore). */
   stateCommand?: string;
 }
 
-/**
- * The probe's own state put back (S5's StateRestore): `node --import tsx <probe>
- * --restore <args> --state <file>` from the checkout, bounded, through the Run it is given; put back only when it exits
- * 0 and its state file then reads clean. Its command, every word shell-quoted, for a hand line.
- */
 export function probeRestore(o: ProbeRestoreOptions): StateRestore {
   const argv = ['--import', 'tsx', o.probe, '--restore', ...o.args, '--state', o.stateFile];
   const name = basename(o.probe);
@@ -202,14 +146,6 @@ export function probeRestore(o: ProbeRestoreOptions): StateRestore {
   };
 }
 
-// ---------------------------------------------------------------------------------------- the chooser's stretch
-
-/**
- * The chooser's stretch (D55, E5): its dirty window opened (lab-emu.ts#chooserWindow, its cleanup label the abort
- * writes), the work, then the cleanup (lab-emu.ts#cleanUp) — its line one of the block's verdict lines and its hand
- * lines to RESTORE at once — and the window closed: what is left is in RESTORE. One cleanup label for both paths,
- * `D55 cleanup` unless `o.cleanup` (T2b, batch-13 gap 2).
- */
 export async function chooserStretch(ctx: BlockCtx, emu: LabEmu, o: ReinstallOptions & { cleanup?: string; secs?: number }, work: () => Promise<void>): Promise<Cleanup> {
   const label = o.cleanup ?? CLEANUP_LABEL;
   ctx.open(CHOOSER_WINDOW, chooserWindow(emu, { ...o, block: ctx.id, cleanup: label }));

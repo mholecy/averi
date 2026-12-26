@@ -8,15 +8,9 @@ import { liveFactory } from '../../scripts/truth/live-factory.js';
 import { ROOT } from '../../scripts/truth/live-cases.js';
 import type { DeviceAdapter } from '../../src/adapters/types.js';
 
-// The live golden's iOS adapter (scripts/truth/live.ts, A23): what side.ts#loadSide hands it as `liveIos` — the
-// side's composition root (src/mcp/registry.ts#iosAdapterFor, the idb helper with it, ADR 0032) when the side has it,
-// and the construction live.ts had before A23 (IosAdapter over createIosTreeSource, no helper) for an older side, said
-// in the run's log. Gate C (truth:lab:ios) then drives the transport users get.
-
 const DEPS = { port: 8120, derivedDataPath: '/lab/derived-data' };
 const roots: string[] = [];
 
-/** A checkout in miniature: the four modules loadSide requires, and `extra` beside them. */
 async function fakeSide(extra: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'averi-live-side-'));
   roots.push(root);
@@ -42,7 +36,6 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-/** A registry.ts with iosAdapterFor, which answers what it was handed. */
 const REGISTRY = [
   'export class AdapterRegistry {}',
   'export const defaultFactory = () => undefined;',
@@ -94,8 +87,7 @@ describe("live.ts's iOS adapter, from its side (side.ts#liveIos)", () => {
     );
   });
 
-  // The helper is read off the adapter's private field: a public seam would need an idb call, which starts the helper
-  // (a spawned Python) and the CLI on the host.
+  // Read off the adapter's private field: any public call would start the helper and the idb CLI on the host.
   it("this checkout: the registry's own wiring, its switch read by its own idb-helper.ts, an IosAdapter holding its idb helper", async () => {
     const side = await loadSide(ROOT);
     expect(side.liveIos?.wiring).toMatch(/^registry-helper-/);

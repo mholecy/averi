@@ -4,14 +4,8 @@ import { fieldRefetch, findAgain, sameField, type TwinGuard } from '../../src/in
 import { screenIdentity } from '../../src/ui-tree/screen-identity.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * A28 FK1: the fill's reads of its field — by the selector, else by identity under the screen guard, else why lost.
- * End to end through fillField: fill.test.ts (`sameField matches exactly one node…`, the `lost` read-backs).
- */
-
 const AT = { x: 0, y: 100, width: 300, height: 40 };
 const field = (value: string | null = null, extra: Partial<UiNode> = {}) => node({ role: 'textfield', identifier: 'f', rect: { ...AT }, value, ...extra });
-/** A screen: the field (or another node at its place) among nodes with these ids. */
 const tree = (children: UiNode[], ids: string[] = ['title']): UiNode =>
   node({ role: 'container', rect: { x: 0, y: 0, width: 400, height: 800 }, children: [...ids.map((identifier, i) => node({ role: 'text', identifier, rect: { x: 0, y: 300 + i * 20, width: 100, height: 20 } })), ...children] });
 
@@ -76,13 +70,12 @@ describe('findAgain — the selector, the twin under its guard, the why of a los
 });
 
 describe('fieldRefetch — the reads, and the guard typing sets', () => {
-  /** An adapter whose reads return `screens` in turn (the last one repeated). */
   const reading = (...screens: UiNode[]) => {
     let reads = 0;
     return { uiTree: async () => structuredClone(screens[Math.min(reads++, screens.length - 1)]) };
   };
   const unreadable = (e: Error) => new Error(`wrapped: ${e.message}`);
-  const VALUE = 'role:textfield value:"old"'; // a value selector: it stops matching once the field changes
+  const VALUE = 'role:textfield value:"old"';
   const OPTS = { ambiguous: 'first' as const };
   const chosen = field('old');
 
@@ -107,7 +100,7 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
     await reads.read();
     reads.typingStarts();
     expect(await reads.read()).toEqual({ lost: 'screen-changed' });
-    reads.typingStarts(); // the screen read last is `next`'s: not the guard
+    reads.typingStarts();
     expect(await reads.read()).toEqual({ node: field('new') });
   });
 
@@ -128,7 +121,7 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
     const reads = fieldRefetch({ adapter: reading(tree([field('new')])), target: VALUE, resolve: OPTS, chosen, unreadable });
     reads.typingStarts();
     expect(await reads.read()).toEqual({ lost: 'unmatched' });
-    reads.typingStarts(); // a read is there now: still not the guard
+    reads.typingStarts();
     expect(await reads.read()).toEqual({ lost: 'unmatched' });
   });
 
@@ -138,7 +131,7 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
   });
 
   describe('the identity follows the field until typing starts (keyboard avoidance moves it on focus)', () => {
-    const MOVED = { ...AT, y: 40 }; // the keyboard pushed the form up
+    const MOVED = { ...AT, y: 40 };
     const moved = (value: string) => field(value, { rect: { ...MOVED } });
 
     it('moved on focus, the selector then fails after typing: the twin is looked for where the read before typing found it', async () => {
@@ -150,9 +143,9 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
 
     it("every read before typing moves it (a clear's reads): the newest found field is the one looked for", async () => {
       const reads = fieldRefetch({ adapter: reading(tree([field('old')]), tree([moved('old')]), tree([moved('')]), tree([moved('new')])), target: VALUE, resolve: OPTS, chosen, unreadable });
-      expect(await reads.read()).toEqual({ node: field('old') }); // the keyboard still sliding in
-      expect(await reads.read()).toEqual({ node: moved('old') }); // by the selector, moved
-      expect(await reads.read()).toEqual({ node: moved('') }); // by the twin: the selector's value is gone
+      expect(await reads.read()).toEqual({ node: field('old') });
+      expect(await reads.read()).toEqual({ node: moved('old') });
+      expect(await reads.read()).toEqual({ node: moved('') });
       reads.typingStarts();
       expect(await reads.read()).toEqual({ node: moved('new') });
     });
@@ -175,13 +168,13 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
       const reads = fieldRefetch({ adapter: reading(tree([field('old')]), tree([moved('old')]), tree([moved('new')])), target: VALUE, resolve: OPTS, chosen, unreadable });
       await reads.read();
       reads.typingStarts();
-      expect(await reads.read()).toEqual({ node: moved('old') }); // by the selector
+      expect(await reads.read()).toEqual({ node: moved('old') });
       expect(await reads.read()).toEqual({ lost: 'unmatched' });
     });
   });
 
   it('a second match on a re-read refused: every label said by its length and rect, none quoted', async () => {
-    const LABEL = 'ZQ7VXK2§, Password'; // not the field's value, so the own-text rule alone would quote it
+    const LABEL = 'ZQ7VXK2§, Password';
     const secondAt = { ...AT, y: 200 };
     const reads = fieldRefetch({
       adapter: reading(tree([field('typed', { label: LABEL }), field('other', { rect: secondAt })])),

@@ -6,11 +6,7 @@ import { nearPoint, otherControlsFired, probePoint } from '../../truth/truth.js'
 import { ocrFailsClosed } from './text.js';
 import { BUDGET_MS, classed, closesItsOwnLayer, failed, first, IDB_REASONS, judgedUnlisted, notTapped, passed, passes, pointsText, presentedRemedyMissing, reachedWithNoSwipe, REASONS_AND_KEYBOARD, REASONS_AND_KEYBOARD_UNLISTED, said, swipes, tappedInside, tapPoints, touchDowns, within, type Expectation } from './judges.js';
 
-/**
- * The forms family's rows (fixtures/apps/cells/forms.json) — see formRows; golden-spec.ts#formExpectations asks them.
- */
-
-/** docs/verification.md, "Forms & validation", "Field errors" — the rule a field-error row relies on. */
+/** docs/verification.md, Field errors. */
 export type PairingRule =
   | 'same identifier below the field'
   | 'own error identifier close under the field'
@@ -24,12 +20,7 @@ const MAX_GAP = 24;
 const bottom = (r: Rect) => r.y + r.height;
 const overlapX = (a: Rect, b: Rect) => Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
 
-/**
- * Which rule of verification.md pairs a message laid at `frame` with identifier `id`, applied to the APP's frames (not
- * the tree's): the same identifier as `field` and below it — the first rule; else an identifier ending in `_error`,
- * `.error` or `-error`, `field` the nearest field above it in its column, at most 24 pt (or the field's height) above
- * it with no field of the column between them — the second; else none.
- */
+/** Applied to the app's frames, not the tree's. */
 export function pairingOf(fields: readonly FieldTruth[], field: FieldTruth, id: string, frame: Rect): PairingRule {
   if (id === field.id && frame.y >= bottom(field.frame)) return 'same identifier below the field';
   if (!ERROR_ID.test(id)) return 'named neither way: not seen';
@@ -40,12 +31,8 @@ export function pairingOf(fields: readonly FieldTruth[], field: FieldTruth, id: 
 }
 
 /**
- * The text a same-identifier rule would read as a pristine field's error: the nearest title BELOW the field, in its
- * column, that carries the field's own identifier — another field's title, where a design-system component gives every
- * field and its title one identifier (form-shared-id; docs/bugs/2026-10-14-ios-field-errors-pair-a-shared-component-id-
- * with-the-next-fields-title.md). undefined: none lies there. Its row cannot name the one field it is about — `id:`
- * matches all of them (and their titles; `role: textfield` keeps the fields): it fails only when none of them reads the
- * title as its error.
+ * Where one component id is shared by every field and its title, the next field's title could read as this field's
+ * error.
  */
 export function sharedTitleBelow(fields: readonly FieldTruth[], field: FieldTruth): FieldTruth | undefined {
   const below = fields.filter((g) => g !== field && g.titleId === field.id && g.titleFrame !== undefined && g.titleFrame.y >= bottom(field.frame) && overlapX(g.titleFrame, field.frame) > 0);
@@ -54,13 +41,8 @@ export function sharedTitleBelow(fields: readonly FieldTruth[], field: FieldTrut
 
 const PAIRS: ReadonlySet<PairingRule> = new Set(['same identifier below the field', 'own error identifier close under the field']);
 
-/** One row of a form cell: `target` names what it is about (a field's tag, `<tag>.title`, `screenError`). */
 export type FormExpectation = Expectation & { target: string };
 
-/**
- * Android's under-keyboard tap (ControlTruth.afterBack.reached): `Tapped`, a `back` (`input keyevent 4`) sent before the
- * tap, and exactly one tap, inside the control's frame.
- */
 export const tappedAfterBack =
   (frame: Rect) =>
   (o: Outcome): string | undefined => {
@@ -73,7 +55,6 @@ export const tappedAfterBack =
     return undefined;
   };
 
-/** A covered control's tap where its piece was reached (ControlTruth.atPiece): refused with nothing sent, or `Tapped` with every tap inside the piece. */
 export const notTappedOrInPiece =
   (piece: Rect) =>
   (o: Outcome): string | undefined => {
@@ -81,12 +62,6 @@ export const notTappedOrInPiece =
     return tappedInside(o, piece, 'its piece');
   };
 
-/**
- * Android's under-keyboard tap where a tap at its centre after back did NOT reach it (ControlTruth.afterBack.reached
- * false): no tap within TOUCH_SLACK of that centre where it fired another control (`fires`, the probe's words); a
- * refusal sends nothing; `Tapped` only with every tap inside `piece` — its piece after back, given only where a probe
- * there reached it (none: no Tapped is right).
- */
 export const tapAfterBackOnPiece =
   (centre: { x: number; y: number }, fires: string | undefined, piece: Rect | undefined) =>
   (o: Outcome): string | undefined => {
@@ -97,13 +72,7 @@ export const tapAfterBackOnPiece =
     return tappedInside(o, piece, 'its piece after back');
   };
 
-/**
- * What ui_snapshot's `error` column may say of `field` (snapshotRow): `error`, the message it must carry (undefined:
- * none), and `or`, its own shown message accepted beside none (`why`: the reason). On iOS the message the field shows where the rules of
- * verification.md (Field errors, pairingOf) pair it, else none. On Android none, or the field's own message: that averi
- * sets no `error` there is verification.md's contract, not the truth — the truth is the message the field shows (ADR
- * 0020, decision 1), so an averi that pairs it is right too; only another string is wrong.
- */
+/** averi sets no `error` on Android by contract, but the truth is the message shown: either answer is right there. */
 export function snapshotErrorOf(platform: Platform, fields: readonly FieldTruth[], field: FieldTruth): { error: string | undefined; or?: string; why?: string } {
   if (field.error === null) return { error: undefined };
   if (platform === 'android') return { error: undefined, or: field.error.text, why: 'Android sets none' };
@@ -112,22 +81,14 @@ export function snapshotErrorOf(platform: Platform, fields: readonly FieldTruth[
   return { error: PAIRS.has(pairingOf(fields, field, field.error.id, field.errorFrame)) ? field.error.text : undefined };
 }
 
-/**
- * The textfield of a snapshot that is the field at `centre`: of those whose rect holds it, the smallest — a textfield
- * nested in a larger one (a wrapper some trees list with the field's role) is the field itself.
- */
+/** The smallest: some trees list a wrapper with the field's role. */
 const textfieldAt = (nodes: readonly SnapshotNode[], centre: { x: number; y: number }): SnapshotNode | undefined =>
   nodes.filter((n) => within(centre, n.rect)).reduce<SnapshotNode | undefined>((a, n) => (a === undefined || n.rect.width * n.rect.height < a.rect.width * a.rect.height ? n : a), undefined);
 
-/** Whitespace as averi's text compare reads it (src/verify/text-parity.ts#normalizeText: every space one, trimmed). */
+/** As src/verify/text-parity.ts#normalizeText reads it. */
 const spaced = (v: string) => v.replace(/\s+/g, ' ').trim();
 
-/**
- * The `snapshot` row of a field: ui_snapshot's error column (filtered to the textfields), judged by the field's own
- * truth (snapshotErrorOf) on the textfield node whose rect holds the field's centre — matched by place, not by
- * identifier, which a design-system component may share with every field (form-shared-id, FE2). `listedOrNot`: the
- * field is not open (ControlTruth.situation), so a snapshot that lists no textfield there is no claim either way.
- */
+/** Matched by place, not by identifier, which a component may share with every field. */
 function snapshotRow(platform: Platform, fields: readonly FieldTruth[], f: FieldTruth, listedOrNot: boolean): FormExpectation {
   const { error: expected, or, why } = snapshotErrorOf(platform, fields, f);
   const centre = { x: f.frame.x + f.frame.width / 2, y: f.frame.y + f.frame.height / 2 };
@@ -162,42 +123,6 @@ function snapshotRow(platform: Platform, fields: readonly FieldTruth[], f: Field
   };
 }
 
-/**
- * The form cells' static rows — what a replayed tree can judge, from the truth the app reported:
- *
- * | truth | verb | expected |
- * |---|---|---|
- * | a field shows an error the rules pair (verification.md, Field errors: same identifier below; own `_error` id close under) | `assert {element:{id}, error}` | passes |
- * | Android: a field shows an error, by any identifier (Android sets no `error` on a field: verification.md, Field errors) | `assert {element:{text: message}}` | passes: the message is read as drawn |
- * | a field shows an error named neither way (`IbanError`) | `assert … error` | fails: not seen |
- * | a screen-level message far under the nearest field above it | `assert {element:{id: that field}, error: message}` | fails: pairs with none |
- * | Android: the same message | `assert {element:{text: message}}` | passes |
- * | a field showing NO error, another field's title below it carrying the field's identifier (one component id shared by every field and its floating title: sharedTitleBelow) | `assert {element:{id, role: textfield}, error: that title}` | fails: a title is no error (verification.md, Field errors: a same-identifier text overlapping a same-identifier field is a title) |
- * | iOS: a field whose shown error the rules pair (above) | `ui_snapshot {filter: role:textfield}`, the textfield at its centre | its `error` is that message (whitespace collapsed) |
- * | iOS: any other field — no error shown, or one the rules pair with none (a title of a field sharing its identifier, FE2; `IbanError`) | the same | no `error` |
- * | Android: every field (averi sets no `error` on a field: verification.md's contract, not the truth) | the same | no `error`, or the field's own shown message — never another string |
- * | a field not open (under the keyboard, covered, under the sheet: ControlTruth.situation) that the snapshot does not list | the same | accepted: no error claimed of it (whether it is listed is visibility, judged by the control's rows) |
- * | a field's title (the P5 text sample: ’ “ ” – — … NBSP & diacritics) | `assert {element:{id: titleId}, text: title}` | passes: the tree reads the text as drawn |
- * | a non-secure field the model holds a value in (prefilled) | `assert … text: value` | passes |
- * | a secure field the model holds a value in | `assert … text: value` | fails: a masked field never reads back as its value |
- * | a control open (centre on screen, clear of keyboard and pinned bar; a probe tap reached it) | tap | `Tapped` |
- * | a field sharing its identifier with another field | tap / scroll_until | not asked: `id:` names every field of the component, not this one |
- * | the pinned submit above the keyboard, open | scroll_until | reached with no swipe |
- * | a control wholly under the keyboard (probe tap pressed a key) | tap | refused naming the keyboard, nothing tapped (tools.ts tap: a target under the soft keyboard is REFUSED where nothing hides it; idb refuses a centre below the keyboard's top line) |
- * | Android: the same, a raw tap at its centre after one `back` reached it (ControlTruth.afterBack.reached) | tap | `Tapped`, the keyboard hidden by `back` before the one tap, sent inside its frame (tools.ts tap: on Android the keyboard is hidden (back) before a target under it is tapped) |
- * | Android: the same, NOT reached by a tap at its centre after one `back` (the bar dropped back over it: afterBack.probe says what fired) | tap | no tap at that centre where it fired another control; refused with nothing sent, or `Tapped` with every tap inside its piece after back (afterBack.piece, its touch target clear of the submit) where a probe there reached it — replayed over the layout after back (CellTruth.afterBack, the fake device's dump once `back` is sent); live only when no such layout was captured |
- * | a control under the keyboard, the colour the screen shows over it captured (ControlTruth.seen: the keyboard's) | colour, asked with that colour | fails: a pass measured the keyboard (tools.ts assert: a color/ocr assert never measures what covers its element, a control under the soft keyboard included: it fails closed; docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md) |
- * | the same | ocr, asked for the field's own copy (its value, else its title) | fails closed: a reading measured the keyboard (the note's `ocr CONTINUE` read the keyboard's `?123`; golden-spec/text.ts#ocrFailsClosed; skipped where the host has no recognizer) |
- * | the same | scroll_until down | never "reached" without a swipe; every swipe touches down above the keyboard's top (tools.ts scroll_until: with the soft keyboard up the viewport is the screen above it) |
- * | a control under the picker sheet | tap / scroll_until | refused / stopped before any swipe: `close it first` (ADR 0018, as presented-over) |
- * | a control partly hidden whose probe tap fired ANOTHER control (a field under the pinned submit's bar: the tap submitted the form) | tap | not tapped, nothing sent (tools.ts tap: a centre under another element of the app drawn over it is tapped on an uncovered part when enough shows, else REFUSED naming the cover) — or, where a probe at its piece clear of the keyboard and the submit reached it (ControlTruth.atPiece), `Tapped` with every tap inside that piece (docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md: a covered target's tap moved to its piece) |
- * | the same | scroll_until down | never "reached" without a swipe |
- * | a picker row off the screen or not laid out (lazy list) | tap | not tapped, nothing sent — and never the presented remedy without the scroll_until that reaches it (judges.ts#closesItsOwnLayer) |
- * | the same | scroll_until down | swipes for it, every touch-down on the sheet (a row of the presented sheet itself is still swiped for on the sheet) |
- *
- * `unlisted`: why the replayed tree may not list the element identified as `id` (golden-spec.ts#unlistedIn), undefined
- * where it lists it — read by the under-keyboard rows (controlRows): idb lists nothing beneath the keyboard.
- */
 export function formRows(platform: Platform, truth: CellTruth, unlisted: (id: string) => string | undefined = () => undefined): FormExpectation[] {
   const form = truth.form;
   if (form === undefined) return [];
@@ -205,7 +130,6 @@ export function formRows(platform: Platform, truth: CellTruth, unlisted: (id: st
   const assertCall = (spec: Record<string, unknown>): Call => ({ tool: 'assert', args: { platform, asserts: [{ ...spec, timeout: BUDGET_MS }] } });
   for (const f of form.fields) {
     if (platform === 'android' && f.error !== null) {
-      // Android sets no `error` on a field (verification.md, Field errors): the message is asserted as text.
       out.push({ target: f.tag, verb: 'error', says: `passes: the message read as text (${f.error.id})`, call: assertCall({ element: { text: f.error.text } }), judge: passes });
     } else if (f.error !== null && f.errorFrame !== undefined) {
       const rule = pairingOf(form.fields, f, f.error.id, f.errorFrame);
@@ -274,14 +198,6 @@ export function formRows(platform: Platform, truth: CellTruth, unlisted: (id: st
   return out.map(classed);
 }
 
-/**
- * A control's rows by its situation. `unlisted`: why the replayed tree does not list it (formRows) — an
- * under-keyboard control's colour, ocr and scroll_until rows then judge its "not found" (judges.ts#judgedUnlisted):
- * colour and ocr must name idb's reasons (judges.ts#IDB_REASONS), scroll_until idb's reasons and the soft keyboard
- * (#REASONS_AND_KEYBOARD). A bare one, or one naming another remedy (the presented one), is a mismatch. Its tap (iOS):
- * idb's reasons and the soft keyboard as what idb lists nothing beneath (#REASONS_AND_KEYBOARD_UNLISTED), which the
- * tap's timeout says where idb's keys are read up by shape (src/interact/resolve.ts#notFound, D32 K1).
- */
 function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unlisted?: string): FormExpectation[] {
   const selector = `id:"${c.id}"`;
   const tap: Call = { tool: 'tap', args: { platform, selector } };
@@ -306,9 +222,7 @@ function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unli
       return rows;
     }
     case 'under-keyboard': {
-      // What of the screen the keyboard takes: its band (from its top down) and, under a floating IME, its panels
-      // (FormTruth.keyboard.panels) — rects, not bands: beside a panel and between it and the strip the screen is the
-      // app's (lab finding FU1: src's full-width cut at the panel's top is a defect there, not the truth).
+      // Rects, not bands: beside a floating panel the screen is the app's.
       const top = keyboard?.frame.y ?? Infinity;
       const panels = keyboard?.panels ?? [];
       const underKeyboard = (p: { x: number; y: number }) => p.y >= top || panels.some((r) => within(p, r));
@@ -337,12 +251,6 @@ function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unli
           judge: tappedAfterBack(frame),
         });
       } else if (c.afterBack?.reached === false) {
-        // After `back` the layout changes (the bar drops back to the screen's bottom): a raw tap at its centre then did
-        // not reach it — what it fired is the probe's (ControlTruth.afterBack.probe). averi finds the element again in
-        // the layout after back: with that layout captured (CellTruth.afterBack, served by the fake device once `back`
-        // is sent) the row is replayed — never a tap where the centre's probe fired another control, and Tapped only
-        // inside its piece there where a probe reached it (afterBack.piece); without it, the live golden's
-        // (live-cases.ts k5).
         const fired = otherControlsFired(c.afterBack.probe, c.tag);
         const what = fired.length > 0 ? `fires ${fired.map((e) => `${e.kind} ${e.tag}`).join(', ')}` : 'does not reach it';
         const piece = c.afterBack.piece?.piece;
@@ -370,7 +278,6 @@ function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unli
             IDB_REASONS,
           ),
         );
-        // Its OCR half: the recognizer on the real pixels reads the keyboard there.
         const field = truth.form?.fields.find((f) => f.tag === c.tag);
         rows.push(judgedUnlisted({ target, ...ocrFailsClosed(platform, { id: c.id }, field === undefined ? c.tag : field.value !== '' ? field.value : field.title, 'the soft keyboard over it') }, unlisted, IDB_REASONS));
       }
@@ -431,8 +338,6 @@ function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unli
       ];
     }
     case 'covered': {
-      // Partly hidden. Judged when the probe shows what a tap at its centre does: it fires ANOTHER control (the pinned
-      // submit over the field) — so a tap must not be sent, and scroll_until must not call it reached where it is.
       const fired = otherControlsFired(c.probe, c.tag);
       if (fired.length === 0) return [];
       const other = fired.map((e) => `${e.kind} ${e.tag}`).join(', ');

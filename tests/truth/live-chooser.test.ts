@@ -7,12 +7,6 @@ import { CHOOSER_CASES, chooserInFront, frontOf, homeOf, type FocusReads } from 
 import type { LiveVerdict } from '../../scripts/truth/live-visibility.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-/**
- * The chooser group's device reads and judges (scripts/truth/live-chooser.ts, T7b), over device text recorded on the lab
- * AVD (emulator-5554, averi_lab, API 33, 2026-11-09): each read is the two greps AndroidLab.focus runs, verbatim.
- */
-
-/** The window manager's two focus lines (`dumpsys window displays | grep …`), naming `component`. */
 const windowOf = (component: string, window = component.replace('/.', `/${component.split('/')[0]}.`)) =>
   `  mCurrentFocus=Window{c0532ac u0 ${window}}\n  mFocusedApp=ActivityRecord{895a020 u0 ${component}} t6235}\n`;
 const hist = (component: string, task: number, indent = '    ') => `${indent}* Hist  #0: ActivityRecord{be9992f u0 ${component}} t${task}}\n`;
@@ -21,16 +15,9 @@ const LAUNCHER = 'com.google.android.apps.nexuslauncher/.NexusLauncherActivity';
 const MAIN = 'dev.averi.lab/.MainActivity';
 const RESOLVER = 'android/com.android.internal.app.ResolverActivity';
 
-/** Recorded: the launcher in front, the lab force-stopped (no record of it). */
 const AT_LAUNCHER: FocusRead = { window: windowOf(LAUNCHER), activities: hist(LAUNCHER, 4862, '      ') };
-/** Recorded: the lab's cell launched (`am start -W -n …/.MainActivity`), one record of it over the launcher's. */
 const AT_LAB: FocusRead = { window: windowOf(MAIN), activities: hist(MAIN, 6235) + hist(LAUNCHER, 4862, '      ') };
-/** Recorded (T7b's first run, lc4''): the window mid-transition, `mCurrentFocus=null`, `component` already mFocusedApp. */
 const UNSETTLED = (component: string) => `  mCurrentFocus=null\n  mFocusedApp=ActivityRecord{d0a6cbc u0 ${component}} t6245}\n`;
-/**
- * Recorded: `am start -p dev.averi.lab -a VIEW -d averilab://shared/x` over the lab: the chooser in front, in a task of
- * its own.
- */
 const AT_CHOOSER: FocusRead = { window: windowOf(RESOLVER, RESOLVER), activities: hist(RESOLVER, 6236) + hist(MAIN, 6235) + hist(LAUNCHER, 4862, '      ') };
 
 describe('frontOf: what one read says is in front, and on the stack', () => {
@@ -82,19 +69,15 @@ describe('frontOf: what one read says is in front, and on the stack', () => {
   });
 });
 
-// --- the judges, each over recorded reads: what passes, and the regression each one is there to catch ---
-
 const state = (cell: string): LabState => ({ cell, ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: [] });
 const LAUNCHED = state('form-basic');
 const chooser: AppHolder = { holder: 'chooser', chooser: { component: RESOLVER } };
-/** launch_app's reply as src words it (mcp/tool-text.ts#launchText): `app` as launched, its note the holder's. */
 const launched = (app: string, answer: AppHolder = { holder: 'none' }) => launchText('android', { app, note: appHolderText({ app: app.split('/')[0] }, answer) });
 const linked = (url: string, answer: AppHolder) => deepLinkText('android', url, answer);
 const REFUSED = 'ERROR monkey started nothing in dev.averi.lab — check that dev.averi.lab is installed … ** SYS_KEYS has no physical keys but with factor 2.0%.';
 
 const RAN_OUT: LiveVerdict = { outcome: 'SKIP', why: 'the read after the calls did not settle in the 5 s wait (mCurrentFocus=null), and lists no chooser: whether one is left is unread' };
 const NOT_WAITED: LiveVerdict = { outcome: 'SKIP', why: 'the read after the calls was not waited (an old record) and is mid-transition (mCurrentFocus=null): whether a chooser is left on the stack is unread' };
-/** The wait ran out on `window`, the stack `activities`. */
 const ranOut = (window: string, activities: string): FocusRead => ({ window, activities, settle: { firstWindow: window, waitedMs: 5_000 } });
 const HOME = { resolved: `priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\n${LAUNCHER}\n` };
 const caseOf = (id: string) => CHOOSER_CASES.find((c) => c.id === id)!;

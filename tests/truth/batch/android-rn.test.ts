@@ -10,9 +10,6 @@ import { GRADLE_STOP_SECS } from '../../../scripts/truth/batch/lab-build.js';
 import type { NeedCtx } from '../../../scripts/truth/batch/runner.js';
 import { CATALOG, LAB_SERIAL, labWorld, runOf, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-// scripts/truth/batch/android-rn.ts over the fake lab: what each call of the React Native app's need is given, and each
-// refusal before the build. What a failure of it does to a batch is lab-run.test.ts's. No device, nothing built.
-
 const HEAD = 'a'.repeat(40);
 let dir: string;
 let repo: string;
@@ -31,7 +28,6 @@ afterEach(() => {
 });
 const fresh = (o: Omit<WorldOptions, 'dir'>) => (world = labWorld({ dir, ...o }));
 
-/** The world's calls, git answered for a checkout at `head` whose main is `main`. */
 const lab = (head = HEAD, main = HEAD) => {
   const run = runOf(world);
   const all: Run = async (cmd, args, call) => {

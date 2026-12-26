@@ -3,10 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { focusOf } from '../../../scripts/truth/batch/lab-chooser.js';
 
-// TL5 (backlog A22; ADR 0020: a lab check does not judge with the code under test): --check's focus read is judged by
-// the harness's own reader of the focused activity (chooser-readers.ts#focusedAppOf and #isChooser, live-chooser.ts's),
-// never by src's android-chooser.ts#chooserInFocus. Pinned here with src's parser replaced by one that always answers
-// the chooser, and then by one that never does: focusOf's word stays the device text's either way.
+// docs/adr/0020: a lab check does not judge with the code under test.
 
 const answer = vi.hoisted(() => ({ chooser: undefined as string | undefined }));
 vi.mock('../../../src/adapters/android-chooser.js', async (original) => ({

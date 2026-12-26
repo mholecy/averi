@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { recordFiles, recordGap, recordGapIn, recordOf, recordsIn, writeAsked, writeDone } from '../../../scripts/truth/batch/records.js';
 
-// scripts/truth/batch/records.ts: a non-live block's records — what a run is asked, then what it did — and each
-// one's gap. Real files in a temp dir; runner.test.ts runs them inside runBatch, beside the live runs' completeness.
-
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'batch-records-'));

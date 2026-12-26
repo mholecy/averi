@@ -6,11 +6,6 @@ import { isBareTree } from '../../src/ui-tree/bare-tree.js';
 import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { idbSpinnerDescribeAll } from '../helpers/live-records.js';
 
-/**
- * The second look's hold (D2, docs/adr/0033-a-held-rendered-no-ends-the-second-look-before-a-cheap-rung.md), on
- * explicit timestamps: a rendered tree that keeps one fingerprint across reads spanning holdMs has held; a change, a
- * bare read or a spinner starts it over.
- */
 const node = (role: string, label: string | null, children: UiNode[] = [], height = 100): UiNode => ({
   role, label, identifier: null, value: null, rect: { x: 0, y: 0, width: 400, height }, children,
 });
@@ -19,7 +14,6 @@ const LOGIN = screen('Sign in');
 const HOME = screen('Overview');
 const BARE = node('container', null, [node('container', null)], 800);
 const SPINNER = node('container', null, [node('text', 'Sign in', [], 40), node('progress', null, [], 40)], 800);
-/** idb's spinner (D50): the recorded describe-all of Held.swift's ProgressView alone, through the idb parser. */
 const IDB_SPINNER = parseIdbDescribeAll(idbSpinnerDescribeAll());
 
 describe('holdTracker', () => {
@@ -48,7 +42,7 @@ describe('holdTracker', () => {
     const t = holdTracker(2000);
     t.observe(LOGIN, 0);
     expect(t.observe(HOME, 1500)).toBeUndefined();
-    expect(t.observe(HOME, 3000)).toBeUndefined(); // 1.5 s since HOME was first read
+    expect(t.observe(HOME, 3000)).toBeUndefined();
     expect(t.observe(HOME, 3500)).toBe(2000);
   });
 

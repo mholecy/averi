@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bareImports, packFileProblems, toolProblems, undeclaredImports } from '../../scripts/release/pack-files.js';
 
-/**
- * Gate A's smoke (docs/release.md), its pure half: what `npm pack --json` lists against what the package needs, and the
- * tools the packed bin serves against the expected list. The process half (pack, extract, spawn the bin over stdio) is
- * `npm run release:smoke`, pack-smoke.ts — run by the runbook after `npm run build`, never by `npm test`.
- */
-
 const PKG = { bin: { averi: 'dist/mcp/server.js' }, files: ['dist', 'skill', 'SETUP.md', 'ARCHITECTURE.md', 'LICENSE'] };
 const GOOD = ['package.json', 'README.md', 'LICENSE', 'SETUP.md', 'ARCHITECTURE.md', 'dist/mcp/server.js', 'dist/mcp/tools.js', 'skill/SKILL.md'];
 

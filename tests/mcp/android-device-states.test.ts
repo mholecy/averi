@@ -6,14 +6,6 @@ import { AdapterRegistry } from '../../src/mcp/registry.js';
 import { discoveryWith } from '../../src/adapters/discovery.js';
 import { createAveriServer } from '../../src/mcp/tools.js';
 
-/**
- * What an MCP client reads when adb lists the only Android device as
- * `unauthorized` or `offline` (C5). Through the real chain short of a
- * process: the client, createAveriServer, the AdapterRegistry, and
- * discovery.ts's `adb devices -l` parser over a fake exec. No adapter may be
- * built — the factory throws — and nothing but `adb devices -l` succeeds:
- * list_devices' iOS discovery reaches the fake too, and its xcrun calls throw.
- */
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of closers.splice(0)) await close();
@@ -25,7 +17,7 @@ async function connect(adbDevices: string) {
     const full = [cmd, ...args].join(' ');
     calls.push(full);
     if (full === 'adb devices -l') return { stdout: Buffer.from(adbDevices), stderr: '' };
-    throw new Error(`test harness: unexpected command ${full}`); // xcrun too: listAll lists no iOS device
+    throw new Error(`test harness: unexpected command ${full}`);
   };
   const registry = new AdapterRegistry({
     factory: () => {
@@ -50,8 +42,7 @@ async function connect(adbDevices: string) {
   return { call, calls };
 }
 
-// adb's long-listing shape for these states is from its client source, NOT
-// measured on a device here (see tests/adapters/discovery.test.ts).
+// The shape is from adb's client source, not measured on a device.
 const UNAUTHORIZED = 'List of devices attached\nR58M123        unauthorized usb:1-1 transport_id:3\n\n';
 const OFFLINE = 'List of devices attached\nemulator-5554  offline transport_id:1\n\n';
 

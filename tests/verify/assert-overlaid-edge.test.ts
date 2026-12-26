@@ -8,10 +8,6 @@ import { FakeAdapter } from '../helpers/fake.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 
-// THE PIXEL ASSERT ON A NODE COMPOSE CUT AT AN OVERLAY (ui-tree/later-edges.ts#OverlaidEdge): the tree shows the pinned
-// button only by the cut, so the assert fails closed naming it, saying the element may run on
-// under it — never a PASS on the cut rect's own colour. The lab's real captures and screenshots.
-// docs/bugs/2026-10-16-lab-android-fully-calls-a-row-under-a-pinned-button-fully-visible.md
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();

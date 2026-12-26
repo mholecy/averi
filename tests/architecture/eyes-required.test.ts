@@ -4,15 +4,7 @@ import type { ScrollOptions } from '../../src/interact/scroll.js';
 import type { TapOptions } from '../../src/interact/tap.js';
 import type { Eyes, OrderEyes } from '../../src/ui-tree/eyes.js';
 
-/**
- * A30 (ADR 0024, amendment A30): the verbs that ask the eyes take them as a REQUIRED option, so a caller cannot forget
- * them — the composition roots wire verify/eyes.ts#eyesOn, a test hands a fake (tests/helpers/eyes.ts). With an
- * optional `eyes?` at each verb, a production site that forgot `eyesOn(adapter)` would typecheck and silently lose
- * ADR 0024: the tap's order untold, `scroll_until`'s `fully visible` said as the tree's, "no screenshot was taken".
- *
- * Type-level: `npm run lint` (tsconfig.test.json) is what fails, not the run — an optional `eyes` is `X | undefined`
- * here and `toEqualTypeOf` refuses it.
- */
+/** Type-level only: npm run lint fails on an optional eyes, the run never does (ADR 0024). */
 describe('the verbs that ask the eyes require them (A30)', () => {
   it('tap: the order question', () => {
     expectTypeOf<TapOptions['eyes']>().toEqualTypeOf<OrderEyes>();

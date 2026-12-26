@@ -1,13 +1,5 @@
-/**
- * SYNTHETIC uiautomator dumps — built, not captured
- * on a device: classic Android Views whose bottom-pinned CTA is laid AFTER a
- * text in the SAME layout and over it, real covers. The CTA is inset from
- * its layout's sides, not evenly on all four, and carries its own label, so
- * it is no wrapper's own control (ui-tree/draw-order.ts#ownControl). Each a
- * `<hierarchy>` for `parseUiautomatorXml`.
- */
+/** Synthetic: built, not captured on a device. */
 export const CLASSIC_VIEWS = {
-  /** A login fragment's ConstraintLayout `0,210 1080x1090` with the keyboard up (adjustResize): the bottom-pinned `Button "LOG IN" 40,1150 1000x130` rides up over `TextView "Forgot password?" 380,1180 320x60`. */
   loginImeUp: `<hierarchy rotation="0">
   <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
     <node class="android.widget.LinearLayout" bounds="[0,63][1080,1300]">
@@ -23,7 +15,6 @@ export const CLASSIC_VIEWS = {
     </node>
   </node>
 </hierarchy>`,
-  /** Keyboard down: the root ConstraintLayout `0,210 1080x1950` under the toolbar, a bottom-pinned `Button "CONTINUE"` over the terms text. */
   terms: `<hierarchy rotation="0">
   <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
     <node class="androidx.constraintlayout.widget.ConstraintLayout" bounds="[0,210][1080,2160]">
@@ -32,12 +23,6 @@ export const CLASSIC_VIEWS = {
     </node>
   </node>
 </hierarchy>`,
-  /**
-   * A BottomSheetDialog over a 1080x2220 screen: the dialog's window `0,1100
-   * 1080x1120` and the sheet `0,1100 1080x1054` (47 % of the screen, so no
-   * screen-sized host), a sticky `Button "PAY" 40,1980 1000x130`, inset from
-   * the sheet's sides, over the fee text.
-   */
   sheet: `<hierarchy rotation="0">
   <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
     <node class="android.widget.FrameLayout" bounds="[0,1100][1080,2220]">
@@ -51,16 +36,8 @@ export const CLASSIC_VIEWS = {
 } as const;
 
 /**
- * A classic-View Settings row cut to a 33-px SLIVER at its list's top, its
- * texts dumped INVERTED — SYNTHETIC, built
- * on the shape of run9-android's Settings homepage (tests/adapters/
- * android-tree-dialect.test.ts's SETTINGS: `text="Apps" bounds="[198,297][324,58]"`
- * under the collapsing app bar). uiautomator cuts the row to the list
- * (`[0,297][1080,330]`) and its icon with it (`[66,297][132,330]`, the
- * row's own height: no inside evidence), while the title and the summary,
- * wholly above the cut, come out inverted and are clamped to zero area at
- * 297 with `clippedOut: 'top'` (android-tree-dialect.ts#nodeBounds) — the only evidence
- * of the cut the dump gives. The row below is whole.
+ * Synthetic. uiautomator cuts the row and its icon to the list, while the title and summary, wholly above the cut, come
+ * out with inverted bounds.
  */
 export const SETTINGS_ROW_SLIVER = `<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">

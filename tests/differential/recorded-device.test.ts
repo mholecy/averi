@@ -11,10 +11,6 @@ import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
 import { IDB_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { refusalOf } from '../../src/adapters/typeable.js';
 
-// The recorded device: a side's own adapter over a recorded payload — the iOS tree-source seam (RecordedTreeSource
-// for WDA, the side's IdbTreeSource over the fake device for idb) and Android's exec (the side's AndroidAdapter, its
-// dump answered by the fake device). What a tool reads through it must be what the live source would have read.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = (name: string) => readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
 const IPHONE = { width: 402, height: 874 };
@@ -167,7 +163,6 @@ describe('the fake device records what a tool would have sent', () => {
   it('Android: the floating Gboard is the collapse strip in the window state, its panel in the touchable region', async () => {
     const android = recordedAdapter(side, recording({ platform: 'android', source: 'uiautomator', form: 'raw', payload: COMPOSE.signIn }), { platform: 'android', screen: PIXEL, frame: PIXEL, keyboard: 'floating' });
     expect(await android.keyboard!.state()).toEqual({ state: 'shown', frame: { x: 0, y: 2088, width: 1080, height: 132 } });
-    // The region [panel, strip] read and admitted beside the strip (src/adapters/android-wm.ts#panelsBeyond): the panel.
     expect(await android.keyboard!.panels({ x: 0, y: 2088, width: 1080, height: 132 })).toStrictEqual({ panels: [{ x: 359, y: 1269, width: 681, height: 643 }], whole: true, witness: 'shown' });
   });
 
@@ -189,8 +184,7 @@ describe('the fake device records what a tool would have sent', () => {
     const ime = { shown: reading(1300, true), hidden: reading(1300, false) };
     const android = recordedAdapter(side, recording({ platform: 'android', source: 'uiautomator', form: 'raw', payload: COMPOSE.signIn }), { platform: 'android', screen: PIXEL, frame: PIXEL, keyboard: 'shown', ime });
     expect(await android.keyboard!.state()).toEqual({ state: 'shown', frame: { x: 0, y: 1300, width: 1080, height: 920 } });
-    // The capture's region is its band, 0,1300 1080x920: nothing beyond it; beside the stock dump's docked band it holds
-    // no rect of that band — refused, so the region served is the capture's, not the stock one.
+    // The capture's region holds no rect of the stock band, so it is refused: the region served is the capture's.
     expect(await android.keyboard!.panels({ x: 0, y: 1300, width: 1080, height: 920 })).toStrictEqual({ panels: [], whole: true, witness: 'shown' });
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {

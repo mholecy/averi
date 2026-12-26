@@ -8,16 +8,8 @@ import type { Direction } from '../../src/interact/swipe.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * THE MOTION LEDGER through its interface (interact/motion-ledger.ts): a series of reads, as measured, in; what each
- * says about motion out. One row a round: the stroke the driver handed back (`drawn`) and, when the tree read, what it
- * read — every match's rect, which of them was judged and under what name, the tree's fingerprint. What the round
- * makes of the answers (stuck, exhausted, the end proof, the settle confirm) is its own, tested in its play tables.
- */
-
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
 
-/** One round as the table gives it: `drawn` and, unless `unread`, a read after `since` of matches at `at`, the `judged`-th judged under `name`. */
 interface Row {
   readonly drawn?: Stroke;
   readonly unread?: true;
@@ -29,14 +21,11 @@ interface Row {
   readonly loading?: boolean;
   readonly blank?: LedgerRead['blank'];
   readonly carryToward?: Direction;
-  /** Content nodes besides the matches (texts `row <i>`, listed once each): what a rebound is measured on. */
   readonly content?: readonly Rect[];
   readonly strokes?: StrokePhysics;
-  /** The screen's text in the tree, when not the fingerprint: two reads whose fingerprints differ only as a device's would for rects a point apart. */
   readonly screen?: string;
 }
 
-/** A read's facts for `row`: its matches as buttons on a phone screen (a tree that lists them in no scroll view), its fingerprint as given — and in the tree, as a text of that label, so trees of other fingerprints differ as on a device. */
 function readOf(row: Row): LedgerRead {
   const at = row.at ?? [];
   const index = row.judged === null ? undefined : (row.judged ?? (at.length > 0 ? 0 : undefined));
@@ -54,7 +43,6 @@ function readOf(row: Row): LedgerRead {
   };
 }
 
-/** The ledger after `rows`, and each round's answer (undefined for a round whose tree did not read). */
 function play(rows: readonly Row[]): { ledger: MotionLedger; moved: (Moved | undefined)[] } {
   let ledger = startLedger();
   const moved: (Moved | undefined)[] = [];
@@ -67,13 +55,11 @@ function play(rows: readonly Row[]): { ledger: MotionLedger; moved: (Moved | und
 }
 
 const at = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-/** The content-up stroke over `lower` (the lab app's `scroll-bounded`, WDA), and another. */
 const UP: Stroke = { from: { x: 201, y: 416 }, to: { x: 201, y: 524 } };
 const OTHER: Stroke = { from: { x: 201, y: 430 }, to: { x: 201, y: 524 } };
 
 describe('unmoved, and the identical-stroke streaks', () => {
-  // ADR 0021 d2, measured live (round 6's iOS check, round 7's trace): F at 51,1380 300x64 before the stroke up, then
-  // 51,1381 300x64 or 51,1380 300x65 after each — WDA rounds a frame's origin and size each on its own.
+  // WDA rounds a frame's origin and size each on its own.
   it('within a point: WDA\'s one-point rounding is no motion — every match, the judged one and the tree unmoved, the streaks counting the same stroke on', () => {
     const { moved } = play([
       { since: 'start', at: [at(51, 1380, 300, 64)] },
@@ -102,7 +88,6 @@ describe('unmoved, and the identical-stroke streaks', () => {
     expect(moved.map((m) => m?.streaks.all)).toEqual([0, 1, 1, 1, 2]);
     expect(moved.map((m) => m?.streaks.judged)).toEqual([0, 1, 1, 1, 2]);
     expect(moved.map((m) => m?.streaks.tree)).toEqual([0, 1, 1, 1, 2]);
-    // A settle read says the judged match held still; every match and the tree are asked only after a stroke.
     expect(moved[3]?.unmoved).toEqual({ judged: true, all: false, tree: false });
   });
 
@@ -134,8 +119,6 @@ describe('unmoved, and the identical-stroke streaks', () => {
   });
 });
 
-// Lab note LV1 (Android, scroll-bounded's `lower` moving through blank content): a read after a stroke that lists none of
-// the stroked scroll view's content says nothing of the tree, and counts a blank stroke.
 describe('the blank strokes (UnseenStrokes)', () => {
   const LOWER: Rect = { x: 0, y: 550, width: 1080, height: 1670 };
   const blank = (within: Rect = LOWER, toward: Direction = 'down') => ({ within, toward });
@@ -153,13 +136,10 @@ describe('the blank strokes (UnseenStrokes)', () => {
     expect(unseenStrokes(play([{ since: 'start' }, { drawn: UP, blank: blank() }, { drawn: UP, blank: blank({ ...LOWER, y: 0 }) }]).ledger)).toEqual({ strokes: 1, within: { ...LOWER, y: 0 }, toward: 'down' });
     expect(unseenStrokes(play([{ since: 'start' }, { drawn: UP, blank: blank() }, { drawn: UP, blank: blank(LOWER, 'up') }]).ledger)?.strokes).toBe(1);
     expect(unseenStrokes(play([{ since: 'start' }, { drawn: UP, blank: blank() }, { drawn: UP }]).ledger)).toBeUndefined();
-    // A settle read keeps the count: only a read after a stroke is a stroke's.
     expect(unseenStrokes(play([{ since: 'start' }, { drawn: UP, blank: blank() }, { since: 'settle' }]).ledger)?.strokes).toBe(1);
   });
 });
 
-// The lab app's `carousel-in-list` under WDA (docs/bugs/2026-10-18-lab-ios-wda-carousel-stop-claimed-while-the-fling-carries-the-card-past-its-centre.md):
-// one 212-pt stroke flung the carousel, and the reads after it, 0.47 s apart, found C at x 7, −47, −68, −76, −76.
 describe('slowing: a fling read for read', () => {
   const C = (x: number): Rect => at(x, 138, 354, 85);
   const FLING: Stroke = { from: { x: 307, y: 181 }, to: { x: 95, y: 181 } };
@@ -181,15 +161,12 @@ describe('slowing: a fling read for read', () => {
   });
 });
 
-// Lab note LV5 (docs/bugs/2026-10-17-lab-ios-wda-scroll-until-overshoots-a-row-of-a-short-scroll-view-and-spends-its-budget.md):
-// one stroke over the lab app's 180-pt `lower` (a 108-pt drag, 201 524 → 416) moved it about 259 pt.
 describe('the carry sample', () => {
   const DRAG: Stroke = { from: { x: 201, y: 524 }, to: { x: 201, y: 416 } };
   const before: Row = { since: 'start', at: [at(51, 900, 300, 64)] };
 
   it('measured: F carried 259 pt up by the 108-pt drag — the sample is that, with the stroke as drawn, where the round allows one', () => {
     expect(play([before, { drawn: DRAG, at: [at(51, 641, 300, 64)], carryToward: 'down' }]).moved[1]?.carry).toEqual({ moved: 259, drawn: DRAG });
-    // Carried the other way: the sample says so (negative); the carry model drops it (stroke-plan.ts#carried).
     expect(play([before, { drawn: DRAG, at: [at(51, 1000, 300, 64)], carryToward: 'down' }]).moved[1]?.carry?.moved).toBe(-100);
   });
 
@@ -260,8 +237,6 @@ describe('the card moves (D59: motion-ledger.ts#CardMove)', () => {
   });
 });
 
-// Lab note LV3 under idb (docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md):
-// tabbar-floating's capture, T, R and F shifted as the live run measured the list carried: 1108 pt, then back to 607.
 describe('the region the motion showed, and the last stroke drawn', () => {
   const ROWS = new Set(['lab.tabbar-floating.T', 'lab.tabbar-floating.R', 'lab.tabbar-floating.F']);
   const load = async (): Promise<UiNode> => parseIdbDescribeAll(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/tabbar-floating.idb.json', import.meta.url), 'utf8'));
@@ -271,7 +246,6 @@ describe('the region the motion showed, and the last stroke drawn', () => {
     return { since: 'settle', found: r === undefined ? [] : [r], judged: r, facts: { tree, scene: sceneOf(tree), fingerprint: '', loading: false }, gesture: PHONE };
   };
   const SHOWN: Rect = { x: 24, y: 300, width: 354, height: 455 };
-  /** The turned stroke over SHOWN, pushing the content toward the bottom. */
   const TURNED: Stroke = { from: { x: 201, y: 391 }, to: { x: 201, y: 528 } };
   const rAt = (y: number): Rect => ({ x: 24, y, width: 354, height: 52 });
 
@@ -282,7 +256,6 @@ describe('the region the motion showed, and the last stroke drawn', () => {
     expect(heldBack(ledger, rAt(650), 'stop')).toBeUndefined();
     ledger = seeMotion(ledger, { drawn: TURNED }).ledger;
     expect(lastDrawn(ledger)).toEqual(TURNED);
-    // A round that did not read, then a confirming read: the stroke drawn before both still bands the bottom.
     ledger = seeMotion(ledger, { drawn: undefined }).ledger;
     ledger = seeMotion(ledger, { drawn: undefined, read: idbRead(shifted(tree, 607)) }).ledger;
     expect(lastDrawn(ledger)).toEqual(TURNED);
@@ -302,7 +275,6 @@ describe('the region the motion showed, and the last stroke drawn', () => {
     const ledger = [tree, shifted(tree, 1108)].reduce((l, t) => seeMotion(l, { drawn: undefined, read: idbRead(t) }).ledger, startLedger());
     const none = seeMotion(ledger, { drawn: undefined, read: { ...idbRead(tree), found: [], judged: undefined } }).ledger;
     expect(regionOf(none)).toMatchObject({ rect: SHOWN });
-    // The same R inside a list a tree tells (WDA's dialect: a scroll view listing its content past its frame).
     const r = [...everyNode(tree)].find((n) => n.identifier === 'lab.tabbar-floating.R')!;
     const list = node({ role: 'scrollable', rect: at(0, 200, 402, 640), children: [r] });
     const told = node({ role: 'container', rect: PHONE, children: [list] });
@@ -311,9 +283,6 @@ describe('the region the motion showed, and the last stroke drawn', () => {
   });
 });
 
-// A list's end that rebounds (docs/bugs/2026-10-12-ios-scroll-until-never-reads-a-bouncing-list-end-as-exhausted.md,
-// ADR 0021 decision 6): where strokes fling, a read after a stroke with no match that found the content carried less far
-// than the finger drew counts nothing; the next read after a settle answers for the stroke, against the read before it.
 describe('the rebound', () => {
   const rowAt = (y: number): Rect => ({ x: 16, y, width: 370, height: 44 });
   const list = (top: number, fingerprint: string): Pick<Row, 'content' | 'fingerprint'> => ({ content: [rowAt(top), rowAt(top + 44)], fingerprint });
@@ -347,7 +316,6 @@ describe('the rebound', () => {
   });
 
   it('the tree within a pixel where strokes fling; exact where they drag', () => {
-    // The rows a point off: the fingerprints differ (the rects are hashed), the trees are the same within a pixel.
     const unmovedBy = (strokes: StrokePhysics) => play([{ since: 'start', ...list(247, 'a'), screen: 'S' }, { drawn: STROKE, strokes, ...list(248, 'b'), screen: 'S' }]).moved[1]?.unmoved.tree;
     expect(unmovedBy('fling')).toBe(true);
     expect(unmovedBy('drag')).toBe(false);

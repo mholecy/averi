@@ -4,10 +4,6 @@ import { dismissalOf, expectations, formExpectations, type Expectation } from '.
 import { readDismissalProbe } from '../../scripts/truth/truth.js';
 import type { CellTruth, ControlTruth, FieldTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 
-// Phase 3 B5's rows (scripts/differential/golden-spec/false-covers.ts and the shared-identifier form row of
-// golden-spec/forms.ts): what lies over a target in a tree yet is no cover — a text's own control, a toolbar over the
-// keyboard dismissal — and a title that is no error.
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const out = (reply: string, device: string[] = []): Outcome => ({ reply, device });
 const by = (rows: readonly Expectation[], verb: string) => {
@@ -134,7 +130,6 @@ describe('R-dismiss on a form whose config taps its title (toolbar-dismiss: #7, 
 });
 
 describe('a pristine form whose fields and titles share one identifier (form-shared-id)', () => {
-  // calibration.json FE2.
   const C = 'lab.form-shared-id.component';
   const shared = (tag: string, y: number) => field(tag, y, { id: C, titleId: C, title: `${tag}*`, titleFrame: rect(28, y - 10, 60, 16) });
   const fields = [shared('amount', 150), shared('iban', 220), shared('bic', 290)];
@@ -180,7 +175,6 @@ describe('a pristine form whose fields and titles share one identifier (form-sha
     const snap = rows.filter((r) => r.verb === 'snapshot');
     expect(snap.map((r) => `${r.target} ${r.says}`)).toEqual(['amount no error (none shown)', 'iban no error (none shown)', 'bic no error (none shown)']);
     expect(snap[0].call).toEqual({ tool: 'ui_snapshot', args: { platform: 'ios', filter: 'role:textfield' } });
-    // As d407256 listed them: each field's error the title of the field below it.
     const before = JSON.stringify(fields.map((f, i) => ({ role: 'textfield', identifier: C, rect: f.frame, ...(i < 2 && { error: fields[i + 1].title }) })), null, 2);
     expect(snap.map((r) => r.judge(out(before)))).toEqual(['reads "iban*" as its error, where none is paired', 'reads "bic*" as its error, where none is paired', undefined]);
     const after = JSON.stringify(fields.map((f) => ({ role: 'textfield', identifier: C, rect: f.frame })), null, 2);

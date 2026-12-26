@@ -13,19 +13,12 @@ import { configOf, PREFLIGHT, scenariosFor, toolArgs, type Scenario, type Target
 import { allPassed } from '../../scripts/truth/replies.js';
 import type { CellTruth, LabApp } from '../../scripts/truth/schema.js';
 
-// Every scenario of the baseline whose cell has a committed capture, called on that capture through the fake device
-// with the arguments and the averi.yaml the baseline uses. The screen is still: a tap, an assert, a launch (but
-// WebDriverAgent's, STILL_BY_SOURCE) and a stop with no swipe claim what they will on a device; a fill and a scroll cannot, and must get as far as a still screen
-// lets them — the field found, focused and typed into, the row found and stroked toward. A selector that stops matching
-// says "waiting for element … to appear" or "never appeared in the tree" instead, and fails here.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPED = /the typing did not reach it, or the field refused it/;
 const STROKED = /failed after [1-9]\d* swipes? — element is in the viewport but (?:CLIPPED at bottom|its bottom \d+ pt)/;
 
 const NOT_IN_FRONT = /Launched dev\.averi\.lab on ios\n⚠ 3 s after launching dev\.averi\.lab/;
 
-/** How a still screen ends a scenario that cannot claim on one. */
 const STILL: Record<string, RegExp> = {
   fill: TYPED,
   'fill-20': TYPED,
@@ -36,26 +29,16 @@ const STILL: Record<string, RegExp> = {
   'rn-fill': TYPED,
   'rn-fill-20': TYPED,
   'scroll-fully': STROKED,
-  // The fake recognizer reads no text, in the region it is given all the same.
   ocr: /the recognizer read no text in this element rect/,
 };
-/**
- * What a capture's source changes in that: under WebDriverAgent the still keyboard never leaves, so the configured title
- * is tapped, averi's own drag follows, and the fill is refused; and its app in front is the replay's own, never the one
- * launched, so a launch says it was not seen there.
- */
 const STILL_BY_SOURCE: Partial<Record<Recording['source'], Record<string, RegExp>>> = {
   wda: {
     launch: NOT_IN_FRONT,
     'fill-kbd-covered': /Tapped text:"Transfer details" at .* to hide the soft keyboard covering id:"lab\.form-keyboard\.vs", but it is still up/,
   },
 };
-/**
- * Scenarios no capture can replay: the keypad has none, a cold ensure_state needs the catalog's screen, and the picker's
- * last row is in no tree until the list has been scrolled.
- */
+/** No capture can replay these. */
 const NOT_REPLAYED = ['ensure-cold', 'scroll', 'pin-keypad', 'pin-keypad-twice'];
-/** The screen a scenario with no cell of its own is asked on. */
 const SCREEN: Record<string, string> = { launch: 'open', 'ensure-warm': 'open' };
 
 const cellFor = (s: Scenario) => (typeof s.setup === 'object' && 'cell' in s.setup ? s.setup.cell : SCREEN[s.id]);

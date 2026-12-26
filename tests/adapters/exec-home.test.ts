@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 /**
- * `os.homedir()` throws when $HOME is unset and the uid has no passwd entry (a container's). Thrown from ExecError's
- * constructor inside exec's callback it would never settle the promise and take the process down.
+ * os.homedir() throws when HOME is unset and the uid has no passwd entry; thrown inside exec's callback it would never
+ * settle the promise.
  */
 vi.mock('node:os', async (real) => ({
   ...(await real<typeof import('node:os')>()),

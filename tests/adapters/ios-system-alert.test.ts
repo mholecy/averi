@@ -4,19 +4,14 @@ import { alertInWda, alertShapeInIdb, namesApp, titleAsksToOpen, type IdbAlertEl
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { everyNode, type SystemAlert, type UiNode } from '../../src/adapters/types.js';
 
-// D54 (D49b, 2026-11-02; ADR 0032's D54 amendment): iOS's "Open in “AveriLab”?" confirmation, as both tree sources
-// list it — batch-5 D49A's captures (E2 over SpringBoard, E3 with Contacts in front), cut to the fields averi reads.
-// idb lists the alert alone under SpringBoard's Application (label a single space): the title and two Buttons, no
-// status bar; WDA's /source holds an `Alert`, which averi's parser marks (`presentation: 'alert'` on its layer).
+// Captured over SpringBoard and over Contacts, cut to the fields averi reads.
 
 const json = async (name: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8'));
 const IDB_E2 = ((await json('idb-springboard-open-in-alert.json')) as { elements: IdbAlertElement[] }).elements;
 const WDA_E2 = parseWdaSourceValue(await json('wda-capture-springboard-open-in-alert.json'));
 const WDA_E3 = parseWdaSourceValue(await json('wda-capture-contacts-open-in-alert.json'));
-/** The lab app's names, as `simctl appinfo dev.averi.lab` lists them. */
 const LAB_NAMES = ['AveriLab'];
 
-/** What both sources say of the captured alert: the title verbatim, the buttons in order at their centres. */
 const OPEN_IN: SystemAlert = {
   title: 'Open in “AveriLab”?',
   buttons: [
@@ -60,7 +55,6 @@ describe('alertShapeInIdb — SpringBoard listing only a title and one to four b
     expect(alertShapeInIdb([app(' '), text('Allow AveriLab?'), text('More'), button('OK')])?.title).toBe('Allow AveriLab?');
   });
 
-  // Negative fixtures: the lab, an app's own Cancel and "Open in Maps", an app's own alert, SpringBoard's launch tree.
   it('the lab app in front (batch-5 case-rs-idb-E6: "AveriLab", Target A–D): no shape', () => {
     const lab = [app('AveriLab'), ...['A', 'B', 'C', 'D'].map((x, i) => ({ ...button(`Target ${x}`), AXUniqueId: `lab.open.${x}`, frame: f(51, 110 + 180 * i, 300, 64) }))];
     expect(alertShapeInIdb(lab)).toBeUndefined();
@@ -76,9 +70,6 @@ describe('alertShapeInIdb — SpringBoard listing only a title and one to four b
     expect(alertShapeInIdb(dim)).toBeUndefined();
   });
 
-  // SpringBoard's launch tree as measured (docs/bugs/2026-10-08-ios-launch-transition-tree-reads-as-rendered.md, the
-  // elements tests/ui-tree/bare-tree.test.ts rebuilds: the status bar and the zooming icon), the icon the lab's: the
-  // status items are no StaticText or Button, so it is no alert's shape though its icon names the app.
   it("SpringBoard's measured launch tree, its icon labelled \"AveriLab\": no shape", () => {
     const launch: IdbAlertElement[] = [
       app(' '),
@@ -146,7 +137,6 @@ describe("alertInWda — the layer averi marks as an alert, in SpringBoard's tre
     expect(alertInWda(parseWdaSourceValue(await json('wda-capture-contacts-new-contact.json')))).toBeUndefined();
   });
 
-  /** E2's tree with the alert layer's subtree changed by `edit`. */
   const editAlert = (edit: (layer: UiNode) => void) => {
     const tree = structuredClone(WDA_E2);
     const visit = (n: UiNode): void => {
@@ -210,8 +200,7 @@ describe("alertInWda — the layer averi marks as an alert, in SpringBoard's tre
     expect(alertInWda(tree)?.buttons).toEqual([{ label: 'Open', centre: { x: 275, y: 474 } }]);
   });
 
-  // An app-switcher card can hold an alert WDA reads hidden (Contacts' own, say) before the one on screen: every marked
-  // layer is tried, and the first with a title and a visible labelled button is the alert.
+  // An app-switcher card can hold an alert WDA reads hidden, listed before the one on screen.
   it('a hidden alert in an app-switcher card before the real one: the real one, not undefined', () => {
     const tree = structuredClone(WDA_E3);
     const node = (over: Partial<UiNode>): UiNode => ({ role: 'container', label: null, identifier: null, value: null, rect: SCREEN, children: [], ...over });
@@ -246,14 +235,9 @@ describe('namesApp — whether an alert title names the app (the reply words it 
   });
 });
 
-// T4: the trees once Cancel answered the alert (batch-6 A, WDA's /source about 1 s after the tap: the
-// wda-capture-*-after-open-in-cancel.json fixtures' `_comment`). Cancel opens nothing, so the tree is the app that was
-// in front before the link: SpringBoard's home screen, or Contacts — never the alert, and never the lab. That the
-// tree right after the tap is SpringBoard's and the lab's ~1 s after Open (batch-7 A, L3/L4) was summarised by the
-// probe, its trees not kept.
+// Captured about 1 s after the Cancel tap.
 describe('alertInWda — WDA\'s tree after Cancel answered "Open in “AveriLab”?" (batch-6 A, real captures)', () => {
   const treeAfterCancel = async (name: string): Promise<UiNode> => parseWdaSourceValue(((await json(`wda-capture-${name}-after-open-in-cancel.json`)) as { value: unknown }).value);
-  /** Every node's label and identifier, in walk order. */
   const labels = (tree: UiNode): (string | null)[] => [...everyNode(tree)].flatMap((n) => [n.label, n.identifier]);
 
   it.each([

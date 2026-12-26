@@ -4,16 +4,9 @@ import type { ExecFn } from '../../src/adapters/exec.js';
 import { addRound, boundExec, disagreements, legTable, parseOptions, roundCalls, ROUND_COLUMNS, sampleLeg, summaryLines, withLeg, type Fixture, type Leg, type Round } from '../../scripts/perf/keyboard-rounds.js';
 import { INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
 
-/**
- * The A225 sampler's pure parts (scripts/perf/keyboard-rounds.ts), no device: its command line, the serial it is bound
- * to, the adapter's three commands, a round as the fixtures keep it, a leg written into a fixture, and ADR 0027's
- * tables computed back from the A215 fixture.
- */
-
 const A215 = JSON.parse(readFileSync(new URL('../fixtures/touchable-witness-api33-docked-a215.json', import.meta.url), 'utf8')) as Fixture & { idle: Leg; live: Leg };
 const SERIAL = 'emulator-5554';
 
-/** The `dumpsys window displays` line parseImeInsets reads for a round's state and band (the docked replay's own). */
 const displaysLine = ([, state, band]: Round): string =>
   state === 'shown' && band !== null
     ? `        InsetsSource type=ITYPE_IME frame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visibleFrame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visible=true\n`
@@ -62,7 +55,6 @@ describe('roundCalls: the adapter\'s three commands, word for word', () => {
 });
 
 describe('sampleLeg and addRound: a round as the fixtures keep it', () => {
-  /** An exec answering the recorded rounds in turn, and a clock that moves by each call's recorded ms. */
   function replaying(leg: Leg, rounds: readonly Round[]) {
     let t = 0;
     let call = 0;
@@ -93,7 +85,6 @@ describe('sampleLeg and addRound: a round as the fixtures keep it', () => {
     const { run, now } = replaying(A215.live, rounds);
     let calls = 0;
     let stopped = false;
-    // The signal lands while round 3's panels call is in flight; the call fails as a killed adb would.
     const killing: ExecFn = async (cmd, args, opts) => {
       calls += 1;
       if (calls === 8) {

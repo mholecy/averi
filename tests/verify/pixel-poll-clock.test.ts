@@ -6,10 +6,6 @@ vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'))
 import { Verifier } from '../../src/verify/assert.js';
 import { FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
 
-// A115: the pixel poll's deadline is pollTree's, on the elapsed clock, and its readers — the poll's own out-of-time
-// check (verify/pixel-poll.ts) and the stable capture's re-capture budget (verify/capture.ts#stableScreenshot) — read
-// the same clock. A wall clock set back or forward during the poll changes nothing they decide.
-
 const CARD = { x: 100, y: 200, width: 800, height: 100 };
 
 const cardFake = (onCapture: () => void = () => {}): FakeAdapter => {

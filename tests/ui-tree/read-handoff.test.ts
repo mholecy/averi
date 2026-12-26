@@ -4,13 +4,8 @@ import type { DeviceAdapter } from '../../src/adapters/types.js';
 import { ADAPTER_SURFACE, HANDOFF_MAX_AGE_MS, ReadHandOff } from '../../src/ui-tree/read-handoff.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
-// The hand-off of one tree read to the next poll (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-
-// positive-verdict.md): kept only from a producer, invalidated by any adapter call that is not a read, aged out, and
-// given once.
-
 const fake = () => new FakeAdapter({ home: screen(node({ identifier: 'title' })) }, 'home');
 
-/** One argument list per acting method — enough for the fake to accept the call. */
 const ACTS: { [K in keyof DeviceAdapter]?: (a: DeviceAdapter) => unknown } = {
   install: (a) => a.install('x.apk'),
   launch: (a) => a.launch('app'),
@@ -60,9 +55,6 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeUndefined();
   });
 
-  // Every method of DeviceAdapter the surface does not call a read is an action: after it, nothing read before it is
-  // handed on. Listed from the surface itself, so a method classified `acts` is tested here once it has an argument
-  // list in ACTS.
   const acting = (Object.keys(ADAPTER_SURFACE) as (keyof DeviceAdapter)[]).filter((k) => ADAPTER_SURFACE[k] === 'acts');
   it('classifies every acting method this test can call', () => {
     expect(acting.sort()).toEqual(Object.keys(ACTS).sort());
@@ -121,8 +113,6 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeUndefined();
   });
 
-  // An action invalidates on both edges: while it runs, nothing read before it is handed on; once it ends, nothing
-  // read while it ran is.
   const gatedTap = (f: FakeAdapter) => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -195,8 +185,6 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeUndefined();
   });
 
-  // A115: the age is elapsed time, on the monotonic clock (util/clock.ts#monotonicNow) — a wall clock set back after
-  // the read (NTP, a user, a VM resumed) makes a stale read look no fresher, and one set forward no staler.
   it('a wall clock set back an hour after the read does not make a stale read fresh; one set forward does not age a fresh one', async () => {
     useVirtualTime();
     const handOff = new ReadHandOff();
@@ -210,8 +198,6 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeDefined();
   });
 
-  // A poll that asks for a verdict takes through `forVerdict`: the same read, under the same epoch and age checks, but
-  // the slot stays full for the next verdict, or for the settle of the tap after it.
   describe('forVerdict — the take that leaves the read kept', () => {
     it('hands on the kept read and leaves it: the plain take still gets it, once', async () => {
       const handOff = new ReadHandOff();

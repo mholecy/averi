@@ -17,23 +17,13 @@ import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { placeholderReadingOf, printedText, untoldReadingOf } from '../../src/ui-tree/masked-value.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts): the scroll and fill
-// plays below cost no wall clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
 });
 
-/** A fill's options in these tests: the settle's and the value poll's cadence short, the fill's own rules as they are. */
 const FILL = { ambiguous: 'first' as const, timeoutMs: 200, pollMs: 2, eyes: NO_EYES };
 
-/**
- * One Android field (`id:f`) behind fillField, every tree read a fresh parse of its dump (the parser is the seam: a
- * parser that trimmed would read `Jan ` as `Jan`): it holds `start`, shows `hint` named as its hint, keeps
- * `keep(typed, nth)` of each typing and loses one character a delete; a focus tap makes it hold `onFocus` when given.
- * Its typing may arrive late, as AndroidAdapter's does — no dropped tail is typed again, and a sole `id` skips the
- * post-focus re-read (ADR 0028).
- */
 function androidField(start: string, opts: { hint?: string; keep?: (typed: string, nth: number) => string; onFocus?: string } = {}) {
   let held = start;
   const hint = opts.hint === undefined ? '' : ` hint="${opts.hint}"`;
@@ -59,9 +49,6 @@ function androidField(start: string, opts: { hint?: string; keep?: (typed: strin
 describe('parseUiautomatorXml', () => {
   const tree = parseDump(UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.lastIndexOf('>') + 1));
 
-  // D72: a text input's value keeps its outer spaces, as the app holds them (iOS's too, ios-node.ts), and so does a
-  // hint; what names a node — its label, content-desc, resource-id — is trimmed, while the `value` path (`value:`, and
-  // `text:`, which asks the value too) sees the real text.
   describe("a value's outer spaces (D72)", () => {
     it('an EditText holding `Jan ` reads value `Jan `, labelled `Jan`', () => {
       const field = parseDump('<hierarchy><node class="android.widget.EditText" text="Jan " bounds="[0,0][100,100]" /></hierarchy>');
@@ -103,11 +90,9 @@ describe('parseUiautomatorXml', () => {
       expect(fake.typed).toEqual(['Jan Novak', 'Jan Novak']);
       expect(result.readBack).toEqual({ kind: 'landed' });
       expect(fillReply(result, 'id:f')).toBe('Filled id:f (9 characters)');
-      expect(held()).toBe('Jan Novak'); // a trimmed reading would leave `JJan Novak`
+      expect(held()).toBe('Jan Novak');
     });
 
-    // Matching through the LABEL is trimmed; the `value` path sees the field's real text, as
-    // on iOS — a flow that matched a trimmed Android value quotes the space or uses `~`.
     it('an input named by its content-desc: `text:"Jan"` no longer matches its value, `text:"Jan "` and `value:"Jan "` do', () => {
       const tree = parseDump('<hierarchy><node class="android.widget.EditText" content-desc="First name" text="Jan " bounds="[0,0][100,100]" /></hierarchy>');
       expect(findAll(tree, 'text:"Jan"')).toHaveLength(0);
@@ -122,8 +107,6 @@ describe('parseUiautomatorXml', () => {
       expect(findAll(tree, 'text:Jan')).toHaveLength(1);
     });
 
-    // A hint is the same kind of string as text, compared with a reading exactly — kept untrimmed,
-    // so an empty field showing `Name ` reads empty, not as 5 characters to clear.
     it('an empty input whose dump names `hint="Name "` and shows it as `text="Name "` reads empty: a clear deletes nothing', async () => {
       const { fake } = androidField('Name ', { hint: 'Name ' });
       expect((await fake.uiTree()).children[0].placeholder).toBe('Name ');
@@ -132,9 +115,6 @@ describe('parseUiautomatorXml', () => {
       expect(result).toMatchObject({ clear: { cleared: 0, end: { kind: 'empty', placeholder: 'shown' } }, readBack: { kind: 'nothing-typed' } });
     });
 
-    // After D71 (ADR 0034's D71 amendment), with D72's readings: no clear, the field already holding `held`, `value` typed,
-    // the field keeping `keep` of it (its first keys dropped) — every reading through the dump's parser, the fill as
-    // fillField drives it on Android (a sole `id`, a typing that may arrive late: the post-focus re-read skipped).
     const typedOver = async (start: string, value: string, keep: (typed: string) => string) => {
       const { fake, held } = androidField(start, { keep });
       return { result: await fillField(fake, 'id:f', value, FILL), held };
@@ -166,10 +146,6 @@ describe('parseUiautomatorXml', () => {
     });
   });
 
-  // D64b-3 (ADR 0028's amendment), D72: the parser keeps a value's outer spaces, so the ⚠ line counts what the app
-  // holds (5), and a typed `+421` over an inserted `+421 ` is not silent. The field is empty before the tap, the focus
-  // inserts `+421 `, the typing takes none of the keys; the post-focus re-read is skipped (a sole `id`, Android's late
-  // typing), so the reading is `+421 `.
   describe('a field holding `+421 `, the re-read skipped: the reading is `+421 `', () => {
     const fillDial = async (value: string) => {
       const { fake } = androidField('', { onFocus: '+421 ', keep: () => '' });
@@ -218,8 +194,7 @@ describe('parseUiautomatorXml', () => {
   });
 
   it('recognizes Compose text inputs dumped as focusable+long-clickable scroll views', () => {
-    // Measured 2026-08-05: the login username field dumps as
-    // HorizontalScrollView with the content in `text` — no EditText anywhere.
+    // The Compose login field dumps as HorizontalScrollView with its content in text, no EditText anywhere.
     const composeXml = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
   <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="app" content-desc="" bounds="[0,0][1080,2400]">
@@ -237,7 +212,6 @@ describe('parseUiautomatorXml', () => {
   });
 
   it('marks a node uiautomator dumps scrollable="true" as clipping its descendants — a Compose scroller keeps its role (container), only the flag says it scrolls; scrollable="false" and absent are not marked', () => {
-    // 2026-10-09, docs/bugs/2026-10-09-android-scroll-until-fully-trusts-bounds-clipped-to-scroll-container.md: the SWIFT form's scroller.
     const t = parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="android.view.View" scrollable="true" bounds="[0,242][1080,1978]">
@@ -254,9 +228,6 @@ describe('parseUiautomatorXml', () => {
 });
 
 describe('parseUiautomatorXml — a node cut short of its own descendants is widened to them (docs/bugs/2026-10-09-android-fully-trusts-row-bounds-cut-at-a-sticky-header.md)', () => {
-  // The measured Account Detail shape (run9-android, 5e5a3d1, after the second drag): row_0's testTag node cut at its sticky
-  // date header's bottom (480) to 66,480 948x66, its own label and button the true rect 66,403 948x143, the header listed after
-  // the rows inside the scrolling list.
   const ACCOUNT_DETAIL = `<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="android.view.View" resource-id="transactions.list.container" scrollable="true" bounds="[0,401][1080,2154]">
@@ -315,7 +286,6 @@ describe('parseUiautomatorXml — a node cut short of its own descendants is wid
     expect(refused.taps).toEqual([]);
   });
 
-  /** A list holding `rows`, and — when `overlay` — a bar listed after it over the whole list, drawing (it says something), as a sticky header or a tab bar is drawn over the rows it cuts. */
   const listOf = (rows: string, overlay: boolean) =>
     parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
@@ -339,17 +309,15 @@ describe('parseUiautomatorXml — a node cut short of its own descendants is wid
     const t = listOf(ROWS, true);
     const of = (id: string) => [...everyNode(t)].find((n) => n.identifier === id)!;
     expect(of('cut_row')).toMatchObject({ rect: { x: 66, y: 1450, width: 948, height: 100 }, cutBounds: { x: 66, y: 1500, width: 948, height: 50 } });
-    expect(of('badge_row')).not.toHaveProperty('cutBounds'); // a badge hanging off it
-    expect(of('wider_row')).not.toHaveProperty('cutBounds'); // a full-bleed child: not its exact x and width
+    expect(of('badge_row')).not.toHaveProperty('cutBounds');
+    expect(of('wider_row')).not.toHaveProperty('cutBounds');
     expect(of('wider_row').rect).toEqual({ x: 66, y: 700, width: 948, height: 60 });
-    expect(of('both_sides')).not.toHaveProperty('cutBounds'); // past both edges: overflow, not a cut
-    expect(of('edge_row')).not.toHaveProperty('cutBounds'); // past the list's edge only: the flush probe's case
+    expect(of('both_sides')).not.toHaveProperty('cutBounds');
+    expect(of('edge_row')).not.toHaveProperty('cutBounds');
     expect(of('collapsed')).not.toHaveProperty('cutBounds');
-    expect(of('unscrolled')).not.toHaveProperty('cutBounds'); // in no scroll container
+    expect(of('unscrolled')).not.toHaveProperty('cutBounds');
     expect(of('top_edge_row')).not.toHaveProperty('cutBounds');
-    // The gained TOP strip is cut at the list's top edge (400): its button dumped from 380 reaches no higher.
     expect(of('top_cut_row')).toMatchObject({ rect: { x: 66, y: 400, width: 948, height: 70 }, cutBounds: { x: 66, y: 430, width: 948, height: 40 } });
-    // What is gained is cut to the list; what was dumped past it stays: grown up to 1850, its bottom kept at 2060.
     expect(of('overhang')).toMatchObject({ rect: { x: 0, y: 1850, width: 1080, height: 210 }, cutBounds: { x: 0, y: 1900, width: 1080, height: 160 } });
   });
 
@@ -357,7 +325,6 @@ describe('parseUiautomatorXml — a node cut short of its own descendants is wid
     expect([...everyNode(listOf(ROWS, false))].filter((n) => 'cutBounds' in n)).toEqual([]);
   });
 
-  /** One row of a list cut 50 px short of its own button's bottom (1550 of 1600), and `after` listed after the list. */
   const rowWith = (inList: string, after: string) =>
     parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
 <node class="android.view.View" scrollable="true" bounds="[0,400][1080,2000]">
@@ -441,7 +408,7 @@ describe('parseUiautomatorXml — a node cut short of its own descendants is wid
     expect(rowOf(no)).not.toHaveProperty('cutBounds');
     expect(asked).toEqual([{ root: no, node: 'row', strip: { x: 66, y: 1550, width: 948, height: 50 } }]);
     expect(rowOf(parseUiautomatorXml(xml, judge(true)))).toHaveProperty('cutBounds');
-    expect(marked).toEqual([true, true]); // one tree per dump, the root's mark set before the judge reads it
+    expect(marked).toEqual([true, true]);
   });
 
   it('the residual, pinned: a card cut at BOTH ends — between the sticky header and the floating tab bar, dumped 66,480 948x1360 over its own 66,420 948x1480 — is not widened and reads whole', () => {
@@ -523,7 +490,6 @@ describe('parseUiautomatorXml — a node cut short of its own descendants is wid
 });
 
 describe('parseUiautomatorXml — bounds dumped inverted are a node clipped out of its container (docs/bugs/2026-10-09-android-inverted-uiautomator-bounds-pass-through-as-negative-heights.md)', () => {
-  // Settings' homepage, its first rows scrolled under the collapsing app bar (run9-android, 5e5a3d1): uiautomator's raw bounds.
   const SETTINGS = `<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="android.view.View" resource-id="com.android.settings:id/collapsing_toolbar" bounds="[0,66][1080,297]">
@@ -567,8 +533,7 @@ describe('parseUiautomatorXml — bounds dumped inverted are a node clipped out 
 });
 
 describe('parseUiautomatorXml — character references in attribute values', () => {
-  // uiautomator writes a newline, a tab and any code point outside the BMP (an emoji) as a numeric
-  // character reference; the tree holds the character, as the same string reads on iOS.
+  // uiautomator writes a newline, a tab and any code point outside the BMP as a numeric character reference.
   const xml = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
   <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="app" content-desc="" bounds="[0,0][1080,2220]">
@@ -615,10 +580,7 @@ describe('parseUiautomatorXml — character references in attribute values', () 
 });
 
 describe('parseUiautomatorXml — a text input\'s hint (2026-10-09)', () => {
-  // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md: the
-  // API 33 dump of an EMPTY EditText carries its hint as `text` and no `hint`
-  // attribute (the first node below is that measured shape). A dump that
-  // names the hint gets it as the node's placeholder — on text inputs only.
+  // On API 33 an empty EditText dumps its hint as its text, with no hint attribute.
   const xml = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
   <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="app" content-desc="" bounds="[0,0][1080,2220]">
@@ -648,25 +610,16 @@ describe('parseUiautomatorXml — a text input\'s hint (2026-10-09)', () => {
   });
 });
 
-// Every node of every uiautomator dump under tests/fixtures — the truth corpus's captures and the loose dumps beside it —
-// carries exactly the seventeen attributes below, `NAF` as well where uiautomator sets it, and, in a dump of the API 37
-// image, the two of SINCE_API_34 on every node too (backlog A192, A244). None says that a hint is showing: an EMPTY
-// classic field dumps its hint as its `text` (views-autocomplete's `text="Name"`), so on API 33 it is indistinguishable
-// from a field holding that text (A144). A dump whose node lacks one of its set or carries any other attribute fails
-// here; a showing-hint flag reopens A144.
+// An empty classic field dumps its hint as its text; an attribute that says a hint is showing would tell the two apart,
+// so a new one fails here.
 const DUMPED_ATTRIBUTES: readonly string[] = [
   'index', 'text', 'resource-id', 'class', 'package', 'content-desc', 'checkable', 'checked', 'clickable', 'enabled',
   'focusable', 'focused', 'scrollable', 'long-clickable', 'password', 'selected', 'bounds',
 ];
-/** What the dump of a later Android adds to every node: a hint, empty where there is none, and the place in the drawing order. */
 const SINCE_API_34: readonly string[] = ['hint', 'drawing-order'];
-/** The one attribute a node may lack: uiautomator sets `NAF` (not accessibility friendly) on some nodes only. */
+/** uiautomator sets NAF (not accessibility friendly) on some nodes only. */
 const OPTIONAL_ATTRIBUTE = 'NAF';
 
-/**
- * Each node of a uiautomator dump whose attributes are not exactly `measured` (OPTIONAL_ATTRIBUTE aside), as
- * `<class> [<bounds>]: +<one it carries beyond>, -<one it lacks>`.
- */
 function offDumpedAttributes(xml: string, measured: readonly string[] = DUMPED_ATTRIBUTES): string[] {
   type Raw = { node?: Raw[] } & Record<string, unknown>;
   const parsed = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', isArray: (name) => name === 'node' }).parse(xml) as { hierarchy?: Raw };
@@ -683,13 +636,11 @@ function offDumpedAttributes(xml: string, measured: readonly string[] = DUMPED_A
 }
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
-/** Every uiautomator dump under tests/fixtures (an `.xml` with a `<hierarchy` root), as its path from there. */
 const UIAUTOMATOR_DUMPS: readonly string[] = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
   .filter((f) => f.endsWith('.xml') && /<hierarchy[\s>]/.test(readFileSync(new URL(f, FIXTURES), 'utf8')))
   .sort();
 
 describe('the census of what a captured uiautomator dump says of a node (A144)', () => {
-  /** One node carrying every one of DUMPED_ATTRIBUTES, `over` laid on them (`null` leaves one out). */
   const node = (over: Readonly<Record<string, string | null>>): string => {
     const all = { ...Object.fromEntries(DUMPED_ATTRIBUTES.map((a) => [a, ''])), class: 'android.widget.EditText', bounds: '[0,100][1080,220]', ...over };
     return `<node ${Object.entries(all).flatMap(([a, v]) => (v === null ? [] : [`${a}="${v}"`])).join(' ')} />`;
@@ -726,8 +677,6 @@ describe('the census of what a captured uiautomator dump says of a node (A144)',
   });
 });
 
-// ADR 0043's amendment "Android's dump names the hint from API 34 on" (backlog A192), over views-secure as captured, its
-// three fields empty.
 describe('an empty classic password field, by what the dump names of its hint', () => {
   const field = (api: string, tag: string): UiNode =>
     [...everyNode(parseDump(readFileSync(new URL(`truth/android-${api}/views-secure.xml`, FIXTURES), 'utf8')))].find((n) => n.identifier === `lab.views-secure.${tag}`)!;
@@ -747,12 +696,9 @@ describe('an empty classic password field, by what the dump names of its hint', 
   });
 });
 
-// A27's mutation run (ADR 0038's A27 amendment): the dialect's rules its other tests left unpinned, through
-// parseUiautomatorXml.
 describe('parseUiautomatorXml — the dialect\'s rules, one by one', () => {
   const XML = (body: string): string => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">${body}</hierarchy>`;
   const node = (attrs: string, children = ''): string => `<node index="0" text="" resource-id="" package="p" content-desc="" ${attrs}${children === '' ? ' />' : `>${children}</node>`}`;
-  /** One window [0,0][1080,2220] holding `child`, parsed; its one child back. */
   const only = (child: string): UiNode => parseDump(XML(node('class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"', child))).children[0];
 
   it('the role map: ImageButton a button, EditText and AutoCompleteTextView text fields', () => {
@@ -828,7 +774,7 @@ describe('parseUiautomatorXml — the dialect\'s rules, one by one', () => {
 
   it('an inverted node equally far from both of its parent\'s edges reads `top` (a tie reads top or left)', () => {
     const parent = (child: string): string => node('class="android.widget.FrameLayout" bounds="[0,100][1080,300]"', child);
-    // t 250 is 150 below the parent's top 100, b 150 is 150 above its bottom 300
+    // Equally far out at both ends: 150 below the parent's top, 150 above its bottom.
     const tie = parseDump(XML(node('class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"', parent(node('class="android.widget.TextView" text="a" bounds="[0,250][100,150]"')))));
     expect(tie.children[0].children[0].clippedOut).toBe('top');
     const sideTie = parseDump(XML(node('class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"', node('class="android.widget.FrameLayout" bounds="[100,0][300,500]"', node('class="android.widget.TextView" text="a" bounds="[250,0][150,100]"')))));
@@ -864,25 +810,19 @@ describe('parseUiautomatorXml — the dialect\'s rules, one by one', () => {
   });
 });
 
-// The parser's marks on its root (A27; the verbs' cases over them are
-// tests/adapters/android-presented-window.test.ts's): what the dump shows of the one window it lists (ADR 0018,
-// "Android's presented window").
-
 type Cell = 'alert-dim' | 'sheet-medium' | 'bottom-sheet-dialog' | 'dialog-fullscreen' | 'form-picker' | 'open';
 
-/** A lab capture as the adapter parses it (the status line uiautomator appends cut, as AndroidAdapter.uiTree does). */
+/** Cuts the status line uiautomator appends. */
 const capture = (cell: Cell): UiNode => {
   const xml = readFileSync(new URL(`../fixtures/uiautomator-lab-${cell}.xml`, import.meta.url), 'utf8');
   return parseDump(xml.slice(0, xml.lastIndexOf('>') + 1));
 };
 
-/** A uiautomator dump of one window holding `body`, the window at `bounds` (raw, as uiautomator writes them). */
 const dump = (bounds: string, body: string): UiNode =>
   parseDump(
     `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
       `<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" clickable="false" scrollable="false" bounds="${bounds}">${body}</node></hierarchy>`,
   );
-/** A raw uiautomator node. */
 const raw = (bounds: string, attrs: { desc?: string; clickable?: boolean; scrollable?: boolean } = {}, children = ''): string =>
   `<node index="0" text="" resource-id="" class="android.view.View" package="p" content-desc="${attrs.desc ?? ''}" clickable="${attrs.clickable === true}" scrollable="${attrs.scrollable === true}" bounds="${bounds}"${children === '' ? ' />' : `>${children}</node>`}`;
 
@@ -919,7 +859,6 @@ describe('the uiautomator parser marks the one window presented when the dump sh
   });
 
   it('Material\'s sheet dialog is read by its view ids\' entries, its geometry against the scrim\'s, not the window\'s', () => {
-    /** A raw node with a resource-id (`raw` writes none). */
     const idNode = (id: string, bounds: string, attrs: { clickable?: boolean } = {}, children = ''): string =>
       raw(bounds, attrs, children).replace('resource-id=""', `resource-id="${id}"`);
     const S = raw('[128,1406][953,1582]', { desc: 'Target S', clickable: true });
@@ -929,21 +868,15 @@ describe('the uiautomator parser marks the one window presented when the dump sh
     const window = (kids: string, coordinator = 'dev.averi.lab:id/coordinator') =>
       dump('[0,0][1080,2220]', raw('[0,0][1080,2154]', {}, idNode(coordinator, '[0,66][1080,2154]', {}, kids)) + raw('[0,2154][1080,2220]'));
     expect(window(scrim() + sheet()).presentation).toBe('screen');
-    // The entry is Material's; the package is the app's.
     expect(window(scrim({ id: 'com.bank.app:id/touch_outside' }) + sheet('[0,1164][1080,2154]', 'com.bank.app:id/design_bottom_sheet'), 'com.bank.app:id/coordinator').presentation).toBe('screen');
-    // A fully expanded sheet starts where the scrim does (unmeasured; `>=`).
     expect(window(scrim() + sheet('[0,66][1080,2154]')).presentation).toBe('screen');
-    // Another entry, or an id only ending in Material's: no mark.
     expect(window(scrim({ id: 'dev.averi.lab:id/my_touch_outside' }) + sheet()).presentation).toBeUndefined();
     expect(window(scrim() + sheet('[0,1164][1080,2154]', 'dev.averi.lab:id/bottom_sheet')).presentation).toBeUndefined();
     expect(window(scrim() + sheet(), 'dev.averi.lab:id/container').presentation).toBeUndefined();
-    // The scrim must take the touch and hold nothing.
     expect(window(scrim({ clickable: false }) + sheet()).presentation).toBeUndefined();
     expect(window(scrim({ child: raw('[40,100][400,160]', { desc: 'x' }) }) + sheet()).presentation).toBeUndefined();
-    // The sheet right after the scrim, not before it nor apart from it.
     expect(window(sheet() + scrim()).presentation).toBeUndefined();
     expect(window(scrim() + raw('[0,66][1080,200]') + sheet()).presentation).toBeUndefined();
-    // The sheet shares the scrim's left, width and bottom, its top inside the scrim.
     expect(window(scrim() + sheet('[40,1164][1120,2154]')).presentation).toBeUndefined();
     expect(window(scrim() + sheet('[0,1164][1000,2154]')).presentation).toBeUndefined();
     expect(window(scrim() + sheet('[0,1164][1080,2220]')).presentation).toBeUndefined();
@@ -964,28 +897,23 @@ describe('the uiautomator parser marks the one window presented when the dump sh
     const scrim = (attrs: Parameters<typeof raw>[1], bounds = '[0,0][1080,1110]') => raw(bounds, attrs);
     const host = (first: string, second = sheet) => dump('[0,0][1080,2220]', raw('[0,0][1080,2220]', {}, first + second));
     expect(host(scrim({ desc: 'Close sheet', clickable: true })).presentation).toBe('screen');
-    // A full-screen scrim behind the sheet (the Views BottomSheetDialog's `touch_outside` shape) holds too.
     expect(host(scrim({ desc: 'Close sheet', clickable: true }, '[0,0][1080,2220]')).presentation).toBe('screen');
     expect(host(scrim({ clickable: true })).presentation).toBeUndefined();
     expect(host(scrim({ desc: 'Banner' })).presentation).toBeUndefined();
-    // A would-be scrim with a child of its own is content (a banner holding its text), no scrim.
     expect(host(raw('[0,0][1080,1110]', { desc: 'Close sheet', clickable: true }, raw('[40,40][400,100]', { desc: 'x' }))).presentation).toBeUndefined();
     expect(host(scrim({ desc: 'Close sheet', clickable: true }, '[0,66][1080,1110]')).presentation).toBeUndefined();
     expect(host(scrim({ desc: 'Close sheet', clickable: true }, '[40,0][1040,1110]')).presentation).toBeUndefined();
-    // The next sibling stops short of the window's bottom, or begins below the scrim: no sheet.
     expect(host(scrim({ desc: 'Close sheet', clickable: true }), raw('[0,1110][1080,2000]')).presentation).toBeUndefined();
     expect(host(scrim({ desc: 'Close sheet', clickable: true }), raw('[0,1200][1080,2220]')).presentation).toBeUndefined();
-    // The scrim last, with nothing after it: no sheet either.
     expect(dump('[0,0][1080,2220]', raw('[0,0][1080,2220]', {}, sheet + scrim({ desc: 'Close sheet', clickable: true }))).presentation).toBeUndefined();
   });
 
   it('a window against the screen\'s top or left edge is no dialog, however small or offset on the other axis; one of no area is none', () => {
     expect(dump('[0,0][600,900]', raw('[0,0][600,900]', { desc: 'x' })).presentation).toBeUndefined();
-    // A full-height window offset sideways: landscape beside a cutout, a pillarboxed compat-mode app.
+    // Landscape beside a cutout, or a pillarboxed compat-mode app.
     expect(dump('[120,0][1200,2220]', raw('[120,0][1200,2220]', { desc: 'x' })).presentation).toBeUndefined();
-    // A full-width window offset down: a split screen's lower window.
+    // A split screen's lower window.
     expect(dump('[0,1110][1080,2220]', raw('[0,1110][1080,2220]', { desc: 'x' })).presentation).toBeUndefined();
-    // The plain screen shifted 120 px right reads as no dialog either.
     const shifted = readFileSync(new URL('../fixtures/uiautomator-lab-open.xml', import.meta.url), 'utf8').replace(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g, (_m, l, t, r, b) => `bounds="[${+l + 120},${t}][${+r + 120},${b}]"`);
     expect(parseDump(shifted.slice(0, shifted.lastIndexOf('>') + 1)).presentation).toBeUndefined();
     expect(dump('[200,300][200,300]', '').presentation).toBeUndefined();
@@ -993,12 +921,8 @@ describe('the uiautomator parser marks the one window presented when the dump sh
 });
 
 
-// A27: the dialect's rules its other cases left to draw order's tests, through parseUiautomatorXml with a
-// port that records what it is asked (the candidates `uncut` found, each with its gained strip), and the sheet
-// recognizers on synthetic variants of the lab's captures.
 describe('parseUiautomatorXml — a node cut short of its own descendants, as the port is asked of it', () => {
   type Asked = { id: string | null; strip: Rect };
-  /** The tree parsed with a port that records every strip it is asked of, and answers `drawn`. */
   const parsedAsking = (xml: string, drawn = true): { tree: UiNode; asked: Asked[]; ported: number } => {
     const asked: Asked[] = [];
     let ported = 0;
@@ -1011,7 +935,6 @@ describe('parseUiautomatorXml — a node cut short of its own descendants, as th
     });
     return { tree, asked, ported };
   };
-  /** A window with a scroll view (the clip) holding `row_0`, dumped `[0,100][1080,200]`, and `inner` in the row. */
   const rowWith = (inner: string, row = '[0,100][1080,200]'): string =>
     `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
     `<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" bounds="[0,0][1080,2220]">` +
@@ -1075,16 +998,13 @@ describe('the sheet recognizers on synthetic variants of the lab\'s captures', (
 });
 
 describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)', () => {
-  // The classic exposed dropdown and address fields dump as AutoCompleteTextView or MultiAutoCompleteTextView (the
-  // accessibility class name; Material's subclasses inherit it), and each reads exactly as an EditText does — value
-  // with its outer spaces, hint, password. A subclass that names itself is read by its suffix.
   const dumped = (cls: string, extra = '') =>
     parseDump(`<hierarchy><node class="${cls}" text="Jan " ${extra} bounds="[0,0][100,100]" /></hierarchy>`);
 
   it.each([
     'android.widget.AutoCompleteTextView',
     'android.widget.MultiAutoCompleteTextView',
-    'com.example.app.NamesItselfAutoCompleteTextView', // synthetic: a subclass that names itself
+    'com.example.app.NamesItselfAutoCompleteTextView',
   ])('%s reads role textfield, the value `Jan ` and its hint', (cls) => {
     expect(dumped(cls, 'hint="Street"')).toMatchObject({ role: 'textfield', value: 'Jan ', placeholder: 'Street' });
   });
@@ -1101,11 +1021,6 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
     expect(text.secure).toBeUndefined();
   });
 
-  // A83b: the lab's views-autocomplete (ViewsAutoComplete.kt), captured on the averi_lab AVD (API 33) — an empty
-  // AutoCompleteTextView showing its hint `Name`. The API 33 dump names no hint: it dumps the hint as `text`, so the
-  // value read is the hint's text and no placeholder is named; not masked. The fill's clear does not read such a field
-  // as empty: it deletes the hint's length, reads the field unchanged and ends `unchanged` (fill-clear.ts#clearStep) —
-  // with a value the read-back decides, alone fill-verdict.ts#judgeFill says `clear-unchanged`, not verified.
   it('the lab\'s captured views-autocomplete: a textfield by its lab id, its value the hint the dump shows, not secure', () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-autocomplete.xml', import.meta.url), 'utf8');
     const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
@@ -1115,12 +1030,6 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
     expect(xml).toContain('class="android.widget.AutoCompleteTextView"');
   });
 
-  // A163: the lab's views-password-reveal (ViewsPassword.kt), captured on the averi_lab AVD (API 33) — a Material
-  // TextInputLayout password field and a Compose one, each empty, holding Secret42 hidden and holding it shown. A shown
-  // password is dumped `password="false"` over its plain text, either kind: a plain input. Material's hidden one is
-  // dumped `password="true"` over its plain text (INFERRED: TextInputLayout's accessibility delegate sets the edit
-  // text's text), its empty one over its hint; Compose's hidden one over its bullets, its empty one over nothing, read
-  // as no value (ADR 0043's A163 amendment).
   it('the lab\'s captured views-password-reveal: a shown password is no secure input; Material\'s hidden one is, over its plain text', () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-password-reveal.xml', import.meta.url), 'utf8');
     const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
@@ -1135,9 +1044,6 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
   });
 });
 
-// A136 (ADR 0018, the amendment "a framework id names no screen"): the platform's own views — the decor, the framework
-// ActionBar, the system-bar backgrounds, the system's dialogs — carry `android:id/` ids, which name no screen of the
-// app by themselves. The dialect flags them; the identifier stays the short name a selector asks for.
 describe('parseUiautomatorXml — an android:id/ resource-id is a framework id', () => {
   const tree = parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,0][1080,2220]">
@@ -1157,8 +1063,6 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
   });
 });
 
-// D90 (ADR 0010's D90 amendment): a node uiautomator dumps `clickable="true"` takes a click — the stroke plan keeps a
-// stroke over the screen box off one that would hold both its ends (interact/stroke-plan.ts#pressLane).
 describe('parseUiautomatorXml — clickable="true" is a node that takes a click', () => {
   const tree = parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" resource-id="android:id/content" clickable="false" bounds="[0,0][1080,2220]">
@@ -1177,10 +1081,7 @@ describe('parseUiautomatorXml — clickable="true" is a node that takes a click'
   });
 });
 
-// A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat builds its sub-decor from its own
-// layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
-// app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the
-// app chose, and an app id of another name is the app's.
+// AppCompat builds its decor from its own layouts, so its ids are dumped in the app's package.
 const SUB_DECOR: readonly string[] = [...APPCOMPAT_DECOR_ENTRIES];
 
 describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, in any app's package", () => {
@@ -1206,13 +1107,7 @@ describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, i
   });
 });
 
-// A143 (ADR 0018, the amendment "AppCompat's decor id names no screen"; residual 22): a real AppCompatActivity
-// (fixtures/apps/android ViewsAppCompat.kt#AppCompatCellActivity, Theme.AppCompat.Light.NoActionBar, its own Toolbar the
-// support ActionBar) as the emulator dumped it, appcompat 1.7.0 — views-appcompat-toolbar and its `-two` twin, and
-// views-appcompat-actionmode's, each page in an action mode (startSupportActionMode). Each dev.averi.lab:id/ id a dump
-// lists, in tree order, split by the dialect's flag: the sub-decor's root and the action mode's bar (the stub's
-// inflated id) are AppCompat's; the toolbar the lab gave its id, and the close button and title the action mode's bar
-// inflates, are not — no entry of the sub-decor's is among them.
+// A real AppCompatActivity, appcompat 1.7.0.
 describe("parseUiautomatorXml — a real AppCompatActivity's app-package ids (A143)", () => {
   const LAB_CAPTURES = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const split = (dump: string) => {

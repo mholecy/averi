@@ -3,12 +3,6 @@ import { EDGES } from '../../src/ui-tree/geometry.js';
 import { revealText } from '../../src/ui-tree/sides.js';
 import { cutRemedy, cutSliverText, pastSideText, underKeyboardText, untriedSideText } from '../../src/interact/target-text.js';
 
-/**
- * The phrases a cut or a side target is said in, one wording for the tap's
- * refusal, `scroll_until`'s failures, the wait's hint and the picker's skip
- * lines. Each row is the literal the callers quote; their own tests pin it
- * in context.
- */
 describe('cutRemedy — the scroll toward where the rest of a cut target lies', () => {
   it.each([
     ['top', 'scroll_until it with direction: up first'],

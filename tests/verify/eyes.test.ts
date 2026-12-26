@@ -10,13 +10,6 @@ import { decodePng } from '../../src/verify/png.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
 
-/**
- * THE EYES (ui-tree/eyes.ts, verify/eyes.ts) over the lab's real k7 stop — `form-keyboard` on averi_lab after the one
- * stroke `scroll_until phone` drew (captured 2026-10-19, emulator-5554, the IME up): `phone` dumped `55,1113 970x125`,
- * flush with the submit bar's `55,1238 970x132` drawn after it, while the bar's padding (no node) covers 1210–1237 —
- * and synthetic pngs for the answers the capture does not show.
- */
-
 const fixture = (name: string): URL => new URL(`../fixtures/${name}`, import.meta.url);
 const K7_XML = readFileSync(fixture('android-lab-form-keyboard-k7-stop.xml'), 'utf8');
 const k7Tree = async (): Promise<UiNode> => parseDump(K7_XML);
@@ -97,7 +90,6 @@ describe('judgeEyes — the band of the surface around the neighbour, read row b
     expect(judgeEyes(PNG.sync.read(await k7Png()), 1, q)).toMatchObject({ sees: 'surface', depth: 28, surface: '#F2F2F7', own: '#FFFFFF' });
   });
 
-  /** A 100x200 png: `own` everywhere, `bar` from row `barTop` down, full width; the target 10,60 80x70 ends at 130, flush with the neighbour 10,130 80x40 (or `byRect`). */
   const scene = (opts: { own?: number[]; bar: number[]; barTop: number; byRect?: Rect }) => {
     const png = new PNG({ width: 100, height: 200 });
     for (let y = 0; y < 200; y++) {
@@ -147,7 +139,6 @@ describe('judgeEyes — the band of the surface around the neighbour, read row b
 
   it('the two strips beside the neighbour of two colours — no one surface: unjudged', () => {
     const { png, q } = scene({ bar: [0xf2, 0xf2, 0xf7], barTop: 120 });
-    // The right strip (x 90–100) on the neighbour's rows another grey.
     for (let y = 130; y < 170; y++) for (let x = 90; x < 100; x++) png.data.set([0xd0, 0xd0, 0xd0, 255], (y * 100 + x) * 4);
     expect(judgeEyes(png, 1, q)).toMatchObject({ sees: 'unjudged', why: 'the surface beside that node is not one colour' });
   });
@@ -159,8 +150,6 @@ describe('judgeEyes — the band of the surface around the neighbour, read row b
   });
 
   it('the screen beside the target the surface\'s colour too (a grouped background, the target\'s own touch margin over it) — unjudged, never a band', () => {
-    // A shape over the real k7 tree: #F2F2F7 everywhere, phone's field white 1129–1228, no bar padding —
-    // Continue drawn on the background; the dumped node's 10-px margin below the field reads the background's grey.
     const tree = parseDump(K7_XML);
     const q = eyesQuestion(sceneOf(tree), tree, byId(tree, 'lab.form-keyboard.phone'), undefined, 'stop') as EyesQuestion;
     const png = new PNG({ width: 1080, height: 2220 });
@@ -205,7 +194,6 @@ describe('eyesOn — one screenshot, never a throw', () => {
     expect(fake.screenshots).toHaveLength(1);
   });
 
-  /** The fake, its fully question, and an order question of `tree` with nothing to order: only the captures count here. */
   const asking = async () => {
     const tree = await k7Tree();
     const fake = new FakeAdapter({ s: tree }, 's');
@@ -223,7 +211,7 @@ describe('eyesOn — one screenshot, never a throw', () => {
     await eyes.order(order(tree));
     expect(await eyes.fully(fully)).toMatchObject({ sees: 'surface', depth: 28 });
     expect(fake.screenshots).toHaveLength(1);
-    await eyes.order(order(tree)); // the shared one is used up
+    await eyes.order(order(tree));
     expect(fake.screenshots).toHaveLength(2);
     await eyes.order(order(tree));
     expect(fake.screenshots).toHaveLength(3);

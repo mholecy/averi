@@ -15,12 +15,6 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { remedyThenEscape } from '../helpers/escape-order.js';
 import { FLAT, predictedWda } from '../helpers/flat-catcher.js';
 
-// THE tap judgement of one look (interact/tap-judgement.ts#judgeTap), as a table over a look (ui-tree/look.ts#lookAt)
-// and a screen — no settle loop, no keyboard guard: a fake `viewport` that counts its fresh reads, static trees, and a
-// hand-made reading that counts what it is asked. Each row's sentence is the one the tap's integration cases pin through `tapElement`
-// (tests/interact/resolve.test.ts); here it is the rule, one row per standing kind.
-
-// sceneOf (ui-tree/standing.ts), counted: the look's-scene rows below pin that a judgement derives no scene of its own.
 const { walks } = vi.hoisted(() => ({ walks: { n: 0 } }));
 vi.mock('../../src/ui-tree/standing.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/ui-tree/standing.js')>();
@@ -30,7 +24,6 @@ vi.mock('../../src/ui-tree/standing.js', async (importOriginal) => {
 const BACK: KeyboardRemedy = { dismissal: 'back', advice: undefined };
 const NONE: KeyboardRemedy = { dismissal: 'none', advice: 'tap the title' };
 
-/** A reading that counts its asks: `cover` the keyboard's band from `top` (none when undefined), always stood by. */
 function reading(top: number | undefined, width = 1080, height = 2220) {
   const band: Rect | undefined = top === undefined ? undefined : { x: 0, y: top, width, height: height - top };
   const cover: KeyboardCover | undefined = band === undefined ? undefined : { rects: [band], top: band, band, remedy: BACK };
@@ -41,7 +34,6 @@ function reading(top: number | undefined, width = 1080, height = 2220) {
   };
 }
 
-/** A viewport that answers `first`, then `fresh` once re-read; `fresh` counts the re-reads. */
 function viewport(first: DeviceScreen, again: DeviceScreen = first) {
   let now = first;
   const freshReads: boolean[] = [];
@@ -59,10 +51,8 @@ function viewport(first: DeviceScreen, again: DeviceScreen = first) {
 
 const find = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id || n.label === id)!;
 
-/** The look of `tree` with `kb`'s reading and `remedy` — what the tap's judgement asks of a reading (`TapReading`). */
 const lookWith = (tree: UiNode, kb: ReturnType<typeof reading>, remedy: KeyboardRemedy = BACK): Look<TapReading> => lookAt(tree, { ...kb.reading, remedy });
 
-/** Judge `id` on `tree` as the guard's first look does: the usable screen of the look's tree read off the adapter, the look's keyboard position over its scene and `kb`'s reading. */
 async function judge(
   tree: UiNode,
   id: string,
@@ -83,7 +73,6 @@ const said = (outcome: Aim | Error): string => (outcome instanceof Error ? `${ou
 const PIXEL = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154 };
 const IPHONE = { width: 402, height: 874 };
 
-/** mp-native's SWIFT form on the Pixel_3a as measured: the form's scroller `0,242 1080x1736`, `inside` in it, the CONTINUE bar below. */
 const swiftForm = (...inside: UiNode[]): UiNode =>
   node({
     role: 'container',
@@ -93,7 +82,6 @@ const swiftForm = (...inside: UiNode[]): UiNode =>
       node({ role: 'button', label: 'CONTINUE', identifier: 'continue', rect: { x: 66, y: 1979, width: 948, height: 132 } }),
     ],
   });
-/** The "Payment details" toggle at `y`, `height` of it showing, its leaf label and its button cut with it. */
 const toggle = (y: number, height: number): UiNode =>
   node({
     role: 'container',
@@ -101,7 +89,6 @@ const toggle = (y: number, height: number): UiNode =>
     rect: { x: 66, y, width: 948, height },
     children: [node({ role: 'other', label: 'Payment details', rect: { x: 66, y: y + 12, width: 948, height: Math.min(108, 1978 - (y + 12)) } })],
   });
-/** The SWIFT form as idb lists it, flat under a 0×0 root, `priority` at `y` under the CONTINUE bar. */
 const idbForm = (y: number): UiNode =>
   node({
     role: 'container',
@@ -113,9 +100,7 @@ const idbForm = (y: number): UiNode =>
       node({ role: 'button', label: 'Continue to summary', identifier: 'continue', rect: { x: 24, y: 780, width: 354, height: 44 } }),
     ],
   });
-/** Named with its reach: idb lists no node for the pinned bar's background, which runs down to the screen's bottom. */
 const CONTINUE = 'button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)';
-/** Android: a 300-px row whose top 200 px lie under a bar laid after its list — its centre (540,1250) on the bar. */
 const sheet = (): UiNode =>
   node({
     role: 'container',
@@ -268,13 +253,7 @@ describe('judgeTap(…).aim() — cut, cover, keyboard, after the guard', () => 
   });
 });
 
-/**
- * A later STACKED screen-sized layer's own surface covers the screen beneath it when it carries content (ADR 0018) —
- * the two bug notes it answers (docs/bugs/2026-10-13-ios-wda-*), each a tap reported "Tapped"
- * that landed on the layer, on the real ui_snapshots of those calls (tests/fixtures/wda-ui-snapshot-stacked-layers.json).
- */
 describe('judgeTap(…).aim() — outside what its scroll view draws (a WDA tree\'s drawn frame), after the guard', () => {
-  /** The at-rest SWIFT form's shape under WDA: its ScrollView `0,0 402x780`, CONTINUE pinned below it, `rows` listed in the form. */
   const atRest = (...rows: UiNode[]): UiNode =>
     node({
       role: 'container',
@@ -296,7 +275,6 @@ describe('judgeTap(…).aim() — outside what its scroll view draws (a WDA tree
   });
 
   it('a card partly drawn, its centre outside what its scroll views draw (a carousel at the form\'s foot): refused as at the screen\'s edge, "fully: true first" — not tapped on its drawn part', async () => {
-    // low_card 750–830 in the carousel 740–840, inside the form ending at 780: 30 of its 80 pt drawn, its centre (124,790) not.
     const low = node({ role: 'button', identifier: 'low_card', rect: { x: 24, y: 750, width: 200, height: 80 } });
     const carousel = node({ role: 'scrollable', identifier: 'carousel_low', rect: { x: 0, y: 740, width: 402, height: 100 }, children: [low] });
     const { outcome } = await judge(atRest(carousel), 'low_card', { first: IPHONE });
@@ -375,9 +353,6 @@ describe('judgeTap(…).aim() — a later stacked screen layer over the target (
     );
   });
 
-  // A43 (ADR 0018, the A43 amendment): guards against a future rule that refuses the ungrouped blur-menu's A, B, D on
-  // WDA's tree — on the listing predicted for tap-catcher-beneath-flat (blur-menu's less K and W) such a rule would also
-  // refuse that cell's open targets. Whether WDA does list the cell so: tests/truth/flat-catcher-listing.test.ts.
   it('A43: on the listing predicted for tap-catcher-beneath-flat (WDA) nothing is marked and A–D are tapped at their centres', async () => {
     const tree = parseWdaSource(JSON.stringify(await predictedWda()));
     expect([...everyNode(tree)].filter((n) => n.presentation !== undefined)).toEqual([]);
@@ -389,9 +364,6 @@ describe('judgeTap(…).aim() — a later stacked screen layer over the target (
     }
   });
 
-  // A38a (ADR 0018, the amendment "idb's backdrop"): idb lists the unhidden blur menu's backdrop as an unlabelled,
-  // id-less `GenericElement 0,0 402x874` BETWEEN the card (K, W) and the screen beneath (A–D). Read as an excused
-  // structural leaf, A answered Tapped while the backdrop took the touch.
   it('the lab\'s unhidden blur menu (idb): a row of the screen listed after the backdrop is refused naming idb\'s evidence; the card\'s row listed before it is tapped', async () => {
     const tree = parseIdbDescribeAll(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/blur-menu-unhidden.idb.json', import.meta.url), 'utf8'));
     expect(said((await judge(tree, 'lab.blur-menu-unhidden.A', { first: IPHONE })).outcome)).toBe(
@@ -425,15 +397,8 @@ describe('judgeTap(…).aim() — a later stacked screen layer over the target (
   });
 });
 
-/**
- * A non-interactive wrapper laid after the content whose only child is a small control (Android's floating action
- * button host: Clock's `fab_container` 0,1582 1080x352 holding the 264x264 FAB, about 18 % of it) still counts as drawn
- * over its whole rect — the tree cannot tell it from a tab bar's host that swallows touches — but the refusal says the
- * wrapper may only position that child. Small: the child's area at most a quarter of the wrapper's.
- */
 describe('judgeTap(…).aim() — a wrapper over the target holding one small control', () => {
   const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-  /** Clock's Alarm tab as dumped (the 9:00 card collapsed under the FAB host), the host's child `child`. */
   const clock = (child: UiNode = node({ role: 'button', label: 'Add alarm', identifier: 'fab', rect: rect(408, 1626, 264, 264) })): UiNode =>
     node({
       role: 'container',
@@ -479,10 +444,8 @@ describe('judgeTap(…).aim() — a wrapper over the target holding one small co
   });
 
   it('small is a quarter of the wrapper at most: a child of 26 % of it gets no hint — scroll_until it first', async () => {
-    // 1080x352 = 380160; a 330x300 child is 99000, 26.0 % of it.
     const big = node({ role: 'button', label: 'Add alarm', identifier: 'fab', rect: rect(375, 1600, 330, 300) });
     expect(said((await judge(clock(big), 'Expand 9:00 AM alarm', { first: PIXEL })).outcome)).toMatch(/ — scroll_until it first; nothing was tapped$/);
-    // …a 320x297 child is 95040, exactly 25 %: the hint.
     const quarter = node({ role: 'button', label: 'Add alarm', identifier: 'fab', rect: rect(380, 1600, 320, 297) });
     expect(said((await judge(clock(quarter), 'Expand 9:00 AM alarm', { first: PIXEL })).outcome)).toMatch(/ — the wrapper may only position its one child, button "Add alarm" \(380,1600 320x297\)/);
   });
@@ -536,7 +499,6 @@ describe('the reading\'s line — asked lazily, once', () => {
 });
 
 describe('the look\'s scene — judgeTap reads it and derives none', () => {
-  /** The look of `tree` with its scene a spy: what judgeTap asks of it (`standing`, `clips`) is recorded, and answered by the look's real scene. */
   function spyScene(tree: UiNode, kb: ReturnType<typeof reading>) {
     const look = lookWith(tree, kb);
     const real = look.scene;
@@ -609,14 +571,6 @@ describe('tapStandings — the tap\'s two standings of a node', () => {
   });
 });
 
-/**
- * Lab note F2A1 (docs/bugs/2026-10-16-lab-android-scroll-until-calls-a-field-under-the-ime-riding-bar-visible.md), the
- * owner's decision of 2026-10-17: a control Compose dumped as the strip a node drawn after it leaves — the submit bar
- * riding on the IME — is refused under the tap minimum, naming that node, where the strip lies and how much of it shows,
- * with the remedy "dismiss the keyboard first, or scroll the list". Measured: averi tapped note's strip after `back` at
- * y 2133, 7 px below Continue, and reached it only because the lab's bar lets touches through; a tap at the field's own
- * centre submitted the form. Real captures of the lab's `form-keyboard` (averi_lab, API 33, 1080x2220).
- */
 describe('judgeTap(…).aim() — a sliver cut by a node drawn after it: ClippedRefusal naming that node', () => {
   const capture = async (name: string): Promise<UiNode> => parseDump(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8'));
   const CUTTER = 'container id:lab.form-keyboard.submit';
@@ -629,7 +583,6 @@ describe('judgeTap(…).aim() — a sliver cut by a node drawn after it: Clipped
         'the soft keyboard is up (its top edge at y 1398): dismiss it first (press_key back from the MCP tools; `dismissKeyboard: true` on the fill before this step in a flow) — ' +
         'a bar riding on it goes down with it — or scroll_until it out from under that container first (only if a screenshot shows it whole — a control that thin laid flush against that container — no scroll shows more: tap by coordinates); nothing was tapped',
     );
-    // The reading is asked once, for the remedy's words.
     expect(kb.asked.cover).toBe(1);
   });
   it('note after back, the keyboard down: scroll it out from under the bar', async () => {
@@ -646,15 +599,13 @@ describe('judgeTap(…).aim() — a sliver cut by a node drawn after it: Clipped
       'dismiss it first (tap a neutral element such as the screen title — a tap: step in a flow; this adapter cannot hide it on its own (tap the title)) — a bar riding on it goes down with it — or scroll_until',
     );
   });
-  // The owner's decision of 2026-10-18 on F2A1's wording: the coordinate tap stays, as the way past a control that only
-  // READS cut — but every remedy the refusal names (hide the keyboard, scroll) comes before it, and it is the last clause.
   it('the remedy first, the coordinate escape last — phone with the IME up, note after back', async () => {
     const replies = [
       said((await judge(await capture('android-lab-form-keyboard.xml'), 'lab.form-keyboard.phone', { first: PIXEL }, { kb: reading(1398) })).outcome),
       said((await judge(await capture('android-lab-form-keyboard-after-back.xml'), 'lab.form-keyboard.note', { first: PIXEL })).outcome),
     ];
     for (const reply of replies) expect(remedyThenEscape(reply), reply).toEqual({ remedies: expect.any(Number), escapeLast: true });
-    expect(remedyThenEscape(replies[0]).remedies).toBe(2); // dismiss it first, then scroll_until
+    expect(remedyThenEscape(replies[0]).remedies).toBe(2);
   });
   it('a field whole above the bar is tapped at its centre, the reading never asked', async () => {
     const kb = reading(1398);
@@ -665,11 +616,6 @@ describe('judgeTap(…).aim() — a sliver cut by a node drawn after it: Clipped
 });
 
 describe('judgeTap(…).aim() — a cut by a later node names the keyboard only when that node rides on it', () => {
-  /**
-   * A field `55,y 970x42` in a form's scroll view, cut at its top by a bar laid after it outside that scroll view, ending
-   * at `barBottom` — the keyboard's line at 1398. In a scroll view, so its remedy is the scroll (in none, `bothPinned`,
-   * D88: tests/interact/remedy-agreement.test.ts).
-   */
   const cutAt = (barBottom: number) =>
     node({
       role: 'container',
@@ -701,7 +647,6 @@ describe('judgeTap(…).aim() — a cut by a later node names the keyboard only 
     expect(said(outcome)).toContain('under the 65 a tap needs — scroll_until it out from under that button first (');
     expect(said(outcome)).not.toContain('soft keyboard');
   });
-  /** `cutAt`'s field and bar with no scroll view: neither lies in one (`bothPinned`, D88). */
   const pinnedAt = (barBottom: number) => {
     const tree = cutAt(barBottom);
     return { ...tree, children: [tree.children[0]!.children[0]!, tree.children[1]!] };
@@ -714,11 +659,6 @@ describe('judgeTap(…).aim() — a cut by a later node names the keyboard only 
     expect(top).toContain('under the 65 a tap needs — no scroll moves it out from under that: neither lies in a scroll view — ');
     expect(top).not.toContain('soft keyboard');
   });
-  // ADR 0013's stacked-button residual under D88: a bar 66 px above the line is not read as riding, and with no scroll
-  // to fall back on, hiding the keyboard is named as a way that MAY move it — not dismissed, not left out.
-  // Only a bar that may be stacked in a riding one — ending at or above the line, within its own height of it (132 here):
-  // 66 above (1332) and 132 above (1266) say "may move"; 133 above (1265), a top bar (300) and one the keyboard is drawn
-  // over (line 1360, the bar ending 10 px below it) get the clause alone.
   it('neither in a scroll view, the keyboard up, the bar not read as riding (D88): hiding it may move that bar — else the one clause; far above or below the line, the clause alone', async () => {
     const MAY = 'the soft keyboard is up (its top edge at y 1398): hiding it may move that button (press_key back';
     for (const barBottom of [1332, 1266]) {

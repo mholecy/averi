@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// runAndroidLeg off the device, by A259's leg: the lab app that never starts, and what is on the disk meanwhile.
 const world = vi.hoisted(() => ({ clock: 0, launched: () => undefined as void }));
 vi.mock('../../scripts/truth/lab-device.js', async (real) => ({
   ...(await real<typeof import('../../scripts/truth/lab-device.js')>()),

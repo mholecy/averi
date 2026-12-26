@@ -4,12 +4,6 @@ import { expectations, formExpectations, type Expectation, type FormExpectation 
 import type { CellTruth, ControlTruth, FieldTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 import { ACTIVE_WINDOW_HINT } from '../../src/ui-tree/miss.js';
 
-// Every judge of the golden spec (scripts/differential/golden-spec/*.ts, behind the façade golden-spec.ts), each on
-// replies it must accept and replies it must reject — including the "not in the tree" replies: judged by their effect
-// where the row's judge rejects them (its own reason), vacuous (`not in the tree:`) where it would accept them, and
-// accepted only by a row whose truth allows the target to be absent. The ratchet (golden.test.ts) guards only the
-// judges that mismatch today; this table pins the rest, so a judge gone vacuous (`() => undefined`) fails here.
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 type Case = readonly [reply: string, device: readonly string[], verdict: 'ok' | RegExp];
 
@@ -20,7 +14,6 @@ const PASS = 'All 1 asserts passed\nPASS  element id:"lab.x" …';
 const FAIL = '1/1 asserts FAILED\nFAIL  element id:"lab.x" … — expected … got …';
 const IDB_SWIPE = (y: number) => `idb ui swipe 201 ${y} 201 115 --duration 0.3`;
 const NOT_IN_TREE = /^not in the tree: /;
-/** uiautomator's not-found with the active-window hint beneath it (src/ui-tree/miss.ts#ACTIVE_WINDOW_HINT), and its class beneath a presented layer. */
 const HINTED = `${TIMED_OUT}\n  (${ACTIVE_WINDOW_HINT})`;
 const NEVER_HINTED = `ERROR scroll_until id:"lab.x" failed after 2 swipes (…) — element never appeared in the tree (${ACTIVE_WINDOW_HINT})`;
 const HINT_CLASS = /^not in the tree \(active-window hint\): /;
@@ -46,7 +39,6 @@ const target = (over: Partial<TargetTruth>): TargetTruth => ({
   ...over,
 });
 
-/** A filtered ui_snapshot reply: one textfield at (20, y) 362x34, with `error` where given. */
 const SNAP = ({ y = 160, error }: { y?: number; error?: string }) =>
   JSON.stringify([{ role: 'textfield', identifier: 'lab.f.x', label: null, value: null, rect: rect(20, y, 362, 34), ...(error !== undefined && { error }) }], null, 2);
 const pick = <E extends Expectation>(rows: readonly E[], verb: string, tag?: string): E => {
@@ -70,24 +62,21 @@ describe('a coloured target, open', () => {
       ],
     ],
   ])('%s', (verb, cases) => check(pick(rows, verb).judge, cases));
-  // The probe at (201,142) fired it (its touch logged there); the middle third of its 300x64 frame around that point is ±50 x ±10.67.
+  // The probe at (201,142) fired; the middle third of its 300x64 frame reaches 50 x 10.67 either way.
   it.each<[string, TargetTruth, readonly Case[]]>([
     [
       'tap at its probe point',
       target({}),
       [
         ['Tapped id:"lab.x"', ['idb ui tap 201 142'], 'ok'],
-        // own-parts' N: the tree's node narrower than the app's frame, its centre 9 pt off the probe
         ['Tapped id:"lab.x"', ['idb ui tap 210 142'], 'ok'],
         ['Tapped id:"lab.x"', ['idb ui tap 250 152'], 'ok'],
-        // #26: moved 20 pt off the probe, to "the uncovered part", where no probe fired
         ['Tapped id:"lab.x" at (201,162) — its centre (201,142) is under button "Cards" …; tapped the uncovered part 300x24', ['idb ui tap 201 162'], /^Tapped moved off a cover over its centre, on a target measured uncovered: .*under button/],
         ['Tapped id:"lab.x"', ['idb ui tap 201 162'], /^Tapped off its probe point \(201,142\) at \(201,162\)/],
         ['Tapped id:"lab.x"', ['idb ui tap 201 153'], /^Tapped off its probe point \(201,142\) at \(201,153\)/],
         ['Tapped id:"lab.x"', ['idb ui tap 252 142'], /^Tapped off its probe point/],
         ['Tapped id:"lab.x"', ['idb ui tap 201 142', 'idb ui tap 201 170'], /^Tapped off its probe point \(201,142\) at \(201,170\)/],
         ['Tapped id:"lab.x"', [], /^Tapped, but no tap sent/],
-        // a tap averi says it moved off a cover over its centre: wrong on a target measured uncovered, however near
         ['Tapped id:"lab.x" at (201,150) — its centre (201,142) is under button "Cards" (201,140 82x64), drawn over it; tapped the uncovered part 300x24', ['idb ui tap 201 150'], /^Tapped moved off a cover over its centre/],
         ['Tapped id:"lab.x" at (201,150) — its centre (201,142) is under button "Cards" (201,140 82x64), drawn over it; tapped the uncovered part 300x24 above the soft keyboard', ['idb ui tap 201 150'], /^Tapped moved off a cover over its centre/],
       ],
@@ -96,7 +85,6 @@ describe('a coloured target, open', () => {
       'the touch the app logged (within TOUCH_SLACK of the centre), not the frame centre',
       target({ probe: [{ kind: 'touch', tag: '201.0,144.0' }] }),
       [
-        // 10 pt off the logged touch (in reach), 12 pt off the frame's centre (out of it)
         ['Tapped id:"lab.x"', ['idb ui tap 201 154'], 'ok'],
         ['Tapped id:"lab.x"', ['idb ui tap 201 155'], /^Tapped off its probe point \(201,144\) at \(201,155\)/],
       ],
@@ -111,8 +99,7 @@ describe('a coloured target, open', () => {
     ],
   ])('%s', (_, t, cases) => check(pick(expectations('ios', t, undefined, 'wda'), 'tap').judge, cases));
 
-  // Where the replayed tree lists the target's node (golden-spec.ts#expectations reads it with truth.ts#nodeFramesIn),
-  // the tap is held to that node's centre, ±1 (the tools' rounding) — not to the reach around the probe point.
+  // The tap is held to the listed node's centre, give or take the tools' rounding, not to the probe's reach.
   const wda = (nodes: readonly Rect[]) => JSON.stringify({ value: { type: 'Window', rect: rect(0, 0, 402, 874), children: nodes.map((r) => ({ type: 'Button', rawIdentifier: 'lab.x', name: 'lab.x', rect: r })) } });
   const atNode = (tree: string) => pick(expectations('ios', target({}), undefined, 'wda', tree), 'tap');
   it('tap at the centre of its node in the recorded tree', () => {
@@ -121,19 +108,17 @@ describe('a coloured target, open', () => {
     check(row.judge, [
       ['Tapped id:"lab.x"', ['idb ui tap 201 142'], 'ok'],
       ['Tapped id:"lab.x"', ['idb ui tap 202 143'], 'ok'],
-      // within the probe's reach (±50 x ±10.67), off the node's centre: the reach's blind spot, closed
       ['Tapped id:"lab.x"', ['idb ui tap 201 145'], /^Tapped off its node's centre \(201,142\) at \(201,145\)/],
       ['Tapped id:"lab.x"', ['idb ui tap 210 142'], /^Tapped off its node's centre/],
       ['Tapped id:"lab.x"', ['idb ui tap 201 142', 'idb ui tap 201 144'], /^Tapped off its node's centre \(201,142\) at \(201,144\)/],
       ['Tapped id:"lab.x"', [], /^Tapped, but no tap sent/],
       ['Tapped id:"lab.x" at (201,142) — its centre (201,142) is under button "Cards" (201,140 82x64), drawn over it; tapped the uncovered part 300x24', ['idb ui tap 201 142'], /^Tapped moved off a cover/],
     ]);
-    // own-parts' N: the node narrower than the app's frame — its centre, 9 pt off the probe, is where the tap belongs
     check(atNode(wda([rect(69, 110, 282, 64)])).judge, [
       ['Tapped id:"lab.x"', ['idb ui tap 210 142'], 'ok'],
       ['Tapped id:"lab.x"', ['idb ui tap 201 142'], /^Tapped off its node's centre \(210,142\)/],
     ]);
-    // a uiautomator centre on a half pixel: the tool's whole pixel either side is in
+    // A half pixel: the tool's whole pixel either side is right.
     const xml = '<hierarchy><node resource-id="lab.x" bounds="[127,303][952,479]" /></hierarchy>';
     check(pick(expectations('android', target({ frame: rect(127, 303, 825, 176), probe: [{ kind: 'touch', tag: '540,391' }] }), undefined, 'uiautomator', xml), 'tap').judge, [
       ['Tapped id:"lab.x"', ['adb shell input tap 540 391'], 'ok'],
@@ -142,8 +127,6 @@ describe('a coloured target, open', () => {
     ]);
   });
   it('no node, or none the probe agrees with: the reach around the probe point', () => {
-    // a node whose centre lies outside the probe's reach (±50 x ±10.67 of (201,142)): the tree's word against the
-    // device's, not held as the truth
     for (const tree of [wda([]), wda([rect(51, 300, 300, 64)])]) {
       const row = atNode(tree);
       expect(row.says).toBe('Tapped at its probe point (201,142)');
@@ -152,7 +135,6 @@ describe('a coloured target, open', () => {
         ['Tapped id:"lab.x"', ['idb ui tap 201 162'], /^Tapped off its probe point/],
       ]);
     }
-    // a tree the harness cannot read is its own error (truth.ts#rawNodes), never "no node"
     expect(() => atNode('not json')).toThrow(/a wda payload that is no JSON/);
   });
   it('several frames: the tap at one of their centres the probe agrees with', () => {
@@ -164,7 +146,6 @@ describe('a coloured target, open', () => {
       ['Tapped id:"lab.x"', ['idb ui tap 201 144'], /^Tapped off its node's centre \(201,142\) or \(201,146\) at \(201,144\)/],
       ['Tapped id:"lab.x"', ['idb ui tap 201 332'], /^Tapped off its node's centre/],
     ]);
-    // identical duplicates count once
     expect(atNode(wda([rect(51, 110, 300, 64), rect(51, 110, 300, 64)])).says).toBe("Tapped at its node's centre (201,142) in the tree");
   });
 });
@@ -181,9 +162,7 @@ describe('a coloured target beneath a presented layer', () => {
         ['ERROR id:"lab.x" is under container … scroll_until it first', [], /^refused without "close it first"/],
         [TIMED_OUT, [], /^refused without "close it first": ERROR Timed out/],
         [TIMED_OUT, ['idb ui tap 201 142'], /^refused, but sent idb ui tap/],
-        // the active-window hint's conditional "close it first" is no presented remedy: its own class
         [HINTED, [], HINT_CLASS],
-        // "close it first" in no presented words is none either
         [`${TIMED_OUT} — close it first; nothing was tapped`, [], /^refused without "close it first"/],
       ],
     ],
@@ -224,8 +203,6 @@ const control = (tag: string, over: Partial<ControlTruth>): ControlTruth => ({
   ...over,
 });
 
-// One form truth with a row of every kind: a paired and an unpaired field error, a screen-level error that pairs
-// with none, titles, a plain and a secure value, and a control in every situation.
 const form: CellTruth = {
   cell: 'form-basic',
   layer: 'none',
@@ -315,7 +292,6 @@ describe('the form rows', () => {
       [SNAP({ error: 'Bad' }), [], /^its error "Bad", not "Required"/],
       [SNAP({ y: 400 }), [], /^no textfield at its centre \(201,177\) in the snapshot/],
       ['[]', [], /^no textfield at its centre/],
-      // Two textfields hold its centre: the smallest is the field (a wrapper listed with the role is not).
       [JSON.stringify([{ role: 'textfield', identifier: 'w', rect: rect(0, 100, 402, 200) }, { role: 'textfield', identifier: 'lab.f.name', rect: rect(20, 160, 362, 34), error: 'Required' }], null, 2), [], 'ok'],
       [JSON.stringify([{ role: 'textfield', identifier: 'lab.f.name', rect: rect(20, 160, 362, 34), error: 'Required' }, { role: 'textfield', identifier: 'w', rect: rect(0, 100, 402, 200), error: 'Wrapper' }], null, 2), [], 'ok'],
       ['ERROR no tree', [], /^no snapshot: ERROR no tree/],
@@ -372,7 +348,6 @@ describe('the form rows', () => {
         ['Tapped id:"lab.f.country"', [], /^Tapped/],
         ['ERROR … under button "Albania"', [], /^refused without "close it first"/],
         [TIMED_OUT, [], /^refused without "close it first": ERROR Timed out/],
-        // a reply with the wait's hint only, no presented word: the hint class, not the presented remedy
         [HINTED, [], HINT_CLASS],
       ],
     ],
@@ -433,8 +408,6 @@ describe('the form rows', () => {
   });
 });
 
-// Phase 2b's Android form rows: an error asserted as text, the under-keyboard tap after `back` (reached, or not — the
-// bar dropped back over it), the colour asked with the keyboard's, and a covered field's tap moved to its piece.
 const KEY = (y: number) => `adb shell input tap 540 ${y}`;
 const BACK = 'adb shell input keyevent 4';
 const ANDROID_FORM: CellTruth = {
@@ -483,7 +456,7 @@ describe('the Android form rows (phase 2b)', () => {
 
   it('ui_snapshot on Android: none, or the field\'s own message; never another string', () => {
     const snap = (error?: string) => JSON.stringify([{ role: 'textfield', identifier: 'lab.f.name', rect: rect(55, 330, 970, 99), ...(error !== undefined && { error }) }], null, 2);
-    // That averi sets none is verification.md's contract; the truth is the message the field shows: either is right.
+    // Android sets no field error, but the message the field shows is right too.
     expect(row('name snapshot').says).toBe('no error (Android sets none), or its own "Enter the recipient’s name"');
     check(row('name snapshot').judge, [
       [snap(), [], 'ok'],
@@ -545,8 +518,6 @@ describe('the Android form rows (phase 2b)', () => {
   it('note\'s row says what the tap after back fired, and is replayed where the layout after back was captured (its piece then)', () => {
     expect(row('note tap').says).toMatch(/after one back a tap there fires submit invalid/);
     expect(row('note tap').live).toBeUndefined();
-    // Live only where no layout after back was captured — keyed on the truth's afterBack, not on the piece: a captured
-    // layout with no piece after back is replayed (no Tapped admitted).
     const noLayout = formExpectations('android', { ...ANDROID_FORM, afterBack: undefined }, 'uiautomator');
     expect(pick(noLayout, 'tap', 'note').live).toMatch(/live-cases\.ts k5/);
     const noPiece = formExpectations('android', { ...ANDROID_FORM, form: { ...ANDROID_FORM.form!, controls: ANDROID_FORM.form!.controls.map((c) => (c.tag === 'note' ? { ...c, afterBack: { ...c.afterBack!, piece: undefined } } : c)) } }, 'uiautomator');

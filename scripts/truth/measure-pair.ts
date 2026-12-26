@@ -14,45 +14,21 @@ import { GO, informativeOf, judgePair, seenOf, type Frame, type PairTrial } from
 import type { LabState } from './schema.js';
 
 /**
- * Backlog A253's question of the capture pair: may averi's 300 ms between two captures be shorter
- * (src/verify/capture.ts#STABILITY_DELAY_MS)? A motion is started, the screen captured back to back by averi's
- * own capture path until it is long at rest, and averi's wait replayed over the captures at each pause (pair-replay.ts,
- * which says the rule). One leg of each platform's measurement:
- *
- *   npm run truth:measure:android -- --leg a253-pair --serial <lab emulator> [--out <dir>]
- *   ONLY=a253-pair npm run truth:measure:ios -- --out <dir outside the checkout>
- *
- * iOS is captured as averi captures it under either tree source, by idb's helper (src/adapters/ios.ts), and tapped by
- * it too: the `idb` command returns too long after its tap, and the motion's first part would be missed. On Android the
- * lab's own `input` commands start a motion. Each recording begins when the command has returned, as averi's next call
- * does. The motions: the lab's `open` cell launched; a sheet up and down; the keyboard up and down; a fling's end in a
- * list and in a paging carousel; a spinner that gives way to a text; Android's keypad sliding with a slow end.
- * iOS's push is left out: its cell waits 300 ms of the lab's own before it, which would itself decide the answer.
- *
- * On Android exit 0: it can be shorter; 2: refused; 3: leave it, or it could not tell.
- *
- * `readings` and `uninformative` hold the captures' times and digests, never pixels: `start end screen
- * body region`, ms from the trial's start.
+ * iOS is tapped by idb's helper: the `idb` command returns too long after its tap, and the motion's first part would be
+ * missed.
  */
 export const PAIR_LEG = 'a253-pair';
-/** The leg's bound: past it the motions not yet recorded are not met. */
 export const PAIR_SECS = 1200;
-/** The time between the recording's last capture and those that prove it at rest. */
 const PROOF_MS = 400;
 const PROOFS = 3;
-/** Of each motion: with two of iOS's six lost, still what pair-replay.ts#GO asks. */
 const TRIALS = 15;
-/** Trials beyond TRIALS that a motion may take to be seen moving TRIALS times. */
 const EXTRA = 3;
 const GIVE_UP = 3;
 
-/** What a leg does to the lab app. */
 export interface Hands {
-  /** The cell launched, and waited for until it is ready. */
   launch(cell: string): Promise<LabState>;
   state(): Promise<LabState | undefined>;
   stop(): Promise<unknown>;
-  /** The cell started, not waited for. */
   start(cell: string): Promise<unknown>;
   tap(at: Point): Promise<unknown>;
   swipe(from: Point, to: Point, ms: number): Promise<unknown>;
@@ -60,9 +36,8 @@ export interface Hands {
 }
 export interface PairGround {
   hands: Hands;
-  /** One capture by averi's adapter. */
   capture(): Promise<ScreenCapture>;
-  /** The status bar's height in the tree's units. */
+  /** In the tree's units. */
   statusBand: number;
   motions: readonly Motion[];
   over(): boolean;
@@ -74,12 +49,12 @@ type Doing = Pick<PairGround, 'hands' | 'pause' | 'now'>;
 export interface Motion {
   motion: string;
   cell: string;
-  /** How long it is recorded: its own length, and a rest over pair-replay.ts#REST_MS. */
+  /** Its own length and a rest over pair-replay.ts#REST_MS. */
   ms: number;
-  /** The `step`th motion on one screen, 0 the first after a launch: started, and the element that is judged. */
+  /** `step` counts the motions on one screen, 0 the first after a launch. */
   start(d: Doing, s: LabState, step: number): Promise<unknown>;
   element(s: LabState, step: number): Rect;
-  /** Its targets move: the app is asked for them again after each trial. */
+  /** Its targets move, so the app is asked for them again after each trial. */
   moves?: true;
 }
 
@@ -89,10 +64,8 @@ const frameOf = (s: LabState, tag: string): Rect => {
   return f;
 };
 const centre = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-/** The middle of `r`: where a list's rows pass. */
 const middle = (r: Rect): Rect => ({ x: r.x + r.width * 0.3, y: r.y + r.height * 0.4, width: r.width * 0.4, height: r.height * 0.2 });
 const tapOn = (tag: string) => (d: Doing, s: LabState) => d.hands.tap(centre(frameOf(s, tag)));
-/** Two motions in turn, the first from the screen as launched. */
 const inTurn = <T>(first: T, then: T, step: number): T => (step % 2 === 0 ? first : then);
 
 const START_MS = 10_000;
@@ -123,7 +96,6 @@ function fling(motion: string, cell: string, view: string, axis: 'x' | 'y', o: {
   };
 }
 
-/** The home screen at rest, before a launch from it. */
 const HOME_MS = 1000;
 const LAUNCH: Motion = {
   motion: 'launch',
@@ -156,7 +128,7 @@ const SPINNER: Motion = {
   element: (s) => middle(s.screen),
 };
 
-/** The keyboard, up when the cell is launched: down by `lower`, up by a tap on its field. */
+/** The keyboard is up when the cell is launched. */
 const keyboard = (cell: string, lower: Motion['start']): Motion => ({
   motion: 'keyboard',
   cell,
@@ -191,7 +163,6 @@ const digest = (...parts: (Buffer | Uint8Array)[]): string => {
   return h.digest('hex').slice(0, 10);
 };
 
-/** A capture's digests: `screen` what averi's whole compare sees (a PNG's bytes, else the pixels). */
 export function digestsOf(capture: ScreenCapture, screenWidth: number, statusBand: number, element: Rect): Pick<Frame, 'screen' | 'body' | 'region'> {
   const image: RawImage = capture.kind === 'png' ? decodePng(capture.bytes) : capture.image;
   const scale = image.width / screenWidth;
@@ -227,10 +198,6 @@ async function record(g: PairGround, m: Motion, s: LabState, element: Rect): Pro
   };
 }
 
-/**
- * Each motion until TRIALS of it were seen moving; `thin` names those met too seldom, `notes` holds the trials that broke
- * off or were not.
- */
 export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: string[]; notes: string[] }> {
   const trials: PairTrial[] = [];
   const thin: string[] = [];
@@ -253,9 +220,8 @@ export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: 
         broken = 0;
         if (seen === 'moved') moved++;
         else notes.push(`${m.motion}, trial ${i + 1}: ${seen === 'still' ? 'no capture met the motion' : 'still moving at its end'}`);
-        // A first half that met nothing may have been too quick, and its second is still tried. After a second half that
-        // met nothing, or a motion without an end, the screen may be another one: a keyboard not raised again would let
-        // the next `back` leave the app.
+        // After a second half that met nothing the screen may be another one: a keyboard not raised again would let the
+        // next `back` leave the app.
         const lost = seen === 'unrested' || (seen === 'still' && step % 2 === 1);
         step++;
         s = lost ? undefined : m.moves === true ? ((await g.hands.state()) ?? s) : s;
@@ -270,13 +236,9 @@ export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: 
   return { trials, thin, notes };
 }
 
-/** What answer.json holds of the trials: a capture a line. */
 const kept = (trials: readonly PairTrial[]) => trials.map((t) => ({ motion: t.motion, seen: seenOf(t), captures: t.frames.map((f) => `${f.start} ${f.end} ${f.screen} ${f.body} ${f.region}`), proof: t.proof.map((f) => `${f.body} ${f.region}`) }));
 
-/**
- * The verdict and the answer.json: `missing` why there is no answer, `thin` the motions not met enough. `readings` holds
- * the informative trials alone, so that measure-records.ts#keepBetter counts no others.
- */
+/** `readings` holds the informative trials alone, for measure-records.ts#keepBetter counts them. */
 export async function pairAnswer(g: PairGround) {
   const { trials, thin, notes } = await pair(g);
   const { tallies, ...judged } = judgePair(trials, thin);
@@ -323,10 +285,9 @@ export const iosHands = (lab: Pick<IosLab, 'launch' | 'state' | 'simctl' | 'udid
   back: () => Promise.reject(new Error('iOS has no back')),
 });
 
-/** The time idb's helper is given to come up; until then each call pays the `idb` command's start. */
+/** Until the helper is up each call pays the start of the `idb` command. */
 export const HELPER_MS = 5000;
 
-/** The leg on a simulator (measure-ios.ts): `said` its answer, `missing` why it is not whole. */
 export async function iosPair(lab: IosLab): Promise<{ leg: string; question: string; missing: string[]; said: string }> {
   const adapter = iosAdapterFor(lab.udid, 'idb');
   try {

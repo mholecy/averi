@@ -4,7 +4,6 @@ import type { FieldRead } from '../../src/interact/fill-facts.js';
 import { MAX_TAIL_RETYPES, retypesTail, typeAndConfirm, type FieldIo, type TypingIntent } from '../../src/interact/fill-type.js';
 import { node } from '../helpers/fake.js';
 
-/** Every pause the poll asked for, in order (util/sleep.ts is the one sleep owner) — recorded, never waited on. */
 const { sleeps } = vi.hoisted(() => ({ sleeps: [] as number[] }));
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number) => {
@@ -12,29 +11,16 @@ vi.mock('../../src/util/sleep.js', () => ({
   },
 }));
 
-/**
- * The typing, its poll and what it sends again, through `typeAndConfirm`'s own interface with a scripted field;
- * fillField pins it end to end (fill.test.ts). Whether a reading landed, and what tail it proves dropped, is
- * fill-landing.test.ts's.
- */
-
-/** A read that found the field showing `value` (FieldIo.read: a node, or why it was lost). */
 const shows = (value: string | null): FieldRead => ({ node: node({ role: 'textfield', identifier: 'f', rect: { x: 0, y: 0, width: 100, height: 20 }, value }) });
 
-/**
- * A scripted field: `typeText` lands what `keep` lets through of each typing (in order), a read returns the field's
- * text, and the screen is the field and one other input whose value the script may change while typing. `unnamed`: the
- * placeholder an empty field reads as its value, not named as one (idb, D29). `prefilled`: what the field holds before.
- */
 function scripted(opts: { keep?: number[]; elsewhere?: (text: string) => string | null; grows?: boolean; moves?: boolean; otherHeld?: string; format?: (text: string) => string; unnamed?: string; prefilled?: string } = {}) {
   const keeps = [...(opts.keep ?? [])];
   const field = node({ role: 'textfield', identifier: 'f', rect: { x: 0, y: 0, width: 100, height: 20 }, value: opts.prefilled ?? null });
   const other = node({ role: 'textfield', identifier: 'o', rect: { x: 0, y: 40, width: 100, height: 20 }, value: opts.otherHeld ?? null });
   const tree = node({ role: 'container', rect: { x: 0, y: 0, width: 400, height: 800 }, children: [field, other] });
   const typed: string[] = [];
-  /** Each `reportDroppedTail`, as the count of typings sent before it (D24). */
   const dropped: number[] = [];
-  let pending = ''; // `grows`: one more character of the typing arrives per read
+  let pending = '';
   const snapshot = (): UiNode => structuredClone(tree);
   let last: UiNode | undefined = snapshot();
   const io: FieldIo = {
@@ -107,13 +93,9 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
       ],
     });
     expect(typed).toEqual(['Jan Novak', ' Novak', 'vak']);
-    // D24: the drop is reported once, after the typing landed whole through a tail typed again — the adapter's to act on
-    // in later typings.
     expect(dropped).toEqual([3]);
   });
 
-  // D24: a capped or trimming field (maxLength, an IBAN or phone mask) keeps a strict prefix for good. Its one retype
-  // changes nothing, the fill fails (ADR 0023), and that is no drop: the app must not be marked for it.
   it('a capped field (its retype moves nothing) is not reported as a drop', async () => {
     const { io, intent, typed, dropped } = scripted({ keep: [5, 0] });
     expect((await typeAndConfirm(io, intent)).kind).toBe('missed');
@@ -176,7 +158,7 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
 
   it('only an APPENDED part of the missing text is proof: a sibling shortened to such a part, or one that gained it after other text, is not', async () => {
     const shrunk = scripted({ keep: [3], otherHeld: 'Novak!', elsewhere: () => 'Nov' });
-    expect((await typeAndConfirm(shrunk.io, { ...shrunk.intent, clear: true })).kind).toBe('landed'); // the wipe and retype ran
+    expect((await typeAndConfirm(shrunk.io, { ...shrunk.intent, clear: true })).kind).toBe('landed');
     const appended = scripted({ keep: [3], otherHeld: 'x', elsewhere: () => 'x Nov' });
     expect(await typeAndConfirm(appended.io, { ...appended.intent, clear: true })).toMatchObject({ kind: 'missed', again: [], elsewhere: { identifier: 'o' } });
   });
@@ -201,7 +183,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
     expect(typed).toEqual(['Jan Novak']);
   });
 
-  // D18: the field groups what it is handed in fours, as the lab's IBAN fields do.
   const group4 = (t: string) => (t.replace(/ /g, '').match(/.{1,4}/g) ?? []).join(' ');
 
   it('a field that groups the typing in fours lands, said reformatted — nothing typed again, with clear or without', async () => {
@@ -223,8 +204,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
     expect(await typeAndConfirm(io, { ...intent, value: '000000', before: 'SK31 12' })).toMatchObject({ kind: 'landed', observed: 'SK31 1200 0000', reformatted: { added: 1 } });
   });
 
-  // D28: iOS React Native's rf2 held `1 234 567,` for `1234567,89` — a dropped tail on a grouping field. Only the tail
-  // is typed (no wipe), the drop is reported (D24's first-key-alone split), and the read-back lands reformatted.
   it('a grouping field that dropped the tail gets the tail alone, reported, and lands reformatted — with clear or without', async () => {
     for (const clear of [false, true]) {
       const { io, intent, typed, dropped } = scripted({ format: group4, keep: [11] });
@@ -239,9 +218,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
     }
   });
 
-  // D29: idb names no placeholder, so the UIKit iban field's `SK00 0000 0000 …` was read as the empty field's value —
-  // `before` — and vanished at the first key (the owner's iOS run, f1 and f7: "typed 12 characters but the field shows
-  // 14" for a field holding `SK31 1200 0000`).
   it('a grouping field whose unnamed placeholder vanished lands reformatted without clear — and its dropped tail is typed again', async () => {
     const PH = 'SK00 0000 0000 \u2026';
     const landed = scripted({ format: group4, unnamed: PH });
@@ -271,7 +247,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
     }
   });
 
-  // An Android-shaped amount (a no-break space between thousands, ADR 0034's f3), dropped from its `,`.
   const thousandsNbsp = (t: string) => {
     const [whole, ...fraction] = t.replace(/\u00A0/g, '').split(',');
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
@@ -318,8 +293,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
     expect(typed).toEqual(['SK3112000000', 'SK3112000000']);
   });
 
-  // D60: an EAGER field adds its mark once a group of four is complete (none at the IBAN's full length here), so a
-  // dropped end shows `SK31 1200 ` — a strict prefix and a trailing mark, retyped as any dropped tail (ADR 0034).
   const IBAN = 'SK3112000000';
   const eager4 = (atEnd = false) => (t: string) => {
     const plain = t.replace(/ /g, '');
@@ -337,7 +310,7 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
         again: [{ kind: 'tail', length: 4 }],
         reformatted: { added: 2, respaced: 0 },
       });
-      expect(typed).toEqual([IBAN, '0000']); // with clear too: no wipe, no whole retype
+      expect(typed).toEqual([IBAN, '0000']);
       expect(dropped).toEqual([2]);
     }
   });
@@ -382,11 +355,9 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
       again: [],
       elsewhere: { identifier: 'o' },
     });
-    expect(moved.typed).toEqual(['SK3112000000']); // no wipe: the deletes would go where the typing went
+    expect(moved.typed).toEqual(['SK3112000000']);
   });
 
-  // fill-landing.ts#tookText gates the landing — after a retry too, where the loop's own not-taken check
-  // no longer returns.
   it('a non-input that ends on its own resolved text after the wipe and retype has not landed', async () => {
     const { io, intent, field } = scripted();
     field.value = 'X';
@@ -403,10 +374,6 @@ describe('typeAndConfirm — type, confirm, and send again only what the field p
   });
 });
 
-/**
- * A9: arms of the switch only a script of reads reaches, each pinned against a hand mutant (`again` lost,
- * the tail gate's `tails() === 0`, the report skipped). `rounds`: per typing sent, the poll's reads; the last repeats.
- */
 describe('typeAndConfirm — the arms after a retry', () => {
   function byRounds(rounds: string[][], siblingAfter: (string | null)[] = []) {
     const typed: string[] = [];
@@ -434,9 +401,6 @@ describe('typeAndConfirm — the arms after a retry', () => {
     return { io, intent, typed, reported: () => dropped };
   }
 
-  // Said-plain needs no clear (with clear a masked reading of another length has not landed), so a retype before it is a
-  // tail. A held count 'unread' with `on-return` is reachable only at this module's interface: fill.ts never builds it,
-  // which is why the arm's own comment can say that no tail was retyped there.
   it('said-plain after a tail typed again keeps what was sent, and reports no drop', async () => {
     const { io, intent, typed, reported } = byRounds([['ab'], ['•••••••']]);
     expect(await typeAndConfirm(io, { ...intent, held: 'unread' })).toEqual({
@@ -450,7 +414,6 @@ describe('typeAndConfirm — the arms after a retry', () => {
   });
 
   it('a first tail on a reading unchanged by the whole retype is still typed: no tail was sent to have moved nothing', async () => {
-    // the first poll ends still moving, so no tail: the wipe and retype; the second holds still on the same reading
     const { io, intent, typed, reported } = byRounds([['a', 'a', 'a', 'a', 'ab'], ['ab'], ['abcd']]);
     expect(await typeAndConfirm(io, { ...intent, clear: true })).toEqual({
       kind: 'landed',
@@ -464,7 +427,6 @@ describe('typeAndConfirm — the arms after a retry', () => {
     expect(reported()).toBe(1);
   });
 
-  // After a retry `not-taken` goes on to what is sent again: here to `whereTyped`, which names the other input.
   it('a non-input not-taken after the whole retype, a sibling gaining the missing part: missed, elsewhere', async () => {
     const { io, intent, typed } = byRounds([['xabcd'], ['ab']], [null, 'cd']);
     expect(await typeAndConfirm(io, { ...intent, clear: true, isInput: false, resolvedValue: 'Name' })).toEqual({
@@ -497,13 +459,7 @@ describe('retypesTail — ADR 0023\'s retype condition, asked by the typing and 
   });
 });
 
-/**
- * D63: a reading still exactly what the field showed when typing began has not landed, however much of the value that
- * earlier text holds (fill-landing.ts#landingOf) — so the poll goes on reading, and a typing that never reached the
- * field ends on `unchanged` instead of passing at the first read.
- */
 describe('typeAndConfirm — a reading unchanged since typing began is no landing (D63)', () => {
-  /** A field holding `before` whose typing appears in it from read `arrives` on (1: the first), or never. */
   function arriving(before: string, value: string, arrives: number | 'never') {
     let reads = 0;
     const typed: string[] = [];
@@ -540,7 +496,6 @@ describe('typeAndConfirm — a reading unchanged since typing began is no landin
     expect(lost.typed).toEqual(['world']);
     expect(lost.wipes).toEqual([]);
     expect(lost.reads()).toBe(5);
-    // A104: a pause between each two reads, none after the last — nothing reads after it.
     expect(sleeps).toEqual([400, 400, 400, 400]);
   });
 
@@ -573,12 +528,6 @@ describe('typeAndConfirm — a reading unchanged since typing began is no landin
   });
 });
 
-/**
- * D64 (A): without clear, the value must be in what was typed past the earlier text (fill-landing.ts#landingOf), not
- * anywhere in the reading. A field whose earlier text holds the value does not pass at the first read when only part
- * of the typing landed: on iOS the dropped tail is typed again, as for any other field; a capped field and keys that
- * went into another input end in a miss.
- */
 describe('typeAndConfirm — an earlier text that holds the value is no landing for a typing that did not land past it (D64)', () => {
   const counted = (io: FieldIo) => {
     let reads = 0;
@@ -619,24 +568,18 @@ describe('typeAndConfirm — an earlier text that holds the value is no landing 
     expect(reads()).toBe(5);
   });
 
-  // `11 ` for `11` after `1` is a select-all field's whole value with an eager mark as much as a
-  // dropped `1` — typing `1` again could leave `111`, said Filled; refused honestly instead, nothing typed again
   it('on-return: a reading that holds the value across the seam is not typed into again — missed', async () => {
     const { io, intent, typed } = scripted({ prefilled: '1', format: () => '11 ' });
     expect(await typeAndConfirm(io, { ...intent, value: '11', before: '1' })).toMatchObject({ kind: 'missed', differs: { kind: 'dropped-tail', wholeToo: true } });
     expect(typed).toEqual(['11']);
   });
 
-  // D71: `55` after `5` was the value itself and replied Filled at once, the second key dropped — an append should have
-  // left `555`. Refused, and nothing typed again: a select-all field reads `55` too, and a retyped `5` there would
-  // end Filled over `555`.
   it.each(['on-return', 'may-arrive-late'] as const)('%s: `55` after `5`, the second key dropped — missed, a length that is a whole landing too, nothing typed again', async (delivery) => {
     const { io, intent, typed } = scripted({ prefilled: '5', keep: [1] });
     expect(await typeAndConfirm(io, { ...intent, value: '55', before: '5', delivery })).toEqual({ kind: 'missed', observed: '55', again: [], differs: { kind: 'length', wholeToo: true, equal: { why: 'value-itself', appendWouldShow: 3 } } });
     expect(typed).toEqual(['55']);
   });
 
-  // a refused reading keeps the poll going: the late key that makes `555` lands
   it.each(['on-return', 'may-arrive-late'] as const)('%s: `55` then `555` after `5` (a late key) — landed, nothing typed again', async (delivery) => {
     const s = scripted({ prefilled: '5', keep: [1] });
     let reads = 0;
@@ -645,12 +588,9 @@ describe('typeAndConfirm — an earlier text that holds the value is no landing 
     expect(s.typed).toEqual(['55']);
   });
 
-  // D64: keys proven typed elsewhere are no select-all, so the reading's whole-landing hedge goes with them
-  // (fill-landing.ts#withoutWholeToo) — the reply must not say both.
   it.each([
     ['11 ', '11', '1', '1', { kind: 'dropped-tail', landed: 1, dropped: 1, grouped: true }],
     ['-5-', '-5', '-5', '5', { kind: 'length' }],
-    // D79: the value itself, the hedge gone, the append count kept
     ['55', '55', '5', '5', { kind: 'length', equal: { why: 'value-itself', appendWouldShow: 3 } }],
   ])('`%s` for `%s` after `%s`, a sibling gaining the missing `%s`: missed, elsewhere, no hedge', async (shown, value, before, gained, differs) => {
     const { io, intent, typed } = scripted({ prefilled: before, format: () => shown, elsewhere: () => gained });
@@ -661,12 +601,7 @@ describe('typeAndConfirm — an earlier text that holds the value is no landing 
   });
 });
 
-/**
- * T9: the edges A9's hand mutants did not reach and the mutation run found unpinned — a reading withheld, a clear over a
- * field that holds nothing of ours, and what `whereTyped` takes for another input.
- */
 describe('typeAndConfirm — the reading withheld, a wipe of nothing, and which nodes are other inputs (T9)', () => {
-  /** `s`'s field with each screen it reads passed through `f` (none read stays none). */
   const withScreen = (s: ReturnType<typeof scripted>, f: (tree: UiNode) => UiNode): FieldIo => ({
     ...s.io,
     screen: () => {

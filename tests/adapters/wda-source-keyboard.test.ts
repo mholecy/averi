@@ -8,38 +8,7 @@ import { isBareTree } from '../../src/ui-tree/bare-tree.js';
 import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
 import { accessoryDismissButton, keyboardInTree } from '../../src/ui-tree/soft-keyboard.js';
 
-/**
- * WDA `GET /source?format=json` of finportal's MyPort (`sk.finportal.myport`)
- * on the iPhone 17 simulator, iOS 26.5, WDA 16.1.7, 402×874 pt, captured
- * 2026-10-07 for docs/bugs/2026-10-05-ios-tap-lands-on-soft-keyboard.md
- * ("Measured 2026-10-07", both passes; the K1/K2/K3 and 2FA names are that
- * note's). SHRUNK from the 350–460 KB raw dumps to the fields the parser
- * reads — `type`, `label`, `rawIdentifier`, `value`, `rect`, `isVisible`,
- * `children` (the string `frame`/`nativeFrame`, `name`, `traits`,
- * `isEnabled`, `isAccessible`, `isFocused`, `customActions`,
- * `placeholderValue` and `isNativeAccessibilityElement` dropped; the
- * envelope's `sessionId` nulled) — with the WHOLE tree kept, every key of
- * the keyboard included, one element per line indented by depth. One value
- * scrubbed: the real username typed into `login_username` in the no-bar
- * capture is `user@example` here. Nothing else touched.
- * - wda-source-myport-login-keyboard-bar.json (K1): `login_password` focused,
- *   keyboard up WITH the AutoFill "Passwords" bar — the bug's case. The
- *   `Keyboard` {0,583,402,233} is `isVisible=1`; the bar is a sibling
- *   `SystemInputAssistantView` at 539–583; the union `Other` {0,539,402,335}.
- * - wda-source-myport-login-keyboard.json (K2): the same, WITHOUT the bar;
- *   the union `Other` is {0,566,402,308} — and the screenshot's pixels put
- *   the keyboard's grey from 566, 17 pt above the keys, so the bug note's
- *   "covered ≈583–874" was the Keyboard rect, not the drawn area.
- * - wda-source-myport-2fa-keyboard-toolbar.json (2FA, up): the number pad
- *   with the app's `inputAccessoryView` Toolbar "Done" (518–566) in ANOTHER
- *   Window (`isVisible=0`, the Toolbar's own `isVisible=1`); the union
- *   {0,518,402,356} includes the toolbar's slot.
- * - wda-source-myport-2fa-keyboard-parked.json (2FA, parked): the simulator
- *   has decided a hardware keyboard is typing — `Keyboard` {0,891,402,233}
- *   `isVisible=0`, below the screen; the Toolbar stays on screen at 826–874.
- * - wda-source-myport-login-no-keyboard.json (K3): nothing focused — one
- *   Window, no `Keyboard` node.
- */
+/** Captured from a real app (iOS 26.5, WDA 16.1.7) and cut to the fields the parser reads, the whole tree kept. */
 const fixture = (name: string) => readFile(new URL(`../fixtures/wda-source-myport-${name}.json`, import.meta.url), 'utf8');
 const LOGIN_BAR = parseWdaSource(await fixture('login-keyboard-bar'));
 const LOGIN_NO_BAR = parseWdaSource(await fixture('login-keyboard'));
@@ -47,7 +16,6 @@ const TWOFA_TOOLBAR = parseWdaSource(await fixture('2fa-keyboard-toolbar'));
 const TWOFA_PARKED = parseWdaSource(await fixture('2fa-keyboard-parked'));
 const LOGIN_NONE = parseWdaSource(await fixture('login-no-keyboard'));
 
-/** Is `node` the keyboard's own UI in `tree` — a reading's answer (ui-tree/keyboard-cover.ts#ofKeyboard), off the tree alone. */
 const ofKeyboard = (tree: UiNode, node: UiNode): boolean => readKeyboard({}, tree).ofKeyboard(node);
 const bands = (tree: UiNode): UiNode[] => [...everyNode(tree)].filter((n) => n.role === KEYBOARD_ROLE);
 const only = (tree: UiNode, selector: string): UiNode => {
@@ -56,11 +24,9 @@ const only = (tree: UiNode, selector: string): UiNode => {
   return found[0];
 };
 
-/** Synthetic WDA node in the measured field shape; override per test. */
 function el(type: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return { type, rawIdentifier: null, label: null, value: null, rect: { x: 0, y: 0, width: 402, height: 874 }, isVisible: '1', children: [], ...over };
 }
-/** A Window holding the measured keyboard shape: full-screen wrapper > union > wrapper > Keyboard. */
 const keyboardWindow = (union: Record<string, unknown>, keyboard: Record<string, unknown> = {}) =>
   el('Window', {
     children: [
@@ -88,7 +54,6 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
     expect(found).toHaveLength(1);
     expect(found[0].rect).toEqual(band);
     expect(found[0].rect.y + found[0].rect.height).toBe(874);
-    // The band is the real `Other` WDA reported — unlabeled, unidentified, with the keyboard among its children — not a synthetic node.
     expect(found[0]).toMatchObject({ label: null, identifier: null });
     expect(found[0].children.length).toBeGreaterThan(0);
     expect(keyboardInTree(tree)).toEqual({ state: 'shown', frame: band });
@@ -108,12 +73,6 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
     expect(only(TWOFA_PARKED, 'id:Toolbar')).toMatchObject({ role: 'toolbar', rect: { x: 0, y: 826, width: 402, height: 48 } });
   });
 
-  /**
-   * Stage B (2026-10-07): the app's `inputAccessoryView` is a `Toolbar`
-   * element, role `toolbar`, and its trailing Button is the generic
-   * non-submitting dismissal measured on the 2FA pad (K4; the device check's
-   * `tap text:"Done"` hid it).
-   */
   describe('the accessory toolbar: role `toolbar`, and accessoryDismissButton finds its trailing button', () => {
     it('both 2FA dumps carry one Toolbar, role toolbar — matched by role:toolbar, not interactive, not preferred', () => {
       for (const tree of [TWOFA_TOOLBAR, TWOFA_PARKED]) {
@@ -128,7 +87,7 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
     it('2FA pad up: the Done {317,523,64,38} in the input-host Window — the one marked ofKeyboard beside the band\'s', () => {
       const done = accessoryDismissButton(TWOFA_TOOLBAR);
       expect(done).toMatchObject({ role: 'button', label: 'Done', rect: { x: 317, y: 523, width: 64, height: 38 } });
-      expect(done).toBe(only(TWOFA_TOOLBAR, 'label:Done')); // the tree's own node, by identity
+      expect(done).toBe(only(TWOFA_TOOLBAR, 'label:Done'));
       expect(ofKeyboard(TWOFA_TOOLBAR, done!)).toBe(true);
     });
 
@@ -174,7 +133,6 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
       const band = bands(tree)[0].rect;
       expect(at.y >= band.y && at.y < band.y + band.height).toBe(true);
     }
-    // …while with no keyboard the same point is clear of anything.
     expect(resolveNow(LOGIN_NONE, 'id:login_submit', { ambiguous: 'refuse' })?.node.rect).toEqual({ x: 36, y: 547, width: 141, height: 48 });
   });
 
@@ -182,7 +140,6 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
     const band = bands(LOGIN_BAR)[0];
     expect(isInteractive(band)).toBe(false);
     expect(findAll(LOGIN_BAR, 'role:keyboard')).toEqual([band]);
-    // The password field's title shares its id (the measured iOS convention): the field still wins, the band plays no part.
     expect(resolveNow(LOGIN_BAR, 'id:login_password', { ambiguous: 'refuse' })?.node.role).toBe('textfield');
     expect(isBareTree(LOGIN_BAR)).toBe(false);
   });
@@ -214,16 +171,13 @@ describe('parseWdaSource — the on-screen keyboard\'s band carries KEYBOARD_ROL
   });
 
   it('keeps every node of the dumps but the text echoes (218 / 208 / 167 / 163 / 152)', () => {
-    // The measured counts are 225 / 216 / 174 / 170 / 159; the parser drops
-    // the one unidentified StaticText child each React Native <Text> echoes
-    // (wda-source.ts#isTextEcho) — 7 / 8 / 7 / 7 / 7 of them, one per text on
-    // screen — and nothing else.
+    // React Native echoes each Text as an unidentified StaticText child, which the parser drops: 7 or 8 a screen.
     expect([LOGIN_BAR, LOGIN_NO_BAR, TWOFA_TOOLBAR, TWOFA_PARKED, LOGIN_NONE].map((t) => [...everyNode(t)].length)).toEqual([218, 208, 167, 163, 152]);
   });
 
   it('the fixtures carry no real credential — the one filled username was replaced by a placeholder', () => {
     expect(only(LOGIN_NO_BAR, 'role:textfield id:login_username').value).toBe('user@example');
-    // …and the filled password reads as a fixed 8 bullets, not the real password's length.
+    // A filled password reads as 8 bullets whatever its length.
     expect(only(LOGIN_NO_BAR, 'role:textfield id:login_password').value).toBe('••••••••');
   });
 });
@@ -296,11 +250,7 @@ describe('keyboardMarks — the band rule on synthetic shapes', () => {
     expect(bands(tree).map((n) => n.rect)).toEqual([{ x: 0, y: 539, width: 402, height: 335 }]);
   });
 
-  // usableRect reads rectArea (adapters/types.ts): a rect that is present but
-  // has no area — zero, negative or NaN on either side — is skipped like a
-  // missing one. Without the area test each of these band-shaped wrappers (y
-  // below the window's top, height under the bound) would be crowned the
-  // band, and the band would cover nothing.
+  // Without the area test each of these would be taken for the band and cover nothing.
   it.each([
     ['0×0', { x: 0, y: 520, width: 0, height: 0 }],
     ['zero height', { x: 0, y: 520, width: 402, height: 0 }],
@@ -332,7 +282,7 @@ describe('keyboardMarks — the band rule on synthetic shapes', () => {
       keyboardWindow({}),
     );
     expect(tree.children.map((w) => w.ofKeyboard)).toEqual([undefined, true, true]);
-    expect([...everyNode(tree)].filter((n) => n.ofKeyboard === true)).toHaveLength(2); // the roots only, not every key
+    expect([...everyNode(tree)].filter((n) => n.ofKeyboard === true)).toHaveLength(2);
     expect(ofKeyboard(tree, only(tree, 'id:Toolbar'))).toBe(true);
     expect(ofKeyboard(tree, only(tree, 'id:submit'))).toBe(false);
   });
@@ -342,15 +292,11 @@ describe('keyboardMarks — the band rule on synthetic shapes', () => {
     expect(parked.children[0].ofKeyboard).toBe(true);
     expect(bands(parked)).toEqual([]);
     const bare = parseWdaSourceValue(el('Application', { children: [el('Other', { rawIdentifier: 'inputView', rect: { x: 0, y: 566, width: 402, height: 308 } }), el('Keyboard', { rect: { x: 0, y: 583, width: 402, height: 233 } })] }));
-    expect(bare.ofKeyboard).toBeUndefined(); // the root is NOT marked — that would make every target the keyboard's
-    expect(bare.children.map((n) => n.ofKeyboard)).toEqual([undefined, true]); // an inputView without a Window cannot be judged band-shaped: unmarked
+    expect(bare.ofKeyboard).toBeUndefined();
+    expect(bare.children.map((n) => n.ofKeyboard)).toEqual([undefined, true]);
   });
 
-  /**
-   * `rawIdentifier` is app-settable (a React Native testID).
-   * An app element named `inputView` must not mark the APP's Window and
-   * exempt every target in it from the guard. Two guards, each pinned.
-   */
+  /** rawIdentifier is app-settable (a React Native testID). */
   describe('an app element named inputView does not disable the guard', () => {
     const appWindow = (...children: Record<string, unknown>[]) => el('Window', { children: [el('Other', { children })] });
     const submit = () => el('Button', { rawIdentifier: 'submit', rect: { x: 36, y: 547, width: 141, height: 48 } });
@@ -359,8 +305,8 @@ describe('keyboardMarks — the band rule on synthetic shapes', () => {
       const renamed = (await fixture('login-keyboard-bar')).replace('"rawIdentifier":"login_card"', '"rawIdentifier":"inputView"');
       const tree = parseWdaSource(renamed);
       expect(findAll(tree, 'id:inputView').map((n) => n.rect)).toEqual([
-        { x: 16, y: 211, width: 370, height: 400 }, // the card, now so named — in the app's Window
-        { x: 0, y: 539, width: 402, height: 335 }, // UIKit's real placeholder, in the input-host Window
+        { x: 16, y: 211, width: 370, height: 400 },
+        { x: 0, y: 539, width: 402, height: 335 },
       ]);
       expect(tree.children.map((w) => w.ofKeyboard)).toEqual([undefined, true, true]);
       expect(ofKeyboard(tree, only(tree, 'id:login_submit'))).toBe(false);
@@ -369,9 +315,9 @@ describe('keyboardMarks — the band rule on synthetic shapes', () => {
 
     it('guard (a), the shape: an inputView that is not band-shaped in its window — not full width, not flush with the bottom, or too tall — marks nothing, even in a later Window', () => {
       for (const rect of [
-        { x: 16, y: 539, width: 370, height: 335 }, // inset from the sides
-        { x: 0, y: 500, width: 402, height: 300 }, // ends above the bottom
-        { x: 0, y: 1, width: 402, height: 873 }, // nearly the whole window
+        { x: 16, y: 539, width: 370, height: 335 },
+        { x: 0, y: 500, width: 402, height: 300 },
+        { x: 0, y: 1, width: 402, height: 873 },
       ]) {
         const tree = root(appWindow(submit()), el('Window', { children: [el('Other', { rawIdentifier: 'inputView', rect })] }));
         expect(tree.children.map((w) => w.ofKeyboard)).toEqual([undefined, undefined]);

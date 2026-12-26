@@ -9,33 +9,20 @@ import { colorSampleRect } from '../../src/verify/color-parity.js';
 import { node } from '../helpers/fake.js';
 import { IPHONE_17, usableOf } from '../helpers/pixels.js';
 
-/**
- * THE REMEDY (ui-tree/standing.ts#Remedy, its PRECEDENCE, decided once by `remedied`) per kind and purpose, on the
- * smallest trees that make each case: the kind a standing names and the remedy it carries, which the tap, the pixel
- * assert and `scroll_until` each word. What the measured trees say of the same cases end to end:
- * tests/interact/remedy-agreement.test.ts, tests/ui-tree/overlaid-edge.test.ts; the presented case first:
- * tests/ui-tree/standing.test.ts ("the presented remedy's cover").
- */
-
 const box = (width: number, height: number, y = 0): Rect => ({ x: 0, y, width, height });
-/** A 400x800 screen with no system band read, and one with a status band to 40 and a navigation band from 760. */
 const PLAIN_SCREEN = usableOf(box(400, 800));
 const BANDS: UsableScreen = { ...PLAIN_SCREEN, statusBand: 40, navigationBand: 760 };
 const idb = (y: number): KeyboardLine => ({ y, witnessed: false });
 const TAP = { of: 'tap' } as const;
 const PLAIN = { of: 'stop' } as const;
 const FULLY = { of: 'fully' } as const;
-// `_n` unused: it keeps the shape of standing.test.ts's OCR.
 const OCR = (_n?: UiNode, keyboardTop?: KeyboardLine): PixelPurpose => ({ of: 'pixel', reads: (r) => r, glyphs: true, ...(keyboardTop !== undefined && { keyboardTop }) });
 const COLOUR: PixelPurpose = { of: 'pixel', reads: colorSampleRect, glyphs: false };
 
-/** A nested tree (dialect.ts#TreeDialect.ancestry): `inScroller` is told for every node. */
 const root = (...children: UiNode[]): UiNode => node({ role: 'container', rect: box(400, 800), children });
-/** A scroll view (scroll-clips.ts#Clips.inScroller: it clips its descendants). */
 const list = (rect: Rect, ...children: UiNode[]): UiNode => node({ role: 'container', identifier: 'list', clipsDescendants: true, rect, children });
 const el = (identifier: string, rect: Rect, role = 'button'): UiNode => node({ role, identifier, rect });
 
-/** A standing's kind and its remedy, as one plain value. */
 const kindAndRemedy = (s: Standing | PixelStanding): unknown => (s.kind === 'reachable' ? { kind: s.kind } : { kind: s.kind, remedy: s.remedy });
 const standing = (tree: UiNode, target: UiNode, at: UsableScreen, purpose: Purpose) => kindAndRemedy(sceneOf(tree).standing(target, at, purpose));
 
@@ -72,7 +59,6 @@ describe('THE REMEDY, per kind — the pixel assert, which judges a region', () 
     };
     expect(inList({ x: 50, y: 0, width: 100, height: 30 }, BANDS)).toEqual({ kind: 'systemBar', remedy: { of: 'stuck' } });
     expect(inList({ x: 50, y: 10, width: 100, height: 30 }, BANDS)).toEqual({ kind: 'systemBar', remedy: { of: 'scroll' } });
-    // Under the navigation bar alone, laid from the box's top edge: the status bar's rule only — a scroll.
     expect(inList({ x: 50, y: 0, width: 100, height: 800 }, { ...PLAIN_SCREEN, navigationBand: 760 })).toEqual({ kind: 'systemBar', remedy: { of: 'scroll' } });
   });
 
@@ -85,7 +71,6 @@ describe('THE REMEDY, per kind — the pixel assert, which judges a region', () 
     expect(pixel({ x: 0, y: 0, width: 400, height: 800 })).toEqual({ kind: 'systemBar', remedy: { of: 'fixed', what: 'screen' } });
     expect(pixel({ x: 0, y: 0, width: 400, height: 100 })).toEqual({ kind: 'systemBar', remedy: { of: 'fixed', what: 'header' } });
     expect(pixel({ x: 0, y: 700, width: 400, height: 100 })).toEqual({ kind: 'systemBar', remedy: { of: 'fixed', what: 'footer' } });
-    // Full-bleed means both sides: inset at the left or short of the right, at the top or the bottom, it is pinned.
     for (const rect of [{ x: 10, y: 0, width: 390, height: 100 }, { x: 0, y: 0, width: 300, height: 100 }, { x: 10, y: 700, width: 390, height: 100 }, { x: 0, y: 700, width: 300, height: 100 }]) {
       expect([rect, pixel(rect)]).toEqual([rect, { kind: 'systemBar', remedy: { of: 'pinned' } }]);
     }
@@ -107,10 +92,8 @@ describe('THE REMEDY, per kind — the pixel assert, which judges a region', () 
       return standing(root(a, over), a, PLAIN_SCREEN, OCR());
     };
     expect(covered({ x: 0, y: 0, width: 400, height: 800 })).toEqual({ kind: 'covered', remedy: { of: 'fixed', what: 'screen' } });
-    // Exactly 90 % of the box, not at its top: the screen still.
     expect(covered({ x: 0, y: 80, width: 400, height: 720 })).toEqual({ kind: 'covered', remedy: { of: 'fixed', what: 'screen' } });
     expect(covered({ x: 0, y: 0, width: 400, height: 100 })).toEqual({ kind: 'covered', remedy: { of: 'fixed', what: 'header' } });
-    // A26: the no-scroll remedy carries what the element is pinned under — here its cover's node.
     expect(covered({ x: 50, y: 0, width: 100, height: 100 })).toEqual({ kind: 'covered', remedy: { of: 'bothPinned', under: expect.objectContaining({ identifier: 'over' }) } });
   });
 
@@ -128,7 +111,6 @@ describe('THE REMEDY — none on a reachable standing', () => {
     const sheet = node({ role: 'scrollable', rect: { x: 0, y: 500, width: 402, height: 374 }, children: [el('opt', { x: 20, y: 520, width: 362, height: 50 })] });
     const t = full([full([full([node({ role: 'scrollable', rect: box(402, 874), children: [row] })]), full([sheet])])]);
     const scene = sceneOf(t);
-    // The draw order judges a presented screen over it, of the node itself.
     expect(scene.order.presentedOver(row)).toBeDefined();
     for (const purpose of [TAP, PLAIN, FULLY, OCR()]) {
       const s = scene.standing(row, IPHONE_17, purpose);

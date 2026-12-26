@@ -5,15 +5,6 @@ import type { ExecFn } from '../../src/adapters/exec.js';
 import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
 import { INPUT_SHOWN_LINE, drawnOverStrip } from '../helpers/android-dumps.js';
 
-/**
- * The docked-Gboard rounds of tests/fixtures/touchable-witness-api33-docked-a215.json (ADR 0027's A215 amendment),
- * replayed through the real AndroidAdapter and `readKeyboard`: each round's three adb answers as the device gave them
- * (the band as `dumpsys window displays` prints it, TOUCHABLE_COMMAND's output word for word, the separate witness's
- * word), and what the reading makes of them. Docked, the touchable region is one rect equal to the band, so the cover
- * is the band alone, no gap, and the panels call's own `mInputShown` is the reading's witness: covered and confirmed
- * where it said shown, denied where it said hidden, the separate witness never asked.
- */
-
 type Word = 'shown' | 'hidden' | 'unknown';
 type Round = [number, Word, [number, number, number, number] | null, number, number, Word, number, number, Word];
 interface Leg { panelsOutputs: string[]; rounds: Round[] }
@@ -24,13 +15,11 @@ const WITNESS = 'adb -s emulator-5554 shell dumpsys input_method | grep -m1 -w m
 const TOUCHABLE = "adb -s emulator-5554 shell dumpsys input_method | grep -m1 -w mInputShown; dumpsys window InputMethod | grep -F 'touchable region='; true";
 const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
 
-/** The `dumpsys window displays` line parseImeInsets reads for the round's state, at its band. */
 const displaysLine = ([, state, band]: Round): string =>
   state === 'shown' && band !== null
     ? `        InsetsSource type=ITYPE_IME frame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visibleFrame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visible=true\n`
     : '        InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false\n';
 
-/** An adapter whose adb answers one recorded round, and the commands it was asked. */
 function replay(leg: Leg, round: Round): { adapter: AndroidAdapter; calls: string[] } {
   const calls: string[] = [];
   const exec: ExecFn = async (cmd, args) => {

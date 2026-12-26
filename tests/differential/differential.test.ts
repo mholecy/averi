@@ -11,10 +11,6 @@ import { installFakeDevice } from '../../scripts/differential/fake-device.js';
 import { loadSide, type Side } from '../../scripts/differential/side.js';
 import { COMPOSE } from '../helpers/android-dumps.js';
 
-// The differential over the committed sample — one tree per raw source kind: two tests/fixtures payloads and one
-// Compose dump from tests/helpers/android-dumps.ts — through the tool interface: the same code on both sides differs nowhere, and a side whose parser reads one node differently differs
-// exactly where a tool reads that node. Capped to a few targets a tree: this is the harness's own test, not a run.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = (name: string) => readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
 const IPHONE = { width: 402, height: 874 };
@@ -32,8 +28,7 @@ beforeAll(async () => {
   ];
 });
 
-// Each test replays the sample through both sides — about a second alone, past the default 5 s on a loaded machine (a
-// harness run beside it), and a test cut off at 5 s keeps running into the next one's fake device. 30 s is the budget.
+// A test cut off at the default 5 s keeps running into the next one's fake device.
 describe('compareRecording', { timeout: 30_000 }, () => {
   it('the same code on both sides: every call of every variant answers alike on the sample', async () => {
     for (const r of sample) {
@@ -41,7 +36,6 @@ describe('compareRecording', { timeout: 30_000 }, () => {
       expect([r.id, result.parser, result.diffs.map((d) => `${d.variant} ${d.call.tool}`)]).toEqual([r.id, 'exercised', []]);
       expect(result.calls).toBeGreaterThan(10);
       expect(Object.keys(result.perTool).sort()).toEqual(['assert', ...(r.platform === 'ios' ? ['launch_app'] : []), 'scroll_until', 'swipe', 'tap', 'ui_snapshot']);
-      // Every command the tools sent on the sample is one the fake device models.
       expect(result.unmodelled).toEqual({});
     }
   });
@@ -75,12 +69,10 @@ describe('compareRecording', { timeout: 30_000 }, () => {
       return [r.new.reply.startsWith('All 1 asserts passed'), sampled === undefined ? 'no sample' : sampled === expected ? 'own colour' : 'another'];
     });
     expect(verdicts.filter(([pass]) => pass).length).toBeGreaterThan(0);
-    // The PIN pad's "1", a 64x65 button in the open: its own colour, where it is.
     const one = colour.find((r) => (r.call.args.asserts as { element: { text?: string } }[])[0].element.text === '1')!;
     expect(one.new.reply.split('\n')[0]).toBe('All 1 asserts passed');
     expect(verdicts.filter(([pass]) => pass).every(([, what]) => what === 'own colour')).toBe(true);
     expect(new Set(colour.map((r) => (r.call.args.asserts as { color: { expected: string } }[])[0].color.expected)).size).toBe(colour.length);
-    // The costly variants' targets are spread (`spread`): none of them paints 90 % of its frame.
     const costly = result.all!.filter((r) => r.variant === 'real scale' && r.call.paint !== undefined);
     expect(costly.length).toBe(3);
     for (const r of costly) expect(r.call.paint!.rect.width * r.call.paint!.rect.height).toBeLessThan(0.9 * 1206 * 2622);
@@ -159,7 +151,6 @@ describe('compareRecording', { timeout: 30_000 }, () => {
       at('footer', 780),
     ];
     expect(spread(targets, screen, 3).map((t) => t.name)).toEqual(['header', 'row', 'footer']);
-    // A third with nothing in it: the first, middle and last of the rest fill in.
     expect(spread([at('a', 10), at('b', 20), at('c', 30), at('d', 40)], screen, 3).map((t) => t.name)).toEqual(['a', 'b', 'd']);
   });
 });

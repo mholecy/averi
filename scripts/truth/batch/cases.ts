@@ -8,35 +8,15 @@ import { holdsGoldenHeader, LIVE_GOLDEN_HEADER, stepWordOf } from './steps.js';
 import { nameInLine, verdictLine } from './words.js';
 
 /**
- * A live run's own record of what it was asked, and when it counts. A block that runs live.ts writes `<name>.cases`
- * first — before the run's health check, before anything of it runs — so a run that never ran is seen as asked and
- * not complete, an INCONCLUSIVE, never a missing line (batch-9's finding: such a run vanished from the analysis).
- * Beside it the run leaves `<name>.json` (live.ts --record), `<name>.log` (its output), `<name>.rejudge.txt` (main's
- * `--rejudge` summary, live-cases.ts#summarize) and `<name>.rejudge.json` (that summary's failure reasons, as data:
- * ../rejudge-failures.ts, written by the rejudge's `--failures`).
- *
- * A run counts only when complete: its `.cases`, a record, live.ts's `# Live golden:` line in
- * both its log and its summary (printed only once live.ts has judged), and every case main's selectCases picks for
- * what was asked present in the summary under each source asked — and something to prove: every id asked is one main
- * runs under a source asked, and main picks one case at least. What it found is the batch's analyzer's to judge; this
- * module only says whether there is a whole run to judge.
- *
- * Main's live-cases.ts is read through a LiveTable (live-table.ts#liveTableOf), a dynamic import of the checkout's own
- * file — never a grep, and never a static import.
+ * A run's `.cases` is written before anything of the run is done: one that never ran is then seen as asked and not
+ * complete, never missing.
  */
 
-/**
- * What a live run was asked: the platform, the lab app, its sources and case ids (none: all). A field of a `.cases`
- * not named here (a `"kind": "new"`, say) is ignored.
- */
 export interface Asked {
   platform: LiveSelection['platform'];
   app: string;
-  /** The tree sources it runs under (`--sources`; uiautomator on Android): one at least. */
   sources: readonly string[];
-  /** `--cases`: these ids only; empty: every case of its groups. */
   cases: readonly string[];
-  /** `--groups`; none: forms. */
   groups?: readonly string[];
 }
 
@@ -50,16 +30,8 @@ export const runFiles = (dir: string, name: string) => ({
 
 const CASES_EXT = '.cases';
 
-/** What a `.cases` must hold to be a live run's, as its whys say it. */
 const LIVE_SHAPE = 'is not what a live run is asked (platform ios or android, app, sources: one at least, cases: ids)';
 
-/**
- * Write `<dir>/<name>.cases`: what the live run is asked, as JSON. Called before anything of the run is done. Only a
- * live run's (`Asked`, checked at run time too: nothing is written for anything else): runsIn and completeness read
- * every `.cases` as one, so a non-live block keeps its own record elsewhere (the runner's asks and record, T2 S6a).
- * Never overwritten (io.ts's exclusive create): a run folder is never reused, so a second .cases of one name is the
- * batch's mistake. Returns its path.
- */
 export function writeCases(fs: BatchFs, dir: string, name: string, asked: Asked): string {
   plainSegment('run name', name);
   if (askedOf(asked) === undefined) throw new Error(`${name}${CASES_EXT}: ${JSON.stringify(asked)} ${LIVE_SHAPE}`);
@@ -73,16 +45,8 @@ export function writeCases(fs: BatchFs, dir: string, name: string, asked: Asked)
   return path;
 }
 
-/**
- * The runs a block's folder asked: the name of every `.cases` in it, sorted. A record with none (ime.json) is no run.
- */
 export const runsIn = (fs: BatchFs, dir: string): string[] => fs.list(dir).filter((n) => n.endsWith(CASES_EXT)).map((n) => n.slice(0, -CASES_EXT.length));
 
-/**
- * A live.ts step's word and why, by its exit code and its log (the judged exit-1 rule, steps.ts#stepWordOf): 0 OK;
- * 1 DONE only when the log holds `# Live golden:` (a MISMATCH or a known case off, which the analyzer judges), else
- * FAIL (live.ts died before judging); anything else FAIL — 142 its bound passed, 127 not started.
- */
 export function stepOutcome(code: number, log: string): { word: 'OK' | 'DONE' | 'FAIL'; why: string } {
   const word = stepWordOf(code, { judged: true, log });
   if (word === 'DONE') return { word, why: 'exit 1: a MISMATCH or a known case off, judged by the analyzer' };
@@ -92,15 +56,8 @@ export function stepOutcome(code: number, log: string): { word: 'OK' | 'DONE' | 
   return { word, why: `exit ${code}` };
 }
 
-/** The ids main picks for one source of what a run was asked. */
 export type Selector = (asked: Asked, source: string) => Promise<readonly string[]>;
 
-/**
- * main's selectCases as a Selector: the cases of the run's platform, app and groups
- * (forms when the .cases names none), only those asked when any were, and of them those whose sources hold this one or
- * name none (Case.sources). The table is loaded at each call (Node caches the module); a load or a read that fails
- * rejects the call, and completeness names either with live-table.ts's unreadLive, the same words casesOnMain says.
- */
 export const selectorOf =
   (table: LiveTable): Selector =>
   async (asked, source) =>
@@ -112,18 +69,15 @@ export type Completeness = { ok: true; asked: Asked } | { ok: false; why: string
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-/** The .cases read as what a live run is asked, or undefined when it is not. */
 function askedOf(v: unknown): Asked | undefined {
-  // JSON's null read as no field at all; an array, a number or a string has none of the fields either.
   const a = (v ?? {}) as Record<string, unknown>;
   const shaped = (a.platform === 'ios' || a.platform === 'android') && typeof a.app === 'string' && isStrings(a.sources) && a.sources.length > 0 && isStrings(a.cases) && (a.groups === undefined || isStrings(a.groups));
   return shaped ? (a as unknown as Asked) : undefined;
 }
 
-/** A summary line of summarize's shape (`- <outcome>[ (<cls>)] <id> <cell>: …`): its case id. */
+/** `- <outcome>[ (<cls>)] <id> <cell>: …`, as live-cases.ts#summarize prints it. */
 const CASE_LINE = /^- (?:ok|LOUD|MISMATCH|SKIP)(?: \([^)]+\))? (\S+) \S+: /;
 
-/** The case ids a summary lists under each `## <source>`: an ok, a MISMATCH, a SKIP or a LOUD alike — all are there. */
 function idsBySource(summary: string): Map<string, Set<string>> {
   const by = new Map<string, Set<string>>();
   let ids: Set<string> | undefined;
@@ -131,7 +85,6 @@ function idsBySource(summary: string): Map<string, Set<string>> {
     const source = /^## (\S+)/.exec(line)?.[1];
     if (source !== undefined) by.set(source, (ids = by.get(source) ?? new Set()));
     else {
-      // A case line before any `## <source>` belongs to none.
       const m = CASE_LINE.exec(line);
       if (m !== null) ids?.add(m[1]);
     }
@@ -139,21 +92,14 @@ function idsBySource(summary: string): Map<string, Set<string>> {
   return by;
 }
 
-/** A file's text; or, when it cannot be had, the gap: `missing` when nothing is there, else unreadable. */
 function readOr(fs: BatchFs, path: string, file: string, missing: string): { text: string } | { gap: string } {
   const text = fs.read(path);
   if (text !== undefined) return { text };
   return { gap: fs.exists(path) ? `${file} is unreadable` : missing };
 }
 
-/** `ids` as a why lists them: each as a line may name it, `, ` between. */
 const listed = (ids: readonly string[]): string => ids.map(nameInLine).join(', ');
 
-/**
- * What the selection says of a run: every id asked that main runs under none of the sources asked, then — when main
- * picks no case at all for any source — that the run proves nothing (a run of zero cases is no evidence, whatever its
- * header says); then, when the summary is there to read, every picked id it does not list under its source.
- */
 async function selectionGaps(asked: Asked, select: Selector, summary: string | undefined): Promise<string[]> {
   const gaps: string[] = [];
   const picked = new Map<string, readonly string[]>();
@@ -172,15 +118,7 @@ async function selectionGaps(asked: Asked, select: Selector, summary: string | u
   return gaps;
 }
 
-/**
- * Whether the run `name` in `dir` is complete: its `.cases` read as what a live run
- * is asked; its record JSON; `# Live golden:` in its log and in its summary; every id `select` picks for each source
- * asked listed in the summary under that source; and something to prove (selectionGaps). A `.cases` with nothing beside
- * it was asked but never ran. Every gap is said, in that order, `; ` between them: the whole why at once, so one rerun
- * fixes it — but the cases are checked only when the `.cases` was read as asked (else what to pick is unknown), and
- * against the summary only when it could be read (with or without its header). A name that is no plain path segment (a
- * stray `.cases` or `x.y.cases` in the folder) is a gap of its own, and nothing of it is read. Never throws.
- */
+/** Every gap is said at once, so that one rerun fixes it. */
 export async function completeness({ fs = nodeFs, dir, name, select }: { fs?: BatchFs; dir: string; name: string; select: Selector }): Promise<Completeness> {
   if (!PLAIN_SEGMENT.test(name)) return { ok: false, why: `${nameInLine(`${name}${CASES_EXT}`)}: its name is no plain path segment (a letter or digit, then letters, digits, _ and -), not read as a run` };
   const f = runFiles(dir, name);
@@ -224,17 +162,9 @@ export async function completeness({ fs = nodeFs, dir, name, select }: { fs?: Ba
       gaps.push(unreadLive(e));
     }
   }
-  // No gap means `asked` was read: its check is for the type.
   return gaps.length === 0 && asked !== undefined ? { ok: true, asked } : { ok: false, why: gaps.join('; ') };
 }
 
-/**
- * The block's INCONCLUSIVE when a run it asked is not complete: `<label>: INCONCLUSIVE — <k> of <n> run(s) incomplete:
- * <name> — <why> | …`; and when it asked none (no `.cases` in its folder), `not run`, never no line at all. Undefined
- * when every run is complete: then the analyzer judges. A run is a live run's Completeness, or any other result of that
- * shape (runner.ts: a non-live block's record, T2 S6a); `none` is the why when nothing was asked (the runner's backstop
- * gives its own: one rule, two wordings).
- */
 export function incompleteLine(
   label: string,
   runs: readonly { name: string; result: { ok: true; asked?: Asked } | { ok: false; why: string } }[],

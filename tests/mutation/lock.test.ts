@@ -11,9 +11,6 @@ import {
   unreadableText, type ExitSource, type LockDeps, type LockFs, type LockHolder,
 } from '../../scripts/mutation/lock.js';
 
-// scripts/mutation/lock.ts: one `npm run mutate` at a time on the repository (ADR 0038's A193 amendment). The lock's
-// judgement is pure; acquireLock runs on a real temp dir, its clock and heartbeat timer faked.
-
 const holder = (o: Partial<LockHolder> = {}): LockHolder => ({
   pid: 4242, token: 't-1', checkout: '/repo/.claude/worktrees/w1', groups: ['core', 'interact'], group: 'interact',
   startedAt: 1_000_000, heartbeatAt: 1_100_000, ...o,
@@ -140,7 +137,6 @@ describe('acquireLock — on a real file', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'mutate-lock-'));
-    // The reports dir need not exist yet.
     path = join(dir, 'reports', 'mutation', '.lock');
     wall = 5_000_000;
     beats = [];
@@ -207,7 +203,6 @@ describe('acquireLock — on a real file', () => {
   });
 
   it('an empty lock file, as a run whose create is not yet written would have left it: refused, never taken over', () => {
-    // The mtime is the host's: judge it on the host's wall clock.
     wall = Date.now();
     mkdirSync(join(dir, 'reports', 'mutation'), { recursive: true });
     writeFileSync(path, '');
@@ -235,7 +230,6 @@ describe('acquireLock — on a real file', () => {
     let other: ReturnType<typeof take> | undefined;
     const got = take(3, ['core'], {
       rename: (from, to) => {
-        // The other run, judging the same stale lock, takes it over just before this run's move.
         other ??= take(4);
         renameSync(from, to);
       },
@@ -252,8 +246,6 @@ describe('acquireLock — on a real file', () => {
     let other: ReturnType<typeof take> | undefined;
     const got = take(3, ['core'], {
       read: (at) => {
-        // Before this run's judgement, the other run has already replaced the stale lock with its own: this run moves
-        // the other's fresh lock aside, sees it is not the file it judged, and links it back.
         if (at === path && other === undefined) {
           const judged = existsSync(at) ? { text: readFileSync(at, 'utf8'), writtenAt: wall } : undefined;
           other = take(4);
@@ -274,7 +266,6 @@ describe('acquireLock — on a real file', () => {
       link: (from, to) => {
         links++;
         linkSync(from, to);
-        // Another run removes it at once: this run's create fails as if it had been there, its read finds nothing.
         rmSync(to);
         throw Object.assign(new Error('EEXIST'), { code: 'EEXIST' });
       },
@@ -334,9 +325,7 @@ describe('acquireLock — two real processes starting together (A193 review)', (
   it('of two runs asking in the same millisecond, exactly one holds the lock, on a free lock and on a stale one, every trial', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'mutate-lock-race-'));
     try {
-      // Odd trials start on a dead run's stale lock: a take-over race.
       for (let i = 1; i < TRIALS; i += 2) writeFileSync(join(dir, `lock-${i}`), JSON.stringify(holder({ token: `dead-${i}`, heartbeatAt: Date.now() - 10 * STALE_MS })));
-      // Both processes past node's and tsx's start before the first trial.
       const first = Date.now() + 4_000;
       const race = () => promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/helpers/lock-racer.ts', dir, String(first), String(TRIALS), '150'], { cwd: ROOT });
       const [a, b] = await Promise.all([race(), race()]);

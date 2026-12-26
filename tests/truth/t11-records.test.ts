@@ -4,15 +4,8 @@ import { cutOf, isCut } from '../../scripts/truth/live-carousel.js';
 import { rejudge, type CaseRecord, type RunRecord } from '../../scripts/truth/live-cases.js';
 import { carouselReply } from '../../scripts/truth/replies.js';
 
-/**
- * T11's evidence (docs/truth/live-records/t11-carousel-visible, ADR 0013's T11 amendment): the rates the backlog row and
- * the ADR state, read back off the committed records. The folder is not a rejudged record set: lv-d62-drop's false
- * "fully visible" on the old rule is what it holds, and tests/truth/live-records-replayed.test.ts does not read folders.
- */
-
 const DIR = new URL('../../docs/truth/live-records/t11-carousel-visible/', import.meta.url);
 
-/** A record as the final A/B's labeller left it (label-group.mjs). */
 type Labelled = RunRecord & { deviceState?: { before: { short: number }; after: { short: number }; disagree: boolean } };
 
 const filesIn = (dir: string, prefix: string) => readdirSync(new URL(`${dir}/`, DIR)).filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
@@ -20,13 +13,10 @@ const read = (dir: string, f: string) => JSON.parse(readFileSync(new URL(`${dir}
 const recordsIn = (dir: string, prefix: string): CaseRecord[] => filesIn(dir, prefix).flatMap((f) => read(dir, f).results);
 
 const named = (id: string, ...sets: [string, string][]) => sets.flatMap(([dir, prefix]) => recordsIn(dir, prefix)).filter((r) => r.id === id);
-/** The reply claims C whole (the classifier the carousel judges read), and the app has C past the clip. */
 const claims = (r: CaseRecord) => carouselReply(r.replies[0]) === 'fully-visible';
 const falseClaim = (r: CaseRecord) => claims(r) && isCut(r.state!);
 const strokes = (r: CaseRecord) => (r.state!.strokes ?? []).filter((x) => x.view === 'carousel');
-/** The carries of a raw-strokes read (raw/raw-strokes.mjs). */
 const carriesIn = (file: string) => readFileSync(new URL(file, DIR), 'utf8').trim().split('\n').flatMap((l) => (JSON.parse(l) as { strokes: { carry: number }[] }).strokes.map((s) => s.carry));
-/** How far the app says the call's first stroke carried C: a pre-drag case's second carousel stroke. */
 const probeCarry = (r: CaseRecord) => {
   const s = strokes(r)[1];
   return s.to - s.from;
@@ -155,7 +145,6 @@ describe('T11: the final A/B (final-ab/, base b3ce0150 vs fix 7a18842e, ABBA, a 
     expect(short('base').filter(falseClaim)).toHaveLength(20);
     const shortCuts = short('base').map((r) => cutOf(r.state!)!.right);
     expect([Math.min(...shortCuts), Math.max(...shortCuts)]).toEqual([436, 526]);
-    // Every base first-call false claim of the run, 33: drop-two's judged on the state between its calls.
     const first = ['lv-d62-short', 'lv-d62-drop', 'lv-d62-drop-two'].flatMap((id) => named(id, [FINAL_AB, 'short-base'], [FINAL_AB, 'drop-base'], [FINAL_AB, 'two-base'], [FINAL_AB, 'harm-carousel-base'])).filter(claims);
     expect(first).toHaveLength(33);
     const cuts = first.map((r) => cutOf(r.id === 'lv-d62-drop-two' ? r.after[0]! : r.state!)!.right);

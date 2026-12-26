@@ -11,39 +11,11 @@ import { deviceCalls, paintFrame, REPLAYED_APP, resetDevice, type DeviceProfile,
 import { ANDROID_SERIAL, IOS_UDID, recordedAdapter, type Side } from './side.js';
 import type { CellConfig } from '../truth/schema.js';
 
-/**
- * The differential itself: every recording replayed on two sides through the
- * tool interface, call by call, and what differs. Per recording:
- *
- *  1. per DEVICE VARIANT (what the fake device answers — the screen, the
- *     frame's scale, the Android keyboard and display, an iOS dismissal list
- *     in averi.yaml; `variantsOf` below), one MCP server
- *     per side, built by the side's own `createAveriServer` over a registry
- *     whose factory hands out the side's adapter over the recording
- *     (side.ts#recordedAdapter), opened and closed by connection.ts;
- *  2. `ui_snapshot` on both sides; its trees name the TARGETS — every node a
- *     selector can address on either side: a unique identifier (`id:`), else
- *     a unique text (`text:`, a label no other node's label or value reads
- *     the same), else a unique `label:` or `value:`, else the role with text
- *     or id (`role:… text:` / `role:… id:`); no value holding `"` — the
- *     grammar has no escape for it. A text more than one node carries is
- *     asked once too (`tap text:`), for the tools' many-matches path;
- *  3. the variant's calls (`plan` below) with the same arguments on each side,
- *     one at a time — the virtual clock and the fake device reset before
- *     each, a colour assert's target painted its own colour in the frame —
- *     and per call the reply (text blocks, image sizes and content hashes,
- *     isError) and the device calls it made.
- *
- * A call's OUTCOME is the reply and the device calls; a DIFF is a call whose
- * outcomes differ. Nothing here knows what a tool does.
- */
-
 export type ToolName = 'ui_snapshot' | 'tap' | 'scroll_until' | 'swipe' | 'type_text' | 'assert' | 'launch_app';
 
 export interface Call {
   tool: ToolName;
   args: Record<string, unknown>;
-  /** A rect of the frame painted for this call — the colour a colour assert must sample there. */
   paint?: Paint;
 }
 
@@ -62,40 +34,27 @@ export interface CallResult {
 
 export interface RecordingResult {
   recording: string;
-  /** Whether the side's parser read this tree (a raw capture) or it was served as normalized. */
   parser: 'exercised' | 'not exercised';
   variants: string[];
   calls: number;
-  /** Calls and diffs per tool. */
   perTool: Record<string, { calls: number; diffs: number; ms: number }>;
-  /** Device commands the fake does not model, as each side sent them, and how often (fake-device.ts). */
   unmodelled: Record<string, number>;
   diffs: CallResult[];
-  /** Every call, when the caller asked for them (`keepAll`). */
   all?: CallResult[];
 }
 
 export interface Options {
-  /** At most this many targets per tree (default: every one). */
   cap?: number;
-  /** Which tools to call (default: `EVERY`). */
   tools?: ReadonlySet<ToolName>;
-  /** Keep every call's result, not only the diffs. */
   keepAll?: boolean;
 }
-
-// --- device variants ---
 
 interface Variant {
   name: string;
   profile: DeviceProfile;
-  /** averi.yaml `app.ios.keyboardDismiss` for this variant (iOS, a tree with the keyboard in it). */
   dismiss?: unknown[];
-  /** The tools this variant calls; the rest are the base variant's business. */
   tools: ReadonlySet<ToolName>;
-  /** Which asserts `assert` makes (default all three). */
   asserts?: readonly AssertKind[];
-  /** At most this many targets (a costly variant runs on the first few). */
   targets?: number;
 }
 
@@ -106,24 +65,16 @@ const SCREENLESS: ReadonlySet<ToolName> = new Set(['tap', 'assert']);
 const GUARDED: ReadonlySet<ToolName> = new Set(['tap']);
 const KEYBOARD: ReadonlySet<ToolName> = new Set(['tap', 'scroll_until']);
 const PIXELS: ReadonlySet<ToolName> = new Set(['tap', 'assert']);
-/** How many targets the costly variants (real scale, another screen) run on — `spread`'s choice. */
 const SUBSET = 3;
 
-/** The screens the device checks ran on, when a manifest names none: the iPhone 17 simulator, the Pixel_3a AVD. */
 const DEFAULT_SCREEN: Record<Platform, Screen> = { ios: { width: 402, height: 874 }, android: { width: 1080, height: 2220 } };
-/** Another screen of each platform: the iPhone 17 Pro Max (points), a 1080x2400 phone. */
 const OTHER_SCREEN: Record<Platform, Screen> = { ios: { width: 430, height: 932 }, android: { width: 1080, height: 2400 } };
-/** A screenshot's pixels per tree unit on the real device: 3 on the iPhone (points), 1 on Android (pixels). */
+/** A screenshot's pixels per tree unit. */
 const REAL_SCALE: Record<Platform, number> = { ios: 3, android: 1 };
 
 const scaled = (s: Screen, k: number): Screen => ({ width: Math.round(s.width * k), height: Math.round(s.height * k) });
 
-/**
- * The device variants of a recording. Every variant but the costly two answers screenshots at HALF the screen: a
- * frame's decode (pngjs) is most of a pixel assert's cost — a 1080x2220 frame takes ~100 ms — and scale 0.5 is inside
- * the pixel asserts' plausible range (verify/scale.ts). `real scale` (3x on iOS, 1x on Android) and `other screen` (a
- * device that differs from the tree) run on SUBSET targets spread over the screen (`spread`).
- */
+/** Frames are half-size except in `real scale`: decoding the PNG is most of a pixel assert's cost. */
 function variantsOf(recording: Recording, snapshot: Snapshot): Variant[] {
   const screen = recording.screen ?? DEFAULT_SCREEN[recording.platform];
   const p = recording.platform;
@@ -158,8 +109,6 @@ function variantsOf(recording: Recording, snapshot: Snapshot): Variant[] {
   return out;
 }
 
-// --- targets, from the trees ui_snapshot printed ---
-
 interface Rect {
   x: number;
   y: number;
@@ -178,22 +127,16 @@ interface SnapNode {
 
 interface Target {
   selector: string;
-  /**
-   * The assert's element spec — none for a `value:` target: an element spec names no value (verify/element-assert.ts).
-   */
+  /** None for a `value:` target: an element spec names no value. */
   element?: Record<string, string>;
   role: string;
-  /** The node's rect in the tree that named it (NEW's when both did) — where its colour is painted. */
   rect: Rect;
 }
 
 interface Snapshot {
   targets: Target[];
-  /** Texts more than one node carries — each asked once, for the many-matches path. */
   shared: string[];
-  /** A node with role `keyboard` on either side: the iOS keyboard is in the tree. */
   keyboard: boolean;
-  /** The first `text` node with a unique label — a neutral element a dismissal can tap. */
   neutral?: string;
 }
 
@@ -208,11 +151,6 @@ function tally(values: (string | null | undefined)[]): Map<string, number> {
   return m;
 }
 
-/**
- * The targets of one side's tree, in tree order: each node by the first selector that names it alone — its identifier,
- * else its text (its label, when no other node's label or value reads the same), else its label (unique among labels),
- * else its value, else its role and text, else its role and identifier.
- */
 function targetsOf(tree: SnapNode): { targets: Target[]; shared: string[]; keyboard: boolean; neutral?: string } {
   const nodes = [...walk(tree)];
   const textsOf = (n: SnapNode) => (n.label === n.value ? [n.label] : [n.label, n.value]);
@@ -241,7 +179,6 @@ function targetsOf(tree: SnapNode): { targets: Target[]; shared: string[]; keybo
   return { targets, shared, keyboard: nodes.some((n) => n.role === 'keyboard'), ...(neutral !== undefined && { neutral }) };
 }
 
-/** Both sides' targets, NEW's order first, then any only OLD can address. */
 function snapshotOf(oldReply: string, newReply: string): Snapshot {
   const parse = (reply: string): SnapNode | undefined => {
     try {
@@ -259,23 +196,10 @@ function snapshotOf(oldReply: string, newReply: string): Snapshot {
   return { targets, shared, keyboard: sides.some((s) => s.keyboard), ...(sides[0]?.neutral !== undefined && { neutral: sides[0].neutral }) };
 }
 
-// --- the calls ---
-
-/**
- * Every assert's budget. The defaults (3 s for the tree, 12 s for the pixel
- * asserts) poll a tree that never changes until they run out — the same
- * verdict, more rounds: one second keeps the verdict and the reply's
- * wording (which names the budget) and costs a twelfth of the captures.
- */
+/** The default budgets poll a tree that never changes until they run out: the same verdict, more rounds. */
 const ASSERT_BUDGET_MS = 1_000;
 
-/**
- * `n` targets for a costly variant, spread over the screen. Tree order puts the screen-sized wrappers first, and a
- * colour assert on one of those samples the whole frame, so a node covering 90 % of the screen or more is never
- * taken. Of the rest: the first whose centre lies in each vertical third of the screen, top to bottom; where a third
- * has none, the first, the last and the middle of those not yet taken fill in, in that order (a node off the screen
- * among them).
- */
+/** A node covering 90 % of the screen or more is never taken: a colour assert on it samples the whole frame. */
 export function spread<T extends { rect: { x: number; y: number; width: number; height: number } }>(targets: readonly T[], screen: Screen, n: number): T[] {
   const area = screen.width * screen.height;
   const small = targets.filter((t) => t.rect.width * t.rect.height < 0.9 * area);
@@ -293,17 +217,11 @@ export function spread<T extends { rect: { x: number; y: number; width: number; 
   return chosen;
 }
 
-/** A distinct colour per target index — never the frame's grey — as `#rrggbb` and its channels. */
 function colourOf(i: number): { hex: string; rgb: readonly [number, number, number] } {
   const rgb = [(i * 67 + 31) % 256, (i * 131 + 199) % 256, (i * 29 + 7) % 256] as const;
   return { hex: `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase(), rgb };
 }
 
-/**
- * Per target, what each tool is asked. A colour assert's target has its rect painted its own colour in the frame
- * (at the frame's scale), and the assert expects that colour: one that samples another rect, or the right rect at the
- * wrong scale, fails. OCR reads no text from the fake recognizer — the ocr assert is compared on whether it may look.
- */
 function plan(platform: Platform, t: Target, i: number, tools: ReadonlySet<ToolName>, asserts: readonly AssertKind[], scale: number): Call[] {
   const calls: Call[] = [];
   if (tools.has('tap')) calls.push({ tool: 'tap', args: { platform, selector: t.selector } });
@@ -324,10 +242,6 @@ function plan(platform: Platform, t: Target, i: number, tools: ReadonlySet<ToolN
   return calls;
 }
 
-/**
- * Per tree: the swipes, the many-matches taps, and on a raw iOS tree the launch (its foreground wait asks the source
- * which app it reads).
- */
 function treeCalls(recording: Recording, tools: ReadonlySet<ToolName>, shared: readonly string[]): Call[] {
   const platform = recording.platform;
   const calls: Call[] = [];
@@ -337,8 +251,6 @@ function treeCalls(recording: Recording, tools: ReadonlySet<ToolName>, shared: r
   return calls;
 }
 
-// --- one side's server ---
-
 export const BLOCK = '\n⏎\n';
 
 export interface Connection {
@@ -346,11 +258,9 @@ export interface Connection {
   close(): Promise<void>;
 }
 
-/** A temporary path in a reply (a screenshot's file in an error) names the call, not the code: `<tmp>`. */
 const TEMP = new RegExp(`${escapeRegExp(tmpdir())}/[^\\s;:,)]*`, 'g');
 const untemp = (s: string) => s.replace(TEMP, '<tmp>');
 
-/** An image block as its size and a hash of its bytes — two frames of one size are told apart. */
 const imageOf = (b: Buffer) =>
   `${b.length >= 24 && b.readUInt32BE(12) === 0x49484452 ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : `${b.length} bytes`} sha1:${createHash('sha1').update(b).digest('hex').slice(0, 12)}`;
 
@@ -362,7 +272,6 @@ export async function connect(side: Side, recording: Recording, profile: DeviceP
     discovery: async (platform) =>
       platform === recording.platform ? [{ id: device, platform, name: 'differential', osVersion: '0', state: 'booted' }] : [],
   });
-  // Opened and closed by connection.ts#connectInProcess; the reply encoded here, as the golden base has it.
   const { client, close } = await connectInProcess(side, registry, 'differential');
   return {
     async call(call, configPath) {
@@ -380,25 +289,17 @@ export async function connect(side: Side, recording: Recording, profile: DeviceP
       }
       return { reply, device: deviceCalls() };
     },
-    // A close that fails (a shutdown that throws) is one stderr line, not the run's end: every reply is in by then.
+    // Every reply is in by now: a failed close is reported, not thrown.
     close: () => close().catch((e: unknown) => console.error(`close: ${side.root} connection failed — ${errorMessage(e)}`)),
   };
 }
 
-// --- averi.yaml per variant ---
-
 /**
- * The averi.yaml files of one replay (compareRecording's, golden.ts#goldenRecording's) in a temporary folder of their
- * own, made with the first file; the replay calls `remove` when it ends. The folder lives as long as the replay, not
- * the process: the vitest workers that replay in process are stopped by a signal, and a signal runs no exit handler.
+ * The folder must be removed by `remove`, not at exit: vitest stops its workers by a signal, which runs no exit
+ * handler.
  */
 export interface ReplayConfigs {
-  /**
-   * An averi.yaml for one recording: its tree source, the dismissal a variant asks for, and — the golden mode's — a lab
-   * cell's own settings per platform (schema.ts#CellConfig, merged last: a cell's `ios.keyboardDismiss` is its variant).
-   */
   configFor(recording: Recording, dismiss: unknown[] | undefined, cell?: CellConfig): Promise<string>;
-  /** Removes the folder and every file in it; nothing when no file was made. */
   remove(): Promise<void>;
 }
 
@@ -421,8 +322,6 @@ export function replayConfigs(): ReplayConfigs {
     },
   };
 }
-
-// --- one recording ---
 
 const same = (a: Outcome, b: Outcome) => a.reply === b.reply && a.device.length === b.device.length && a.device.every((c, i) => c === b.device[i]);
 
@@ -502,13 +401,8 @@ async function compareUnder(configs: ReplayConfigs, recording: Recording, oldSid
   return result;
 }
 
-/** A reply with its numbers and quoted selector values blurred — so one change seen on many trees groups as one. */
 const blur = (s: string) => s.replace(/"[^"]*"/g, '"…"').replace(/-?\d+(\.\d+)?/g, '#');
 
-/**
- * The diffs grouped by what changed, the largest group first: the tool, and either the two replies blurred or —
- * when the replies are equal — `device calls only` (the tool said the same and sent something else).
- */
 export function groupDiffs(diffs: readonly CallResult[]): [string, { count: number; trees: Set<string>; example: CallResult }][] {
   const groups = new Map<string, { count: number; trees: Set<string>; example: CallResult }>();
   for (const d of diffs) {

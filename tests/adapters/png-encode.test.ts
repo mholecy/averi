@@ -6,19 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { encodePng, tableCrc32 } from '../../src/adapters/png-encode.js';
 import { decodePng, fastDecode } from '../../src/verify/png.js';
 
-/**
- * adapters/png-encode.ts: a raw capture becomes a PNG on the host (D19). Its pixels must come back from every decoder
- * as they went in — verify/png.ts's fast path (which must take it), and pngjs — and its size must stay near the
- * device's own PNG: the agent is sent it as base64.
- */
-
 const FIXTURES = fileURLToPath(new URL('../fixtures/screencap/', import.meta.url));
-/** A real API 33 frame (the lab's `bands` cell): the raw RGBA after its 16-byte header, and the device's PNG of it. */
+/** A real API 33 frame: raw RGBA after its 16-byte header, and the device's PNG of it. */
 const RAW = gunzipSync(readFileSync(`${FIXTURES}android-lab-bands-api33.raw.gz`));
 const BANDS = { width: RAW.readUInt32LE(0), height: RAW.readUInt32LE(4), data: RAW.subarray(16) };
 const DEVICE_PNG = readFileSync(`${FIXTURES}android-lab-bands-api33.png`);
 
-/** A photo-like image: smooth gradients under per-pixel noise, which deflate cannot fold (a wallpaper's content). */
+/** Smooth gradients under per-pixel noise, which deflate cannot fold. */
 function photo(width: number, height: number): { width: number; height: number; data: Buffer } {
   const data = Buffer.alloc(width * height * 4);
   let seed = 7;
@@ -35,7 +29,6 @@ function photo(width: number, height: number): { width: number; height: number; 
   return { width, height, data };
 }
 
-/** The filter type byte of every scanline, read back from the IDAT. */
 function filterTypes(png: Buffer, width: number, height: number): Set<number> {
   const length = png.readUInt32BE(33);
   expect(png.toString('latin1', 37, 41)).toBe('IDAT');
@@ -43,7 +36,6 @@ function filterTypes(png: Buffer, width: number, height: number): Set<number> {
   return new Set(Array.from({ length: height }, (_, y) => scan[y * (width * 4 + 1)]!));
 }
 
-/** Decoded by verify/png.ts's fast path and by pngjs, both to exactly `image`'s bytes. */
 function expectRoundTrip(png: Buffer, image: { width: number; height: number; data: Buffer }): void {
   const fast = fastDecode(png);
   expect(fast, 'the fast path declined the encoded PNG').toBeDefined();
@@ -72,7 +64,7 @@ describe('encodePng', () => {
   });
 
   it('a UI frame with a photo strip: the strip is Up, and the whole is within 1.1× of zlib 6 with adaptive filters', async () => {
-    // 120 rows: the sample's ratio stays under PHOTO_RATIO (0.08), so the frame takes the UI path, row by row.
+    // 120 rows keep the sample's ratio under PHOTO_RATIO, so the frame takes the UI path.
     const strip = photo(BANDS.width, 120);
     const data = Buffer.from(BANDS.data);
     strip.data.copy(data, 800 * BANDS.width * 4);

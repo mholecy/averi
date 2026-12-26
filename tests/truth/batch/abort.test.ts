@@ -11,19 +11,12 @@ import { StepLog } from '../../../scripts/truth/batch/steps.js';
 import { exitCodeOf } from '../../../scripts/truth/batch/words.js';
 import { ABORT_FAKE_MS, advanceUntil, onFakeTime } from './fake-time.js';
 
-// scripts/truth/batch/abort.ts over a fake process seam: the dirty windows, and what an interrupt, a throw or an
-// unhandled rejection does with them — batch-6's on_abort, batch-7's TRAPEXIT, batch-11's detached restores, batch-12's
-// abort SUMMARY. Real files in a temp dir, a fixed clock, no process started; the real signals, groups and pipes are
-// tests/truth/batch/abort-proc.test.ts.
-
-/** A fake seam: calls end when told to (or at their group's SIGTERM); the handlers it was given; the exit code. */
 class FakeSeam implements ProcessSeam {
   readonly started: { cmd: string; args: readonly string[]; end(e: Ended): void }[] = [];
   readonly events: string[] = [];
   handlers: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void } | undefined;
   exits: number[] = [];
   installs = 0;
-  /** Its calls ignore SIGTERM (a grandchild that traps it): only SIGKILL ends them. */
   stubborn = false;
   private exited!: (code: number) => void;
   readonly exit$ = new Promise<number>((r) => (this.exited = r));
@@ -37,12 +30,9 @@ class FakeSeam implements ProcessSeam {
     this.events.push(`start ${cmd} ${args.join(' ')}`);
     return { pid, exited, closed: exited.then(() => {}), out: () => (args[0] === 'judge' ? `${args[1]}\n` : ''), err: () => '', release: () => {} };
   }
-  /** Every kill throws `kill EPERM`, as one did under load. */
   killThrows = false;
-  /** The groups whose kills (and probes) throw `kill EPERM`. */
   readonly refusePids = new Set<number>();
   readonly ended = new Set<number>();
-  /** Groups something outlives the leader of (a daemon): alive to a signal-0 probe until signalled. */
   readonly leftGroups = new Set<number>();
   killGroup(pid: number, signal: NodeJS.Signals | 0): KillResult {
     if (this.killThrows || this.refusePids.has(pid)) {
@@ -60,7 +50,6 @@ class FakeSeam implements ProcessSeam {
     this.handlers = handlers;
     this.installs++;
   }
-  /** The exit codes runBatch left for the process (ProcessSeam.setExitCode). */
   readonly exitCodes: number[] = [];
   setExitCode(code: number): void {
     this.exitCodes.push(code);
@@ -99,14 +88,13 @@ beforeEach(() => {
   terminal.length = 0;
 });
 afterEach(() => rmSync(out, { recursive: true, force: true }));
-// A test hung past vitest's timeout leaves no fake timers or Date to the next (T2c; fake-time.ts).
+// A test hung past vitest's timeout never reaches its own restore.
 afterEach(() => void vi.useRealTimers());
 
 const clock = () => new Date(2026, 10, 4, 9, 44, 26);
 const restoreFile = () => join(out, RESTORE_FILE);
 const text = (p: string) => readFileSync(p, 'utf8');
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-/** `v` after `ms`, on whatever timers are in use. */
 const after = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 const CHECKOUT = "OK checkout: main's HEAD 5c63edd1, clean";
 
@@ -143,11 +131,10 @@ function guardOf(
 const putBack = (how = 'read back'): WindowSpec['restore'] => async () => ({ ok: true, how });
 const window = (over: Partial<WindowSpec> = {}): WindowSpec => ({ restore: putBack(), hand: ['E5 (Android): node e5.ts --restore'], ...over });
 
-/** Run `body` inside the guard, send SIGINT once the body is waiting, and wait for the abort's exit. */
 async function interrupt(guard: AbortGuard, body: () => void | Promise<void> = () => {}, signal: NodeJS.Signals = 'SIGINT') {
   const ran = guard.run(async () => {
     await body();
-    await new Promise(() => {}); // the run waits here, as a probe would
+    await new Promise(() => {});
   });
   ran.catch(() => {});
   await tick();
@@ -155,11 +142,10 @@ async function interrupt(guard: AbortGuard, body: () => void | Promise<void> = (
   return seam.exit$;
 }
 
-/** `interrupt()` inside onFakeTime (fake-time.ts, T2c): SIGINT once the body waits, fake time advanced until the exit. */
 async function interruptFaked(guard: AbortGuard, body: () => void | Promise<void> = () => {}): Promise<readonly number[]> {
   void guard.run(async () => {
     await body();
-    await new Promise(() => {}); // the run waits here, as a probe would
+    await new Promise(() => {});
   }).catch(() => {});
   await vi.advanceTimersByTimeAsync(0);
   seam.handlers?.signal('SIGINT');
@@ -343,7 +329,6 @@ describe('the abort on SIGINT, SIGTERM or SIGHUP — the dirty windows put back,
       } })),
     );
     await tick(20);
-    // A later signal or the abort's own stopAll must not end it: only its own end does.
     seam.handlers?.signal('SIGINT');
     await tick(20);
     expect(seam.events.filter((e) => e.startsWith('SIG'))).toEqual([]);
@@ -464,7 +449,6 @@ describe('a group kill that throws EPERM stops no restore', () => {
 });
 
 describe('kept groups live through the abort\'s restores and judging, and are ended last', () => {
-  /** A run whose idb call leaves its group (idb_companion), then opens E5; resolves once E5 is open. */
   async function keptThenWindow(guard: AbortGuard, restore: WindowSpec['restore']) {
     seam.leftGroups.add(100);
     let opened = false;
@@ -503,7 +487,6 @@ describe('kept groups live through the abort\'s restores and judging, and are en
 });
 
 describe('the normal end ends the kept groups too: a companion lives across blocks, not past the run (final check)', () => {
-  /** A run whose idb call (owner `owner`) leaves its group alive (idb_companion). */
   async function keptRun(guard: AbortGuard, owners: (string | undefined)[]) {
     for (const i of owners.keys()) seam.leftGroups.add(100 + i);
     await guard.run(async () => {
@@ -695,7 +678,6 @@ describe('the abort SUMMARY: INTERRUPTED, the finished blocks judged device-free
       block('E5', { complete: () => true, linesSoFar: () => ['E5 a verdict: PASS'] }),
     ]);
     const exit = interrupt(guard, () => guard.open('E5', window({ block: 'E5', cleanup: 'E5 cleanup', restore: putBack('the lab state read back, no chooser') })));
-    // The judge's detached call ends when it is told: answer it.
     for (let i = 0; i < 50 && seam.started.length === 0; i++) await tick(5);
     seam.started[0].end({ code: 0, signal: null });
     expect(await exit).toBe(130);
@@ -1240,7 +1222,6 @@ describe('the run\'s last steps (`lastly`): after the kept groups, on both ends,
       },
     });
     expect(await interrupt(guard)).toBe(130);
-    // SIGTERM ends it here; the SIGKILL after the grace, and the one at its leader's end (bounded.ts).
     expect(seam.events).toEqual(['start pkill -f averi-wda-lab', 'SIGTERM -100', 'SIGKILL -100', 'SIGKILL -100']);
     expect(summaryText()).toContain("ERROR the run's last steps passed their bound (0.05 s): stopped there");
   });

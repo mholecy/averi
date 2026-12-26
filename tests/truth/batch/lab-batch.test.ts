@@ -13,19 +13,10 @@ import { runBatch, type Block } from '../../../scripts/truth/batch/runner.js';
 import { LIVE_GOLDEN_HEADER } from '../../../scripts/truth/batch/steps.js';
 import { CATALOG, LAB_SERIAL, LAB_UDID, labWorld, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-// The lab plumbing under runBatch (T2 S6b): a fake batch — the lab block (the Android build and the device checks), an
-// Android block with the tri-state reads around its live run, an iOS block whose live run is in the WDA window after
-// its own health check (the finportal key read by the ios need's end) — over a fake process seam that answers git and
-// live.ts as runner.test.ts does and every lab call through the fake lab (lab-fakes.ts), with real files in a temp dir,
-// a fixed clock and pid. The whole SUMMARY; a need that fails; ONLY=lab; a build that fails; the work's check not fit;
-// the abort inside the WDA window; the lab's processes at the run's end. Every call is checked for the VIOLATIONs
-// lab-fakes.ts records (b11-dry's, made exact; afterEach). No device.
-
 const HEAD = 'a'.repeat(40);
 const ID = '20261105-094426-4242';
 const clock = () => new Date(2026, 10, 5, 9, 44, 26);
 
-/** A fake seam over the fake lab: git and live.ts answered here, every other call by the world; `hang` holds one. */
 class LabSeam implements ProcessSeam {
   readonly words: string[] = [];
   handlers: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void } | undefined;
@@ -33,9 +24,7 @@ class LabSeam implements ProcessSeam {
   private nextPid = 100;
   private readonly ends = new Map<number, (e: Ended) => void>();
   private readonly ended = new Set<number>();
-  /** A call whose words include this runs until its group is signalled. */
   hang: string | undefined;
-  /** A call whose words include this fails: exit 149, as a boot that cannot be made. */
   fails: string | undefined;
   constructor(public world: LabWorld) {}
   start(cmd: string, args: readonly string[], options: StartOptions): Started {
@@ -48,7 +37,6 @@ class LabSeam implements ProcessSeam {
     let end!: (e: Ended) => void;
     const exited = new Promise<Ended>((r) => (end = r));
     this.ends.set(pid, (e) => (this.ended.add(pid), end(e)));
-    // Only the first call matching hangs: a later one (the last step's --stop) answers.
     if (this.hang === undefined || !said.includes(this.hang)) this.ends.get(pid)!({ code: a.code, signal: null });
     else this.hang = undefined;
     return { pid, exited, closed: exited.then(() => {}), out: () => (options.logFd === undefined ? a.out : ''), err: () => (options.logFd === undefined ? a.err : ''), release: () => {} };
@@ -61,7 +49,6 @@ class LabSeam implements ProcessSeam {
   install(h: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void }): void {
     this.handlers = h;
   }
-  /** The exit codes runBatch left for the process (ProcessSeam.setExitCode). */
   readonly exitCodes: number[] = [];
   setExitCode(code: number): void {
     this.exitCodes.push(code);
@@ -71,7 +58,6 @@ class LabSeam implements ProcessSeam {
   }
   stderr(): void {}
 
-  /** The cases each record was asked, for its rejudge's summary. */
   private readonly asked = new Map<string, { cases: string[]; source: string }>();
   private answer(cmd: string, args: readonly string[], options: StartOptions): { code: number; out: string; err: string } | undefined {
     if (cmd === 'git') {
@@ -90,7 +76,6 @@ class LabSeam implements ProcessSeam {
       const cases = at('--cases').split(',');
       this.asked.set(at('--record'), { cases, source });
       writeFileSync(at('--record'), '{"results":[]}');
-      // A live run under WebDriverAgent starts the lab's runner: it listens on 8120, its exit flips the domains.
       if (source === 'wda') this.world.startWda();
       return { code: 0, out: summaryOf(cases, source), err: '' };
     }
@@ -133,11 +118,6 @@ const outText = () => readFileSync(join(dirOf('meta'), 'batch-l.out'), 'utf8');
 const KF: Asked = { platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1'] };
 const P7W: Asked = { platform: 'ios', app: 'native', sources: ['wda'], cases: ['p7w'] };
 
-/**
- * The fake batch: the lab block, an Android block with the tri-state reads, an iOS block in the WDA window — its work's
- * health check first (`beforeWork` changes the lab before it), a check not fit its INCONCLUSIVE naming why; each
- * window's outcome kept in `windows`.
- */
 function batch(o: { labNeeds?: string[]; d55First?: boolean; beforeWork?: () => void; jvms?: string[] } = {}) {
   const windows: Awaited<ReturnType<typeof wdaWindow>>[] = [];
   const build = labBuild({ jvms: o.jvms });
@@ -220,7 +200,6 @@ describe('a fake lab batch under runBatch: the lab lines from the needs, the rea
       'RESTORE: none — everything dirty was put back and verified',
       `======== SUMMARY end (run ${ID})`,
     ]);
-    // The Android build's daemon stopped right after its build; the lab's processes ended at the run's end.
     const gradle = seam.words.filter((w) => w.includes('gradlew'));
     expect(gradle.map((w) => w.split(' ').slice(1).join(' '))).toEqual(['--console=plain assembleDebug', '--stop']);
     expect(seam.words.slice(-5)).toEqual(['pkill -f DerivedData/averi-wda-lab([/ ]|$)', `pkill -f Devices/${LAB_UDID}/.*WebDriverAgentRunner`, 'lsof -t -n -P -sTCP:LISTEN -i tcp:8120', `pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
@@ -318,7 +297,6 @@ describe('needs not met make their blocks INCONCLUSIVE, the others run', () => {
     const why = `the Android build failed (exit 1; ${join(dirOf('lab'), 'android-build.log')})`;
     expect(s).toContain(`LAB android-build: ERROR — ${why}`);
     expect(s).toContain(`lab check: INCONCLUSIVE — android-build: ${why}`);
-    // batch-11's WARN: the build's why, the APK already installed used.
     expect(s.find((l) => l.startsWith('LAB android:'))).toMatch(new RegExp(`^LAB android: WARN — ${why.replace(/[()]/g, '\\$&')}; the app already installed is used: averi_lab emulator LAB-SERIAL; not rebuilt;`));
     expect(seam.words.filter((w) => w.includes('gradlew')).at(-1)).toMatch(/--stop$/);
     expect(seam.words.some((w) => w.includes('install -r'))).toBe(false);
@@ -385,7 +363,6 @@ describe('an abort landing during the build\'s own --stop', () => {
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
     expect(seam.words.filter((w) => w.endsWith('gradlew --stop'))).toHaveLength(2);
-    // The NOTE says why the marker was kept: the cut --stop's exit.
     expect(outText()).toContain("NOTE lab android: the Gradle daemon stopped at the run's end (its --stop failed: exit 143)");
   });
 });
@@ -399,12 +376,10 @@ describe('the abort inside the WDA window: the WDA ended, the wait, the restore;
     expect(await done).toBe(130);
     expect(outText()).toMatch(/OK   WDA window put back \(verified by the abort\): D43 WDA-window restore: OK — .*com\.apple\.Accessibility put back .*; port 8120 free/);
     expect(summary()).toContain('RESTORE: none — everything dirty was put back and verified');
-    // The companion's entry dropped after its pkill on the abort's end too (batch-13).
     expect(seam.words.slice(-2)).toEqual([`pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
     expect(world.domains.get('com.apple.Accessibility')!.ApplicationAccessibilityEnabled).toEqual({ t: 'bool', c: 'true', v: 'true' });
   });
 
-  /** RESTORE.txt when port 8120 stays listened on: the WDA's kill, each domain, the compare. */
   const blockedRestore = (how: string) => {
     const dir = dirOf('D43');
     return [
@@ -451,7 +426,6 @@ describe('the abort inside the WDA window: the WDA ended, the wait, the restore;
     expect(await go(batch())).toBe(1);
     expect(readFileSync(join(out, 'RESTORE.txt'), 'utf8')).toBe(blockedRestore('ended'));
     expect(summary().some((l) => l.startsWith('D43 WDA-window compare'))).toBe(false);
-    // Not put back, never PASS: the block's verdict INCONCLUSIVE whatever its judge would say.
     expect(summary()).toContain("D43 verdict: INCONCLUSIVE — the lab's settings not put back (see RESTORE)");
     expect(summary().some((l) => l.startsWith('D43 verdict: PASS'))).toBe(false);
   });

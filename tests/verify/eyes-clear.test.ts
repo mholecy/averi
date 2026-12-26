@@ -8,13 +8,6 @@ import { measuredFrameFor, type RgbaImage } from '../../src/verify/capture.js';
 import { judgeOrder, orderOfFrame } from '../../src/verify/eyes.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-/**
- * THE OVERLAP SEEN CLEAR (verify/eyes.ts#judgeClear): does a text the tree suspects lies in a control's touch margin
- * (ui-tree/cover.ts#marginText) paint anything over the control where they overlap? Over the lab's real Android captures
- * (averi_lab, 1080x2220, one png pixel per tree unit): the next field's title over a field's dumped bottom, every pixel
- * of the overlap #FFFFFF as the field's own rows beside the title — and the same pngs painted where a text would draw.
- * docs/bugs/2026-10-19-lab-android-fully-true-on-phone-after-back-refused-under-the-next-fields-title-its-touch-target-overlaps.md
- */
 const fixtures = new URL('../fixtures/', import.meta.url);
 const TRUTH = 'truth/android-averi_lab-api33/';
 const BOX = { x: 0, y: 0, width: 1080, height: 2220 };
@@ -23,7 +16,6 @@ const capture = (name: string): { tree: UiNode; png: RgbaImage } => ({
   tree: parseDump(readFileSync(new URL(`${name}.xml`, fixtures), 'utf8')),
   png: PNG.sync.read(readFileSync(new URL(`${name}.png`, fixtures))),
 });
-/** The clear question `fully: true` on the control `id` asks (ui-tree/eyes.ts#pairQuestion). */
 const questionOf = (tree: UiNode, id: string): ClearQuestion => {
   const target = [...everyNode(tree)].find((n) => n.identifier === id && n.role !== 'text')!;
   const q = pairQuestion(tree, target, sceneOf(tree).standing(target, SCREEN, { of: 'fully' }));
@@ -31,7 +23,6 @@ const questionOf = (tree: UiNode, id: string): ClearQuestion => {
   return q;
 };
 const seenOf = (png: RgbaImage, q: ClearQuestion) => judgeOrder(png, 1, q).map(({ peer: _peer, ...seen }) => seen);
-/** `png` copied, `rect` painted `rgb` — every `step`-th column only when given (a striped strip). */
 const painted = (png: RgbaImage, rect: Rect, rgb: readonly [number, number, number], step = 1): RgbaImage => {
   const data = Buffer.from(png.data);
   for (let y = rect.y; y < rect.y + rect.height; y++) {

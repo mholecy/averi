@@ -20,26 +20,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// The LEAK SWEEP one level above tests/adapters/typed-text-leak.test.ts (A54): what a fill says — the error fillField
-// throws, the MCP type_text reply (fillReply), the flow line (fillStepText) — never carries the typed value, which may
-// be a credential, nor the field's text other than as lengths or bullets. A selector is echoed as the caller wrote it,
-// so text inside the selector is one exception: it is the caller's own, and the flow engine redacts a secret from it
-// (the last describe). The flow line's value is the other: the engine shows it as the author wrote it, `***` for a
-// secret. An ambiguity's list of candidates names an input whose label is its own text by a length, and a fill's
-// re-read says the typed value inside any other label by its length too. Each case below is a fill whose field the
-// fake drives to one FillFailure, Difference, refusal, verdict or caveat; its sentence is asserted first, so a case
-// that stops reaching its path fails as such.
-
-/**
- * The typed value and the field's own text: strings no sentence of averi holds, nor any four characters of them in a
- * row.
- */
 const TYPED = 'zq7vXk2§';
 const PREFILL = 'PREFILL¤';
-/** A digit value, for the fields that group or mark what they are typed. */
 const DIGITS = '73198462';
 
-/** Without its ambiguity policy: each sweep runs under the MCP type_text's `refuse` and the flow's `first`. */
 const FAST: Omit<FillOptions, 'ambiguous'> = { eyes: NO_EYES, timeoutMs: 200, pollMs: 2 };
 const POLICIES = ['refuse', 'first'] as const;
 const ID: Target = { id: 'field' };
@@ -47,14 +31,9 @@ const SELECTOR = 'id:field';
 
 interface FieldFake {
   fake: FakeAdapter;
-  /** Every text the fake's inputs and the matched node showed on a tree read. */
   readings: Set<string>;
 }
 
-/**
- * A screen with the matched node (`field`, a textfield unless `node` says otherwise) and a second input, `other`. The
- * fake types anything (PERMISSIVE) and its typing may arrive late (no tail typed again) unless the case says so.
- */
 function fieldFake(node: Partial<UiNode> = {}, other: Partial<UiNode> = {}): FieldFake {
   resetLayout();
   const fake = new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'field', ...node }), el({ role: 'textfield', identifier: 'other', ...other })) }, 'form');
@@ -70,7 +49,6 @@ function fieldFake(node: Partial<UiNode> = {}, other: Partial<UiNode> = {}): Fie
   return { fake, readings };
 }
 
-/** The field's typing: what the field shows after `typed` is typed into what it `held`. */
 function typing(fake: FakeAdapter, show: (held: string, typed: string) => string): void {
   fake.typeText = async (text: string) => {
     fake.typed.push(text);
@@ -78,10 +56,6 @@ function typing(fake: FakeAdapter, show: (held: string, typed: string) => string
   };
 }
 
-/**
- * A second match of the selector appearing with the typing: a textfield `id: field` whose label (and value) `second`
- * makes of what the field holds; `ownLabel`: the field typed into is labelled by its own text too.
- */
 function midFill(second: (value: string) => { label: string; value?: string; ownLabel?: true }): FieldFake {
   const f = fieldFake();
   const live = f.fake.live();
@@ -96,7 +70,6 @@ function midFill(second: (value: string) => { label: string; value?: string; own
   return f;
 }
 
-/** Run `then` on the live field right after the focus tap lands. */
 function onFocus(fake: FakeAdapter, then: (f: UiNode) => void): void {
   const tap = fake.tap.bind(fake);
   fake.tap = async (x: number, y: number) => {
@@ -105,18 +78,12 @@ function onFocus(fake: FakeAdapter, then: (f: UiNode) => void): void {
   };
 }
 
-/** What a sentence must not hold: `whole` in any letter case, `parts` as they are. */
 interface Forbidden {
   whole: string[];
   parts: string[];
 }
 
-/**
- * Every piece of content a sentence must not hold: the typed value (in any letter case), the sentinels, and every
- * reading of the field but bullets — a reading of one character is too short to look for — and, so that a partial leak
- * is caught too, every run of four characters of the value and of the sentinels, in their own case (`FILL` of
- * `PREFILL¤` is no `fill:`).
- */
+/** Runs of four keep their case: `FILL` of `PREFILL¤` is no `fill:`. */
 function forbidden(value: string, readings: Set<string>): Forbidden {
   const runs = (t: string) => Array.from({ length: Math.max(0, t.length - 3) }, (_, i) => t.slice(i, i + 4));
   return {
@@ -125,7 +92,6 @@ function forbidden(value: string, readings: Set<string>): Forbidden {
   };
 }
 
-/** No forbidden piece in any of `shown`, once the caller's own selector is taken out of it. */
 function expectNoContent(shown: Record<string, string>, pieces: Forbidden, selector: string): void {
   for (const [where, text] of Object.entries(shown)) {
     const said = text.split(selector).join('<selector>');
@@ -151,7 +117,6 @@ interface FailureCase {
   build: () => FieldFake;
   value?: string;
   opts?: Partial<FillOptions>;
-  /** The error's own words: proof the case reached its path. */
   says: RegExp;
 }
 
@@ -324,7 +289,7 @@ const FAILURES: Record<string, FailureCase> = {
       const field = () => f.fake.live().children[0];
       f.fake.typeText = async (text: string) => {
         f.fake.typed.push(text);
-        field().value = (field().value ?? '') + text + '!'; // it takes the text, and decorates it
+        field().value = (field().value ?? '') + text + '!';
       };
       f.fake.clearText = async (count: number) => {
         f.fake.deletes.push(count);
@@ -335,10 +300,7 @@ const FAILURES: Record<string, FailureCase> = {
     opts: { clear: true },
     says: /\(content withheld from this error\); the matched node is role text, not a textfield — .* the nearest input is textfield id:"other"/,
   },
-  // Once the focus tap has landed, a re-read's refusal says every label by its length and rect: an app's label may hold
-  // the field's text in any form (resolve.ts, ResolveOptions.naming).
   'a second match appearing mid-fill, labelled by its own text (ambiguous: refuse)': {
-    // Android: an EditText with no content-desc is labelled by its own text (android-tree-dialect.ts).
     build: () => midFill(() => ({ label: PREFILL, value: PREFILL, ownLabel: true })),
     opts: { ambiguous: 'refuse' },
     says: /^Selector matches 2 elements: id:"field"\n {2}textfield id=field label=<8 characters> at 0,20 100x10\n {2}textfield id=field label=<8 characters> at 0,60 100x10\n/,
@@ -409,11 +371,9 @@ interface VerdictCase {
   build: () => FieldFake;
   value?: string;
   opts?: Partial<FillOptions>;
-  /** The reply's own words: proof the case reached its verdict and caveat. */
   says: RegExp;
 }
 
-/** A label laid over an input of its own (an iOS idb floating label): a `text` node whose label and value are `PREFILL`. */
 const overLabel = (): FieldFake => fieldFake({ role: 'text', label: PREFILL, value: PREFILL });
 
 const VERDICTS: Record<string, VerdictCase> = {

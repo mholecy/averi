@@ -7,16 +7,6 @@ import type { OrderSeen, PairSeen } from '../../src/ui-tree/seen-order.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * THE MARGIN MEMO through its interface (interact/margin-memo.ts): ADR 0026 rules 6 and 8 on rects. Each read is the lab
- * form's phone field and the texts in its touch margin (the after-back capture's "Variable symbol" title, and a second
- * text beside it), in a list marked as Android marks a clipping container, judged as the round judges it
- * (interact/scroll-read.ts#judgeRead). `seeMargin` — the texts to ask the eyes, or what to tell the read, with the memo that
- * keeps this read's answers; `carriedCover` — the offset the cover seen drawn over the field was carried by with it.
- * How the round asks and what it replies is pinned in its plays (tests/interact/scroll-eyes.test.ts, "what was seen of a
- * margin text, kept").
- */
-
 const SCREEN_BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const SCREEN: UsableScreen = { box: SCREEN_BOX, boxes: [SCREEN_BOX], oriented: SCREEN_BOX, from: 'device' };
 const LIST: Rect = { x: 0, y: 200, width: 1080, height: 1800 };
@@ -25,7 +15,6 @@ const TITLE: Rect = { x: 55, y: 1406, width: 258, height: 56 };
 const HINT: Rect = { x: 700, y: 1406, width: 300, height: 56 };
 const by = (r: Rect, dx: number, dy: number, dh = 0): Rect => ({ ...r, x: r.x + dx, y: r.y + dy, height: r.height + dh });
 
-/** Where one read finds the pair: the field moved `dy` (`dx` across), grown `grown` px at its bottom, the title by `peerDy` (`dy` unless pinned), the list by `listDy`; `marked` false: the tree marks no scroll view; `nested`: the list inside an outer clipping scroller that stays put. */
 interface At {
   readonly dx?: number;
   readonly dy?: number;
@@ -36,7 +25,6 @@ interface At {
   readonly nested?: boolean;
 }
 
-/** One read: the field and its margin texts where `at` puts them — the clear question of its texts, the read's facts and its judged match. */
 interface Read {
   readonly question: ClearQuestion;
   readonly facts: TreeFacts;
@@ -63,7 +51,6 @@ const CLEAR = { as: 'margin', seen: 'clear', overlap: '#ffffff', beside: '#fffff
 const UNTOLD = { as: 'margin', seen: 'untold', why: 'it is not one colour beside the text' } as const;
 type Answer = typeof UNDER | typeof CLEAR | typeof UNTOLD;
 
-/** The memo after the eyes answered `title` and `hint` as given on the read at `at` (from an empty memo). */
 function seenAt(at: At, title: Answer, hint: Answer = CLEAR): MarginMemo {
   const r = readAt(at);
   const said = seeMargin(startMargin(), r.question, [{ peer: r.title, ...title } as OrderSeen, { peer: r.hint, ...hint } as OrderSeen], r.facts);
@@ -71,7 +58,6 @@ function seenAt(at: At, title: Answer, hint: Answer = CLEAR): MarginMemo {
   return said.memo;
 }
 
-/** What `seeMargin` says on the read at `at`, nothing answered yet: the texts asked by label, or what is told, by label. */
 function on(memo: MarginMemo, at: At): { ask: (string | null | undefined)[] } | { told: Record<string, PairSeen['seen']> } {
   const r = readAt(at);
   const said: MarginKnown = seeMargin(memo, r.question, undefined, r.facts);
@@ -79,7 +65,6 @@ function on(memo: MarginMemo, at: At): { ask: (string | null | undefined)[] } | 
   return { told: Object.fromEntries(said.told.map(({ peer, seen }) => [peer.label ?? '', seen])) };
 }
 
-/** The `carriedCover` of the read at `at`: its match judged covered, the title (listed last, over its bottom 6 px) the standing's named cover. */
 function carryAt(memo: MarginMemo, at: At): unknown {
   const r = readAt(at);
   expect(r.best.standing.kind === 'covered' && r.best.standing.cover.node.label).toBe('Variable symbol');

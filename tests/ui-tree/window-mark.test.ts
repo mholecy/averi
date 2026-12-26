@@ -7,11 +7,6 @@ import { missNote, missOf, presentedAloneHeadline, type Miss } from '../../src/u
 import { presentationOf } from '../../src/ui-tree/presentation.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// THE WINDOW MANAGER'S WORD AS A MARK (ui-tree/window-mark.ts): the dumped root is marked by the focused window the WM
-// types, matched to it by frame — a Dialog's window presented (`screen` when it spans the screen's width, else
-// `dialog`), the activity's window alone with no other app window showing `windowAlone` — or left as it was. Over the
-// lab captures and their own WM dumps (tests/fixtures/truth/android-averi_lab-api33).
-
 const ANDROID = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
 const uiautomator = (cell: string): UiNode => {
   const raw = readFileSync(new URL(`${cell}.xml`, ANDROID), 'utf8');
@@ -65,7 +60,6 @@ describe('markByWindow: (tree, the WM\'s word) → the tree marked, or as it was
     expect(at({ ...tree.rect, height: tree.rect.height + 1 })).toBe('screen');
     expect(at({ ...tree.rect, y: tree.rect.y - 1 })).toBe('screen');
     expect(at({ ...tree.rect, height: tree.rect.height + 2 })).toBeUndefined();
-    // …and a window a pixel narrower than the screen still spans it: a screen, not a dialog.
     const wide = uiautomator('dialog-views-fullscreen');
     expect(markByWindow(wide, { of: 'stacked', frame: { ...wide.rect, width: wide.rect.width - 1 }, screen: SCREEN }).presentation).toBe('screen');
   });
@@ -86,8 +80,6 @@ describe('markByWindow: (tree, the WM\'s word) → the tree marked, or as it was
 });
 
 describe('a presented window that holds a scroll view of its own: a target missing from it may be a row not laid out yet', () => {
-  // form-picker's country sheet: a lazy list whose far rows (country.ST) are not in the tree until scrolled to —
-  // `scroll_until` reaches them on the sheet's own list. Telling the agent to close the sheet would dismiss what it needs.
   const sheet = (): UiNode => markByWindow(uiautomator('form-picker'), wm('form-picker'));
   const ST = 'id:"lab.form-picker.country.ST"';
 
@@ -157,12 +149,6 @@ describe('markedForMiss: asks the adapter only for a miss on an unmarked active-
   });
 });
 
-/**
- * CallWindow: one scroll_until call's word, asked once per window and kept for its later reads — but only a word that
- * marked the read it was asked for. A word that marks nothing (`unknown`: a transition with no focus; a frame not the
- * root's: a window opened or closed between the dump and the read) may be transient: it is asked once more on the next
- * read of that window, and that second word is kept whatever it says — at most one more ask (about 26 ms) per window.
- */
 describe('CallWindow: the word kept for a window only once it marks a read, or is said twice', () => {
   const saying = (...words: FocusedWindow[]) => {
     let asked = 0;
@@ -206,9 +192,6 @@ describe('CallWindow: the word kept for a window only once it marks a read, or i
     expect(asked()).toBe(1);
   });
 
-  // A115: a full-screen modal that opens mid-scroll at the very bounds of the screen it covers is another window. The
-  // lab's Views dialog laid full screen (dialog-views-fullscreen) dumps at `open`'s root bounds, 1080x2220 at 0,0: kept
-  // by bounds alone, `open`'s screenAlone marked the dialog the app's screen alone, and a dialog's `stacked` the screen.
   it('a same-bounds full-screen dialog that opens mid-scroll is another window: asked again, and marked presented', async () => {
     const screen = uiautomator('open');
     const dialog = uiautomator('dialog-views-fullscreen');
@@ -229,8 +212,6 @@ describe('CallWindow: the word kept for a window only once it marks a read, or i
   });
 
   it('a scroll moves only what its scroll view holds: the window is the same, its word kept and not asked again', async () => {
-    // scroll-bounded: two ScrollViews (scrollable) among fixed content; everything they hold moved 400 px up and
-    // relabelled — what a stroke and a lazy list do to a read.
     const tree = uiautomator('scroll-bounded');
     const scrolled = (n: UiNode, inside = false): UiNode => {
       const children = n.children.map((c) => scrolled(c, inside || n.clipsDescendants === true));

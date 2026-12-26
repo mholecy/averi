@@ -5,24 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { isPortableSide } from '../../scripts/truth/live-cases.js';
 import { asOwner, filesUnder, folded, hitsIn, HOME_RULE, homeRule, OWNER, OWNER_AS_GIVEN, OWNER_RULE, ownerRe, PATH_RULES, ROOT, rulesHitting, SLASH } from '../helpers/path-hygiene.js';
 
-/**
- * Path hygiene, repo-wide (T8; the batch module's own directories were its seed, T2 S1): no committed note, live
- * record, skill, test or fixture — nor the batch module's code — names a scratchpad, a temporary folder, the evidence
- * folder, a home directory or the user. They are read on other machines: a host path there names the user and says
- * nothing a reader can use.
- *
- * The rules (tests/helpers/path-hygiene.ts) are bounded — an anchored path shape, never a bare word — so prose
- * (`back/home/enter`, a deep link's `myport://home/…`, a placeholder `/Users/…`) and the lab's own facts (a simulator
- * runtime's `CoreSimulator/Volumes/…`) pass; each rule's test names what it allows, and the tests' made-up sample
- * homes and temporary files are named in SAMPLES. A UUID is no host path: here it is a lab fact (a simulator udid in a
- * judged reply); the batch module's own test holds its directories to no UUID at all.
- */
+/** Committed files are read on other machines, where a host path names the user and says nothing else. */
 
-/** The committed live records: every file under them, the raw diagnosis folders included. */
 const RECORDS = 'docs/truth/live-records';
-/** The trees held to the path rules: the notes (the records among them and the top-level README, ARCHITECTURE, SETUP, CLAUDE and AGENTS), the skill, the tests and their fixtures, the batch module's code. */
 const HELD_TREES = ['docs', 'skill', 'README.md', 'ARCHITECTURE.md', 'SETUP.md', 'CLAUDE.md', 'AGENTS.md', 'tests', 'scripts/truth/batch'];
-/** A file outside tests/, for the rules' own tests: no sample struck. */
 const NOTE_PATH = 'docs/x.md';
 const user = userInfo().username;
 
@@ -85,17 +71,13 @@ describe('path hygiene: the notes, the live records, the skill, the tests and th
 
   it('what each path rule allows: prose, placeholders, a deep link, the lab simulator runtime', () => {
     const caught = (s: string) => rulesHitting(PATH_RULES, s, NOTE_PATH);
-    // a home directory: a path inside a word, a deep link's host, a placeholder
     expect(caught('pressKey(back/home/enter)')).toEqual([]);
     expect(caught(`myport:${SLASH}${SLASH}home${SLASH}x`)).toEqual([]);
     expect(caught(`an absolute ${SLASH}Users${SLASH}… or ${SLASH}home${SLASH}<name> path`)).toEqual([]);
     expect(caught(`~${SLASH}.local${SLASH}pipx and <home>${SLASH}x`)).toEqual([]);
-    // a temporary folder: the bare folder (a symlink's name), a placeholder
     expect(caught(`(${SLASH}tmp → ${SLASH}private${SLASH}tmp)`)).toEqual([]);
     expect(caught(`${SLASH}private${SLASH}tmp${SLASH}…, ${SLASH}tmp${SLASH}… or ${SLASH}var${SLASH}folders${SLASH}…`)).toEqual([]);
-    // a mounted volume: the simulator runtime's image (a lab fact)
     expect(caught(`Library${SLASH}Developer${SLASH}CoreSimulator${SLASH}Volumes${SLASH}iOS_22A3351${SLASH}x`)).toEqual([]);
-    // a portable side label
     expect(caught('<scratch>/r23-eyes, <cal>/differential-cal-d928789, ../r8')).toEqual([]);
   });
 

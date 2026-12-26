@@ -11,16 +11,11 @@ import { geometryOf, probePoint } from '../../scripts/truth/truth.js';
 import { probeDelivered } from '../../scripts/differential/golden-spec/base.js';
 import { missNote } from '../../src/ui-tree/miss.js';
 
-// The target contract (scripts/truth/target-contract.ts): what a target is asked, decided once — and both goldens its
-// consumers. The parity block below runs over every committed truth (tests/fixtures/truth): for every target both the
-// replayed golden (golden-spec.ts#expectations) and the live golden (live-visibility.ts#visibilityCases) ask, the
-// clauses they stamp are equal, and their two judges agree on a refusal that sent nothing and fired nothing.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CORPUS = `${ROOT}tests/fixtures/truth`;
 
 const target = (over: Partial<TargetTruth>): TargetTruth => ({ tag: 'T', id: 'lab.c.T', color: '#000000', declared: 'open', frame: { x: 51, y: 400, width: 300, height: 64 }, reached: true, probe: [], drawn: 1, seen: '#000000', ...over });
-/** The iPhone 17 in points (status band 62, home indicator 34); the averi_lab AVD (status 63, navigation 66 px). */
+/** The iPhone 17 in points; the averi_lab AVD in px. */
 const IOS = { screen: { width: 402, height: 874 }, safeArea: { top: 62, left: 0, bottom: 34, right: 0 } };
 const ANDROID = { screen: { width: 1080, height: 2220 }, safeArea: { top: 63, left: 0, bottom: 66, right: 0 } };
 
@@ -38,8 +33,6 @@ describe('the contract\'s rules', () => {
   });
 
   it('iOS\'s home-indicator band is no band — one judged context for both goldens; Android\'s navigation band is one', () => {
-    // A target 51,800 300x50 on iOS overlaps the home-indicator band (840–874) past the slack: measured band-overlap:nav,
-    // judged whole — by the replay (judgedGeometry over the capture) and the live golden (liveGeometry over the state) alike.
     const t = target({ frame: { x: 51, y: 800, width: 300, height: 50 }, geometry: 'band-overlap:nav' });
     expect(judgedGeometry('ios', t, IOS)).toBe('whole');
     expect(liveGeometry({ cell: 'c', ready: true, scale: 3, screen: { x: 0, y: 0, ...IOS.screen }, safeArea: IOS.safeArea, frames: { T: t.frame }, events: [] }, 'ios', 'T', undefined)).toBe('whole');
@@ -49,7 +42,6 @@ describe('the contract\'s rules', () => {
     expect(judgedGeometry('android', target({ frame: { x: 0, y: 2160, width: 825, height: 50 }, geometry: 'nav-band' }), ANDROID)).toBe('nav-band');
     expect(judgedContext('ios', IOS, undefined).safeArea).toEqual({ top: 62, left: 0, bottom: 0, right: 0 });
     expect(judgedContext('android', ANDROID, undefined).safeArea).toEqual(ANDROID.safeArea);
-    // Without the capture's screen a measured geometry is not judged: an error, never the measured one silently.
     expect(() => contractOf('ios', t, undefined)).toThrow(/judged on its capture's screen/);
     expect(contractOf('ios', target({ geometry: 'whole' }), undefined).geometry).toBe('whole');
   });
@@ -104,18 +96,14 @@ describe('the contract\'s rules', () => {
     expect(stringUnlistedBy({ textListed: { uiautomator: true } }, 'uiautomator')).toBeUndefined();
   });
   it('as asked (truth.ts#selectorOf): a text target by its string, any other by its node', () => {
-    // text-under-bar's P on Android: its node listed by its uncovered strip, its string not at all.
     const p = { text: 'Pokračovať na súhrn', listed: { uiautomator: true }, textListed: { uiautomator: false } };
     expect(askedUnlistedBy(p, 'uiautomator')).toMatch(/lists no node carrying the string/);
     expect(askedUnlistedBy({ ...p, textListed: { uiautomator: true } }, 'uiautomator')).toBeUndefined();
-    // No string recorded: its node decides, as for a target asked by its identifier.
     expect(askedUnlistedBy({ text: 'x', listed: { uiautomator: false } }, 'uiautomator')).toBe("the capture's uiautomator tree does not list it");
     expect(askedUnlistedBy({ listed: { uiautomator: false }, textListed: { uiautomator: true } }, 'uiautomator')).toBe("the capture's uiautomator tree does not list it");
     expect(askedUnlistedBy({ textListed: { uiautomator: false } }, 'uiautomator')).toBeUndefined();
   });
 });
-
-// --- static ↔ live parity over the committed truth ---
 
 interface Capture {
   platform: Platform;
@@ -137,16 +125,10 @@ function captures(): Capture[] {
 }
 
 const outcome = (reply: string, device: string[] = []): Outcome => ({ reply, device }) as unknown as Outcome;
-/**
- * A refusal that sent nothing, naming the clause's remedy where it has one (as averi's refusals word them) — and, for a
- * target its source does not list (`unlisted`), the wait that never found it, naming the source's limit as averi's
- * reply does (ui-tree/miss.ts, `noIdListed`).
- */
 const refusal = (ask: TapAsk, unlisted: boolean) =>
   unlisted
     ? `ERROR Timed out after 5000ms waiting for element id:"x" to appear\n  (${missNote({ of: 'noIdListed', id: 'x' })})`
     : `ERROR id:"x" was not tapped${ask.must === 'refuse' && ask.remedy !== undefined ? ` — ${ask.remedy === 'scroll_until' ? 'scroll_until it first' : 'a screen is presented over it (a modal or a sheet) — close it first'}` : ''}; nothing was tapped`;
-/** The app as its capture laid it out (the live judge's state), the target's own tap logged or not. */
 const appAt = (truth: CellTruth, t: TargetTruth, fired: boolean): LabState => ({
   cell: truth.cell,
   ready: true,
@@ -159,7 +141,6 @@ const appAt = (truth: CellTruth, t: TargetTruth, fired: boolean): LabState => ({
   ...(truth.chrome !== undefined && { chrome: truth.chrome }),
   strokes: [],
 });
-/** Where a `Tapped` lands for the clause: the probe's delivered touch, or — for a piece — the piece's centre. */
 const tapPoint = (t: TargetTruth, ask: TapAsk) => ('inside' in ask && ask.inside === 'piece' && t.piece != null ? probePoint(t.piece) : probeDelivered(t));
 
 interface Pair {
@@ -174,7 +155,6 @@ interface Pair {
 
 describe('static ↔ live: for every committed truth target both goldens ask, the same clause, judged alike', () => {
   const pairs: Pair[] = [];
-  /** The live stop clauses no replayed row asks — the coverage the replay leaves to the live golden. */
   const liveOnly: string[] = [];
   for (const { platform, source, truth, run } of captures()) {
     const cases = visibilityCases(truth, platform);
@@ -243,8 +223,6 @@ describe('static ↔ live: for every committed truth target both goldens ask, th
     expect(differ).toEqual([]);
   });
 
-  // The replay asks R-land and R-fully of a cut target, no plain stop (golden-spec/edges.ts) — the coverage left to the
-  // live golden; a centre-out target in a scroll view would join it (none in the committed truth).
   it('what the live golden asks that no replayed row does: only the plain stop on a target cut with its centre in what shows', () => {
     expect([...new Set(liveOnly)].sort()).toEqual(['partly-centre-in plain']);
   });

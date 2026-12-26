@@ -12,14 +12,6 @@ import { coverNodes, tagged } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * A HEADING LISTED BEFORE: in a listing given in reading order (`UiNode.readingOrder`), a sibling the source marks an
- * accessibility heading (`UiNode.heading`: the Header trait), listed before a target it overlaps past the slack, is
- * drawn over it — SwiftUI's pinned section header, listed before the rows it is pinned over (the lab's scroll-sticky:
- * header `0,110 402x56`, R `51,142 300x64` scrolled 24 pt under it, 62.5 % of R drawn).
- * docs/bugs/2026-10-16-lab-ios-pinned-section-header-is-no-cover-of-the-row-beneath.md
- * docs/adr/0015-flat-list-reading-order-break.md ("a heading listed before")
- */
 const box = { x: 0, y: 0, width: 402, height: 874 };
 const IPHONE: UsableScreen = { box, boxes: [box], statusBand: 62, oriented: box, from: 'device' };
 const truth = async (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
@@ -91,7 +83,7 @@ describe('a heading listed before a target it overlaps, in a reading-order listi
   });
 
   it('an interactive heading holding a control target\'s centre is judged as a heading, not as a control peer: one cover, drawn', () => {
-    const h = node({ role: 'button', label: 'Section', heading: true, rect: { x: 0, y: 110, width: 402, height: 70 } }); // down to 180: over R's centre (174)
+    const h = node({ role: 'button', label: 'Section', heading: true, rect: { x: 0, y: 110, width: 402, height: 70 } });
     const r = row(142);
     const seen = drawOrder(run([h, r])).exposure(r, box);
     expect(tagged(seen.covers)).toEqual([{ node: h, order: 'drawn', presented: false }]);
@@ -126,7 +118,6 @@ describe('the rule over every iOS tree of tests/fixtures: only the scroll-sticky
       const marked = drawOrder(tree);
       const unmarked = drawOrder(bare);
       const bareNodes = [...everyNode(bare)];
-      // idb's root is rectless: the screen is its elements' extent.
       const screen = screenOf(tree);
       [...everyNode(tree)].forEach((n, i) => {
         judged++;

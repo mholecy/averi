@@ -86,10 +86,6 @@ flows:
       .toThrow(/Invalid averi\.yaml/);
   });
 
-  // Device check, 2026-10-08: a YAML syntax error escaped as the bare
-  // library message, naming no file — flow/tool-config.ts's rule is that a
-  // present-but-invalid averi.yaml fails every call that reads it, naming the
-  // file.
   it('a YAML syntax error is `Invalid <source>: …`, naming the file, with the line and column kept and the parser error as cause', () => {
     const broken = 'app: {}\nflows: { f:\n  steps:\n    - tap: x\n}\n';
     let thrown: unknown;
@@ -104,8 +100,6 @@ flows:
     expect((err.cause as Error).name).toBe('YAMLParseError');
   });
 
-  // zod's record builds its result in a plain object and leaves an entry keyed `__proto__` out: a credential declared
-  // under that name vanished at load, and `$__proto__` was refused as never declared.
   it('a credential keyed __proto__ is kept as written, under credentials: and an environment alike', () => {
     const cfg = parseConfig(`
 app: {}
@@ -121,13 +115,10 @@ environments:
     expect(Object.hasOwn(cfg.credentials ?? {}, '__proto__') && cfg.credentials?.['__proto__']).toBe('base-secret');
     expect(Object.keys(cfg.environments?.dev.credentials ?? {})).toEqual(['__proto__']);
     expect(cfg.environments?.dev.credentials['__proto__']).toBe('dev-secret');
-    // read into a null-prototype object: no name reaches Object.prototype, nor is a prototype to set
     expect(Object.getPrototypeOf(cfg.credentials)).toBeNull();
     expect(Object.getPrototypeOf(cfg.environments?.dev.credentials)).toBeNull();
   });
 
-  // Every other record averi.yaml declares (states, flows, environments, a launch step's intent extras) refuses the
-  // key instead: z.record would leave the entry out and the file load as if it were never written.
   describe('a key named __proto__ in any other record is refused naming its path, not dropped', () => {
     const only = (line: string) => new RegExp(`^Invalid averi\\.yaml:\\n {2}${escapeRegExp(line)}$`);
     const PROTO = "__proto__ cannot be a name here (JavaScript reads it as the object's prototype); rename the key";
@@ -184,10 +175,6 @@ environments:
     );
   });
 
-  // D86: a step is judged by its one key — the kind it names — and that kind's own issues are said with their path.
-  // Under the union of every kind, a wrong TYPE inside a step's object would collapse to "Unrecognized key(s) in
-  // object: 'scroll_until'" at the step: zod's union reports the first member that failed only softly — the platform
-  // override, the last member, its fields all optional — never the member the step's key named.
   describe('a step is judged by its one key, and its own issues are said with their path (D86)', () => {
     const load = (stepYaml: string) => () => parseConfig(`app: {}\nflows:\n  f:\n    steps:\n      ${stepYaml}\n`);
     const only = (line: string) => new RegExp(`^Invalid averi\\.yaml:\\n {2}${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
@@ -203,9 +190,6 @@ environments:
       expect(load(stepYaml)).toThrow(only(line));
     });
 
-    // A19: a duration is one schema (util/duration.ts#durationSchema), checked at load. Were `timeout` any string,
-    // `"5 sec"` would load clean and parseDuration throw a plain Error when the step ran, which a reach rung would
-    // escalate past and an `optional:` log as skipped. Every step kind that takes a timeout, one row each.
     const BAD_DURATION = 'Invalid duration "5 sec" — use e.g. 500ms, 15s, 2m';
     it.each([
       ['tap', '- tap: { id: x, timeout: 5 sec }', 'flows.f.steps.0.tap.timeout'],
@@ -220,7 +204,6 @@ environments:
     it('a negative timeout is refused at load; 0 and the three units parse', () => {
       expect(load('- wait: { element: { id: x }, timeout: -5 }')).toThrow(only('flows.f.steps.0.wait.timeout: Invalid duration -5 — use e.g. 500ms, 15s, 2m'));
       const cfg = parseConfig('app: {}\nflows:\n  f:\n    steps:\n      - wait: { element: { id: x }, timeout: 0 }\n      - tap: { id: x, timeout: 500ms }\n      - tap: { id: x, timeout: 2m }\n      - tap: { id: x, timeout: 1.5s }\n');
-      // The written value is kept as written: the engine converts it, so a trace quotes nothing new.
       expect(cfg.flows.f.steps).toEqual([{ wait: { element: { id: 'x' }, timeout: 0 } }, { tap: { id: 'x', timeout: '500ms' } }, { tap: { id: 'x', timeout: '2m' } }, { tap: { id: 'x', timeout: '1.5s' } }]);
     });
 
@@ -250,12 +233,10 @@ environments:
       expect(load('- tapp: { id: x }')).toThrow(only(`flows.f.steps.0: unknown step 'tapp': a step is ${ONE_OF}`));
     });
 
-    // A kind is the table's OWN key: an inherited name (`toString`, `constructor`) or `__proto__` is no kind.
     it.each(['toString', 'constructor', '__proto__'])('a key the kind table merely inherits (%s) is an unknown step', (key) => {
       expect(load(`- { "${key}": { id: x } }`)).toThrow(only(`flows.f.steps.0: unknown step '${key}': a step is ${ONE_OF}`));
     });
 
-    // A misspelt platform (`iOS`) or a misspelt step (`tapp`) beside the override: the key is named, not guessed at.
     it.each(['iOS', 'andriod', 'tapp'])('beside a platform key, one other key that is no kind (%s) is named', (key) => {
       expect(load(`- { ios: { tap: { id: i } }, ${key}: { tap: { id: a } } }`)).toThrow(
         only(`flows.f.steps.0: unknown key '${key}' beside a platform override: a platform override takes android and/or ios`),
@@ -271,7 +252,6 @@ environments:
     it('a step with no key, or with several, says a step has exactly one', () => {
       expect(load('- {}')).toThrow(only(`flows.f.steps.0: a step has exactly one key, ${ONE_OF}; this one has none`));
       expect(load('- { tap: { id: x }, swipe: { direction: up } }')).toThrow(only(`flows.f.steps.0: a step has exactly one key, ${ONE_OF}; this one has 2: tap, swipe`));
-      // The mis-indented field: `timeout` at the step's level instead of inside the tap.
       expect(load('- tap: { id: x }\n        timeout: 3')).toThrow(only(`flows.f.steps.0: a step has exactly one key, ${ONE_OF}; this one has 2: tap, timeout`));
     });
 
@@ -284,12 +264,7 @@ environments:
       expect(load(stepYaml)).toThrow(only(`flows.f.steps.0: a step is a mapping of one key, ${ONE_OF} — received ${got}`));
     });
 
-    // The repo keeps no averi.yaml of its own; its machine-readable flows are the docs' yaml examples. Every one in
-    // README.md, SETUP.md, ARCHITECTURE.md, skill/SKILL.md and docs/verification.md that holds whole flows
-    // (references/averi-yaml.md's are fragments, `steps: [ … ]`) parses — given an empty `app:` where the example
-    // leaves it out — to the very steps it was written as.
     type FlowExample = { app?: unknown; flows: Record<string, { steps: unknown[] }> };
-    /** A yaml example of whole flows: each flow's steps a list of mappings, not a fragment (`steps: [ … ]`). */
     const isWholeFlowsExample = (raw: unknown): raw is FlowExample =>
       typeof raw === 'object' &&
       raw !== null &&
@@ -315,11 +290,9 @@ environments:
     it.each([
       ['a keypad with both patterns', '- type_pin: { value: "1", keypad: { id_pattern: "k{digit}", text_pattern: "t{digit}" } }', 'flows.f.steps.0.type_pin.keypad: keypad needs exactly one of: id_pattern, text_pattern'],
       ['a keypad with neither', '- type_pin: { value: "1", keypad: {} }', 'flows.f.steps.0.type_pin.keypad: keypad needs exactly one of: id_pattern, text_pattern'],
-      // A pattern without {digit} taps one key for every digit and passes; an empty one met a TypeError mid-flow.
       ['an empty id_pattern', '- type_pin: { value: "1", keypad: { id_pattern: "" } }', 'flows.f.steps.0.type_pin.keypad.id_pattern: id_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
       ['an id_pattern without {digit}', '- type_pin: { value: "1", keypad: { id_pattern: pin_key } }', 'flows.f.steps.0.type_pin.keypad.id_pattern: id_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
       ['a text_pattern without {digit}', '- type_pin: { value: "1", keypad: { text_pattern: "{digits}" } }', 'flows.f.steps.0.type_pin.keypad.text_pattern: text_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
-      // `all: []` held on every screen (the ladder never ran), `any: []` on none.
       ['an empty all:', '- branch: [ { when: { all: [] }, do: [] } ]', 'flows.f.steps.0.branch.0.when.all: all needs at least one condition'],
       ['an empty any:', '- branch: [ { when: { all: [ { any: [] } ] }, do: [] } ]', 'flows.f.steps.0.branch.0.when.all.0.any: any needs at least one condition'],
       ['a wait on both', '- wait: { element: { id: x }, state: s }', 'flows.f.steps.0.wait: wait needs exactly one of: element, state'],
@@ -377,9 +350,6 @@ flows:
   });
 
   it('rejects unknown references nested inside branch arms and optional', () => {
-    // The nested walk is shared with the engine's destructiveness check
-    // (`childSteps`); a container kind dropped from it silently stops being
-    // validated here, which is the half that fails quietly.
     expect(() =>
       parseConfig(
         'app: {}\nflows:\n  f:\n    steps:\n      - optional:\n' +
@@ -422,8 +392,6 @@ flows:
     expect(cfg.flows.f.steps).toHaveLength(2);
   });
 
-  // D81: the flow's `within` is an element spec, the step's own `element` vocabulary — never a rect, which is
-  // device-specific (the MCP tool takes one from ui_snapshot; a flow is replayed on other screens).
   it('accepts scroll_until with `within`, an element spec of the scroll view or of an element inside it', () => {
     const cfg = parseConfig(`
 app: {}
@@ -471,10 +439,6 @@ flows:
     ).toThrow(/Invalid averi\.yaml/);
   });
 
-  // The selector fields live once, in src/ui-tree/element-spec.ts, and step schemas extend them. Both halves of that
-  // need pinning: extending must not loosen `strict` (a typo'd key has to stay an error), and the extra fields a step
-  // adds must not satisfy "names at least one selector" — the two ways the shared shape could silently go wrong for
-  // every step at once.
   it('extended step specs keep strict keys and do not count their own fields as selectors', () => {
     for (const step of ['tap: { id: a, timeoutt: 10s }', 'fill: { id: a, value: "1", clera: true }']) {
       expect(() => parseConfig(`app: {}\nflows:\n  f:\n    steps:\n      - ${step}\n`)).toThrow(
@@ -522,8 +486,6 @@ flows:
     ).toThrow(/Invalid averi\.yaml/);
   });
 
-  // An `assert:` step's match is validated when averi.yaml is parsed —
-  // unchecked, it would load clean and throw mid-flow, on a device.
   it('rejects an assert step whose match is not a valid regex, naming the step\'s path', () => {
     expect(() =>
       parseConfig('app: {}\nflows:\n  f:\n    steps:\n      - assert:\n          - { element: { id: x }, match: "(" }\n'),
@@ -540,11 +502,6 @@ flows:
       .toThrow(/Invalid averi\.yaml/);
   });
 
-  /**
-   * Stage B: `app.ios.keyboardDismiss`, the ordered, opt-in list the
-   * keyboard guard taps from (docs/bugs/2026-10-05-ios-tap-lands-
-   * on-soft-keyboard.md, "Fix (stage B)").
-   */
   describe('app.ios.keyboardDismiss', () => {
     const ios = (rest: string) => `app:\n  ios:\n    bundleId: md.bank.app\n${rest}`;
 
@@ -589,7 +546,6 @@ flows:
       expect(parseConfig(ios('    keyboardDismiss:\n      - tap: { role: text, text: "Login" }\n')).app.ios?.keyboardDismiss).toEqual([{ tap: { role: 'text', text: 'Login' } }]);
     });
 
-    /** The key under a pinned `treeSource: idb` cannot act — said once at load time (flow/load.ts), decided here. */
     describe('inertKeyboardDismissNote — the key set where the tree marks no keyboard', () => {
       const LIST = '    keyboardDismiss:\n      - accessory: true\n';
       it('treeSource: idb written out: the note names it and the fix', () => {
@@ -638,11 +594,6 @@ describe('a reference names a state or flow averi.yaml defines — its own key, 
 });
 
 describe('detect cycles are config errors, rejected at parse', () => {
-  // A state's detect evaluating another state's detect (`matches`) on a cycle
-  // never finished at run time (a stack overflow, measured 2026-10-07). The
-  // engine's other recursion, a reach rung's `requires:`, is a runtime
-  // condition and is NOT rejected here (engine.test.ts, re-entry guard).
-  // Every expected message carries the whole cycle path.
   const cfg = (states: string, flows = '') =>
     `app: {}\nstates:\n${states}${flows ? `flows:\n${flows}` : ''}`;
 
@@ -659,10 +610,6 @@ describe('detect cycles are config errors, rejected at parse', () => {
   });
 
   it('follows any: and all: at any depth, through a longer cycle', () => {
-    // An `any:` whose first arm would short-circuit on some screens is still a
-    // cycle: on every screen where the element is absent it never finishes
-    // (with an element arm awaited first, it loops in microtasks until the
-    // heap is gone rather than overflowing).
     expect(() =>
       parseConfig(
         cfg(
@@ -675,8 +622,6 @@ describe('detect cycles are config errors, rejected at parse', () => {
   });
 
   it('accepts shared references — a DAG is not a cycle', () => {
-    // a and b both name c, c names d; flows require shared states and wait on,
-    // branch on, them. Every state is reached by two routes, none comes back.
     const parsed = parseConfig(
       cfg(
         '  a: { detect: { any: [ { state: c }, { state: d } ] }, reach: [f] }\n' +
@@ -691,8 +636,6 @@ describe('detect cycles are config errors, rejected at parse', () => {
   });
 
   it('accepts a reach/requires loop — whether it loops depends on the screen, so the engine decides', () => {
-    // The mutual login/logout shape works from either state on the loop; only
-    // a third screen loops, and the engine refuses that re-entry at run time.
     const parsed = parseConfig(
       cfg(
         '  logged_in: { detect: { element: { id: home } }, reach: [login] }\n' +
@@ -705,8 +648,6 @@ describe('detect cycles are config errors, rejected at parse', () => {
   });
 
   it('does not join the detect graph to requires: a detect edge and a requires edge make no cycle', () => {
-    // Ensuring b runs f, f requires a, a's detect evaluates b's detect and
-    // returns — neither recursion re-enters itself.
     const parsed = parseConfig(
       cfg(
         '  a: { detect: { state: b } }\n  b: { detect: { element: { id: b } }, reach: [f] }\n',
@@ -730,12 +671,6 @@ flows: {}
 });
 
 describe('ContainerKind and childSteps name the same kinds — the safe-leaf check depends on it', () => {
-  // `SAFE_LEAVES` (config.ts) is checked against every Step kind that is
-  // neither `launch` nor in ContainerKind. ContainerKind is hand-written; a
-  // container missing from it would make tsc ask for the kind in SAFE_LEAVES,
-  // and `repeat: true` there would class a nested clearState as safe. This
-  // table is typed Record<ContainerKind, Step>, so a kind added to ContainerKind
-  // must appear here, and the assertion says childSteps descends into it.
   const samples: Record<ContainerKind, Step> = {
     branch: { branch: [{ when: { state: 's' }, do: [{ wait: { state: 's' } }] }] },
     optional: { optional: [{ tap: { id: 'x' } }] },
@@ -766,9 +701,6 @@ describe('ContainerKind and childSteps name the same kinds — the safe-leaf che
 
 describe('stepsAreDestructive reads SAFE_LEAVES by own key only', () => {
   it('a step whose only key is an inherited Object property is NOT a safe leaf', () => {
-    // `kind in SAFE_LEAVES` would see `toString` on Object.prototype and call
-    // the step safe; `Object.hasOwn` does not. Such a step cannot come out of
-    // parseConfig (the union is strict), so the rule is pinned on the walk.
     const cfg = parseConfig('app:\n  android: { package: md.bank.app }\nflows:\n  f:\n    steps:\n      - tap: { id: x }\n');
     const hostile = { ...cfg, flows: { f: { steps: [{ toString: {} } as unknown as Step] } } };
     expect(flowIsDestructive(hostile, 'f')).toBe(true);
@@ -777,11 +709,6 @@ describe('stepsAreDestructive reads SAFE_LEAVES by own key only', () => {
 });
 
 describe('two destructiveness predicates, two policies', () => {
-  // `flowIsDestructive` follows `requires` because it gates a RE-RUN in the
-  // recovery pass, where "might pull in a wipe" must count. The pre-flight
-  // warning asks a narrower question — will THIS rung's own steps wipe — and
-  // `flowItselfIsDestructive` answers only that (measured 2026-10-05: the
-  // transitive answer put the warning on every navigation flow).
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -816,10 +743,6 @@ flows:
   });
 
   it('an unknown flow: the re-run gate refuses, the pre-flight warning stays silent', () => {
-    // Opposite fail-safe directions, on purpose: not re-running an unprovable
-    // rung costs a slower recovery, while warning "this rung wipes" about a
-    // flow that cannot run (runFlowInner throws SetupError first) is a false
-    // statement — the exact thing the narrower predicate exists to prevent.
     expect(flowIsDestructive(cfg, 'nope')).toBe(true);
     expect(flowItselfIsDestructive(cfg, 'nope')).toBe(false);
   });

@@ -6,21 +6,11 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { node } from '../helpers/fake.js';
 import { IPHONE, judged, list, popover, rect, sheet } from '../helpers/presented-trees.js';
 
-// A LAYER the tree source marks as presented (`UiNode.presentation`, on a Window's direct child) covers what lies
-// OUTSIDE it and is drawn before it, through the whole screen. A layer typed by its element (an alert, an action
-// sheet, a popover) has that element as its one cover, named by it; a `screen` layer reaches the whole screen and its
-// own nodes stay covers, each a presented surface — so the cover named is what is at the point, the anonymous layer
-// only where nothing of it draws. On a tree whose source judged presented layers (`presentationsJudged`) no shape is
-// asked. These are draw order's readings of the presentation module's facts (the covers it names, where a tap goes,
-// what of a layer it names for no target); the facts themselves — which adapter, the cover, the press, the topmost
-// layer — are pinned through the module's interface in tests/ui-tree/presentation.test.ts.
-
 const desc = (n: UiNode | undefined): string | undefined => n && `${n.role} ${n.identifier ?? n.label ?? ''} ${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height}`.replace('  ', ' ');
 const exposed = (tree: UiNode, target: UiNode) => {
   const seen = drawOrder(tree).exposure(target, IPHONE);
   return { covers: seen.covers.map((c) => ({ node: desc(c.node), order: c.order.kind, presented: c.presented })), centreCover: desc(seen.centreCover?.node), shows: seen.shows, tapAt: seen.tapAt };
 };
-/** A cover drawn over the target that is the surface of the screen presented over it (`Cover.presented`) — or, `presented: false`, any other. */
 const surface = (node: string, presented = true) => ({ node, order: 'drawn', presented });
 
 const SHEET_PROMPT = 'other Are you sure? 10,78 240x169';
@@ -37,8 +27,6 @@ describe('a layer typed by its element: the element is its one cover, outside th
     const { row, layer: beneath } = list();
     const { dim, discard, layer } = popover();
     const tree = judged(beneath, layer);
-    // The popover's own button lies on its dim as on any node drawn before it — an ordinary cover, no presented
-    // surface.
     expect(exposed(tree, dim)).toMatchObject({ covers: [surface('button Discard Changes 10,160 240x44', false)], tapAt: { point: { x: 201, y: 437 }, moved: false } });
     expect(exposed(tree, discard)).toMatchObject({ covers: [], tapAt: { moved: false } });
     expect(drawOrder(tree).presentedOver(dim)).toBeUndefined();
@@ -104,7 +92,6 @@ describe('a `screen` layer: the whole screen, its own nodes named where they dra
     expect(named).not.toBe(wrapper);
   });
 
-  /** A sheet whose form is no scroll view, holding `extra` over the list's row; the touch-down at (201,699). */
   const formSheet = (extra: UiNode) => {
     const { row, layer: beneath } = list();
     const form = node({ role: 'container', identifier: 'form', rect: rect(0, 118, 402, 756), children: [extra] });
@@ -136,9 +123,6 @@ describe('a `screen` layer: the whole screen, its own nodes named where they dra
   });
 });
 
-// A38a: idb's flat list marks the unhidden blur menu's backdrop (adapters/ios-tree-source.ts#backdropOf), listed
-// between the card (K, W) and the screen beneath (A–D). Listed BEFORE the targets it covers, it is still counted as
-// drawn over them (presentation.ts#PresentedOver.coversAhead), after everything listed after them.
 describe('a flat list\'s backdrop covers what is listed after it, through the whole screen', () => {
   const BACKDROP = 'other 0,0 402x874';
   const blurMenu = async () => {

@@ -1,20 +1,9 @@
-/**
- * The synthetic trees: raw payloads made by hand (idb element lists,
- * uiautomator XML) for shapes no device check caught — an idb keyboard band
- * under a field, covered slivers at a scroll container's edge, a pinned
- * bottom bar, a flush last row, a screen with no size. Each is a RAW
- * payload, so it goes through the parser like a capture. Keyed by file name.
- */
+/** Raw payloads made by hand for shapes no device check caught. */
 
 type IdbEl = { type: string; AXLabel: string | null; AXUniqueId: string | null; frame: { x: number; y: number; width: number; height: number } };
 const el = (type: string, AXLabel: string | null, x: number, y: number, width: number, height: number): IdbEl => ({ type, AXLabel, AXUniqueId: null, frame: { x, y, width, height } });
 const qwerty = (y: number) => ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'].map((k, i) => el('Button', k, 2 + 40 * i, y, 38, 46));
 
-/**
- * idb: the number pad's value-date row moved through the pad's band, Contacts' QWERTY, and three shapes over a QWERTY
- * band: a tall row straddling the band's line with a key over it, a field and its label at one origin under it, and a
- * sign-in button under it below two fields.
- */
 export function syntheticIdb(numberPad: IdbEl[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const y of [500, 545, 560, 565, 575, 581, 600, 640, 700, 760, 840]) {
@@ -33,23 +22,18 @@ export function syntheticIdb(numberPad: IdbEl[]): Record<string, string> {
   return out;
 }
 
-/** uiautomator: the Settings flush title, a pinned bottom bar, and the covered slivers at a form's edges. */
 export function syntheticUiautomator(): Record<string, string> {
   const out: Record<string, string> = {};
-  // The Settings flush title: recycler 0,596 1080x1558 with clips, the title 198,2105 428x49 flush with 2154.
   out['settings-flush.xml'] = `<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="androidx.recyclerview.widget.RecyclerView" scrollable="true" resource-id="list" bounds="[0,596][1080,2154]">
     <node class="android.widget.LinearLayout" clickable="true" resource-id="row" bounds="[0,2072][1080,2154]"><node class="android.widget.TextView" resource-id="title" text="Sound &amp; vibration" bounds="[198,2105][626,2154]" /></node>
   </node></node></hierarchy>`;
-  // A non-edge-to-edge app: its window ends at the navigation bar, a pinned bottom bar in no scroller ending there too.
   out['pinned-bottom-bar.xml'] = `<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2154]">
   <node class="androidx.recyclerview.widget.RecyclerView" scrollable="true" resource-id="list" bounds="[0,66][1080,2000]"><node class="android.widget.TextView" resource-id="row" text="Row" bounds="[0,1900][1080,2000]" /></node>
   <node class="android.widget.LinearLayout" resource-id="bottom_bar" bounds="[0,2000][1080,2154]"><node class="android.widget.TextView" resource-id="bar_title" text="Pay" bounds="[400,2100][680,2154]" /></node>
 </node></hierarchy>`;
-  // The same two with a zero-size root — a device that gave no screen size through the tree.
   out['settings-flush-zero-root.xml'] = out['settings-flush.xml'].replace('bounds="[0,0][1080,2220]"', 'bounds="[0,0][0,0]"');
   out['pinned-bottom-bar-zero-root.xml'] = out['pinned-bottom-bar.xml'].replace('bounds="[0,0][1080,2154]"', 'bounds="[0,0][0,0]"');
-  // Covered slivers: the SWIFT toggle cut at the form's bottom (and a row cut at its top), a button over the centre, over an edge, both, none.
   const sliver = (depth: number, top: boolean, cover: string) => `<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="android.widget.ScrollView" scrollable="true" resource-id="form" bounds="[0,242][1080,1978]">
     ${top ? `<node class="android.view.View" resource-id="toggle" bounds="[66,242][1014,${242 + depth}]"><node class="android.widget.TextView" text="Row" bounds="[66,${242 + depth - 120}][1014,${242 + depth - 8}]" /></node>`
@@ -71,7 +55,6 @@ export function syntheticUiautomator(): Record<string, string> {
   return out;
 }
 
-/** WDA: a copy of a raw capture whose root says the screen is 0x0 (a tree with no device screen). */
 export function zeroRootWda(raw: string): string {
   const doc = JSON.parse(raw) as { value: { rect?: unknown; frame?: string } };
   doc.value.rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -79,12 +62,7 @@ export function zeroRootWda(raw: string): string {
   return JSON.stringify(doc);
 }
 
-/**
- * A raw WDA capture whose first element at `0,0 402x<height>` — a screen's header, its centre in the status band,
- * beneath a presented screen — carries `rawIdentifier: id`. Such headers carry no identifier on the captured screens,
- * so no selector reached them, and the tap under the status bar beneath a presented screen had no tool-level oracle.
- * An identifier changes nothing else the parser reads of an `Other` (wda-source.ts#hiddenRoots asks the type).
- */
+/** Such headers carry no identifier on the captured screens, so no selector reached them. */
 export function withHeaderId(raw: string, height: number, id: string): string {
   type El = { rect?: { x: number; y: number; width: number; height: number }; rawIdentifier?: string | null; children?: El[] | null };
   const doc = JSON.parse(raw) as { value: El };

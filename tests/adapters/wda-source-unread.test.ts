@@ -4,13 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { SOURCE_ROUTE } from '../../src/adapters/wda.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 
-// What the read leaves out (wda.ts#SOURCE_ROUTE, A248) is nothing the parser reads: every raw WebDriverAgent payload
-// under tests/fixtures parses to the same tree with those keys gone. None of them holds a slider or a stepper, the only
-// elements with `minValue` and `maxValue`, so SLIDER_AND_STEPPER, made up, stands in for those two.
+// No capture holds a slider or a stepper, the only elements with minValue and maxValue, so one of each is made up.
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/', import.meta.url));
 
-/** Of the excluded attributes, those printed under their own name; the others are `is<Name>` (XCUIApplication+FBHelpers.m). */
+/** WDA prints these under their own name, the others as is<Name>. */
 const NOT_PREFIXED = new Set(['frame', 'nativeFrame', 'minValue', 'maxValue']);
 const excludedKeys = new Set(
   new URLSearchParams(SOURCE_ROUTE.split('?')[1]).get('excluded_attributes')!.split(',')
@@ -19,10 +17,8 @@ const excludedKeys = new Set(
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A `/source` root, in its envelope or bare: a node with a `type` and a `rect` (idb's elements have a `frame` and no `rect`). */
 const isWdaRoot = (v: unknown): boolean => isObject(v) && typeof v.type === 'string' && isObject(v.rect);
 
-/** `payload` as WebDriverAgent sends it with the exclusion: the keys gone from every node, whatever its depth. */
 function withoutExcluded(payload: unknown): { payload: unknown; removed: number } {
   let removed = 0;
   const walk = (v: unknown): unknown => {
@@ -62,7 +58,7 @@ describe('the attributes /source leaves out are none the parser reads', () => {
 
   it('a slider and a stepper parse to the same nodes without their minValue and maxValue', () => {
     const { payload, removed } = withoutExcluded(SLIDER_AND_STEPPER);
-    expect(removed).toBe(6); // frame, minValue and maxValue of each
+    expect(removed).toBe(6);
     expect(parseWdaSourceValue(payload)).toEqual(parseWdaSourceValue(SLIDER_AND_STEPPER));
   });
 });

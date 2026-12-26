@@ -15,7 +15,6 @@ import { parseIdbDescribeAll as parseIdbDescribeAllOf } from '../../src/adapters
 import { NO_EYES } from '../helpers/eyes.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-/** The driver's settle pause, observed (passed through to the real sleep): a test sets `onSleep` to see each pause in order with the device's calls. */
 const pauses = vi.hoisted(() => ({ onSleep: undefined as ((ms: number) => void) | undefined }));
 vi.mock('../../src/util/sleep.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/util/sleep.js')>();
@@ -27,23 +26,11 @@ vi.mock('../../src/util/sleep.js', async (importOriginal) => {
   };
 });
 
-/**
- * `scroll_until` at the DRIVER (interact/scroll.ts#scrollUntilVisible), on a
- * FakeAdapter: what only a device can show — the stroke's points, the adb
- * queries a round costs, a read failure quoted end to end, the error
- * classes, the deadline passing during a stroke, the round bound counted in
- * tree reads. The round's rules — the judgement, the witness's ordering, the
- * confirming reads, the turn, stuck and exhausted, every failure's wording —
- * are observation tables in tests/interact/scroll-rounds.test.ts.
- */
-
 const FAST = { eyes: NO_EYES, maxSwipes: 4, timeoutMs: 2_000, settleMs: 1 };
 
-/** Fake whose target starts below the fold and moves up per swipe (viewport 1000x2000). */
 function scrollingFake(startY: number, perSwipe = 600, height = 40) {
   resetLayout();
   const target = node({ role: 'button', identifier: 'submit_button', rect: { x: 0, y: startY, width: 100, height } });
-  // The target moves with each swipe: it lies in a scroll view (WDA's unclipped `scrollable`, screen-sized), as content a stroke moves does (D87).
   const form = screen(el({ identifier: 'form_root' }), node({ role: 'scrollable', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [target] }));
   class ScrollingFake extends FakeAdapter {
     override async swipe(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
@@ -60,7 +47,7 @@ describe('scrollUntilVisible — the result says what the scroll achieved', () =
   });
 
   it('swipes until the element intersects the viewport; content below → finger moves up', async () => {
-    const fake = scrollingFake(3100); // needs 2 swipes to get under y=2000
+    const fake = scrollingFake(3100);
     const result = await scrollUntilVisible(fake, { id: 'submit_button' }, FAST);
     expect(result).toEqual({ swipes: 2, visible: 1, clipped: [] });
     expect(fake.swipes).toHaveLength(2);
@@ -75,7 +62,6 @@ describe('scrollUntilVisible — the result says what the scroll achieved', () =
   });
 
   it('a target under a pinned bar laid after it is not "fully visible": the driver swipes it out from under the bar (2026-10-09, the SWIFT form\'s CONTINUE)', async () => {
-    // y 1960, 40 tall, under a bar at 1950–2000 drawn after the form: one swipe (600 up) clears it.
     const fake = scrollingFake(1960);
     fake.live().children.push(node({ role: 'button', label: 'Continue', identifier: 'continue', rect: { x: 0, y: 1950, width: 1000, height: 50 } }));
     const result = await scrollUntilVisible(fake, { id: 'submit_button' }, { ...FAST, fully: true });
@@ -84,8 +70,6 @@ describe('scrollUntilVisible — the result says what the scroll achieved', () =
   });
 
   it('reports the CLIPPED fraction and edges instead of a bare "visible" (the 2026-08-27 finding)', async () => {
-    // 40px tall, stopping at y=1970 → a quarter of it below the fold, its centre (1990) still on screen — a plain stop
-    // needs that (at y=1980 the centre lies on the edge, off screen, and the scroll goes on).
     const result = await scrollUntilVisible(scrollingFake(2570), { id: 'submit_button' }, FAST);
     expect(result).toEqual({ swipes: 1, visible: 0.75, clipped: ['bottom'] });
     expect(describeScrollResult(result)).toBe(
@@ -101,20 +85,16 @@ describe('scrollUntilVisible — the result says what the scroll achieved', () =
     const error = await scrollUntilVisible(fake, 'id:below_fold', { eyes: NO_EYES, maxSwipes: 2, timeoutMs: 100, settleMs: 1 }).catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/last UI tree read failed: uiautomator dump returned no XML/);
     expect(error).not.toBeInstanceOf(ElementNotFoundError);
-    // No read read, so nothing was swiped: a swipe drawn blind could land on a sheet over the screen.
     expect(fake.swipes).toHaveLength(0);
     expect((error as Error).message).toMatch(/no swipe was sent; \d+ tree reads? took .*no UI tree read succeeded, and no swipe is drawn blind/);
   });
 });
 
 describe('scrollUntilVisible — a read error no wait cures ends the scroll at once', () => {
-  // D21 (2026-10-31): D20's device run met idb's wedged accessibility service in a scroll_until and read it 133 times
-  // over the 90 s budget before failing. A PersistentReadError is thrown as it came, after the one read, nothing swiped.
   it('a PersistentReadError is thrown after one read, with no swipe sent', async () => {
     const fake = scrollingFake(3100);
     const wedged = new PersistentReadError('wedged until a reboot');
     let reads = 0;
-    // Bounded to the one read (D38, tests/helpers/terminal-read.ts).
     fake.uiTree = boundReads(1, async () => {
       reads++;
       throw wedged;
@@ -126,13 +106,10 @@ describe('scrollUntilVisible — a read error no wait cures ends the scroll at o
 });
 
 describe('scrollUntilVisible — a timeout says what spent the budget', () => {
-  // The reads are timed by the driver around each tree read, on the elapsed clock (util/clock.ts#monotonicNow): under
-  // virtual time (tests/helpers/virtual-time.ts) a read takes what it moves the clocks by, and nothing else does.
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  /** Each tree read takes `readMs`; `during(n)` runs inside the n-th read (from 0), after its time has passed. */
   function slowReads(readMs: number, during: (read: number) => void = () => {}) {
     useVirtualTime();
     const fake = scrollingFake(50_000, 10);
@@ -208,11 +185,6 @@ describe('scrollUntilVisible — a timeout says what spent the budget', () => {
   });
 });
 
-/**
- * 2026-10-08: the one stop that is absence is interact's ElementNotFoundError, so
- * an `optional:` scroll_until to an element not on this screen reads "(not
- * present)"; every stop where the element was seen stays a plain Error.
- */
 describe('scrollUntilVisible — which stops are ElementNotFoundError', () => {
   it('no read at any swipe held a match: ElementNotFoundError, worded "element never appeared in the tree"', async () => {
     const error = await scrollUntilVisible(scrollingFake(500), 'id:nope', FAST).catch((e: unknown) => e);
@@ -242,21 +214,9 @@ describe('scrollUntilVisible — which stops are ElementNotFoundError', () => {
   });
 });
 
-/**
- * 2026-10-08 (docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md):
- * the stop is judged, and the stroke drawn, in the screen ABOVE a shown soft
- * keyboard — read each round the way the tap guard and the pixel poll read it
- * (a reading, `readKeyboard`: the oracle on Android, the WDA band on iOS).
- */
 describe('scrollUntilVisible — the soft keyboard', () => {
-  /** The measured Android screen and IME (Pixel_3a, 1080x2220): `InsetsSource type=ITYPE_IME frame=[0,1398][1080,2220]`. */
   const IME: Rect = { x: 0, y: 1398, width: 1080, height: 822 };
 
-  /**
-   * A form whose content moves `perSwipe` up per content-down stroke — but
-   * only a stroke that STARTS above `keyboardTop`: one that starts on a key
-   * scrolls nothing, as measured (the content stayed at its offset, 15 s).
-   */
   function formFake({ width, height, startY, rowHeight, perSwipe = 600, keyboardTop }: { width: number; height: number; startY: number; rowHeight: number; perSwipe?: number; keyboardTop?: number }) {
     resetLayout();
     const target = node({ role: 'button', identifier: 'priority_select', rect: { x: 66, y: startY, width: Math.min(948, width - 66), height: rowHeight } });
@@ -264,7 +224,7 @@ describe('scrollUntilVisible — the soft keyboard', () => {
     class FormFake extends FakeAdapter {
       override async swipe(from: Point, to: Point): Promise<void> {
         await super.swipe(from, to);
-        if (keyboardTop !== undefined && from.y >= keyboardTop) return; // the stroke began on the keyboard
+        if (keyboardTop !== undefined && from.y >= keyboardTop) return;
         target.rect = { ...target.rect, y: target.rect.y - perSwipe };
       }
     }
@@ -283,27 +243,19 @@ describe('scrollUntilVisible — the soft keyboard', () => {
     expect(result.swipes).toBe(3);
     for (const { from, to } of fake.swipes) {
       expect(from.y).toBeLessThan(IME.y);
-      expect(to.y).toBeLessThan(from.y); // content below → finger up
+      expect(to.y).toBeLessThan(from.y);
     }
-    // The same swipeVector over the box above the IME: centre 699, reach 0.3 × 1398 (swipeVectorAbove keeps a content-down stroke as is).
     expect(fake.swipes[0]).toEqual({ from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } });
   });
 
   it('Android cost: ONE window query per round, the witness asked on each round the band matters — never remembered — and none on the moot stop; no key pressed', async () => {
     const { fake } = androidForm({ startY: 2900 });
     await scrollUntilVisible(fake, 'id:priority_select', FAST);
-    expect(fake.attachedKeyboard.windowAnswers.queries).toBe(5); // 3 swipes, 4 reads, and the read confirming the stop held still
-    expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(3); // y 2900, 2300, 1700 matter; y 1100 (twice) is a moot clean stop
+    expect(fake.attachedKeyboard.windowAnswers.queries).toBe(5);
+    expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(3);
     expect(fake.keys).toEqual([]);
   });
 
-  /**
-   * The round's witness rules are observation tables in scroll-rounds.test.ts
-   * (as `asks`); these are the same scenarios at the DRIVER, counted as the
-   * fake oracle saw them — the queries a device would answer, which is what
-   * the keyboard reading's cost table promises (ui-tree/keyboard-cover.ts).
-   * `[window, panels, witness]`.
-   */
   it.each([
     ['a band that changes nothing (a clean stop clear above it): no witness', { startY: 500 }, [], {}, [1, 1, 0]],
     ['a STALE window vetoed on a fully: true stop: asked once, nothing stroked', { startY: 1906, witness: 'hidden' }, [], { fully: true }, [1, 1, 1]],
@@ -328,15 +280,13 @@ describe('scrollUntilVisible — the soft keyboard', () => {
       return real();
     };
     await scrollUntilVisible(fake, 'id:priority_select', FAST);
-    expect(fake.swipes[1]).toEqual({ from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } }); // round 1, unread: round 0's band, not the whole screen's 1776
+    expect(fake.swipes[1]).toEqual({ from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } });
   });
 
   it('a witness that answers after the deadline counts against it: the clock is read again after the witness, so the stop it decides is reported unsettled, not confirmed past the deadline', async () => {
-    const { fake } = androidForm({ startY: 1960 }); // under the IME → one stroke above it → 1360–1433, clipped at the band
+    const { fake } = androidForm({ startY: 1960 });
     const keyboard = fake.attachedKeyboard;
     const witness = keyboard.witness.bind(keyboard);
-    // The scroll's clock, on virtual time (tests/helpers/virtual-time.ts): it stands still but for the stop round's
-    // witness, which takes 150 ms of a 100 ms budget.
     useVirtualTime();
     let asked = 0;
     keyboard.witness = async () => {
@@ -350,14 +300,13 @@ describe('scrollUntilVisible — the soft keyboard', () => {
       vi.useRealTimers();
     }
     expect(result).toMatchObject({ swipes: 1, clipped: ['bottom'], keyboard: { state: 'shown', frame: IME }, settled: false });
-    expect(keyboard.windowAnswers.queries).toBe(2); // the stroke's round and the stop's: no confirming read
+    expect(keyboard.windowAnswers.queries).toBe(2);
   });
 
   it('a band whose top lies at the screen\'s bottom edge covers nothing on it: judged as no keyboard, not asked about', async () => {
     const offscreen = { state: 'shown', frame: { x: 0, y: 2220, width: 1080, height: 100 } } as const;
     const { fake } = androidForm({ startY: 2100, window: offscreen });
     expect(await scrollUntilVisible(fake, 'id:priority_select', FAST)).toEqual({ swipes: 0, visible: 1, clipped: [] });
-    // …and on a round that strokes too: whole-screen, still no witness query.
     const scrolled = androidForm({ startY: 2900, window: offscreen, keyboardTop: undefined }).fake;
     await scrollUntilVisible(scrolled, 'id:priority_select', FAST);
     expect(scrolled.swipes[0]).toEqual({ from: { x: 540, y: 1776 }, to: { x: 540, y: 444 } });
@@ -375,10 +324,9 @@ describe('scrollUntilVisible — the soft keyboard', () => {
   });
 
   it('window hidden, input method shown — the `unlocated` row: on a fully: true stop the result says the keyboard could not be placed, asked ONCE, and the line is not a clean "fully visible"', async () => {
-    // Where an unlocated keyboard lies is unmeasured: here it eats no stroke.
     const { fake } = androidForm({ startY: 2900, window: { state: 'hidden' }, witness: 'shown', keyboardTop: undefined });
     const result = await scrollUntilVisible(fake, 'id:priority_select', { ...FAST, fully: true });
-    expect(result).toEqual({ swipes: 2, visible: 1, clipped: [], keyboard: { state: 'unlocated' } }); // judged over the whole screen: there is no frame to exclude
+    expect(result).toEqual({ swipes: 2, visible: 1, clipped: [], keyboard: { state: 'unlocated' } });
     expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(1);
     expect(describeScrollResult(result)).toBe(
       'visible after 2 swipes, NOT CONFIRMED UNCOVERED: the input method reports a soft keyboard shown, but the window state gives it no area on ' +
@@ -388,28 +336,10 @@ describe('scrollUntilVisible — the soft keyboard', () => {
   });
 });
 
-/**
- * 2026-10-08, the two "Device check" sections of
- * docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md and
- * At the driver: the stroke over a keyboard, the turned and
- * shortened strokes' points, the convergence a fling's physics needs the
- * real stroke lengths for, and the deadline passing during a stroke (the
- * rules behind them: tests/interact/scroll-rounds.test.ts).
- */
 describe('scrollUntilVisible — after the device check', () => {
-  /** The measured WDA pad on the iPhone 17 (402x874 pt): `role:keyboard 0 572 402 302`. */
   const WDA_BAND: Rect = { x: 0, y: 572, width: 402, height: 302 };
-  /** The app's top bar under WDA (status bar + nav bar, title at y 73–95, ending ≈ y 116): a stroke touching down in it is ignored. */
   const TOP_BAR_BOTTOM = 116;
 
-  /**
-   * The SwiftUI form under WDA with the pad up. A stroke that touches down
-   * in the top bar or on the pad moves nothing; any other moves the content
-   * by the finger's travel — or, when `fling` is given, the reads after it
-   * see the y values it lists (one per read, the last one standing; `null`:
-   * gone from the tree, as a lazy list drops a row): a fling the settle
-   * read catches mid-way.
-   */
   function wdaForm(startY: number, fling?: (rect: Rect, travel: number) => (number | null)[], height = 52) {
     resetLayout();
     const target = node({ role: 'button', identifier: 'row', rect: { x: 24, y: startY, width: 354, height } });
@@ -417,7 +347,6 @@ describe('scrollUntilVisible — after the device check', () => {
     let queued: (number | null)[] = [];
     class WdaFake extends FakeAdapter {
       reads = 0;
-      /** Called inside each swipe — a test's clock. */
       onSwipe: () => Promise<void> = async () => {};
       override async uiTree() {
         this.reads++;
@@ -443,24 +372,18 @@ describe('scrollUntilVisible — after the device check', () => {
   }
 
   it('iOS (WDA): with the pad up a content-UP scroll touches down below the top bar (y 175) and moves the content — the stroke over the box above the pad touched down at y 114 and moved nothing', async () => {
-    const fake = wdaForm(-586); // the measured debit_select, from a scrolled form
+    const fake = wdaForm(-586);
     const result = await scrollUntilVisible(fake, 'id:row', { ...FAST, direction: 'up', fully: true });
-    expect(result).toEqual({ swipes: 3, visible: 1, clipped: [] }); // -586 → -303 → -20 → 263
+    expect(result).toEqual({ swipes: 3, visible: 1, clipped: [] });
     expect(fake.swipes[0]).toEqual({ from: { x: 201, y: 175 }, to: { x: 201, y: 458 } });
   });
 
-  /**
-   * The measured content-down fling under WDA: the 344-pt stroke moved the form 729–970 pt. A content-up
-   * fling with the pad up is unmeasured. Each stroke moves the content `perPoint` times its travel.
-   */
   const flinging = (downPerPoint: number, upPerPoint: number) => (rect: Rect, travel: number) => [
     Math.round(rect.y + travel * (travel < 0 ? downPerPoint : upPerPoint)),
   ];
 
   it.each([
-    // Symmetric: 729 pt each way for a full stroke (344 pt down, 283 pt up). Full strokes both ways ping-pong 681 ↔ -48 to maxSwipes.
     ['symmetric 729/729', 729 / 344, 729 / 283, 2],
-    // 681 / −729 down, 650 up: full strokes reach it only on the 6th swipe.
     ['681/−729 down, 650 up', 729 / 344, 650 / 283, 2],
   ])('convergence, %s: the turned stroke is halved, so the distance left shrinks whatever the app flings', async (_name, down, up, swipes) => {
     const fake = wdaForm(681, flinging(down, up));
@@ -469,28 +392,24 @@ describe('scrollUntilVisible — after the device check', () => {
   });
 
   it('every turn halves the reach again: a fling that overshoots back the other way too still converges', async () => {
-    // Down 2.12× (681 → -48); up 4.5×: the half stroke (142 pt) throws it back under the pad (591); the next turn, a quarter
-    // (86 pt), lands it at 409.
     const fake = wdaForm(681, flinging(729 / 344, 4.5));
     expect(await scrollUntilVisible(fake, 'id:row', { eyes: NO_EYES, fully: true, settleMs: 1, maxSwipes: 6 })).toEqual({ swipes: 3, visible: 1, clipped: [] });
     expect(fake.swipes.map((s) => Math.abs(s.to.y - s.from.y))).toEqual([344, 142, 86]);
-    expect(fake.swipes.map((s) => s.from.y)).toEqual([458, 175, 458]); // touch-downs where swipeVectorAbove put them
+    expect(fake.swipes.map((s) => s.from.y)).toEqual([458, 175, 458]);
   });
 
   it.each([
-    // Sideways: 648 full, then each direction change halves — 324, 162, 81, then 40.5 → the floor, 3 % of the WIDTH (32) under the slop's 48.
     ['right', 'x', [648, 324, 162, 81, 48]],
-    // Up/down: 1332 full, 666, 333, 167, then 83 → 42 → the floor, 3 % of the HEIGHT 2220 (67) over the slop's 48.
     ['down', 'y', [1332, 666, 333, 167, 83, 67]],
   ] as const)('the stroke floor is a fraction of the box\'s side ALONG the stroke (1080x2220, content %s)', async (direction, axis, reaches) => {
     resetLayout();
-    const far = axis === 'x' ? { x: -500, y: 500 } : { x: 100, y: -500 }; // beyond the far edge
-    const near = axis === 'x' ? { x: 1500, y: 500 } : { x: 100, y: 3000 }; // short of it
+    const far = axis === 'x' ? { x: -500, y: 500 } : { x: 100, y: -500 };
+    const near = axis === 'x' ? { x: 1500, y: 500 } : { x: 100, y: 3000 };
     const target = node({ role: 'button', identifier: 'card', rect: { ...near, width: 300, height: 100 } });
     class PingPong extends FakeAdapter {
       override async swipe(from: Point, to: Point): Promise<void> {
         await super.swipe(from, to);
-        const at = target.rect[axis] === near[axis] ? far : near; // every stroke flings it past the frame
+        const at = target.rect[axis] === near[axis] ? far : near;
         target.rect = { ...target.rect, ...at };
       }
     }
@@ -501,7 +420,7 @@ describe('scrollUntilVisible — after the device check', () => {
 
   it('a stop reached at the deadline is reported unconfirmed — no confirming read past it', async () => {
     const fake = wdaForm(681, () => [300, 300]);
-    fake.onSwipe = () => new Promise((r) => setTimeout(r, 60)); // the deadline passes during the stroke
+    fake.onSwipe = () => new Promise((r) => setTimeout(r, 60));
     const result = await scrollUntilVisible(fake, 'id:row', { eyes: NO_EYES, fully: true, settleMs: 1, timeoutMs: 30 });
     expect(result).toEqual({ swipes: 1, visible: 1, clipped: [], settled: false });
     expect(fake.reads).toBe(2);
@@ -520,7 +439,7 @@ describe('scrollUntilVisible — after the device check', () => {
     } finally {
       pauses.onSleep = undefined;
     }
-    expect(events).toEqual(['read', 'swipe', 'sleep:7', 'read', 'sleep:7', 'read']); // the stroke's round, the stop at 300, its confirmation
+    expect(events).toEqual(['read', 'swipe', 'sleep:7', 'read', 'sleep:7', 'read']);
   });
 
   it('where the tree read waits for the screen at rest (treeReadSettles): no settle pause after a stroke, and the stop is that read\'s — a confirming read still gets its pause', async () => {
@@ -528,7 +447,7 @@ describe('scrollUntilVisible — after the device check', () => {
     const events: string[] = [];
     const read = fake.uiTree.bind(fake);
     const swipe = fake.swipe.bind(fake);
-    let failFirst = true; // the call's first read fails: read again after a pause, never stroked blind (a confirm step)
+    let failFirst = true;
     fake.uiTree = async () => {
       events.push('read');
       if (failFirst) {
@@ -544,12 +463,11 @@ describe('scrollUntilVisible — after the device check', () => {
     } finally {
       pauses.onSleep = undefined;
     }
-    expect(events).toEqual(['read', 'sleep:7', 'read', 'swipe', 'read']); // the failed read's confirm, the stroke's round, the stop at 300 on the read after it
+    expect(events).toEqual(['read', 'sleep:7', 'read', 'swipe', 'read']);
   });
 });
 
 describe('scrollUntilVisible — a list\'s end that rebounds (docs/bugs/2026-10-12-ios-scroll-until-never-reads-a-bouncing-list-end-as-exhausted.md)', () => {
-  /** A list at its end, `About` at y 247: the first read after each stroke inside the bounce (each at another offset), every later one at rest. */
   function bouncing(dragSpeed?: number) {
     resetLayout();
     const about = node({ role: 'button', label: 'About', rect: { x: 16, y: 247, width: 370, height: 44 } });
@@ -595,8 +513,6 @@ describe('scrollUntilVisible — the round bound', () => {
     class Restless extends FakeAdapter {
       override async uiTree(): Promise<UiNode> {
         reads++;
-        // Round 0 below the fold; after any stroke, three reads in the frame
-        // each at a new y (a stop that never confirms), then one off it.
         if (this.swipes.length > 0) {
           const i = afterStroke++;
           target.rect = { ...target.rect, y: i % 4 === 3 ? 3000 : 100 + i * 10 };
@@ -613,34 +529,31 @@ describe('scrollUntilVisible — the round bound', () => {
 });
 
 describe('scrollUntilVisible — a fully: true stop flush with its clipping scroll container (Android, 2026-10-09)', () => {
-  /** The SWIFT form: container [0,242][1080,1978] between the top bar and CONTINUE, 143-px rows; Fees third. */
   const FORM: Rect = { x: 0, y: 242, width: 1080, height: 1736 };
   const formLabels = ['Beneficiary', 'Amount', 'Fees', 'Priority', 'Reference', 'Note', 'IBAN', 'BIC', 'Bank', 'Address', 'City', 'Country', 'Purpose', 'Charges', 'Date'];
-  /** Settings home: list [0,737][1080,2154], 198-px rows, a header above it. */
   const SETTINGS: Rect = { x: 0, y: 737, width: 1080, height: 1417 };
   const settingsLabels = ['Network', 'Devices', 'Apps', 'Notifications', 'Battery', 'Storage', 'Sound', 'Modes', 'Display', 'Wallpaper', 'Accessibility', 'Security'];
 
   it('the measured Fees row cut by the top bar (read {y:242, height:92}) is not "fully visible after 0 swipes": a probe toward its top, drawn inside the form, reveals it whole', async () => {
-    const fake = new LazyList(formLabels, 143, FORM, { offset: 2 * 143 + 51 }); // Fees 51 px under the bar
+    const fake = new LazyList(formLabels, 143, FORM, { offset: 2 * 143 + 51 });
     const result = await scrollUntilVisible(fake, 'text:"Fees"', { ...FAST, fully: true });
     expect(result).toEqual({ swipes: 1, visible: 1, clipped: [] });
     const [probe] = fake.swipes;
-    expect(probe.to.y).toBeGreaterThan(probe.from.y); // the finger moves DOWN — content up, toward the cut — though the caller's direction is down
-    expect(probe.from.y).toBeGreaterThanOrEqual(242); // touched down on the form, not the bar
-    // A quarter of the form's 1042-px stroke, 261 px, capped at 0.08 of the 2220-px side (PROBE_MAX_TRAVEL_FRACTION): 177.
+    expect(probe.to.y).toBeGreaterThan(probe.from.y);
+    expect(probe.from.y).toBeGreaterThanOrEqual(242);
     expect(probe).toEqual({ from: { x: 540, y: 589 }, to: { x: 540, y: 766 } });
     expect(fake.rowRect('Fees')).toEqual({ x: 0, y: 368, width: 1080, height: 143 });
   });
 
   it('a row at the fold of Settings\' list (no chrome below it, read 31 px of 198): probed toward the bottom and revealed', async () => {
-    const fake = new LazyList(settingsLabels, 198, SETTINGS); // Modes at 2123, cut at 2154
+    const fake = new LazyList(settingsLabels, 198, SETTINGS);
     const result = await scrollUntilVisible(fake, 'text:"Modes"', { ...FAST, fully: true });
     expect(result).toEqual({ swipes: 1, visible: 1, clipped: [] });
     expect(fake.swipes[0].to.y).toBeLessThan(fake.swipes[0].from.y);
   });
 
   it('a row cut by Settings\' header, at the top of the content: the probe touches down INSIDE the list (the screen box\'s would land on the header at y 444 and move nothing), reveals it, and the second and third — at the content\'s start — move nothing and end in the hedge', async () => {
-    const fake = new LazyList(settingsLabels, 198, SETTINGS, { offset: 100 }); // Network at 637, read 737–835
+    const fake = new LazyList(settingsLabels, 198, SETTINGS, { offset: 100 });
     const result = await scrollUntilVisible(fake, 'text:"Network"', { ...FAST, fully: true });
     expect(fake.swipes.map((s) => s.from.y)).toEqual([1021, 1021, 1021]);
     expect(result).toEqual({ swipes: 3, visible: 1, clipped: [], flush: { edge: 'top', container: SETTINGS, checked: false, why: 'held', revealed: 100 } });
@@ -668,7 +581,6 @@ describe('scrollUntilVisible — a fully: true stop flush with its clipping scro
 </node>
 </hierarchy>`);
     const fake = new FakeAdapter({ s: tree }, 's');
-    // The fake's tree never moves: the probe moves nothing, twice, and the stop is accepted as checked — what matters is that it was probed at all.
     const result = await scrollUntilVisible(fake, 'id:swift_payment.form.fees_select', { ...FAST, fully: true });
     expect(fake.swipes).toHaveLength(2);
     expect(result.flush).toEqual({ edge: 'top', container: FORM, checked: true });
@@ -685,13 +597,13 @@ describe('scrollUntilVisible — strokes that drag, not fling, over the scroll c
     expect(result.clipped).toEqual([]);
     expect(fake.rowRect('Display').height).toBe(198);
     for (const stroke of fake.swipes) {
-      expect(stroke.from.y).toBeGreaterThanOrEqual(737); // on the list, not the header
+      expect(stroke.from.y).toBeGreaterThanOrEqual(737);
       expect(stroke.durationMs).toBe(Math.max(300, Math.ceil((Math.abs(stroke.to.y - stroke.from.y) / 999) * 1000)));
     }
     expect(fake.swipes[0]).toEqual({ from: { x: 540, y: 1871 }, to: { x: 540, y: 1021 }, durationMs: 851 });
     for (const [i, moved] of fake.moves.entries()) {
       const travel = Math.abs(fake.swipes[i].to.y - fake.swipes[i].from.y);
-      expect(Math.abs(moved)).toBeLessThanOrEqual(travel * 1.15); // the 300-ms stroke moved this list 1413 for 850
+      expect(Math.abs(moved)).toBeLessThanOrEqual(travel * 1.15);
     }
   });
 
@@ -713,14 +625,8 @@ describe('scrollUntilVisible — strokes that drag, not fling, over the scroll c
   });
 });
 
-/**
- * uiautomator cuts every rect to its scroller, so a node cut to a
- * sliver at the scroller's edge has its centre on the screen, and a plain stop there would stop on exactly the strip
- * the next tap refuses (tap-judgement.ts#TapJudge.aim). The plain stop scrolls on.
- */
 describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap refuses (2026-10-10)', () => {
   const FORM: Rect = { x: 0, y: 242, width: 1080, height: 1736 };
-  /** mp-native's SWIFT form: the "Payment details" toggle (132 px whole, its button 12 px inside) at 1924 − offset, cut to the form as uiautomator cuts it; strokes on the form move it by the finger's travel, up to `max`. */
   class SwiftForm extends FakeAdapter {
     offset = 0;
     constructor(readonly max: number, readonly leaf = false, readonly covered = false) {
@@ -728,14 +634,13 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
       this.viewportSize = { width: 1080, height: 2220 };
     }
     override async uiTree(): Promise<UiNode> {
-      // Cut at the form's bottom, 1978 — the toggle at 1979, as measured (`66,1924 948x55`, its button `66,1936 948x42`).
       const cut = (y: number, height: number, bottom: number): Rect => {
         const top = Math.max(y, FORM.y);
         return { x: 66, y: top, width: 948, height: Math.min(y + height, bottom) - top };
       };
       const y = 1924 - this.offset;
       const button = node({ role: 'button', rect: cut(y + 12, 108, 1978) });
-      const label = node({ role: 'other', label: 'Payment details', rect: cut(y + 12, 108, 1978) }); // its leaf label, as dumped at 35d5997
+      const label = node({ role: 'other', label: 'Payment details', rect: cut(y + 12, 108, 1978) });
       const toggle = node({ role: 'container', identifier: 'details_toggle', rect: cut(y, 132, 1979), children: this.leaf ? [] : [label, button] });
       return node({
         role: 'container',
@@ -743,7 +648,6 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
         children: [
           node({ role: 'container', clipsDescendants: true, rect: { ...FORM }, children: [toggle] }),
           node({ role: 'button', label: 'CONTINUE', rect: { x: 66, y: 1979, width: 948, height: 132 } }),
-          // `covered`: a button pinned over the toggle's centre (540,1952) — a covered sliver.
           ...(this.covered ? [node({ role: 'button', label: 'Help', rect: { x: 400, y: 1900, width: 300, height: 78 } })] : []),
         ],
       });
@@ -759,10 +663,8 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
     fake.tap = async (x, y) => {
       fake.tapPoints.push({ x, y });
     };
-    // One stroke over the form (finger up 1042 px, the content's end at 1000): the toggle whole at 66,924 948x132…
     expect(await scrollUntilVisible(fake, 'id:details_toggle', FAST)).toEqual({ swipes: 1, visible: 1, clipped: [] });
     expect(fake.swipes).toEqual([{ from: { x: 540, y: 1631 }, to: { x: 540, y: 589 } }]);
-    // …where the tap then goes, at its centre, refused nothing.
     await tapElement(fake, 'id:details_toggle', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs: 60, pollMs: 2 });
     expect(fake.tapPoints).toEqual([{ x: 540, y: 990 }]);
   });
@@ -799,8 +701,6 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
     expect(fake.swipes).toEqual([]);
   });
 
-  // A26: the bound's quote of the tap is the tap's own remedy, word for word
-  // (interact/touch-remedy.ts#touchRemedyText).
   it('at the bound, the quote of the tap is the tap\'s own refusal\'s remedy, word for word — the way past included', async () => {
     const fake = new SwiftForm(1000);
     const failed = await scrollUntilVisible(fake, 'id:details_toggle', { ...FAST, maxSwipes: 0 }).catch((e: Error) => e.message);
@@ -811,7 +711,6 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
     expect(/ — a tap refuses it so cut: (.*)$/.exec(String(failed))?.[1]).toBe(tapRemedy);
   });
 
-  // Cut before cover (ui-tree/standing.ts#Scene): a covered sliver fails naming the cut and its edge, so "that edge" is one the sentence named.
   it('a sliver also covered at its centre, stuck at the end of the content: the failure names the cut at the bottom edge, not the cover', async () => {
     await expect(scrollUntilVisible(new SwiftForm(0, false, true), 'id:details_toggle', FAST)).rejects.toThrow(
       "failed after 2 swipes — element is in the viewport but cut at its scroll container's bottom edge (container 0,242 1080x1736); only a 948x55 part of it shows, " +
@@ -827,7 +726,6 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
     );
   });
 
-  /** A form whose content starts at its top (offset 0 = at rest): a 132-px (or `height`) row at content y `y0`, its child `rel` inside it, cut to the form; strokes move the content, clamped to [0, 3000]. */
   class TopForm extends FakeAdapter {
     constructor(readonly y0: number, readonly height: number, readonly rel: [number, number], public offset: number) {
       super({ s: node({ role: 'container' }) }, 's');
@@ -850,10 +748,10 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
   }
 
   it('a sliver at the form\'s TOP under a default (down) scroll: it lies at the far edge, so the first stroke turns at once — one swipe, the row whole', async () => {
-    const fake = new TopForm(1000, 132, [12, 120], 1000 + 132 - 242 - 40); // its bottom 40 px showing
+    const fake = new TopForm(1000, 132, [12, 120], 1000 + 132 - 242 - 40);
     expect((await fake.uiTree()).children[0].children[0].rect).toEqual({ x: 66, y: 242, width: 948, height: 40 });
     expect(await scrollUntilVisible(fake, 'id:row', FAST)).toEqual({ swipes: 1, visible: 1, clipped: [] });
-    expect(fake.swipes).toEqual([{ from: { x: 540, y: 589 }, to: { x: 540, y: 1110 } }]); // content down 521: a turn's half reach
+    expect(fake.swipes).toEqual([{ from: { x: 540, y: 589 }, to: { x: 540, y: 1110 } }]);
     expect((await fake.uiTree()).children[0].children[0].rect.height).toBe(132);
   });
 
@@ -884,7 +782,6 @@ describe('scrollUntilVisible — a plain stop does not stop on a sliver the tap 
 
 describe('scrollUntilVisible — nested clipping containers and a loading list', () => {
   const LIST: Rect = { x: 0, y: 242, width: 1080, height: 1736 };
-  /** A list holding a horizontal carousel cut by the list's bottom to `strip` px, a card in it flush with its bottom. */
   function carouselTree(strip: number): UiNode {
     const card = node({ role: 'button', identifier: 'card', rect: { x: 40, y: 1978 - strip + 4, width: 600, height: strip - 4 } });
     const carousel = node({ role: 'scrollable', identifier: 'carousel', rect: { x: 0, y: 1978 - strip, width: 1080, height: strip }, clipsDescendants: true, children: [card] });
@@ -896,12 +793,11 @@ describe('scrollUntilVisible — nested clipping containers and a loading list',
     const fake = new FakeAdapter({ s: carouselTree(strip) }, 's');
     fake.viewportSize = { width: 1080, height: 2220 };
     const result = await scrollUntilVisible(fake, 'id:card', { ...FAST, fully: true });
-    // The list's lower touch-down, finger up 177; the same again as it held (T12).
     expect(fake.swipes).toEqual([
       { from: { x: 540, y: 1631 }, to: { x: 540, y: 1454 } },
       { from: { x: 540, y: 1631 }, to: { x: 540, y: 1454 } },
     ]);
-    expect(result.flush?.checked).toBe(true); // the static fake moves nothing: accepted, after two strokes that could have moved it
+    expect(result.flush?.checked).toBe(true);
   });
 
   it('a probe whose container has room on the screen but not above the IME is not drawn over the whole screen: no swipe, reported unchecked (`room`) — not "nothing of it is cut there" after a stroke that touched down off the list', async () => {
@@ -940,14 +836,8 @@ describe('scrollUntilVisible — nested clipping containers and a loading list',
   });
 });
 
-/**
- * A selector matching two nodes — a container and its button sharing an id — judged by
- * scroll_until on the match more of which showed (the container, its centre clear) would be refused by the next tap,
- * which acts on the button (resolveNow's preference for a sole interactive match). The scroll judges the tap's match.
- */
 describe('scrollUntilVisible — the match the next tap acts on', () => {
   const ios = (children: UiNode[]) => {
-    // idb's flat list, as the 0×0 root says: no ancestry told.
     const fake = new FakeAdapter({ s: node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children }) }, 's');
     fake.platform = 'ios';
     fake.keyboard = undefined;
@@ -980,14 +870,7 @@ describe('scrollUntilVisible — the match the next tap acts on', () => {
   });
 });
 
-/**
- * iOS's status band is off the screen for `scroll_until`'s stop too (2026-10-09, device check C3-1.3 of
- * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md): one 0.3-s stroke (`idb ui swipe 201 699 201
- * 175`) flung `priority_select` from 771 to `24,-20`, its centre (201,6) — on the screen and under no tree node — and
- * the plain stop stopped there; the tap that followed went to the status bar. adapters/ios-screen-bands.ts#iosStatusBand.
- */
 describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
-  /** The SWIFT form as idb lists it, `priority_select` (at `start`, else where the fixture has it) moved by each stroke to the next of `ys` (the last one standing). */
   async function flungForm(platform: 'ios' | 'android', ys: number[], start?: number) {
     const { readFile } = await import('node:fs/promises');
     const { parseIdbDescribeAll } = await import('../../src/adapters/ios-tree-source.js');
@@ -1003,7 +886,6 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     const fake = new Flung({ form: tree }, 'form');
     fake.platform = platform;
     fake.keyboard = undefined;
-    // What each adapter's viewport reports: the iOS adapter adds the band (adapters/ios-screen-bands.ts), Android none.
     fake.viewportSize = platform === 'ios' ? { width: 402, height: 874, statusBand: 62 } : { width: 402, height: 874 };
     return fake;
   }
@@ -1013,12 +895,11 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     const result = await scrollUntilVisible(fake, 'id:swift_payment.form.priority_select', FAST);
     expect(result).toEqual({ swipes: 2, visible: 1, clipped: [] });
     expect(fake.swipes).toEqual([
-      { from: { x: 201, y: 699 }, to: { x: 201, y: 175 } }, // the measured stroke
-      { from: { x: 201, y: 175 }, to: { x: 201, y: 437 } }, // turned back, half its reach
+      { from: { x: 201, y: 699 }, to: { x: 201, y: 175 } },
+      { from: { x: 201, y: 175 }, to: { x: 201, y: 437 } },
     ]);
   });
 
-  /** The turned stroke the measured run drew second: content up, from y 175, half the reach. */
   const TURNED = { from: { x: 201, y: 175 }, to: { x: 201, y: 437 } };
 
   it('a row lying wholly in the band (y 10–62): no plain stop and no fully: true one — and the next stroke is turned back at once, the band being past the far edge', async () => {
@@ -1035,8 +916,6 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     expect(fake.swipes[1]).toEqual(TURNED);
   });
 
-  // docs/bugs/2026-10-09-ios-scroll-until-never-turns-back-when-target-stays-clipped-or-in-status-band.md: measured, six
-  // `201 699 201 175` strokes to maxSwipes from a row resting at y 20, and "content exhausted … a layout defect" from -20.
   it.each([20, -20])('a row RESTING at y %d (its centre in the band, or across the top edge): the first stroke is the turned one — the measured 262-pt stroke back', async (start) => {
     for (const fully of [false, true]) {
       const fake = await flungForm('ios', [563], start);
@@ -1045,16 +924,9 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     }
   });
 
-  /** The way the finger moved: +1 down (content up), -1 up (content down). */
   const fingerWay = (sw: { from: Point; to: Point }): number => Math.sign(sw.to.y - sw.from.y);
-  /**
-   * A target pinned with its centre in the band, the default direction down (2026-10-09, docs/bugs/2026-10-09-ios-scroll-
-   * until-never-turns-back-when-target-stays-clipped-or-in-status-band.md): turned up at once — it lies at the edge a down
-   * stroke pushes it out through — up twice, then one stroke down, the way never stroked, before it is called pinned.
-   */
   const PINNED_STROKES = [1, 1, -1];
 
-  /** A screen that does not scroll, holding one image at `rect`. */
   const still = (rect: Rect) => {
     resetLayout();
     const root = screen(el({ identifier: 'root' }), node({ role: 'image', identifier: 'hero', rect }));
@@ -1075,9 +947,6 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     expect(error.message).not.toMatch(/CLIPPED|layout defect|fully revealed/);
   });
 
-  // `fully` judges clipping against the whole screen, but the stop also needs the centre
-  // below the band — full-bleed content whose ROUNDED centre lies in the band (at y 0: 122 pt or less under 62) never
-  // stops, and says why. At 123 pt its centre 61.5 rounds to 62, and it stops.
   it('full-bleed content shorter than twice the band (0,0 402x106, centre y 53): no fully: true stop either — the failure names the status bar, no clip', async () => {
     const fake = still({ x: 0, y: 0, width: 402, height: 106 });
     const error = (await scrollUntilVisible(fake, 'id:hero', { ...FAST, fully: true }).catch((e: unknown) => e)) as Error;
@@ -1087,10 +956,6 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     expect(error.message).not.toMatch(/CLIPPED|layout defect|fully revealed/);
   });
 
-  // docs/bugs/2026-10-09-ios-scroll-until-never-turns-back-when-target-stays-clipped-or-in-status-band.md: the row lies
-  // at the edge a down stroke pushes it out through, so the scroll turns up itself, at once; stuck that way, it swipes
-  // once down — the way never stroked — and then says it is pinned. `direction: "up"` from the start: up twice, once
-  // down, the same sentence.
   it('a screen that does not scroll, the target under the bar (24,10 354x52): both directions are swiped before it is called pinned — no "try direction"', async () => {
     const pinned =
       "its centre stays under the status bar at (201,36), in the top 62 of the screen (tree units), where a tap goes to the status bar, and the content is exhausted: " +
@@ -1100,13 +965,10 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
       const fake = still({ x: 24, y: 10, width: 354, height: 52 });
       const error = (await scrollUntilVisible(fake, 'id:hero', { ...FAST, direction }).catch((e: unknown) => e)) as Error;
       expect(error.message).toContain(pinned);
-      // the finger's way: down (+1) is content up
       expect(fake.swipes.map(fingerWay)).toEqual(PINNED_STROKES);
     }
   });
 
-  // Review of the at-the-far-edge turn (2026-10-09): replays on the SWIFT fixture, the content following the finger.
-  /** The SWIFT form, `priority_select` at `start`, moved by `moveBy(finger travel, y)` after each stroke. */
   async function following(start: number, moveBy: (travel: number, y: number) => number) {
     const { readFile } = await import('node:fs/promises');
     const { parseIdbDescribeAll } = await import('../../src/adapters/ios-tree-source.js');
@@ -1132,9 +994,6 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
     expect(fake.swipes).toEqual([{ from: { x: 201, y: 699 }, to: { x: 201, y: 175 } }]);
   });
 
-  // CONTINUE's FRAME (780–824) lies over neither edge of the row at 776–828, so with the far
-  // side read off it the scroll would swipe up twice more, unmoved, before the stuck turn; idb's list pins CONTINUE,
-  // whose reach runs to the screen's bottom (draw-order.ts#bottomPinned) — over the row's far (bottom) side.
   it('direction up, fully: true, from -20 flung to 776 — its top under CONTINUE, and CONTINUE\'s reach (down to 874) over its bottom: turned at once, the stroke back reveals it — not "a layout defect"', async () => {
     const fake = await following(-20, (travel, y) => (travel > 0 ? 776 : y + travel));
     expect(await scrollUntilVisible(fake, 'id:swift_payment.form.priority_select', { ...FAST, maxSwipes: 6, direction: 'up', fully: true })).toEqual({ swipes: 2, visible: 1, clipped: [] });
@@ -1143,21 +1002,13 @@ describe('scroll_until and iOS\'s status band (2026-10-09)', () => {
 
 });
 
-/**
- * idb's keyboard band in the stroke box (round 7, 2026-10-10; docs/bugs/2026-10-09-ios-idb-scroll-stroke-starts-on-the-
- * soft-keyboard.md): idb marks no keyboard node, so the reading saw none and every stroke was `201 699 201 175` — a
- * touch-down on the keys (`Z X C V`, `5`), the form never scrolled, and the reply said "content exhausted". The band's
- * line (ui-tree/keyboard-position.ts#KeyboardPosition.line) ends the stroke box, and (owner decision D2) the judgement
- * is made above it.
- */
 describe('scroll_until over idb\'s soft keyboard', () => {
   const NO_STROKE_ON_KEYS = 'never on the keys';
-  /** `tree` on an idb-shaped fake (no oracle, 402x874), its `target` moved 300 pt up by a stroke that touches down above `bandTop` and left where it is by one on the keys. */
   function idbForm(tree: UiNode, target: UiNode, bandTop: number) {
     class Form extends FakeAdapter {
       override async swipe(from: Point, to: Point): Promise<void> {
         await super.swipe(from, to);
-        if (from.y >= bandTop) return; // a key touched, not the form
+        if (from.y >= bandTop) return;
         target.rect = { ...target.rect, y: target.rect.y - 300 };
       }
     }
@@ -1178,17 +1029,16 @@ describe('scroll_until over idb\'s soft keyboard', () => {
     const { tree, street } = await numberPad();
     const fake = idbForm(tree, street, 589);
     const result = await scrollUntilVisible(fake, 'text:"Payee’s street"', FAST);
-    // Two strokes (D2): after one, at 585, its centre (94,595) lies under the band, between its top and the keys — no stop there.
     expect(result).toMatchObject({ swipes: 2, visible: 1 });
     expect(result).not.toHaveProperty('keyboard');
     expect(fake.swipes.every(({ from }) => from.y < 589), NO_STROKE_ON_KEYS).toBe(true);
-    expect(fake.swipes[0]).toEqual({ from: { x: 201, y: 472 }, to: { x: 201, y: 118 } }); // as WDA draws it over its own band (573): `201 459 201 115`
+    expect(fake.swipes[0]).toEqual({ from: { x: 201, y: 472 }, to: { x: 201, y: 118 } });
   });
 
   it('a round whose tree did not read keeps the last read round\'s band top: its stroke touches down above the keys too', async () => {
     const { tree, street } = await numberPad();
     const fake = idbForm(tree, street, 589);
-    street.rect = { ...street.rect, y: 1600 }; // three strokes away
+    street.rect = { ...street.rect, y: 1600 };
     const real = fake.uiTree.bind(fake);
     let reads = 0;
     fake.uiTree = async () => {
@@ -1197,12 +1047,12 @@ describe('scroll_until over idb\'s soft keyboard', () => {
     };
     await scrollUntilVisible(fake, 'text:"Payee\u2019s street"', FAST);
     expect(fake.swipes.length).toBeGreaterThan(1);
-    expect(fake.swipes[1]).toEqual({ from: { x: 201, y: 472 }, to: { x: 201, y: 118 } }); // round 1, unread
+    expect(fake.swipes[1]).toEqual({ from: { x: 201, y: 472 }, to: { x: 201, y: 118 } });
   });
 
   it('D2: a row whose centre (201,591) lies in the 589–596 strip between the band\'s top and the keys (under no key) is no plain stop — the band is a keyboard line: stroked from above the keys until its centre clears the band', async () => {
     const { tree, street } = await numberPad();
-    street.rect = { ...street.rect, y: 581 }; // centre (94,591)
+    street.rect = { ...street.rect, y: 581 };
     const fake = idbForm(tree, street, 589);
     const result = await scrollUntilVisible(fake, 'text:"Payee’s street"', FAST);
     expect(result).toMatchObject({ swipes: 1, visible: 1 });
@@ -1211,8 +1061,8 @@ describe('scroll_until over idb\'s soft keyboard', () => {
 
   it('D2: with the content exhausted and the row still under the band, the failure names the soft keyboard and how to hide it — never a key as its cover', async () => {
     const { tree, street } = await numberPad();
-    street.rect = { ...street.rect, y: 630 }; // under key `4`/`5`, centre (94,640)
-    const fake = idbForm(tree, street, 0); // no stroke moves it
+    street.rect = { ...street.rect, y: 630 };
+    const fake = idbForm(tree, street, 0);
     fake.keyboardAdvice = 'tap the title';
     const error = await scrollUntilVisible(fake, 'text:"Payee’s street"', { ...FAST, maxSwipes: 2 }).catch((e: unknown) => e as Error);
     expect(error).toBeInstanceOf(Error);
@@ -1223,8 +1073,8 @@ describe('scroll_until over idb\'s soft keyboard', () => {
 
   it('D2: a row partly above the band with its centre under it, the content exhausted: clipped at the keyboard\'s edge, the keyboard named — the stop that is not one has a shortfall', async () => {
     const { tree, street } = await numberPad();
-    street.rect = { ...street.rect, y: 575, height: 40 }; // 575–615, centre (94,595) under the band, 14 pt above it
-    const fake = idbForm(tree, street, 0); // no stroke moves it
+    street.rect = { ...street.rect, y: 575, height: 40 };
+    const fake = idbForm(tree, street, 0);
     const error = await scrollUntilVisible(fake, 'text:"Payee’s street"', { ...FAST, maxSwipes: 3 }).catch((e: unknown) => e as Error);
     expect((error as Error).message).toMatch(/^scroll_until text:"Payee’s street" failed after 3 swipes — element is in the viewport but CLIPPED at bottom, 35% of it is in the viewport above the soft keyboard over \[0,589\]\[402,874\], and the content is exhausted[\s\S]*The soft keyboard covers the rest — to reach it with the keyboard down, hide it first \(tap a neutral element/);
   });
@@ -1238,7 +1088,7 @@ describe('scroll_until over idb\'s soft keyboard', () => {
 
   it('D2: a stop judged above idb\'s band says so — `keyboard` shown with the band\'s rect, `source: \'idb-band\'` (no reading says it is shown)', async () => {
     const { tree, street } = await numberPad();
-    street.rect = { x: 0, y: 560, width: 20, height: 40 }; // 560–600, centre (10,580) above the band and left of CONTINUE's reach, its bottom under the band
+    street.rect = { x: 0, y: 560, width: 20, height: 40 };
     const fake = idbForm(tree, street, 589);
     expect(await scrollUntilVisible(fake, 'text:"Payee’s street"', FAST)).toEqual({
       swipes: 0,
@@ -1293,7 +1143,7 @@ describe('scroll_until over idb\'s soft keyboard', () => {
     class Sheet extends FakeAdapter {
       override async swipe(from: Point, to: Point): Promise<void> {
         await super.swipe(from, to);
-        if (from.y >= 400) target.rect = { ...target.rect, y: target.rect.y - 300 }; // a stroke on the sheet scrolls it
+        if (from.y >= 400) target.rect = { ...target.rect, y: target.rect.y - 300 };
       }
     }
     const fake = new Sheet({ form: tree }, 'form');
@@ -1320,7 +1170,6 @@ describe('scroll_until over idb\'s soft keyboard', () => {
 
   it('the fully: true flush probe keeps above the band too (synthetic — idb lists no clipping container): a row flush with its short list\'s bottom at the band\'s top, the list too short for a probe, so it is drawn over the outer list running under the band (keys "1" and "3" clear of the stroke\'s line) — the probe touches down above 589, not in the band', async () => {
     const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
-    // The row lies wholly above the band (owner decision D2: a stop under it is no stop).
     const row = node({ role: 'button', identifier: 'row', rect: r(0, 549, 402, 40) });
     const inner = node({ role: 'container', rect: r(0, 529, 402, 60), clipsDescendants: true, children: [row] });
     const list = node({ role: 'container', rect: r(0, 300, 402, 574), clipsDescendants: true, children: [inner] });
@@ -1347,14 +1196,6 @@ describe('scroll_until over idb\'s soft keyboard', () => {
   });
 });
 
-/**
- * Lab note F2A1 (docs/bugs/2026-10-16-lab-android-scroll-until-calls-a-field-under-the-ime-riding-bar-visible.md), the
- * owner's decision of 2026-10-17: a control dumped as the strip a node drawn after it leaves (Compose's bounds less what
- * that node covers) is no stop — `phone` under the submit bar riding on the IME answered "visible after 0 swipes"
- * though the user sees only the bar's grey. The plain stop strokes on (the bar is drawn outside the field's scroll view,
- * so a scroll may bring it out from under it), and, the strokes moving nothing, fails naming the bar and the way past —
- * with the keyboard up, dismiss it first. Real captures of the lab's `form-keyboard`, served unchanged by every read.
- */
 describe('scrollUntilVisible — a control cut by a node drawn after it is no stop', () => {
   const capture = async (name: string): Promise<UiNode> => parseDump(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8'));
   const IME: Rect = { x: 0, y: 1398, width: 1080, height: 822 };
@@ -1377,7 +1218,6 @@ describe('scrollUntilVisible — a control cut by a node drawn after it is no st
         '`dismissKeyboard: true` on the fill before this step in a flow) — a bar riding on it goes down with it, and scroll again — ' +
         'or it is only that thin, laid flush against it; a tap refuses it so cut (only if a screenshot shows it whole — a control that thin laid flush against that container — no scroll shows more: tap by coordinates).',
     );
-    // Two strokes down, then one back up — the cut edge (its top) turns no stroke: the rest lies under the bar, not past the far edge.
     const down = { from: { x: 540, y: 1034 }, to: { x: 540, y: 424 } };
     expect(fake.swipes).toEqual([down, down, { from: { x: 540, y: 620 }, to: { x: 540, y: 891 } }]);
   });
@@ -1401,8 +1241,6 @@ describe('scrollUntilVisible — a control cut by a node drawn after it is no st
     );
   });
 
-  // The owner's decision of 2026-10-18 on F2A1's wording (escape-order.ts#remedyThenEscape): every remedy the
-  // failure names before the coordinate escape, which closes its sentence.
   it('the remedy first, the coordinate escape last — phone stuck and at the bound, note stuck', async () => {
     const failure = async (name: string, selector: string, opts: Parameters<typeof scrollUntilVisible>[2], ime: boolean) => {
       const fake = await fakeOf(name);
@@ -1412,9 +1250,8 @@ describe('scrollUntilVisible — a control cut by a node drawn after it is no st
     const phone = await failure('android-lab-form-keyboard.xml', 'id:"lab.form-keyboard.phone"', FAST, true);
     const bound = await failure('android-lab-form-keyboard.xml', 'id:"lab.form-keyboard.phone"', { ...FAST, maxSwipes: 0 }, true);
     const note = await failure('android-lab-form-keyboard-after-back.xml', 'id:"lab.form-keyboard.note"', FAST, false);
-    expect(remedyThenEscape(phone)).toEqual({ remedies: 2, escapeLast: true }); // dismiss it first, scroll again
-    expect(remedyThenEscape(bound)).toEqual({ remedies: 2, escapeLast: true }); // dismiss it first, scroll_until it out
-    // At the end of the content with the keyboard down no scroll helps: the layout defect is said, and the escape last.
+    expect(remedyThenEscape(phone)).toEqual({ remedies: 2, escapeLast: true });
+    expect(remedyThenEscape(bound)).toEqual({ remedies: 2, escapeLast: true });
     expect(remedyThenEscape(note)).toEqual({ remedies: 0, escapeLast: true });
   });
 
@@ -1443,11 +1280,6 @@ describe('scrollUntilVisible — a cut by a later node far above the keyboard: t
   });
 });
 
-/**
- * The feeler at the driver (interact/stroke-plan.ts#StrokeKind; ADR 0018, "idb's presented layer"): beneath the lab's
- * large sheet idb lists the sheet's button alone, so a content-up stroke for the host's A is sent short and slow — the
- * plan's points over the plan's time, whatever the adapter's default (idb's 300 ms) — and the sheet springs back.
- */
 describe('scroll_until\'s feeler on idb, as the driver sends it', () => {
   it('beneath the large sheet: two swipes from (201,175) of 160 pt, each over 600 ms', async () => {
     const tree = parseIdbDescribeAllOf(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-background.idb.json', import.meta.url), 'utf8'));
@@ -1466,7 +1298,7 @@ describe('scroll_until\'s feeler on idb, as the driver sends it', () => {
     const picker = parseIdbDescribeAllOf(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/form-picker.idb.json', import.meta.url), 'utf8'));
     const fake = new FakeAdapter({ picker }, 'picker');
     fake.platform = 'ios';
-    fake.keyboard = undefined; // as IosAdapter: no oracle
+    fake.keyboard = undefined;
     fake.viewportSize = { width: 402, height: 874, statusBand: 62 };
     await scrollUntilVisible(fake, 'id:lab.form-picker.country.GB', { eyes: NO_EYES, maxSwipes: 6, timeoutMs: 5_000, settleMs: 1 }).catch(() => undefined);
     expect(fake.swipes).toEqual([
@@ -1495,11 +1327,6 @@ describe('scroll_until within (D78): a selector that does not parse is refused b
   });
 });
 
-/**
- * D81: the caller's remedy form is the caller's option (`ScrollOptions.remedy`) — the MCP
- * tool sets none and keeps D78's rect form, a flow sets `spec` (its engine test pins that side). Driven to the
- * exhausted bound over android scroll-bounded's real dump: O, a row of `lower`, the swipes over `upper`.
- */
 describe('scrollUntilVisible — the remedy form of a failure naming the list beside (D81)', () => {
   const bounded = async () => parseDump(await readFile(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
 
@@ -1518,11 +1345,6 @@ describe('scrollUntilVisible — the remedy form of a failure naming the list be
   });
 });
 
-/**
- * D80: a `within` whose scroll view the keyboard leaves no room in, through the driver with the keyboard oracle as the
- * Android adapter reads it (the IME's frame, its top at 1100, over all of `lower` but 54 of its height): stopped before
- * any swipe — without D80 the stroke would fall back to the screen whole, touching down at (540,880), on `upper`.
- */
 describe('scrollUntilVisible — a named scroll view with no room under the keyboard (D80)', () => {
   it('the MCP tool\'s rect: no swipe sent, a WithinRefusedError `noRoom`, the way out Android\'s `press_key back`', async () => {
     const fake = new FakeAdapter({ s: parseDump(await readFile(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8')) }, 's');

@@ -5,9 +5,6 @@ import { androidTrees } from '../helpers/android-trees.js';
 import { node } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
-// EVERY PLACE OF A NODE in the walk (ui-tree/placed.ts#placesBy): built once beside the walk, so draw order and the
-// presentation module look a node's places up instead of filtering the whole walk for each question.
-
 describe('placesBy — every place of each node in the walk, in walk order', () => {
   it('a node object laid at several places has them all, first to last; a node not in the walk has none', () => {
     const shared = node({ role: 'text', label: 'shared' });

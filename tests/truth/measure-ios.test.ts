@@ -8,9 +8,6 @@ import { keep, keepBetter } from '../../scripts/truth/measure-records.js';
 import { labId, type LabState } from '../../scripts/truth/schema.js';
 import { notScratch, OWNER_LAB_SIMULATOR, pickRuntime, SCRATCH_PREFIX, ScratchSims } from '../../scripts/truth/scratch-sims.js';
 
-// The owner's iOS measurement off the device: which simulators it may touch, what it makes of the raw trees, and each
-// leg over a fake lab. The trees here are made up to walk the code; what iOS lists is what the owner's run is for.
-
 describe('the simulators of a measurement', () => {
   it("refuses the owner's lab simulator whatever its name, and any simulator of another name", () => {
     expect(notScratch(OWNER_LAB_SIMULATOR.toLowerCase(), `${SCRATCH_PREFIX}iPhone 17 (m)`)).toMatch(/the owner's lab simulator/);
@@ -116,50 +113,30 @@ describe('what a reading is made of', () => {
 const rect = { x: 0, y: 0, width: 402, height: 874 };
 const list = { ...rect, y: 100, height: 700 };
 interface Fake {
-  /** Typing reaches no field. */
   deaf?: boolean;
-  /** A drag from the edge leaves the app. */
   leaves?: boolean;
-  /** No touch of a drag is logged: one that starts in the bottom inset, or any. */
   drops?: 'inset' | 'all';
-  /** A drag lands turned, as one said in the other orientation's points. */
   turned?: boolean;
-  /** The trees list another screen: SpringBoard's by WDA, nothing by idb. */
   elsewhere?: boolean;
-  /** The first launch throws. */
   cold?: boolean;
-  /** idb's reads of the screen fail. */
   noIdb?: boolean;
-  /** What the list holds: bare rows unless said, nothing, or rows with a name. */
   rows?: 'none' | 'named';
-  /** Where the app says its list is. */
   listAt?: typeof rect;
-  /** WDA's answer, as recorded. */
   wda?: unknown;
-  /** The status bar takes a tap above this y, and says so unless `mute`; `leaves`: the first so many put another app in front. */
   bar?: { y: number; mute?: boolean; leaves?: number };
-  /** WDA's word on the app in front, whatever is there. */
   frontSaid?: string;
-  /** So many of WDA's first reads list SpringBoard. */
   offReads?: number;
-  /** Whether a tap, sent at `x,y`, is lost. */
   loses?: (at: string) => boolean;
-  /** How long after a tap, sent at `x,y`, the app logs it: at once unless said. */
   lateBy?: (at: string) => number;
-  /** A cell launched again comes upright, and does not turn. */
   staysUpright?: boolean;
-  /** The full-bleed control starts here, not at the screen's top. */
   controlFrom?: number;
-  /** The nested control takes no tap, nor does the target under it. */
   dead?: boolean;
-  /** The app logs no frame of the nested cell's. */
   frameless?: boolean;
 }
 const TOP_CELLS = ['top-control', 'top-control-landscape'];
 const NESTED_FRAMES = Object.fromEntries(
   NESTED_TAGS.flatMap((t, i) => [[t, { x: 51, y: 80 + 84 * i, width: 300, height: 64 }], [`${t}.over`, { x: 151, y: 92 + 84 * i, width: 100, height: 40 }]]),
 );
-/** A fake lab and what it wrote; `launches`: the cells launched, in order. */
 function fakeLeg(o: Fake = {}) {
   let s: LabState;
   let front = 'dev.averi.lab';
@@ -169,7 +146,6 @@ function fakeLeg(o: Fake = {}) {
   const launches: string[] = [];
   const within = (f: typeof rect, x: number, y: number) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
   const tap = (tag: string) => s.events.push({ kind: 'tap', tag, at: 0 });
-  /** A tap as the measured cells log it: the status bar's or the full-bleed control's, or a nested row's. */
   const press = (x: number, y: number) => {
     const had = s.events.length;
     pressNow(x, y);
@@ -290,7 +266,6 @@ describe('the legs over a fake lab', () => {
 
   it("a188: React Native's bare rows as WebDriverAgent listed them, the app reporting its list: 24 bare rows, the list kept", async () => {
     const wda: unknown = JSON.parse(readFileSync(new URL('../../docs/truth/live-records/ios-measure/a188/rn-bare-rows.wda.json', import.meta.url), 'utf8'));
-    // The clip React Native lays out: under the 80-pt padding and the title, to the screen's bottom.
     const listAt = { x: 0, y: 124.33, width: 402, height: 749.67 };
     const a = await measure('a188', fakeLeg({ wda, listAt }).leg, { apps: ['react-native'], drags: true });
     expect(a.missing).toEqual([]);
@@ -329,7 +304,6 @@ describe('the legs over a fake lab', () => {
     expect(a188).toMatchObject({ readings: [], missing: [expect.stringMatching(/^rn-bare-rows: the wda and idb trees do not show/)] });
     expect(await measure('a192', fakeLeg({ elsewhere: true }).leg, o)).toMatchObject({ readings: [], missing: [expect.stringMatching(/^rn-secure: the wda and idb trees do not show/)] });
     expect(await measure('drivers', fakeLeg({ elsewhere: true }).leg, o)).toMatchObject({ readings: [], missing: [expect.stringMatching(/^insets: the wda and idb trees do not show/)] });
-    // A219's insets are the app's own word: read all the same, its trees missing.
     const a219 = await measure('a219', fakeLeg({ elsewhere: true }).leg, o);
     expect(a219.readings).toHaveLength(2);
     expect(a219.missing).toEqual(['insets wda tree', 'insets idb tree', 'insets-landscape wda tree', 'insets-landscape idb tree'].map((w) => expect.stringContaining(`${w}: does not show`)));
@@ -370,7 +344,6 @@ describe('the legs over a fake lab', () => {
     const drags = (a.readings as { drags: { driver: string; name: string; outcome: string }[] }[])[0].drags;
     for (const d of drags) expect(d.outcome, `${d.driver} ${d.name}`).toBe(d.name.endsWith('above') ? 'stayed, touch seen' : 'stayed, no touch');
     expect([...files.keys()].filter((f) => /^insets\.idb\..*png$/.test(f))).toEqual(['up-middle', 'sideways-middle', 'up-edge', 'sideways-edge'].map((n) => `insets.idb.${n}.png`));
-    // The first launch, then one after every drag of either driver but the control drawn sideways.
     expect(launches.filter((c) => c === 'insets')).toHaveLength(1 + 2 * 5);
   });
 
@@ -594,24 +567,20 @@ describe('the records kept in the repo', () => {
       expect(keepBetter(good, to, [])).toEqual({ files: 1 });
       const lost = run('lost', 'answer.json', { missing: ['x'], readings: [1, 2, 3] });
       expect(keepBetter(lost, to, [])).toEqual({ left: expect.stringContaining('1 missing') });
-      // One app's cells alone: nothing missing of what it was asked, and yet less.
       expect(keepBetter(run('half', 'answer.json', { missing: [], readings: [1] }), to, [])).toHaveProperty('left');
       expect(keepBetter(run('cut', 'other.json', {}), to, [])).toHaveProperty('left');
       expect(JSON.parse(readFileSync(join(to, 'answer.json'), 'utf8'))).toEqual({ missing: [], readings: [1, 2, 3] });
       expect(keepBetter(good, to, [])).toEqual({ files: 1 });
-      // What is missing counts first, how many were read only between equals.
       const full = join(dir, 'full');
       expect(keepBetter(run('nine', 'answer.json', { missing: Array(9).fill('x'), readings: Array(9).fill(1) }), full, [])).toEqual({ files: 1 });
       expect(keepBetter(run('eight', 'answer.json', { missing: ['x'], readings: Array(8).fill(1) }), full, [])).toEqual({ files: 1 });
       expect(keepBetter(join(dir, 'nine'), full, [])).toHaveProperty('left');
-      // Where taps were read, how many of them were told counts before all else: a cell cut short is one thing missing.
       const taps = join(dir, 'taps');
       const tapped = (name: string, missing: string[], ...cells: number[]) => run(name, 'answer.json', { missing, readings: cells.map((n) => ({ taps: [...Array(n).fill({ took: 'both' }), {}] })) });
       expect(keepBetter(tapped('t1', ['x', 'y'], 21, 19), taps, [])).toEqual({ files: 1 });
       expect(keepBetter(tapped('t2', ['x'], 21, 0), taps, [])).toEqual({ left: expect.stringContaining('40 taps told') });
       expect(keepBetter(run('t3', 'other.json', {}), taps, [])).toHaveProperty('left');
       expect(keepBetter(tapped('t4', ['x', 'y', 'z'], 21, 20), taps, [])).toEqual({ files: 1 });
-      // A capture's word is its manifest.
       const cap = join(dir, 'cap');
       expect(keepBetter(run('c1', 'manifest.json', { captures: [1, 2] }), cap, [])).toEqual({ files: 1 });
       expect(keepBetter(run('c2', 'manifest.json', { captures: [1], failed: [{}] }), cap, [])).toHaveProperty('left');

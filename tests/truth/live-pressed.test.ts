@@ -3,9 +3,6 @@ import { selectCases } from '../../scripts/truth/live-cases.js';
 import { judgeStrokePressed, pressedCases, STROKE_PRESSED } from '../../scripts/truth/live-pressed.js';
 import type { LabState, ProbeEvent } from '../../scripts/truth/schema.js';
 
-// The pressed cases (scripts/truth/live-pressed.ts, backlog D89): scroll_until for a row no cell has, its strokes sent
-// before any read over a clickable — what the app logged pressed between the launch and the read after the call.
-
 const state = (events: ProbeEvent[]): LabState =>
   ({ cell: 'card-tall', ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: events.map((e) => ({ ...e, at: 0 })) }) as LabState;
 const launched = state([]);

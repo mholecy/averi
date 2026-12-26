@@ -11,13 +11,6 @@ import { dialectOf } from '../../src/ui-tree/dialect.js';
 import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node as fakeNode } from '../helpers/fake.js';
 
-/**
- * scroll-clips.ts#clipsOf asked of whole trees, hand-built and parsed: each node's clipping ancestors
- * (`Clips.cutChain`), the cuts its content evidences (`Clips.cutSliver`), the screen's largest scroller, and the
- * frame a node is drawn in (`Clips.inScroller`, `Clips.drawnIn`). The corners asked directly are scroll-clips.test.ts's.
- */
-
-/** A nested tree's listing: its nesting is its ancestry (dialect.ts#TreeDialect.ancestry). */
 const NESTED = { ancestry: true } as const;
 
 const node = (rect: UiNode['rect'], identifier: string | null = null, children: UiNode[] = []): UiNode => ({
@@ -45,18 +38,13 @@ describe('clipsOf(tree).cutChain — each node\'s clipping ancestors, nearest fi
     expect(of(inner)).toEqual([rect(242, 1736)]);
     expect(of(outer)).toEqual([]);
     expect(of(bare)).toEqual([]);
-    expect(of(leaf(600))).toEqual([]); // a node of another read
+    expect(of(leaf(600))).toEqual([]);
   });
 });
 
-/** Any depth: `Clips.cutSliver` under this minimum is the cut its evidence finds, however deep (scroll-clips.ts#evidentCut, unexported, through the clip facts). */
 const ANY_DEPTH = Number.MAX_SAFE_INTEGER;
 
-/**
- * The cut the clip facts find of `n` nested in clipping containers of `chain`'s rects (nearest first) — the evidence of
- * n's OWN content, at any depth: never one inherited from what it lies in (`Cut.within`), which would let the
- * inheritance path answer for a node whose own evidence broke.
- */
+/** Never an inherited cut (`Cut.within`), which would answer for a node whose own evidence broke. */
 const cutOf = (n: UiNode, chain: readonly UiNode['rect'][]) => {
   let inner: UiNode = n;
   for (const rect of chain) inner = { ...node(rect, null, [inner]), clipsDescendants: true };
@@ -65,15 +53,9 @@ const cutOf = (n: UiNode, chain: readonly UiNode['rect'][]) => {
   return cut;
 };
 
-/**
- * SYNTHETIC shapes, hand-built rects around the measured ones: the edge cases of the evidence a pixel either side
- * of each threshold, which uiautomator's parser would reshape (Compose's widening of a node cut short of its
- * children, the clamping of inverted bounds). The parsed set follows.
- */
 describe('Clips.cutSliver at any depth, synthetic shapes — a node cut at a clipping ancestor\'s edge, by what its own content says (scroll-clips.ts#evidentCut)', () => {
   const form = { x: 0, y: 242, width: 1080, height: 1736 };
   const at = (rect: UiNode['rect'], ...children: UiNode[]) => node(rect, null, children);
-  /** The measured toggle 66,1924 948x55 on the form's bottom (1978), a child from `top` to `bottom`. */
   const toggleWith = (top: number, bottom: number) => at({ x: 66, y: 1924, width: 948, height: 55 }, at({ x: 66, y: top, width: 948, height: bottom - top }));
   it('the measured toggle: flush with the form\'s bottom, its button running into the cut from 12 px inside — cut there, 55 deep', () => {
     expect(cutOf(toggleWith(1936, 1978), [form])).toEqual({ edge: 'bottom', container: form, depth: 55 });
@@ -91,7 +73,7 @@ describe('Clips.cutSliver at any depth, synthetic shapes — a node cut at a cli
   it('inside evidence needs MIN_INSIDE_EVIDENCE (8) along y: a 7-px divider or focus line at the cut is none, 8 px is; past the edge, any thickness counts', () => {
     expect(cutOf(toggleWith(1971, 1978), [form])).toBeUndefined();
     expect(cutOf(toggleWith(1970, 1978), [form])?.edge).toBe('bottom');
-    expect(cutOf(at({ x: 66, y: 1924, width: 948, height: 55 }, at({ x: 66, y: 1977, width: 948, height: 3 })), [form])?.edge).toBe('bottom'); // 2 px past
+    expect(cutOf(at({ x: 66, y: 1924, width: 948, height: 55 }, at({ x: 66, y: 1977, width: 948, height: 3 })), [form])?.edge).toBe('bottom');
   });
   it('past the edge by more than a pixel: 1 px past is on it (a fill), 2 px past is evidence', () => {
     expect(cutOf(toggleWith(1924, 1979), [form])).toBeUndefined();
@@ -116,7 +98,6 @@ describe('Clips.cutSliver at any depth, synthetic shapes — a node cut at a cli
     const carousel = { x: 0, y: 600, width: 1080, height: 300 };
     const card = at({ x: 1030, y: 600, width: 50, height: 300 }, at({ x: 1046, y: 600, width: 34, height: 200 }), at({ x: 1040, y: 650, width: 200, height: 40 }));
     expect(cutOf(card, [carousel])).toEqual({ edge: 'right', container: carousel, depth: 50 });
-    // …and a side cut on an OUTER ancestor is found past the nearest one's evidenced top.
     const page = { x: 0, y: 0, width: 1080, height: 2220 };
     const outerCard = at({ x: 1030, y: 600, width: 50, height: 300 }, at({ x: 1046, y: 600, width: 34, height: 200 }), at({ x: 1040, y: 650, width: 200, height: 40 }));
     expect(cutOf(outerCard, [{ x: 0, y: 600, width: 2000, height: 300 }, page])).toEqual({ edge: 'right', container: page, depth: 50 });
@@ -127,12 +108,9 @@ describe('Clips.cutSliver at any depth, synthetic shapes — a node cut at a cli
     const row = (...texts: UiNode[]) => at({ x: 0, y: 297, width: 1080, height: 33 }, at({ x: 66, y: 297, width: 66, height: 33 }), ...texts);
     expect(cutOf(row(out({ x: 198, y: 297, width: 126, height: 0 }, 'top'), out({ x: 198, y: 297, width: 621, height: 0 }, 'top')), [list])).toEqual({ edge: 'top', container: list, depth: 33 });
     expect(cutOf(row(out({ x: 198, y: 297, width: 126, height: 0 }, 'top')), [list])).toEqual({ edge: 'top', container: list, depth: 33 });
-    // Without them the icon, cut with the row to its own height, says nothing.
     expect(cutOf(row(), [list])).toBeUndefined();
-    // Clipped out the OTHER way, or clamped at an edge that is not this one (an inner clip 13 px down): no evidence of a cut at the top.
     expect(cutOf(row(out({ x: 198, y: 297, width: 126, height: 0 }, 'bottom')), [list])).toBeUndefined();
     expect(cutOf(row(out({ x: 198, y: 310, width: 126, height: 0 }, 'top')), [list])).toBeUndefined();
-    // A plain zero-area descendant (no mark) stays none.
     expect(cutOf(row(at({ x: 198, y: 297, width: 126, height: 0 })), [list])).toBeUndefined();
   });
   it('equal depths: the NEAREST ancestor\'s edge wins (the chain is walked nearest first; a later edge must be shallower)', () => {
@@ -142,10 +120,6 @@ describe('Clips.cutSliver at any depth, synthetic shapes — a node cut at a cli
   });
 });
 
-/**
- * The clippedOut evidence at every edge, through the parser as uiautomator dumps it —
- * the verification's probe shapes — and the two stated residuals it leaves (scroll-clips.ts#evidentCut, "Unknowable").
- */
 describe('Clips.cutSliver at any depth — clippedOut evidence at each edge, parsed (scroll-clips.ts#evidentCut)', () => {
   const dump = (inner: string, list = '[0,297][1080,2154]') =>
     `<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="androidx.recyclerview.widget.RecyclerView" scrollable="true" resource-id="a:id/list" bounds="${list}">${inner}</node></node></hierarchy>`;
@@ -154,7 +128,7 @@ describe('Clips.cutSliver at any depth — clippedOut evidence at each edge, par
     const find = (n: UiNode): UiNode | undefined => (n.identifier === id ? n : n.children.map(find).find(Boolean));
     const n = find(tree)!;
     const cut = clipsOf(tree, NESTED).cutSliver(n, ANY_DEPTH);
-    expect(cut?.within).toBeUndefined(); // its own evidence, never an inherited cut
+    expect(cut?.within).toBeUndefined();
     return cut;
   };
   const text = (bounds: string) => `<node class="android.widget.TextView" resource-id="a:id/title" text="Apps" bounds="${bounds}"/>`;
@@ -206,19 +180,17 @@ describe('clipsOf — the chain through plain containers to the outermost clip',
     const root = node(rect(0, 2220), null, [page, node(rect(0, 100), 'bar')]);
     const of = clipsOf(root, NESTED).cutChain;
     expect([of(label), of(toggle)]).toEqual([[form.rect], [form.rect]]);
-    expect(of(label)).toBe(of(toggle)); // shared along the branch
+    expect(of(label)).toBe(of(toggle));
     expect([of(form), of(page), of(root.children[1]), of(node(rect(1936, 42)))]).toEqual([[], [], [], []]);
   });
 });
 
 describe('cutSliver — inherited from an ancestor cut to a sliver at the edge the node lies flush with', () => {
   const form = { x: 0, y: 242, width: 1080, height: 1736 };
-  /** The node `n` inside `parent` inside the form, as the tree has them; the tree's cutSliver asked of `n`. */
   const sliverOf = (n: UiNode, parent: UiNode, minPiece = 65) => {
     const formNode = { ...node(form, 'form', [parent]), clipsDescendants: true as const };
     return clipsOf(node({ x: 0, y: 0, width: 1080, height: 2220 }, null, [formNode]), NESTED).cutSliver(n, minPiece);
   };
-  // As dumped at 35d5997: details_toggle 66,1924 948x55; children other 'Payment details' 66,1936 948x42, other 926,1955 88x23, button 66,1936 948x42.
   const label = () => node({ x: 66, y: 1936, width: 948, height: 42 }, 'label');
   const chevron = () => node({ x: 926, y: 1955, width: 88, height: 23 }, 'chevron');
   const toggleOf = (...children: UiNode[]) => node({ x: 66, y: 1924, width: 948, height: 55 }, 'toggle', children);
@@ -229,26 +201,26 @@ describe('cutSliver — inherited from an ancestor cut to a sliver at the edge t
     const toggle = toggleOf(l, c, node({ x: 66, y: 1936, width: 948, height: 42 }));
     expect(sliverOf(l, toggle)).toEqual({ edge: 'bottom', container: form, depth: 42, within: { x: 66, y: 1924, width: 948, height: 55 } });
     expect(sliverOf(c, toggle)).toEqual({ edge: 'bottom', container: form, depth: 23, within: { x: 66, y: 1924, width: 948, height: 55 } });
-    expect(sliverOf(l, toggle, 56)?.depth).toBe(42); // the toggle a sliver by a pixel
-    expect(sliverOf(l, toggle, 55)).toBeUndefined(); // the toggle as deep as the minimum: no sliver to inherit
+    expect(sliverOf(l, toggle, 56)?.depth).toBe(42);
+    expect(sliverOf(l, toggle, 55)).toBeUndefined();
   });
 
   it('a child of the cut toggle that lies clear of the edge (more than a pixel short of it) shows whole inside the strip: not inherited', () => {
-    const clear = node({ x: 100, y: 1936, width: 300, height: 40 }, 'clear'); // bottom 1976, 2 px short of 1978
+    const clear = node({ x: 100, y: 1936, width: 300, height: 40 }, 'clear');
     expect(sliverOf(clear, toggleOf(clear, node({ x: 66, y: 1936, width: 948, height: 42 })))).toBeUndefined();
-    const flush = node({ x: 100, y: 1936, width: 300, height: 41 }, 'flush'); // bottom 1977, within a pixel
+    const flush = node({ x: 100, y: 1936, width: 300, height: 41 }, 'flush');
     expect(sliverOf(flush, toggleOf(flush, node({ x: 66, y: 1936, width: 948, height: 42 })))?.edge).toBe('bottom');
   });
 
   it('a child flush with the cut but as deep as the minimum across it (laid out past the toggle\'s top, Compose-style): not a sliver, whatever its toggle', () => {
-    const deep = node({ x: 66, y: 1913, width: 948, height: 65 }, 'deep'); // 1913–1978: 65 deep
+    const deep = node({ x: 66, y: 1913, width: 948, height: 65 }, 'deep');
     expect(sliverOf(deep, toggleOf(deep, node({ x: 66, y: 1936, width: 948, height: 42 })))).toBeUndefined();
     const shallower = node({ x: 66, y: 1914, width: 948, height: 64 }, 'shallower');
     expect(sliverOf(shallower, toggleOf(shallower, node({ x: 66, y: 1936, width: 948, height: 42 })))?.depth).toBe(64);
   });
 
   it('a child flush with ANOTHER edge of the form (its left) inside the toggle cut at the bottom: not inherited — the edge must be the cut\'s', () => {
-    const left = node({ x: 0, y: 1930, width: 200, height: 30 }, 'left'); // flush with the form's left, 18 px short of its bottom
+    const left = node({ x: 0, y: 1930, width: 200, height: 30 }, 'left');
     const toggle = node({ x: 0, y: 1924, width: 1080, height: 55 }, 'toggle', [left, node({ x: 0, y: 1936, width: 1080, height: 42 })]);
     expect(sliverOf(toggle, node({ x: 0, y: 1924, width: 1080, height: 55 }, 'wrap', [toggle]))?.edge).toBe('bottom');
     expect(sliverOf(left, toggle)).toBeUndefined();
@@ -260,33 +232,33 @@ describe('cutSliver — inherited from an ancestor cut to a sliver at the edge t
   });
 
   it('A2.4\'s shape — Create contact\'s field cut by the IME-resized form DEEPER than the minimum (132,1307 816x91), its label "Company" 176,1373 190x25 flush with the cut: not inherited', () => {
-    const imeForm = { x: 0, y: 242, width: 1080, height: 1156 }; // bottom 1398
+    const imeForm = { x: 0, y: 242, width: 1080, height: 1156 };
     const company = node({ x: 176, y: 1373, width: 190, height: 25 }, 'company');
     const field = node({ x: 132, y: 1307, width: 816, height: 91 }, 'field', [node({ x: 132, y: 1329, width: 816, height: 69 }), company, node({ x: 176, y: 1340, width: 728, height: 58 })]);
     const row = node({ x: 132, y: 1307, width: 948, height: 91 }, 'row', [field]);
     const list = { ...node(imeForm, 'form', [row]), clipsDescendants: true as const };
     const clips = clipsOf(node({ x: 0, y: 0, width: 1080, height: 2220 }, null, [list]), NESTED);
-    expect(clips.cutSliver(field, ANY_DEPTH)?.depth).toBe(91); // cut, but deep enough
+    expect(clips.cutSliver(field, ANY_DEPTH)?.depth).toBe(91);
     expect(clips.cutSliver(company, 65)).toBeUndefined();
   });
 
   it('the NEAREST sliver ancestor is named — a button in the toggle before the toggle', () => {
     const leaf = node({ x: 80, y: 1960, width: 100, height: 18 }, 'leaf');
-    const button = node({ x: 66, y: 1950, width: 948, height: 28 }, 'button', [leaf]); // itself a sliver inside the toggle
+    const button = node({ x: 66, y: 1950, width: 948, height: 28 }, 'button', [leaf]);
     const toggle = toggleOf(node({ x: 66, y: 1936, width: 948, height: 42 }), button);
     expect(sliverOf(leaf, toggle)).toEqual({ edge: 'bottom', container: form, depth: 18, within: { x: 66, y: 1950, width: 948, height: 28 } });
   });
   it('the search goes on past a NEARER sliver cut at another edge: a leaf flush with the bottom in a 50-px block cut at the form\'s left inherits the toggle\'s bottom cut', () => {
-    const leaf = node({ x: 10, y: 1960, width: 30, height: 18 }, 'leaf'); // flush with the bottom, not the left
-    const block = node({ x: 0, y: 1924, width: 50, height: 55 }, 'block', [leaf, node({ x: -40, y: 1930, width: 100, height: 20 })]); // cut at the left, 50 deep
+    const leaf = node({ x: 10, y: 1960, width: 30, height: 18 }, 'leaf');
+    const block = node({ x: 0, y: 1924, width: 50, height: 55 }, 'block', [leaf, node({ x: -40, y: 1930, width: 100, height: 20 })]);
     const toggle = node({ x: 0, y: 1924, width: 1080, height: 55 }, 'toggle', [block, node({ x: 0, y: 1936, width: 1080, height: 42 })]);
     expect(sliverOf(block, toggle)).toEqual({ edge: 'left', container: form, depth: 50 });
     expect(sliverOf(leaf, toggle)).toEqual({ edge: 'bottom', container: form, depth: 18, within: { x: 0, y: 1924, width: 1080, height: 55 } });
   });
 
   it('the cut is the edge of ONE container: a leaf flush with the form\'s bottom inside a sliver cut at an inner clip\'s bottom (a synthetic inner clip running past the form) inherits nothing', () => {
-    const leaf = node({ x: 0, y: 1960, width: 100, height: 18 }, 'leaf'); // bottom 1978: the form's, not the inner clip's (2000)
-    const strip = node({ x: 0, y: 1950, width: 1080, height: 50 }, 'strip', [leaf, node({ x: 200, y: 1960, width: 100, height: 50 })]); // cut at 2000, 50 deep
+    const leaf = node({ x: 0, y: 1960, width: 100, height: 18 }, 'leaf');
+    const strip = node({ x: 0, y: 1950, width: 1080, height: 50 }, 'strip', [leaf, node({ x: 200, y: 1960, width: 100, height: 50 })]);
     const inner = { ...node({ x: 0, y: 1900, width: 1080, height: 100 }, 'inner', [strip]), clipsDescendants: true as const };
     const clips = clipsOf(node({ x: 0, y: 0, width: 1080, height: 2220 }, null, [{ ...node(form, 'form', [inner]), clipsDescendants: true }]), NESTED);
     expect(clips.cutSliver(strip, 65)).toEqual({ edge: 'bottom', container: inner.rect, depth: 50 });
@@ -318,7 +290,6 @@ describe('Clips.mainScrollViews where some node clips — the screen\'s own scro
   });
 });
 
-/** The tree's `Clips` as its scene builds them (ui-tree/standing.ts#sceneOf): its dialect's three fields handed in. */
 const clipsFor = (tree: UiNode) => {
   const { ancestry, framesUnclipped, cutsAtScreen } = dialectOf(tree);
   return clipsOf(tree, { ancestry, unclipped: framesUnclipped, cutAtScreen: cutsAtScreen });
@@ -327,16 +298,13 @@ const clipsFor = (tree: UiNode) => {
 describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each dialect\'s own (A178)', () => {
   const fixture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(name, import.meta.url), 'utf8'));
   const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
-  /** The drawn views' rects, ranked (`drawn`: WDA's answer), those of bare rows last, or the answer's other kind. */
   const ranked = (tree: UiNode, ofKeyboard: (n: UiNode) => boolean = () => false): readonly UiNode['rect'][] | string => {
     const views = clipsFor(tree).mainScrollViews(screenOf(tree), ofKeyboard);
     return views.kind === 'drawn' ? [...views.views, ...views.bare.map((v) => v.node)].map((v) => v.rect) : views.kind;
   };
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
-  /** A row of content at the top of `rect`, 40 pt tall: what a scroll view that lists content holds. */
   const rowAt = (rect: UiNode['rect']): UiNode =>
     fakeNode({ role: 'text', label: 'Row', rect: { ...rect, height: Math.min(40, rect.height) } });
-  /** A scroll view of `rect`, listing a row (`rowAt`) unless given its `children`. */
   const scrollView = (rect: UiNode['rect'], children: UiNode[] = [rowAt(rect)], extra: Partial<UiNode> = {}): UiNode =>
     fakeNode({ role: 'scrollable', rect, children, ...extra });
   const wdaScreen = (children: UiNode[]): UiNode => fakeNode({ role: 'container', unclippedFrames: true, rect: r(0, 0, 402, 874), children });
@@ -362,12 +330,9 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
 
   it('by the area DRAWN on the screen, not the area listed: Contacts\' list laid out at 0,-437 402x1311 is drawn 402x874 — still first, over the alert\'s two; a list scrolled mostly off it ranks after a smaller one drawn whole', async () => {
     expect(ranked(await fixture('../fixtures/wda-capture-contacts-open-in-alert.json'))).toEqual([r(0, -437, 402, 1311), r(41, 434, 320, 80), r(41, 388, 320, 46)]);
-    // Listed 402x1311, drawn 402x311 on the screen; the other listed and drawn 402x400.
     expect(ranked(wdaScreen([scrollView(r(0, -1000, 402, 1311)), scrollView(r(0, 400, 402, 400))]))).toEqual([r(0, 400, 402, 400), r(0, -1000, 402, 1311)]);
-    // A nested scroll view laid out past its parent\'s frame is drawn inside it: listed 402x600, drawn 402x100.
     const nested = scrollView(r(0, 500, 402, 600));
     expect(ranked(wdaScreen([scrollView(r(0, 0, 402, 300)), scrollView(r(0, 500, 402, 100), [nested])]))).toEqual([r(0, 0, 402, 300), r(0, 500, 402, 100), r(0, 500, 402, 600)]);
-    // Drawn nowhere on the screen (wholly cut by its parent): left out.
     const off = scrollView(r(0, 700, 402, 100));
     expect(ranked(wdaScreen([scrollView(r(0, 500, 402, 100), [off])]))).toEqual([r(0, 500, 402, 100)]);
   });
@@ -383,7 +348,7 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
 
   it('ties in tree order however many: 80 views of two sizes listed alternately rank the larger 40, then the smaller '
     + '40, each in tree order', () => {
-    // Far more ties than two, interleaved, so the tree order of each size is the sort's own stability, not chance.
+    // Far more ties than two, so the order is the sort's own stability, not chance.
     const views = Array.from({ length: 80 }, (_, at) =>
       scrollView(r(0, at * 5, 402, at % 2 === 0 ? 100 : 50), undefined, { identifier: `v${at}` }));
     const answer = clipsFor(wdaScreen(views)).mainScrollViews(r(0, 0, 402, 874), () => false);
@@ -421,7 +386,6 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     const listing = scrollView(r(0, 820, 402, 40));
     expect(ranked(wdaScreen([bare]))).toEqual([]);
     expect(ranked(wdaScreen([zero, listing]))).toEqual([r(0, 820, 402, 40)]);
-    // Its content a scroll view of its own that lists some: kept, and the nested one after it.
     const inner = scrollView(r(0, 100, 402, 700));
     const outer = scrollView(r(0, 100, 402, 700), [inner]);
     expect(ranked(wdaScreen([outer]))).toEqual([r(0, 100, 402, 700), r(0, 100, 402, 700)]);
@@ -440,10 +404,8 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     const wrapper = (children: UiNode[] = []): UiNode => fakeNode({ role: 'container', rect: view, children });
     expect(ranked(wdaScreen([scrollView(view, [wrapper([wrapper()]), ...indicators])]))).toEqual([]);
     expect(ranked(wdaScreen([scrollView(view, indicators)]))).toEqual([]);
-    // A row in the wrapper, or beside the indicators, is content: ranked.
     expect(ranked(wdaScreen([scrollView(view, [wrapper([rowAt(view)]), ...indicators])]))).toEqual([view]);
     expect(ranked(wdaScreen([scrollView(view, [rowAt(view), ...indicators])]))).toEqual([view]);
-    // A labelled container is no wrapper of nothing: ranked.
     const named = fakeNode({ role: 'container', label: 'No messages', rect: r(0, 300, 402, 60) });
     expect(ranked(wdaScreen([scrollView(view, [named, ...indicators])]))).toEqual([view]);
   });
@@ -530,18 +492,15 @@ describe('clipsOf(tree).inScroller — some ancestor scrolls (scroll-containers.
     const flat = parseIdbDescribeAll(await readFile(new URL('../fixtures/idb-swift-form-continue.json', import.meta.url), 'utf8'));
     const last = flat.children[flat.children.length - 1];
     expect(insideScroller(flat, last, false)).toBeUndefined();
-    // Not vacuous: read as nested, the same node lies under nothing that scrolls.
     expect(insideScroller(flat, last, true)).toBe(false);
     expect(insideScroller(parseDump(COMPOSE.accountDetail), fakeNode({}))).toBeUndefined();
   });
 });
 
 describe('clipsOf(tree).drawnIn — the frame a node is drawn in, cut by every ancestor that scrolls, on every tree that lists ancestry', () => {
-  /** A nested tree whose source reports its frames unclipped (WDA's, dialect.ts#TreeDialect.framesUnclipped). */
   const UNCLIPPED = { ancestry: true, unclipped: true } as const;
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   const SCREEN_RECT = r(0, 0, 402, 874);
-  /** The at-rest SWIFT form's shape: a ScrollView ending at 780 above the pinned CONTINUE, a payee row listed below it. */
   const form = () => {
     const field = fakeNode({ role: 'textfield', identifier: 'payee_name_input', rect: r(24, 801, 354, 52) });
     const row = fakeNode({ role: 'other', rect: r(24, 801, 354, 52), children: [field] });
@@ -610,7 +569,6 @@ describe('clipsOf(tree).drawnIn — the frame a node is drawn in, cut by every a
 
   describe("`unknownPast` — a side the source cut at the screen's edge (`cutAtScreen`: uiautomator's, UiNode.boundsCutAtScreen)", () => {
     const CUT = { ancestry: true, cutAtScreen: true } as const;
-    /** The lab's `carousel-in-list` on API 33: the carousel `[66,380][1014,614]` in a full-screen page; C laid 948 wide, dumped cut at 1080. */
     const lab = (card: ReturnType<typeof r>) => {
       const c = fakeNode({ role: 'button', identifier: 'lab.carousel-in-list.C', rect: card });
       const carousel = fakeNode({ role: 'scrollable', rect: r(66, 380, 948, 234), children: [c] });
@@ -741,13 +699,6 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     expect(told(clipsOf(tree, NESTED).scrollViewsOf(row))).toEqual([inner, fits, page]);
   });
 
-  /**
-   * The sweep: on every node of every committed tree the answer is the rule a found target's strokes were taken by
-   * before Clips gave it (A156) — the clipping ancestors when the node has any, else every ancestor that scrolls (the
-   * drawn frame's makers); untold on idb. And it differs from the drawn frame's makers, which a too-large target is
-   * judged against (interact/scroll-read.ts#drawnScrollViews), on exactly the shapes above: a scroll view whose content
-   * fits beside one that scrolls now — scroll-collapsing's page and the chooser's lists.
-   */
   it("the corpus: every node of every truth capture and chooser dump answers as the chain, else the drawn frame's makers; untold on every idb list; it differs from the makers on scroll-collapsing and the chooser dumps only", async () => {
     const dumps = ['uiautomator-lab-resolver.xml', 'uiautomator-lab-resolver-selected.xml', 'uiautomator-lab-resolver-with-default-pair.xml', 'uiautomator-lab-resolver-with-default-shared.xml'];
     const chooser = await Promise.all(dumps.map(async (f): Promise<[string, UiNode]> => [f, parseDump(await readFile(new URL(`../fixtures/${f}`, import.meta.url), 'utf8'))]));

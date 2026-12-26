@@ -1,14 +1,7 @@
 import { existsSync } from 'node:fs';
 import { exec as defaultExec, type ExecFn } from './exec.js';
 
-/**
- * simctl/idb/xcodebuild need xcode-select to point at Xcode, but many machines
- * point at CommandLineTools. Probe once; if broken and Xcode exists at the
- * default location, inject DEVELOPER_DIR instead of requiring sudo.
- *
- * Memoized per ExecFn (WeakMap), so the probe runs once per process for the
- * real exec while tests get a fresh probe per fake.
- */
+/** xcode-select often points at CommandLineTools, which has no simctl; `DEVELOPER_DIR` avoids asking for sudo. */
 const memo = new WeakMap<ExecFn, Promise<Record<string, string> | undefined>>();
 
 export function detectXcodeEnv(exec: ExecFn = defaultExec): Promise<Record<string, string> | undefined> {
@@ -20,11 +13,6 @@ export function detectXcodeEnv(exec: ExecFn = defaultExec): Promise<Record<strin
   return promise;
 }
 
-/**
- * `xcrun simctl <args>` under the probe's DEVELOPER_DIR — the one spelling of
- * a simctl call. `timeoutMs` is passed on only when given, so a call without
- * one carries `{ env }` alone.
- */
 export async function simctl(exec: ExecFn, args: readonly string[], timeoutMs?: number) {
   const env = await detectXcodeEnv(exec);
   return exec('xcrun', ['simctl', ...args], { env, ...(timeoutMs ? { timeoutMs } : {}) });

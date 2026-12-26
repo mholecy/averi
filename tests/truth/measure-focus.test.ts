@@ -5,49 +5,30 @@ import { ANDROID_FIELDS, byHelper, focus, focusAnswer, focusMain, groupsOf, IOS_
 import type { UiNode } from '../../src/adapters/types.js';
 import { appOf, type LabState } from '../../scripts/truth/schema.js';
 
-// A259's leg off the device: a fake app whose field takes the focus some time after the tap, and the rules that judge
-// what it held. How long a real field takes is what the device run is for.
-
 interface Fake {
-  /** How long after its tap a field takes keys; those sent before are lost, or go where the focus was. */
   ready?: (tag: string) => number;
-  /** Early keys go to the field that had the focus. */
   strays?: true;
-  /** The keys as this field takes them. */
   taken?: (tag: string, text: string, waited: number) => string;
-  /** The last key shows only this long after the typing. */
   lateMs?: number;
-  /** A tap on it, its `nth`, does not give it the focus. */
   deaf?: (tag: string, nth: number) => boolean;
-  /** The `nth` tap on it never reaches the app. */
   dropped?: (tag: string, nth: number) => boolean;
-  /** The device answers nothing between these two times. */
   outage?: readonly [number, number];
-  /** After the typing the app reports no value of this field. */
   mute?: (tag: string, waited: number) => boolean;
-  /** The app's state cannot be read this often after a typing. */
   unread?: number;
-  /** After a typing its state is read once, and never again until a launch. */
   blinded?: true;
-  /** The app logs no touch. */
   untold?: true;
-  /** How much longer than asked the `nth` wait before a typing is. */
   overshoot?: (nth: number) => number;
-  /** The call that types it fails, its keys sent all the same. */
   failing?: (tag: string, waited: number) => boolean;
-  /** The tree cannot be read. */
   treeless?: true;
-  /** The keyboard never comes up. */
   noKeyboard?: true;
-  /** Typing lowers the keyboard, as on iOS. */
   typingLowers?: true;
-  /** As Android: a launch after typed keys, with no touch between, focuses the first field and raises the keyboard. */
+  /**
+   * Android: `input text` ends the touch mode, and a window opened out of it focuses its first field and raises the
+   * keyboard.
+   */
   keysEndTouch?: true;
-  /** The keyboard lies over all of the screen below this. */
   keyboardTop?: number;
-  /** The launches that fail, counted from 1. */
   broken?: (launch: number, cell: string) => boolean;
-  /** Launched with a text already in every field. */
   filled?: true;
   launchMs?: number;
   bound?: number;
@@ -122,7 +103,6 @@ function fake(fields: readonly Field[], o: Fake = {}) {
         if (o.untold !== true) events.push({ kind: 'touch', tag: `5,${y}`, at: 0 });
         if (o.deaf?.(tag, taps.get(tag)!) === true) return;
         [previous, focused] = [focused, tag];
-        // As the lab: this cell tells a focus by the field's flag alone.
         if (cell !== 'secure-fields') events.push({ kind: 'focus', tag, at: 0 });
         if (o.noKeyboard !== true) up = true;
       },
@@ -132,7 +112,6 @@ function fake(fields: readonly Field[], o: Fake = {}) {
         did.push(`type ${waited}`);
         keyed = true;
         if (focused === undefined) return;
-        // A key each 10 ms.
         const early = Math.min(text.length, Math.max(0, Math.ceil(((o.ready?.(focused) ?? 0) - waited) / 10)));
         if (o.strays === true && previous !== undefined) values = { ...values, [previous]: (values[previous] ?? '') + text.slice(0, early) };
         const whole = (values[focused] ?? '') + (o.taken?.(focused, text, waited) ?? text.slice(early));
@@ -196,7 +175,6 @@ describe('the fields', () => {
   }
 });
 
-/** The `nth` typing into a field at `wait`, from 1. */
 const nthAt = (wait: number, field: string, go: (nth: number) => boolean) => {
   let n = 0;
   return (tag: string, waited: number) => tag === field && waited === wait && go(++n);
@@ -208,7 +186,6 @@ describe('the leg over a fake app', () => {
     expect(WAITS.map((w) => count(readings, w))).toEqual([100, 100, 40]);
     expect([uncounted, givenUp, cut, missing]).toEqual([[], [], false, []]);
     expect(judged).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the wait can be 200 ms: .*none in 100 still allows 3 in 100 \(3\.0 %\) over all, and 3 in 10 \(30\.0 %\) for one field and situation/) });
-    // Each field and situation is first proven to take the focus, at today's wait; then drift meets every wait alike.
     expect(readings.slice(0, 10).every((t) => t.wait === CONTROL)).toBe(true);
     for (let i = 10; i + 30 <= readings.length; i++) expect(new Set(readings.slice(i, i + 30).map((t) => t.wait)).size).toBeGreaterThanOrEqual(2);
     expect(new Set(readings.slice(10, 40).map((t) => t.wait))).toEqual(new Set(WAITS));
@@ -242,7 +219,6 @@ describe('the leg over a fake app', () => {
     const one = await run({ ready: (tag) => (tag === 'pin' ? 120 : 0), strays: true });
     expect(one.judged).toMatchObject({ verdict: 'WARN', why: expect.stringContaining('(Compose PIN, keyboard up: 2 lost, keys in name)') });
     expect(one.judged.why).not.toContain('IBAN');
-    // The first tap of each proves it; one later tap is not taken, and the keys go to the field before.
     const missed = await run({ deaf: (tag, nth) => tag === 'pin' && nth === 6 });
     expect(missed.judged.verdict).toBe('WARN');
     expect(missed.judged.why).toMatch(/keyboard (up: 4 lost, keys in|down: 4 lost)/);
@@ -275,10 +251,8 @@ describe('the leg over a fake app', () => {
     const by = WAITS.map((w) => `${uncounted.filter((u) => u.wait === w).length} at ${w} ms`).join(', ');
     expect(judged).toMatchObject({ verdict: 'PASS', why: expect.stringContaining(`not counted, no touch arrived: ${by}`) });
     expect([givenUp, readings.every((t) => t.touched && t.took)]).toEqual([[], true]);
-    // Each reason has its own counts.
     const two = await run({ dropped: (tag, nth) => tag === 'pin' && nth === 6, failing: nthAt(100, 'N', (nth) => nth === 2) });
     expect(two.judged.why).toMatch(/not counted, not by the helper: 1 at 100 ms, 0 at 200 ms, 0 at 350 ms/);
-    // A focus or a key proves the tap: a loss is not excused by a touch the app did not log.
     expect((await run({ untold: true, ready: () => 150 })).judged.verdict).toBe('WARN');
     const deaf = await run({ deaf: (tag, nth) => tag === 'N' && nth === 6 });
     expect(deaf.readings.filter((t) => t.wrong !== undefined)).toMatchObject([{ field: 'React Native', touched: true, took: false }]);
@@ -303,10 +277,8 @@ describe('the leg over a fake app', () => {
       const { judged, readings } = await run({ unread });
       expect([judged.verdict, readings.length, readings.some((t) => t.late)]).toEqual(['PASS', 240, false]);
     }
-    // Never readable again: nothing is known of the keys, so nothing is judged.
     const never = await run({ unread: 1000 });
     expect([never.readings, never.uncounted[0].why]).toEqual([[], 'the app reports no state after the typing']);
-    // Keys seen in another field before it went are wrong all the same.
     const strayed = await run({ blinded: true, ready: () => 400, strays: true });
     expect(strayed.readings.length).toBeGreaterThan(0);
     expect(strayed.readings.every((t) => t.wrong!.endsWith('(the app reports no state after the typing)'))).toBe(true);
@@ -325,7 +297,6 @@ describe('the leg over a fake app', () => {
     expect(givenUp.map((g) => [g.field, g.situation, g.why])).toEqual([['Compose IBAN', 'down', 'no tap focused it'], ['Compose IBAN', 'up', 'no tap focused it']]);
     const its = readings.filter((t) => t.field === 'Compose IBAN');
     expect([...uncounted, ...its].every((t) => t.wait === 350)).toBe(true);
-    // With the keyboard up its keys went into the field before: wrong, not dropped.
     expect(its.length).toBeGreaterThanOrEqual(3);
     expect(its.every((t) => t.situation === 'up' && t.wrong!.includes('keys in '))).toBe(true);
     expect(count(readings, 100)).toBe(104);
@@ -343,7 +314,6 @@ describe('the leg over a fake app', () => {
     expect(tries[gave].clock - tries[0].clock).toBeGreaterThanOrEqual(60_000);
     expect(tries[gave - 1].clock - tries[0].clock).toBeLessThan(60_000);
     expect(did.filter((d) => d === 'tap pin')).toHaveLength(tries.length);
-    // Slow failures: a minute is past after two, and two are not enough.
     const slow = await run({ broken: (n) => n === 1 || n === 2, launchMs: 70_000 });
     expect(slow.givenUp).toEqual([]);
     const third: FocusReading[] = [];
@@ -358,7 +328,6 @@ describe('the leg over a fake app', () => {
       expect([...readings, ...uncounted].every((t) => t.wait === CONTROL)).toBe(true);
       expect([givenUp.length <= 3, missing.length]).toEqual([true, 1]);
     }
-    // Lost for good midway: no trial after it, and a loss seen before it still answers.
     const late = { deaf: (tag: string, nth: number) => tag === 'pin' && nth > 12, dropped: (tag: string, nth: number) => tag === 'pin' && nth > 12 };
     const midway = await run(late);
     expect(midway.givenUp).toHaveLength(1);
@@ -411,7 +380,6 @@ describe('the leg over a fake app', () => {
     const { g, did } = fake(ANDROID_FIELDS, { keysEndTouch: true });
     const r = await focus(g);
     expect([r.uncounted, r.givenUp, r.cut, twice(did)]).toEqual([[], [], false, 0]);
-    // After a failed trial what is in front is not known: nothing is touched, and the launch is made again.
     const failed = fake(ANDROID_FIELDS, { keysEndTouch: true, failing: () => failed.did.filter((d) => d.startsWith('type')).length === 2 });
     const after = await focus(failed.g);
     expect([after.uncounted.map((u) => u.why), after.givenUp, twice(failed.did)]).toEqual([['not by the helper'], [], 1]);
@@ -479,7 +447,6 @@ describe('the rules', () => {
     const cut = (n: Record<number, number>, change?: Parameters<typeof reading>[1]) => judge({ ...reading(n, change), cut: true });
     expect(cut({ 100: 60, 200: 60, 350: 10 })).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^PARTIAL, not every trial was made: the wait can be 200 ms.*3 in 60 \(5\.0 %\) over all/) });
     for (const wait of [100, 200]) expect(cut({ 100: 60, 200: 60, 350: 40, [wait]: 59 })).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringContaining(`only 59 of 60 trials at ${wait} ms`) });
-    // Every kind in both situations, as a whole run.
     expect(cut({ 100: 60, 200: 60, 350: 40 }, (t) => (t.field === 'Compose PIN' ? { situation: 'down' } : {}))).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringContaining('no secure field with the keyboard up') });
     expect(judge(reading({ 100: 60, 200: 60, 350: 40 })).verdict).toBe('INCONCLUSIVE');
   });

@@ -17,61 +17,16 @@ import {
 import { resolveSettled, type RefusedOnPresentElement } from './resolve.js';
 
 /**
- * The WINDOW model (Android): the soft keyboard is a window of its own,
- * absent from the uiautomator tree — a node under it resolves, settles and
- * reports a rect like any other, and a tap at its centre presses a key
- * (measured 2026-10-03, finportal login: a stray character in the password
- * field, nothing submitted, the tap reported done). The adapter's oracle
- * (`KeyboardOracle`, adapters/types.ts) answers where it is (`state()`, one
- * `dumpsys window displays`) and, independently, whether the input method
- * says one is shown at all (`witness()`); `back` hides it. This module owns
- * everything that follows from those facts — the bounded re-check a veto
- * starts, the one look after the key, the blind dismissal after a fill, and
- * the words — one adapter at the seam `keyboard-model.ts` describes, beside
- * the in-tree model. It never asks the oracle itself: every question goes
- * to a reading (ui-tree/keyboard-cover.ts#readKeyboard), which owns the
- * call order, the floating panel and the veto (`witnessDenies`) — this
- * module acts on the verdicts. Chosen by `keyboard.ts#keyboardModel` for an
- * adapter WITH the oracle; the platform label is never read.
- */
-
-/**
- * The vetoed path's bounded re-check: when the window state says a keyboard
- * covers the tap point and the input method says none is shown, NOTHING is
- * sent on that one disagreeing sample. Both sources are asked again every
- * KEYBOARD_DISAGREEMENT_POLL_MS for at most KEYBOARD_DISAGREEMENT_BUDGET_MS.
- *
- * The figures come from the one measurement there is (Pixel_3a AVD, API 33,
- * 2026-10-04): after a tap that navigated away, the window state went on
- * reporting the keyboard, full frame, for "a few seconds" — it had cleared
- * by the third of three samples taken a second apart — while the input
- * method already said not shown. Three seconds covers that; half a second
- * is the settle poll's cadence (resolve.ts), so a stale state is noticed
- * clearing within one round. Six rounds at most (500 ms to 3000 ms); what a
- * round asks — 2 queries while the point stays covered (3 when the panels
- * call carries no input-method word), up to 4 (5) when the old point clears
- * and the moved target is judged on a fresh reading, 24 at worst (30) — is
- * counted on ui-tree/keyboard-cover.ts (WHAT A READING ASKS).
+ * API 33: for about 3 s after a navigation the window state keeps reporting a keyboard the input method already denies.
  */
 export const KEYBOARD_DISAGREEMENT_POLL_MS = 500;
 export const KEYBOARD_DISAGREEMENT_BUDGET_MS = 3_000;
 
 /**
- * Anything that went wrong AFTER `back` was pressed. The key press is a side
- * effect that cannot be taken back and cannot be made conditional — `input
- * keyevent 4` has no "only if the IME is up" form — so between the adapter
- * saying "shown" and the key landing, a keyboard that hid by itself (or a
- * wrong "shown") turns `back` into a NAVIGATION. The race cannot be removed;
- * it can be reported. (Seen for real on 2026-10-03, by hand: a system search
- * screen that had raised its keyboard on two earlier visits did not on the
- * third, and the `back` meant for the keyboard sent the app beneath it to the
- * background.) Every failure past the key press is therefore this class: its
- * message says back was pressed, and `backPressed` (its `traceLine`) carries
- * the trace-sized sentence for the flow engine. The original error is the
- * `cause`.
+ * The key press has no "only if the keyboard is up" form: a keyboard that hid by itself turns `back` into a navigation.
+ * The message must therefore say that back was pressed.
  */
 export class AfterKeyboardDismissal extends KeyboardGuardError {
-  /** `the soft keyboard covered <target>; back pressed` — the trace line, under the name that says what it records. */
   readonly backPressed: string;
   constructor(message: string, backPressed: string, options?: ErrorOptions) {
     super(message, backPressed, options);
@@ -81,15 +36,9 @@ export class AfterKeyboardDismissal extends KeyboardGuardError {
 }
 
 /**
- * The two sources would not agree within the budget: the window state kept
- * a keyboard over the tap point, the input method kept saying none is
- * shown. NOT an AfterKeyboardDismissal — no `back` was pressed, and no tap
- * was sent either: `back` would navigate if the input method is right, the
- * tap would press a keyboard key if the window state is. A refusal, because
- * acting on either guess is the harm this guard exists to prevent.
+ * Nothing was sent: back would navigate if the input method is right, the tap would press a key if the window state is.
  */
 export class KeyboardStateDisagreement extends KeyboardGuardError implements RefusedOnPresentElement {
-  /** Nothing sent, the target resolved: a refusal on a present element (resolve.ts#RefusedOnPresentElement) — an `optional:` does not skip it. */
   readonly refusedOnPresentElement = true;
   constructor(message: string, traceLine: string) {
     super(message, traceLine);
@@ -97,66 +46,11 @@ export class KeyboardStateDisagreement extends KeyboardGuardError implements Ref
   }
 }
 
-// ─── The decisions ───────────────────────────────────────────────────────────
-//
-// The four moments at which the guard and the dismissal decide — the first
-// look, a re-check round, the look after the one `back`, the post-fill
-// dismissal — are NOT one table over one union of samples returning one
-// four-way action: each moment can produce only a subset of the four answers
-// (the first look never `refuse`s, the look after the back never `back`s
-// again). With one table, every call site switches over answers its moment
-// cannot get, runtime throws guard arms no input reaches, and one word means
-// two things (`hold`: "wait and ask again" in the guard, "do nothing" in the
-// dismissal). So each moment is its own decision with its own result type,
-// and the compiler — not a runtime throw — rules out the impossible arms.
-//
-// Two of the four are one ternary each over one input, so they are written
-// where they are used, not as functions whose row tests would test the
-// ternary while the bugs live in the orchestration around it: the first
-// look's is the `denied` verdict's branch in `windowModel.guard` below (the
-// veto itself is the reading's, ui-tree/keyboard-cover.ts#witnessDenies),
-// its rows beside it; the look after `back` is the skeleton's one shared
-// ternary over the confirming look (keyboard.ts#resolveClearOfKeyboard, the
-// same for both models), and its rows — the reasons behind proceed and
-// refuse on THIS model — sit on the window `Hiding` that supplies the words.
-// The two that carry a RULE are functions: `recheck` holds the budget rule
-// beside the answer it shapes, `dismissal` the one `unknown → back` row in
-// the codebase. There is one `pressKey('back')` for the keyboard
-// (`pressBack`, below), one `unknown → back` rule (the dismissal's) and one
-// `unknown → proceed` rule (the guard's, in keyboard.ts), each with its
-// reason beside it.
-
-/**
- * What `dismissal` decides for ONE call: press `back`, press nothing, or
- * press nothing and SAY that the input method reports a keyboard the window
- * state gives no area (`unlocated`, the `dismissal` row below). A decision,
- * not a capability — `DismissalMeans` (ui-tree/soft-keyboard.ts,
- * `'back' | 'none'`) says what the ADAPTER has to hide a keyboard with,
- * fixed per adapter, and an adapter with `back` in hand still decides
- * `nothing` here when the state is hidden or the witness denies the
- * keyboard. Two literal sets on purpose: `none` is "no means", `nothing` is
- * "do nothing this time".
- */
 export type DismissalDecision = 'back' | 'nothing' | 'unlocated';
 
 /**
- * One round of the bounded re-check that a vetoed first look starts, while
- * the window state STILL covers the point (a round in which it stopped
- * covering ends the wait in the guard itself — the same fail-open rule as
- * the first look, resolve again and tap). The budget rule lives HERE,
- * beside the answer it shapes (`waitedMs` is how long the rounds have taken
- * so far). `now` is the round's verdict on the point (`over` on a fresh
- * reading), which carries the input method's word:
- *
- *   covered, confirmed (witness shown)          → back   (even when the budget is spent)
- *     The input method has come round: the normal dismissal, as if it had
- *     said so at first.
- *   denied (witness hidden) / covered, not confirmed (witness unknown)
- *                                              → hold, or refuse once waitedMs ≥ KEYBOARD_DISAGREEMENT_BUDGET_MS
- *     A witness that said "hidden" half a second ago and cannot be reached
- *     now has confirmed nothing — so unlike the first look, `unknown` presses
- *     nothing here. When the budget ends still disagreeing: a refusal
- *     (KeyboardStateDisagreement) — acting on either guess is the harm.
+ * Unlike on the first look, an input method that could not be asked presses nothing: it denied the keyboard a moment
+ * ago and has confirmed nothing since.
  */
 export function recheck(now: Covering, waitedMs: number): 'back' | 'hold' | 'refuse' {
   if (now.kind === 'covered' && now.confirmed) return 'back';
@@ -164,56 +58,9 @@ export function recheck(now: Covering, waitedMs: number): 'back' | 'hold' | 'ref
 }
 
 /**
- * The dismissal after a fill — no point, no second look; `covering` here
- * means shown anywhere (the reading's `anywhere`), and the input method's
- * word is asked through the reading: `corroborated` for a shown one (the
- * veto, `witnessDenies`), `unlocated` for a hidden one. Async, over the
- * reading, so the rows below are this function's and the witness is never
- * handed out raw; the rows are pinned through a scripted oracle, one per
- * row.
- *
- *   window clear (hidden) · witness hidden / unknown → nothing
- *     Nothing to dismiss — back with no keyboard up NAVIGATES (the
- *     2026-10-03 finding: a custom PIN pad, a hardware keyboard, a picker).
- *   window clear (hidden) · witness shown            → unlocated (nothing pressed, said)
- *     The row of docs/bugs/2026-10-05-android-floating-gboard-keyboard.md:
- *     the input method says a keyboard is shown, the window manager gives it
- *     no area. It was written for a floating Gboard, inferred to contribute
- *     no IME insets; the device check MEASURED otherwise on API 33: a
- *     floating Gboard keeps a 132-px inset band (`covering` here, `back` by
- *     the row below — which hid it and left the form, measured), its panel
- *     being a second rect of the IME window's region, read beside the band
- *     (`panels`, adapters/android-wm.ts#panelsBeyond). The row stays, for
- *     the disagreement it names — the one window-hidden read seen with an IME
- *     on screen was the panel still coming up, right after the focus tap, and
- *     another IME or Android version is unmeasured. Not `back`:
- *     the row is the 2026-10-04 disagreement turned over, and there the
- *     side that lagged was measured to be the window state, but `mInputShown`
- *     is not known NOT to lag a navigation — and a `back` on a screen with
- *     no keyboard pops it (the same note, step 2: the form was popped). So
- *     nothing is pressed and the caller is told (`UNLOCATED_KEYBOARD`), as
- *     the note's "at minimum, surface it" direction asks.
- *   window unknown                            → back
- *     The ONE place unknown means back: the adapter could not tell (the
- *     command failed, or printed a format it does not recognise), and after
- *     a fill a keyboard left up over the next tap is the likelier harm. No
- *     witness is asked: there is no window state for it to contradict.
- *   covering · witness shown / unknown        → back
- *   covering · witness hidden                 → nothing
- *     As the guard's first look: the veto applies to the dismissal too (the
- *     stale window state after a navigation is where it was measured), and
- *     with nothing to wait for, a denied keyboard is simply left alone.
- *
- * The witness is asked for `clear` too — one more filtered
- * `dumpsys input_method` per dismissal whose window reads hidden (its cost:
- * AndroidAdapter's keyboardWitness). It can only ADD a sentence there,
- * never a key. The window state is read without its region (`anywhere`):
- * with no point, a floating panel changes nothing here.
- *
- * The WINDOW model's alone: its `unknown → back` row assumes an oracle that
- * could not answer. A reading without one (the in-tree model) also reads
- * `unknown` — no band in the tree — and must never come here; its dismissal
- * presses nothing on `unknown` (keyboard-in-tree.ts, `dismiss`).
+ * `back` with no keyboard up navigates, so a hidden window state never presses it, even when the input method says
+ * shown. An unknown one does: after a fill, a keyboard left over the next tap is the likelier harm. Window model only:
+ * an in-tree reading also answers unknown, and must press nothing on it.
  */
 export async function dismissal(reading: KeyboardReading): Promise<DismissalDecision> {
   const window = await reading.anywhere();
@@ -222,112 +69,32 @@ export async function dismissal(reading: KeyboardReading): Promise<DismissalDeci
   return (await reading.corroborated()) ? 'back' : 'nothing';
 }
 
-// ─── The model ───────────────────────────────────────────────────────────────
-
-/**
- * THE ONE `back` averi sends for keyboard reasons: the guard's dismissal
- * and `dismissKeyboard` both come through here, and only after a decision
- * has said `back` — on the input method's word of the reading that decided
- * it (its own call, or the panels call one call earlier: A169), or on
- * `dismissal`'s one `unknown → back` row (no witness: there is no window
- * state for it to contradict) — never after the key, never on a path that
- * presses nothing.
- */
 const pressBack = (adapter: KeyboardAdapter): Promise<void> => adapter.pressKey('back');
 
-/** The input method could not be asked over this verdict — the window state alone stands, and the wording must say so. */
 const unasked = (verdict: Covering): boolean => verdict.kind === 'covered' && !verdict.confirmed;
 
-/**
- * The window model over one adapter — one WITH the oracle
- * (keyboard.ts#keyboardModel chooses), which every reading it takes asks.
- * `guard` and `dismiss` are the protocols ARCHITECTURE.md §8 describes; the
- * facts behind each row are at the row.
- */
 export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
   return {
-    /**
-     * The guard's protocol once the window state has put a keyboard over
-     * the tap point and the reading has asked the witness over it
-     * (`CoveredLook.verdict`): press `back` unless it DENIES the keyboard —
-     * the "shown" just read can be stale and `back` with no keyboard up
-     * navigates away. Denied: nothing is sent, neither back nor the tap; both
-     * sources are asked again for a bounded time (`recheck`, the constants
-     * above):
-     *   · the window state stops covering the point (hidden, a frame
-     *     elsewhere, or unknown — fail open as everywhere): resolve AGAIN
-     *     (time has passed) and hand back that node, with a note that says
-     *     the wait happened — kept rather than dropped as noise, because up
-     *     to three seconds of a step's time need an explanation in the
-     *     trace, and a later surprise on this screen should point here;
-     *   · the witness turns to `shown`: the normal dismissal, as if it had
-     *     said so at first;
-     *   · still disagreeing when the budget ends: KeyboardStateDisagreement —
-     *     nothing was sent.
-     * Then the `Hiding`: the one `back`, and ONE look after it — the frame
-     * decides, never a loop: a keyboard `back` does not hide (a field that
-     * re-requests it, an IME that ignores back) would be a `back` per round,
-     * and the second one navigates. Anything that fails from the key press
-     * on — the target not coming back, a refusal, the keyboard staying — is
-     * an AfterKeyboardDismissal: the message says `back` was pressed (see
-     * the class).
-     *
-     * Cost: the witness query was the first look's (its `over`); the second
-     * resolve and the second look happen only here, in the overlap case. A
-     * re-check round is `over` on a fresh reading, and, once that reads the
-     * old point clear, the settle and `over` on another fresh reading at the
-     * target's new point (ui-tree/keyboard-cover.ts counts both, and the
-     * whole wait).
-     */
     async guard({ target, opts, point: at, verdict, what, covered }: CoveredLook): Promise<{ cleared: ClearedLook } | { hiding: Hiding }> {
       const backPressed = `${covered}; back pressed`;
-      /** The last verdict over the point, with the input method's word — the wording of a later failure depends on whether it could be asked. */
       let last = verdict;
-      /** The point being judged: the first resolution's, until a look during the wait finds the target elsewhere. */
       let judged = at;
-      /** How long the input method took to confirm the keyboard, when it denied it at first. */
       let confirmedAfterMs: number | undefined;
 
-      // The FIRST look, once the window state covers the point (the
-      // not-covering case never reaches this model — keyboard.ts's one
-      // fail-open rule):
-      //   witness shown / unknown                   → back
-      //     The window state's own decision: a witness that cannot be asked —
-      //     adb failure, an Android version that does not print `mInputShown`
-      //     (unverified outside API 33; the stale-window hazard REMAINS
-      //     there) — leaves it standing.
-      //   witness hidden (`denied`)                 → hold
-      //     The veto (the reading's `witnessDenies`). The window state can be
-      //     stale for seconds after a navigation (measured 2026-10-04: full
-      //     frame reported, input method already said not shown); `back` then
-      //     navigates, a tap then presses a key. Nothing is sent on one
-      //     disagreeing sample; the re-check rounds follow.
       if (verdict.kind === 'denied') {
         const disagreement = `the window state reported a soft keyboard over ${what} that the input method denied`;
         for (let waited = KEYBOARD_DISAGREEMENT_POLL_MS; ; waited += KEYBOARD_DISAGREEMENT_POLL_MS) {
           await sleep(KEYBOARD_DISAGREEMENT_POLL_MS);
-          // A fresh reading each round, read WHOLE — band and panels: the
-          // first look may have found the point under a floating panel, and
-          // the band alone would read it clear here and tap a key. No tree and
-          // no subject: the oracle answers, and the first look already ruled
-          // out the keyboard's own UI.
+          // Band and panels both: the band alone reads clear when the point lies under a floating panel.
           const now = readKeyboard(adapter);
           let window = await now.over(judged);
           if (window.kind === 'clear' || window.kind === 'unknown') {
             const settled = seenLook(adapter, await resolveSettled(adapter, target, opts));
-            // Where the target is NOW is judged on a FRESH reading, taken after
-            // the settle: a frame that left the old point but lies over the new
-            // one (the layout moved while averi waited) is still a keyboard over
-            // the target, and the wait goes on with that point. Never on `now`:
-            // a reading is of one moment, and its frame and the input method's
-            // word (A169: the panels call's own) are from before the settle's
-            // reads — a `shown` kept across them confirmed a keyboard that had
-            // gone, and `back` navigated.
+            // A fresh reading, not `now`: what `now` holds predates the settle, and a stale "shown" would press back on
+            // a keyboard already gone.
             const moved = tapPoint(settled.node);
             window = await readKeyboard(adapter).over(moved);
             if (window.kind === 'clear' || window.kind === 'unknown') {
-              // The keyboard left the point (or the state could not be read): the
-              // fail-open rule — proceed, saying how long the wait took.
               return {
                 cleared: withNote(
                   settled,
@@ -346,18 +113,11 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
             break;
           }
           if (round === 'refuse') {
-            // The last answer decides the wording: a witness that could not be
-            // asked in the later rounds ends here too, and "says no keyboard is
-            // shown" would then claim an answer nobody gave.
             const inputMethod =
               unasked(window)
                 ? `the input method said none was shown at first, then could not be asked, and nothing had confirmed a ` +
                   `keyboard after ${KEYBOARD_DISAGREEMENT_BUDGET_MS}ms`
                 : `the input method says no keyboard is shown, and the two still disagreed after ${KEYBOARD_DISAGREEMENT_BUDGET_MS}ms`;
-            // Names MCP tools and "a flow" — the deliberate exception recorded
-            // at the "back did not close it" error below. The flow half names
-            // only what a flow can do: `wait:` takes an element or a state,
-            // never a duration, and nothing in a flow waits on the keyboard.
             throw new KeyboardStateDisagreement(
               `The window state reports a soft keyboard over ${what} — its frame ${frameText(window.frame)} ` +
                 `contains the tap point (${judged.x},${judged.y}) — but ${inputMethod}. Neither back nor the tap was sent: ` +
@@ -369,13 +129,10 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
               `${disagreement}; nothing sent`,
             );
           }
-          // hold: one more round
         }
       }
 
       const did = `pressing back to hide the soft keyboard that covered ${what} at (${judged.x},${judged.y})`;
-      // When the witness could not be asked, back went out on the window state
-      // alone — the fallback — and the reader must know the veto did not run.
       const hint =
         (unasked(last)
           ? 'If no keyboard was really up at that moment (the input method could not be asked whether a keyboard was shown), '
@@ -385,53 +142,22 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
         hiding: {
           perform: () => pressBack(adapter),
           sent: 'back was pressed to hide the soft keyboard',
-          // The look after the one `back`, to confirm the keyboard went: the
-          // skeleton's one confirming look (`lookAgain` — the first look's
-          // reading rule, the frame alone), the branch its shared
-          // ternary. No witness: the key is already pressed, the frame decides
-          // — and comes back with the refusal, so the message can quote it
-          // without a second look.
-          //   window clear / unknown                    → proceed (`hidden`)
-          //     Gone, unreadable, or a frame still shown but elsewhere — fail
-          //     open; the note says when the state could not be read, and says
-          //     "hidden" for the frame elsewhere too: after `back` that is a
-          //     floating or split IME that moved, unmeasured, and the wording
-          //     is not changed without a measurement (the in-tree model's
-          //     `clear` row, measured on the keyboard-avoiding layout, has its
-          //     own sentence).
-          //   covering                                  → refuse (`stillCovering`)
-          //     Still covered after the one dismissal: THROW, tap nothing.
+          // Never a second `back`: it would navigate.
           looks: 1,
-          // The target did not come back (or came back ambiguous). Say what
-          // averi did to the screen first: without it the caller reads a bare
-          // timeout on a screen that `back` may have left.
           failed: (e) =>
             new AfterKeyboardDismissal(
               failedLookMessage(e, `This was the second look, after ${did}. ${hint}`, (headline) => `After ${did}: ${headline}. ${hint}`),
               backPressed,
               { cause: e },
             ),
-          // `unknown` after the dismissal fails open like everywhere else — the
-          // tap goes ahead — but the note must not claim what was not seen.
           hidden: (after) =>
             after.kind === 'unknown'
               ? `${backPressed}; the keyboard's state afterwards could not be read`
               : confirmedAfterMs === undefined
                 ? `${covered}; hidden before tapping`
                 : `${covered}; hidden before tapping (after waiting ${confirmedAfterMs}ms for the input method to confirm it)`,
-          // Honest advice only: scroll_until judges above the keyboard but
-          // cannot lift a target the keyboard covers at the end of the
-          // content, the case this refusal is; tapping outside a field does
-          // not close the Android IME; `enter` may submit the form; and a flow
-          // has neither a key step nor a coordinate tap.
-          //
-          // A deliberate exception, of the kind launchRefused's comment
-          // records in adapters/android.ts: this string names MCP tools
-          // (ui_snapshot, press_key) and speaks of "a flow", vocabulary of the
-          // two layers ABOVE interact. Kept, as in verify/capture.ts and
-          // interact/scroll-text.ts#hideToJudgeWholeScreen: the reader's next move differs per surface, and
-          // one message with two honest halves beats two translation sites that
-          // must agree. Only words cross the layer, no import.
+          // No advice to scroll, tap outside or press enter: a scroll cannot lift a target at the end of the content,
+          // Android keeps the keyboard on an outside tap, and enter may submit the form.
           stillCovering: async ({ frame: still, point }) =>
             new AfterKeyboardDismissal(
               `Pressed back to hide the soft keyboard covering ${what}, but back did not close it: the keyboard frame ` +
@@ -445,30 +171,7 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
       };
     },
 
-    /**
-     * The dismissal after a fill: `back` is pressed only if the window state
-     * does not say the keyboard is HIDDEN, because `back` with no keyboard up
-     * NAVIGATES BACK — a field that raises no keyboard (a custom PIN pad, a
-     * hardware keyboard, a picker) would turn `dismissKeyboard: true` into
-     * leaving the screen. The rows (and their reasons) are `dismissal`'s:
-     * - shown   → back — unless the independent witness denies the
-     *   keyboard: then nothing is pressed, and nothing is waited for;
-     * - hidden  → nothing: there is nothing to dismiss — unless the witness
-     *   says a keyboard IS shown: still nothing pressed, and a `warning`
-     *   saying so (the `unlocated` row);
-     * - unknown → back, the witness not asked.
-     * One oracle query per dismissal (its cost: AndroidAdapter's
-     * keyboardState), and the witness query when that query says shown or
-     * hidden — a reading with no tree, asked `anywhere`, then `corroborated`
-     * or `unlocated`; never the region. No read after the `back` confirms it
-     * went: best effort, as the warning the in-tree model returns instead of
-     * a throw relies on. Reads
-     * none of the options; its result is empty except for the `unlocated`
-     * warning — a run with dismissals configured is byte-identical to one
-     * without.
-     */
     async dismiss(): Promise<DismissResult> {
-      // Shown ANYWHERE is in the way — there is no point to test.
       const decision = await dismissal(readKeyboard(adapter));
       if (decision === 'back') await pressBack(adapter);
       if (decision === 'unlocated') {

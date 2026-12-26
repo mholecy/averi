@@ -2,21 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { batchedWipe, FIELDS, GO, judgeWipe, recordOf, repeatOf, toldBy, TYPED, wipe, type WipeGround, type WipeTrial } from '../../scripts/truth/measure-wipe.js';
 import type { LabApp, LabState } from '../../scripts/truth/schema.js';
 
-// A253's clearText leg off the device: a fake app whose field takes the keys as sent, one of which it can lose or take
-// late. Whether a device loses one is what the owner's run is for.
-
 interface Fake {
-  /** Loses one delete of every batched call. */
   loses?: boolean;
-  /** Takes the last delete of a batched wipe only after the next key typed. */
   late?: boolean;
   perKeyMs?: number;
-  /** The field of this tag takes no text. */
   deaf?: string;
   slow?: number;
-  /** Every so many texts put in, one loses a character. */
   drops?: number;
-  /** The app reports no value after a batched wipe. */
   gone?: boolean;
 }
 function fake(o: Fake = {}) {

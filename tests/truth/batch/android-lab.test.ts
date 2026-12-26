@@ -10,12 +10,6 @@ import { LabEmu, reinstallProgress } from '../../../scripts/truth/batch/lab-emu.
 import type { BlockCtx, NeedCtx } from '../../../scripts/truth/batch/runner.js';
 import { CATALOG, DEVICE_APK, fixture, LAB_SERIAL, labWorld, runOf, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-// scripts/truth/batch/android-lab.ts over the fake lab (lab-fakes.ts): the `android` need and its recheck, the
-// handlers' need, the tri-state reads around a block, a tree kept with its fitness as a fixture, the probe's own
-// restore as a bounded child, the chooser's stretch. Real files in a temp dir, through io.ts. Every call of every test
-// is checked for the VIOLATIONs lab-fakes.ts records (b11-dry's, made exact; afterEach): an adb call for another
-// serial, any `input tap`.
-
 let dir: string;
 let world: LabWorld;
 const steps: string[] = [];
@@ -164,7 +158,6 @@ describe('the handlers\' need: the counts a block expects', () => {
   });
 });
 
-/** A block's ctx, recording its lines and windows. */
 function blockCtx() {
   const events: string[] = [];
   const windows = new Map<string, WindowSpec>();

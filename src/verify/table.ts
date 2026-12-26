@@ -1,20 +1,6 @@
-/**
- * Fixed-width table mechanics for the parity reports: column padding, the
- * header, and the rule under it.
- *
- * Deliberately NOT a reporting framework. The rect and color tables differ in
- * column count, column widths and trailing markers, and their prose sections
- * (MISSING causes, the dispatch-and-re-measure advice) differ word for word —
- * that wording is measured advice earned from specific bugs, not boilerplate,
- * and collapsing it would cost more than it saves. Only the ALIGNMENT is
- * shared, because two tables printed into the same report drifting out of
- * alignment is the failure this prevents.
- */
-
 export interface Column {
   title: string;
   width: number;
-  /** Default 'right'. The anchor/id column is the 'left' one. */
   align?: 'left' | 'right';
 }
 
@@ -26,12 +12,7 @@ export function headerWithRule(columns: Column[], trailing = ''): [header: strin
   return [header, '-'.repeat(header.length)];
 }
 
-/**
- * One data row. `cells` is positional against `columns`, and a SHORT `cells`
- * ends the row there rather than padding out the remaining columns — a row
- * with nothing left to say must not trail whitespace before its marker (the
- * aspect row on a single-platform run supplies no delta cells).
- */
+/** Short `cells` end the row there, without blanks before the marker. */
 export function row(columns: Column[], cells: string[], trailing = ''): string {
   return cells.map((text, i) => cell(text, columns[i])).join(' ') + trailing;
 }

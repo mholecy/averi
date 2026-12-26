@@ -7,9 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { exec, ExecError } from '../../src/adapters/exec.js';
 import { ROOT } from '../helpers/path-hygiene.js';
 
-// The helpers of A229's owner script (docs/truth/live-records/a229-stale-companion/run.sh): what it does to other
-// simulators' registry entries, and what it takes for a landed tap. On files of the test's own; no simulator, no idb.
-
 const DIR = join(ROOT, 'docs/truth/live-records/a229-stale-companion');
 const has = (cmd: string) => spawnSync(cmd, ['--version']).status === 0;
 const MINE = 'MINE';
@@ -58,7 +55,7 @@ describe.skipIf(!has('python3'))('registry.py restore', () => {
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/^LIVE: lost since the start, put back/m);
     expect(r.out).toMatch(/^GONE: missing now, its companion does not answer, left out$/m);
-    expect(r.out).not.toMatch(/pid|127\.0\.0\.1|x\.sock/); // it lands in the committed run.log.txt
+    expect(r.out).not.toMatch(/pid|127\.0\.0\.1|x\.sock/);
     expect(r.out).toMatch(/^NOSOCK: missing now, its companion does not answer/m);
     expect(state().map((e) => e.udid)).toEqual(['LIVE', 'NEW']);
     expect(existsSync(join(dir, 'state.lock'))).toBe(false);

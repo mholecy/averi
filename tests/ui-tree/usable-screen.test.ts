@@ -5,10 +5,8 @@ import type { ScreenSize } from '../../src/ui-tree/geometry.js';
 import { judgedScreen, treeScreen, usableScreen, usableScreenOf } from '../../src/ui-tree/usable-screen.js';
 import { el, FakeAdapter, node, screen } from '../helpers/fake.js';
 
-/** A read that failed, as the read seam returns it (a TreeRead): usableScreen asks only its tree. */
 const failedRead = (message: string): TreeRead => ({ error: new Error(message) });
 
-/** A fake whose tree is `root` and whose device reports `viewport` (or throws it, as a failed `wm size` would). */
 function device(root: UiNode, viewport: DeviceScreen | Error): FakeAdapter {
   const fake = new FakeAdapter({ s: root }, 's');
   if (viewport instanceof Error) {
@@ -21,12 +19,10 @@ function device(root: UiNode, viewport: DeviceScreen | Error): FakeAdapter {
   return fake;
 }
 
-/** The usable screen of `fake`'s tree as it reads now. */
 const usableOf = async (fake: FakeAdapter) => usableScreen(fake, { tree: await fake.uiTree() });
 
 const box = (width: number, height: number) => ({ x: 0, y: 0, width, height });
 
-/** The one derivation, pure: the device as built or turned, a window the tree vouches for, or nothing. */
 describe('usableScreenOf — the device, turned as the window says; else a window the tree vouches for; else nothing', () => {
   const size = (width: number, height: number, reliable: boolean, trustworthyHeight: boolean): ScreenSize => ({ width, height, reliable, trustworthyHeight });
   const PORTRAIT = { width: 1080, height: 2220 };
@@ -122,29 +118,22 @@ describe('usableScreen — the oriented box: the device screen, turned only when
 });
 
 describe('usableScreen — the boxes a point is judged in, by the window\'s own sides', () => {
-  /** idb's rectless root over `children`. */
   const idbRoot = (...children: UiNode[]) => node({ role: 'container', rect: box(0, 0), children });
   const PORTRAIT = { width: 402, height: 874 };
   const IPAD = { width: 820, height: 1180 };
-  /** An idb landscape window `w` with a button at 700,100 and, `card`, a card straddling its right edge (the window then unreliable). */
   const landscape = (w: { width: number; height: number }, card = true) =>
     idbRoot(node({ role: 'other', rect: { x: 0, y: 0, ...w }, children: [node({ role: 'button', rect: { x: 700, y: 100, width: 100, height: 40 } }), ...(card ? [node({ role: 'other', rect: { x: 820, y: 50, width: 300, height: 200 } })] : [])] }));
-  /** Rows walked to y 2950, `width` wide (no window: a walked width, not a window's). */
   const walked = (width: number) => idbRoot(...[0, 400, 800, 1200, 1600, 2000, 2400, 2950].map((y) => node({ role: 'text', rect: { x: 0, y, width, height: 50 } })));
-  /** An iPad landscape window with a 2400-wide strip in it. */
   const ipad = (height: number) => idbRoot(node({ role: 'other', rect: { x: 0, y: 0, width: 1180, height }, children: [node({ role: 'other', rect: { x: 0, y: 600, width: 2400, height: 100 } })] }));
   it.each([
-    // A turn suggested but witnessed by no window: the box either way up — the tap refuses only a point outside both.
     ['an idb landscape window a straddling card makes unreliable: either way up', landscape({ width: 874, height: 402 }), PORTRAIT, [box(402, 874), box(874, 402)]],
     ['an iPad landscape window 1180x820 with a 2400-wide strip: either way up', ipad(820), IPAD, [box(820, 1180), box(1180, 820)]],
     ['…20 pt short of the panel (1180x800): either way up', ipad(800), IPAD, [box(820, 1180), box(1180, 820)]],
     ['a walked width (852 on a 393x852 panel): turned, either way up', walked(852), { width: 393, height: 852 }, [box(852, 393), box(393, 852)]],
-    // A landscape idb window a few percent short of the panel still says turned (TURNED_WIDTH_SLACK_PCT, 5 %).
     ['874x380, unreliable', landscape({ width: 874, height: 380 }), PORTRAIT, [box(402, 874), box(874, 402)]],
     ['874x380, reliable', landscape({ width: 874, height: 380 }, false), PORTRAIT, [box(874, 402), box(402, 874)]],
     ['874x390, unreliable', landscape({ width: 874, height: 390 }), PORTRAIT, [box(402, 874), box(874, 402)]],
     ['852x402 (2.5 % short), unreliable', landscape({ width: 852, height: 402 }), PORTRAIT, [box(402, 874), box(874, 402)]],
-    // No turn suggested: the panel as built alone.
     ['a witnessed portrait window: the panel alone', node({ role: 'container', rect: box(402, 874), children: [node({ role: 'button', rect: { x: 450, y: 280, width: 100, height: 40 } })] }), PORTRAIT, [box(402, 874)]],
     ['a portrait idb window a straddling card makes unreliable: no turn', idbRoot(node({ role: 'other', rect: box(402, 874), children: [node({ role: 'other', rect: { x: 300, y: 80, width: 300, height: 200 } })] })), PORTRAIT, [box(402, 874)]],
     ['a window as wide as the turned panel but TALLER than its short side (874x874): nothing', idbRoot(node({ role: 'other', rect: box(874, 874) })), PORTRAIT, [box(402, 874)]],
@@ -152,7 +141,6 @@ describe('usableScreen — the boxes a point is judged in, by the window\'s own 
     ['no window, a walk that happens to measure the panel turned (874x402): still nothing', idbRoot(node({ role: 'cell', rect: { x: 574, y: 80, width: 300, height: 40 } }), node({ role: 'text', rect: { x: 0, y: 362, width: 402, height: 40 } })), PORTRAIT, [box(402, 874)]],
     ['the stated LOSS: a landscape idb tree with no window and a straddling card — nothing says turned', idbRoot(...[0, 400, 800, 1600, 2950].map((y) => node({ role: 'text', rect: { x: 0, y, width: 874, height: 50 } })), node({ role: 'other', rect: { x: 820, y: 50, width: 300, height: 200 } })), PORTRAIT, [box(402, 874)]],
     ['an Android top split-screen pane (1080x1000 on 1080x2400): unturned', node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 1000 } }), { width: 1080, height: 2400 }, [box(1080, 2400)]],
-    // A witnessed landscape window: the turned box alone.
     ['a WDA root 874x402 on a 402x874 panel: turned, witnessed', node({ role: 'container', rect: box(874, 402) }), PORTRAIT, [box(874, 402)]],
   ] as const)('%s', async (_name, tree, dev, boxes) => {
     expect((await usableOf(device(tree, dev)))?.boxes).toEqual(boxes);
@@ -223,7 +211,6 @@ describe('usableScreen — the system bands, the device\'s only', () => {
 });
 
 describe('usableScreen — `fresh`: the device read again first (the tap\'s re-read before a refusal)', () => {
-  /** A device whose size reads `sizes` in turn, a fresh read included, recording what each read asked. */
   const reads = (...sizes: (DeviceScreen | Error)[]) => {
     const asked: unknown[] = [];
     return {

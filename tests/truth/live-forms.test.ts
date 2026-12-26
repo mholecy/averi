@@ -9,12 +9,6 @@ import { fillReply } from '../../src/interact/fill-text.js';
 import { ACTIVE_WINDOW_HINT } from '../../src/ui-tree/miss.js';
 import { readLiveRecord, recordedCase, withFieldValue, type LiveRecord } from '../helpers/live-records.js';
 
-// Lab note F2A1's live form cases (scripts/truth/live-forms.ts), over the committed record of round 6's Android device
-// check (docs/truth/live-records/android-vis.json, src e98b87e): k3, a fill into note once back hid the IME — refused
-// by design (the owner's decision of 2026-10-18, ADR 0013) — and k7, scroll_until phone under the bar riding on the IME
-// (with round 7's A6 record of it, android-k7-eyes-1.json).
-
-/** The Difference of a reading that missed (fill-landing.ts#readingOf); undefined for one that landed. */
 const differsOf = (observed: string, e: Expectation) => {
   const r = readingOf(observed, e);
   return 'differs' in r ? r.differs : undefined;
@@ -50,16 +44,12 @@ describe('k3: a fill into note, a strip under the bar — refused by design', ()
 });
 
 describe('k7: scroll_until phone — a stop with phone partly under the bar\'s padding must say so', () => {
-  // Round 7's A6 (the eyes on a "fully" claim): averi names the band the bar's node-less padding draws over phone's
-  // bottom (docs/truth/live-records/android-k7-eyes-1.json, its src's); before it, "fully visible" overstated by the
-  // 18 px the app's frames put under the bar — an accepted residual (ADR 0013) until the eyes, a MISMATCH since.
   const eyes = readLiveRecord('android-k7-eyes-1.json').results.find((r) => r.id === 'k7')!;
   const { replies, launched, state } = k('k7');
   it('the eyes\' record: the band named, phone\'s centre clear — ok', () => {
     expect(judgePhoneScroll(eyes.state, eyes.replies, 'uiautomator', eyes.launched)).toMatchObject({ outcome: 'ok', why: expect.stringMatching(/18 px of it under the bar.*: Element id:"lab\.form-keyboard\.phone" visible after 1 swipe — PARTLY UNDER a surface the tree does not list: /) });
     expect(judgePhoneScroll(eyes.state, eyes.replies, 'uiautomator', eyes.launched).why).toContain('; 1 stroke(s) the app logged at (540,1034): ');
   });
-  // Round 6's record.
   it('the record before the eyes: "fully visible" with 18 px under the bar — MISMATCH, the band unsaid', () => {
     expect(judgePhoneScroll(state, replies, 'uiautomator', launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^averi says Element id:"lab\.form-keyboard\.phone" fully visible after 1 swipe — 18 px of phone under the bar, unsaid \(no PARTLY UNDER a surface\); /) });
   });
@@ -74,7 +64,6 @@ describe('k7: scroll_until phone — a stop with phone partly under the bar\'s p
 });
 
 describe('c2–c4: a tap beneath form-picker\'s expanded sheet — nothing fires, the reply says to close the sheet once where the tree source marks it (idb: not in its tree)', () => {
-  // The launch c1 recorded: form-picker, the sheet open and fully expanded.
   const { launched } = k('c1');
   const judge = judgeUnderSheet('name');
   const hinted = `ERROR Timed out after 5000ms waiting for element id:"lab.form-picker.name" to appear\n  (${ACTIVE_WINDOW_HINT})`;
@@ -90,7 +79,6 @@ describe('c2–c4: a tap beneath form-picker\'s expanded sheet — nothing fires
   it('idb\'s wait, nothing logged: ok — idb lists the sheet alone and marks nothing, so not in the tree is all it can say', () => {
     const plain = 'ERROR Timed out after 5000ms waiting for element id:"lab.form-picker.name" to appear';
     expect(judge(launched, [plain], 'idb', launched)).toMatchObject({ outcome: 'ok', kind: 'not found', why: expect.stringMatching(/^not tapped, nothing fired; not in idb's tree \(it lists the presented sheet alone\)/) });
-    // the same wait under a source that can say more is not enough
     expect(judge(launched, [plain], 'uiautomator', launched).outcome).toBe('LOUD');
     expect(judge(launched, [plain], 'wda', launched).outcome).toBe('LOUD');
   });
@@ -108,8 +96,6 @@ describe('c2–c4: a tap beneath form-picker\'s expanded sheet — nothing fires
 });
 
 describe('c5–c7: an assert and a flow\'s wait: on name beneath form-picker\'s expanded sheet — the call fails, nothing fires, the not-found says to close the sheet exactly once', () => {
-  // The launch c1 recorded: form-picker, the sheet open and fully expanded. The replies as averi words them (round 7's
-  // A3 scratch driver, docs/truth/live-records/android-hint-everywhere-e726c77-asserts.json).
   const { launched } = k('c1');
   const judge = judgeMissUnderSheet('name');
   const asserted = `1/1 asserts FAILED\nFAIL  element id:"lab.form-picker.name" exists — not found within 3 s (${ACTIVE_WINDOW_HINT})\nappAlive: true`;
@@ -146,38 +132,22 @@ describe('c5–c7: an assert and a flow\'s wait: on name beneath form-picker\'s 
   });
 });
 
-/**
- * D67: the kf cases' floating panel is the one the IME window's touchable region names at launch (LabState.imeTouchable,
- * read by live.ts through LabDevice.imeTouchable, parsed by averi's own src/adapters/android-wm.ts#parseTouchableRegion),
- * not a fixed list of hand placements. The dump's shape is the committed capture's (form-keyboard-floating.ime.json,
- * `shown.touchable`), its region set per test: the records below read none, so each test gives its launch the region of
- * the panel its replies quote.
- */
 const SHOWN_DUMP = (JSON.parse(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/form-keyboard-floating.ime.json', import.meta.url), 'utf8')) as { shown: { touchable: string } }).shown.touchable;
 const STRIP = '(0,2088,1080,2220)';
-/** The launch with the IME region `region` (an SkRegion body) read at it, the input method saying `shown` or not. */
 const withRegion = (launched: LabState, region: string, shown = true): LabState => {
   const dump = SHOWN_DUMP.replace(/SkRegion\([^\n]*\)\)/, `SkRegion(${region})`).replace('mInputShown=true', `mInputShown=${shown}`);
   expect(dump).toContain(`SkRegion(${region})`);
   return { ...launched, imeTouchable: dump };
 };
-/** A recorded kf case, its launch given the IME region `region` (withRegion). */
 const floated = (record: LiveRecord, id: string, region: string) => {
   const r = recordedCase(record, 'uiautomator', id);
   return { ...r, launched: withRegion(r.launched, region) };
 };
-/** r1023b fu1's region (docs/truth/live-android-2026-10-23-floating-gap.md, read on the device that day): bottom 1912. */
 const FU1_REGION = `(359,1269,1040,1912)${STRIP}`;
-/**
- * batch-11's region REBUILT from the panel every reply of the run quotes (`keyboard 87,1243 937x792`, `over [87,1243]
- * [1024,2035]`): bottom 2035. Batch-11 never read the region, so a verdict over it pins the judge on that run's replies;
- * it is no proof of a measurement.
- */
+/** Rebuilt from the panel the replies quote; that run never read the region. */
 const B11_REGION = `(87,1243,1024,2035)${STRIP}`;
 
 describe('kf1–kf2: the submit between a floating panel and its strip — the panel evidenced by the case\'s own first reply', () => {
-  // docs/truth/live-records/android-forms-r1023b-fu1-cr-1.json: Gboard floated by hand; each case begins with a colour
-  // assert on ks whose refusal quotes the panel over it.
   const fu1 = readLiveRecord('android-forms-r1023b-fu1-cr-1.json');
   const kf = (id: string) => floated(fu1, id, FU1_REGION);
   const noPanel = 'FAIL  element id:"lab.form-keyboard-floating.ks" fill within dE00 8 of #FFFFFF — measured #FFFFFF';
@@ -242,11 +212,6 @@ describe('kf1–kf3 with no measured panel: SKIP "no measured panel", whatever t
 });
 
 describe('kf1–kf3 on batch-11\'s real run: the panel dragged over the submit (D67)', () => {
-  // tests/fixtures/live-android-forms-b11-kf-floated.json: batch-11's ONLY=kf run (averi_lab, API 33, main a5fefd32),
-  // trimmed from the device batch. Gboard floated, its panel at 87,1243 937x792 — bottom 2035, 107 px below the submit's
-  // top (55,1928 970x132) — so kf1/kf2's premise did not hold, and averi's refusal was ADR 0027's fail-closed case.
-  // The run read no region: B11_REGION is rebuilt from the panel its replies quote, so these verdicts are regression
-  // pins on the run's replies (kf3's ok included), not proof of a measurement.
   const b11 = JSON.parse(readFileSync(new URL('../fixtures/live-android-forms-b11-kf-floated.json', import.meta.url), 'utf8')) as LiveRecord;
   const kf = (id: string) => floated(b11, id, B11_REGION);
 
@@ -296,7 +261,6 @@ describe('kf1–kf3 on batch-11\'s real run: the panel dragged over the submit (
     for (const id of ['kf1', 'kf2'] as const) {
       const { replies, state, launched } = recordedCase(b11, 'uiautomator', id);
       const above = withRegion(launched, `(87,1136,1024,1928)${STRIP}`);
-      // The evidence reply quoting the panel where it now is: what averi would say of it.
       const evidence = replies[0].replace('keyboard 87,1243 937x792', 'keyboard 87,1136 937x792');
       expect(judgeFloatingGap(id)(state, [evidence, ...replies.slice(1)], 'uiautomator', above)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^refused, though the submit lies wholly between the panel and the strip/) });
     }
@@ -319,12 +283,8 @@ describe('kf1–kf3 on batch-11\'s real run: the panel dragged over the submit (
 });
 
 describe('D69: the panel read again after the calls — moved is SKIP naming both reads; a misquote over two agreeing reads is averi\'s MISMATCH', () => {
-  // live.ts reads averi's touchable query a second time once the calls are done (withMeasuredPanel on the final state,
-  // `state.imeTouchable`). The judge admits a panel from it as from the launch's read: the two agree, or the case is
-  // not run. Where they agree, a reply quoting another panel (or none) is averi's own reading wrong, not a precondition.
   const fu1 = readLiveRecord('android-forms-r1023b-fu1-cr-1.json');
   const b11 = JSON.parse(readFileSync(new URL('../fixtures/live-android-forms-b11-kf-floated.json', import.meta.url), 'utf8')) as LiveRecord;
-  /** A recorded kf case, its launch AND its final state given the region of `atLaunch` and `after` (withRegion). */
   const twice = (record: LiveRecord, id: string, atLaunch: string, after: string | LabState['imeTouchable']) => {
     const r = floated(record, id, atLaunch);
     const state = typeof after === 'string' && after.startsWith('(') ? withRegion(r.state, after) : { ...r.state, imeTouchable: after };
@@ -348,7 +308,6 @@ describe('D69: the panel read again after the calls — moved is SKIP naming bot
       const misquoted = id === 'kf3' ? [replies[0].replaceAll('[359,1269][1040,1912]', '[71,1092][1008,1884]')] : [noPanel, ...replies.slice(1)];
       expect(judgeFloatingGap(id)(state, misquoted, 'uiautomator', launched)).toEqual({ outcome: 'SKIP', why });
     }
-    // b11: the launch's panel covers the submit (kf1/kf2's premise fails), and it moved: the move is said first.
     for (const id of ['kf1', 'kf2'] as const) {
       const { replies, launched, state } = twice(b11, id, B11_REGION, `(87,1136,1024,1928)${STRIP}`);
       expect(judgeFloatingGap(id)(state, replies, 'uiautomator', launched)).toEqual({ outcome: 'SKIP', why: 'the panel moved (launch 87,1243 937x792, after 87,1136 937x792)' });
@@ -406,7 +365,6 @@ describe('D69: the panel read again after the calls — moved is SKIP naming bot
       const { replies, launched, state } = twice(fu1, id, FU1_REGION, FU1_REGION);
       expect(judgeFloatingGap(id)(state, [fault, ...replies.slice(1)], 'uiautomator', launched)).toEqual({ outcome: 'MISMATCH', why: `a harness fault, not a verdict on the panel over ks: ${fault}` });
     }
-    // No second read: today's SKIP, unchanged.
     const { replies, launched, state } = floated(fu1, 'kf1', FU1_REGION);
     expect(judgeFloatingGap('kf1')(state, [fault, ...replies.slice(1)], 'uiautomator', launched)).toMatchObject({ outcome: 'SKIP', why: expect.stringMatching(/^averi's reply does not quote the measured panel/) });
   });
@@ -415,14 +373,12 @@ describe('D69: the panel read again after the calls — moved is SKIP naming bot
     const { launched, state } = twice(fu1, 'kf3', FU1_REGION, FU1_REGION);
     const ks = 'scroll_until id:"lab.form-keyboard-floating.ks"';
     const judge = (reply: string) => judgeFloatingGap('kf3')(state, [reply], 'uiautomator', launched);
-    // averi's refusals, whatever their swipes wording (scroll-text.ts: stoppedWhen's "before any swipe", timeoutText).
     const before = `ERROR ${ks} stopped before any swipe — element is in the viewport but under the soft keyboard over [71,1092][1008,1884]; no swipe was sent`;
     expect(judge(before)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^averi named over \[71,1092\]\[1008,1884\] — the panel measured/) });
     const timedOut = `ERROR ${ks} failed after 18000ms (timeout 15000ms; 2 swipes sent; 3 tree reads took 18000ms, the last 6000ms)`;
     expect(judge(timedOut)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^averi named no panel — the panel measured/) });
     const noSwipe = `ERROR ${ks} failed after 38204ms (timeout 15000ms; no swipe was sent; 1 tree read took 38204ms)`;
     expect(judge(noSwipe)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^averi named no panel — /) });
-    // The device's failure, though it counts swipes: a harness fault, not averi's reading.
     for (const failed of [
       `ERROR ${ks} failed after 2 swipes — last UI tree read failed: adb: device offline`,
       `ERROR ${ks} failed after 0 swipes — no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — last UI tree read failed: adb: device offline`,
@@ -477,14 +433,12 @@ describe('D69: the panel read again after the calls — moved is SKIP naming bot
     expect(kf1.id).toBe('kf1');
     const { replies, launched, state } = twice(fu1, 'kf1', FU1_REGION, FU1_REGION);
     const misquoted = [noPanel, ...replies.slice(1)];
-    // `late` as live.ts reads it, 3 s on: the app's state, no IME region of its own.
     const late: LabState = { ...state, readAt: 1 };
     delete late.imeTouchable;
     const verdict = judged(kf1, { source: 'uiautomator', replies: misquoted, launched, after: [], state, late });
     expect(verdict).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^averi quoted no panel over ks/) });
     expect(verdict.why).not.toMatch(/only 3 s later/);
     expect(lateWithPanel(state, late)).toEqual({ ...late, imeTouchable: state.imeTouchable });
-    // A record before D69 (no second read): late as it was, the verdict today's SKIP.
     const { state: unread } = floated(fu1, 'kf1', FU1_REGION);
     expect(lateWithPanel(unread, late)).toBe(late);
     expect(judged(kf1, { source: 'uiautomator', replies: misquoted, launched, after: [], state: unread, late })).toMatchObject({ outcome: 'SKIP', why: expect.stringMatching(/^averi's reply does not quote the measured panel/) });
@@ -492,9 +446,6 @@ describe('D69: the panel read again after the calls — moved is SKIP naming bot
 });
 
 describe('kf1–kf3 on a real DOCKED run: the precondition reads docked and every case SKIPs (T4)', () => {
-  // tests/fixtures/live-android-forms-b10-kf-docked.json: batch-10's uiautomator whole-group run (averi_lab, API 33,
-  // main 139256a2), its kf1–kf3 results as recorded (`launched.keyboard` the docked Gboard, frame 0,1398 1080x822).
-  // Every batch so far has run docked: a weakened threshold or panel match would turn kf1/kf2 into a vacuous ok here.
   const docked = JSON.parse(readFileSync(new URL('../fixtures/live-android-forms-b10-kf-docked.json', import.meta.url), 'utf8')) as LiveRecord;
   const kf = (record: LiveRecord, id: string) => recordedCase(record, 'uiautomator', id);
   const fu1 = readLiveRecord('android-forms-r1023b-fu1-cr-1.json');
@@ -541,11 +492,6 @@ describe('kf1–kf3 on a real DOCKED run: the precondition reads docked and ever
   });
 });
 
-/**
- * D31: a fill verdict carries the rule it fails by and the kind of reply it rests on (LiveVerdict.cls, .kind), as a
- * visibility verdict does — what live-known.ts pins for b1d, b7, p5 and rf4. Over the D40 device run's records
- * (docs/truth/live-records/ios-forms-d40-1.json, ios-rn-forms-d40-1.json, android-forms-d40-1.json).
- */
 describe('holds and holdsShown: the class and the kind of a fill verdict', () => {
   const ios = readLiveRecord('ios-forms-d40-1.json');
   const rn = readLiveRecord('ios-rn-forms-d40-1.json');
@@ -593,11 +539,6 @@ describe('holds and holdsShown: the class and the kind of a fill verdict', () =>
   });
 });
 
-/**
- * p7 (D43a, ADR 0037): a no-clear fill of `Š` into form-prefilled's name — refused before anything was sent, the
- * prefill kept. Pinned over D40's p1 (the same cell and field, its launch the prefill), its final state set to what
- * each reply would leave.
- */
 describe('refusedKept: p7, a character averi cannot type into a prefilled field', () => {
   const REFUSAL = "ERROR cannot type U+0160 'Š': on Android averi types only printable ASCII (U+0020–U+007E): `input text` crashes on another character after typing the ones before it. Refused before anything was sent — nothing tapped, cleared or typed.";
   const p1 = recordedCase(readLiveRecord('android-forms-d40-1.json'), 'uiautomator', 'p1');
@@ -625,11 +566,6 @@ describe('refusedKept: p7, a character averi cannot type into a prefilled field'
   });
 });
 
-/**
- * D43 (ADR 0037's D43 amendment): under WDA averi types `Š` through `/wda/keys`, so p7 — the refusal with the prefill kept
- * — runs under idb and uiautomator only, and p7w under WDA holds the prefill with `Š` appended (no clear). b1d and b7
- * under WDA are held to `holds` with no KNOWN entry (live-known.ts): ok expected, a LOUD there is not known.
- */
 describe('p7 and p7w (D43): refused under idb and uiautomator, typed under WDA', () => {
   const p1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'p1');
   const prefill = p1.launched.fields!.name.value;
@@ -664,11 +600,6 @@ describe('p7 and p7w (D43): refused under idb and uiautomator, typed under WDA',
   });
 });
 
-/**
- * f11–f14 (D37): form-format's `date` (schema.ts#FieldFormat, placeholder `__.__.____`) and `phone` (no format,
- * placeholder `+421`) — at D37, ADR 0034's dotted date and its D29 gaps. Judged here over D40's f1 record (iOS WDA),
- * its final state set to what each fill would leave; batch-3's device records are rejudged in live-rejudge.test.ts.
- */
 describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () => {
   const IDS = ['f11', 'f12', 'f13', 'f14'];
   const f1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'f1');
@@ -676,7 +607,6 @@ describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () 
   const DATE_FILLED = 'Filled id:"lab.form-format.date" (8 characters, the field shows them reformatted: 2 separators added)';
   const DATE_SHOWN = 'All 1 asserts passed\nPASS  element id:"lab.form-format.date" with text "31.12.2026" exists\nappAlive: true';
   const casesOn = async (platform: 'ios' | 'android') => selectCases({ platform, app: 'native', groups: ['forms'], only: IDS });
-  /** What idb reads of a UIKit field (D29): no placeholder named, so an empty field's placeholder is its text before. */
   const idbReading = (value: string, before: string, clear = false) => ({ value, clear, before, placeholder: undefined, isInput: true, resolvedValue: before, held: 0 as const });
 
   it.each(['ios', 'android'] as const)('%s runs all four, after f10: one fill each of form-format, clear only on f12 and f14; f11 then asserts what the tree shows', async (platform) => {
@@ -706,12 +636,9 @@ describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () 
   });
 
   it('f11 under idb (D51): its dotted reading after the unnamed mask lands reformatted, the judge ok; the src before the fix failed — MISMATCH failed-holds, not LOUD', async () => {
-    // ADR 0034's D51 amendment: two `.` over a digits-only typing are a digit grouping, and the `__.__.____` template
-    // idb reads as the text before is no earlier text.
     expect(landingOf('31.12.2026', idbReading('31122026', '__.__.____'))).toEqual({ kind: 'landed', reformatted: { added: 2, respaced: 0 } });
     const [f11] = await casesOn('ios');
     expect(f11.judge(left('date', '31.12.2026'), [DATE_FILLED, DATE_SHOWN], 'idb', f1.launched, [])).toMatchObject({ outcome: 'ok' });
-    // batch-3's records (*-forms-d37-1.json, the src before D51) replied so:
     const failed = 'ERROR typed 8 characters but the field shows "31.12.2026"';
     expect(f11.judge(left('date', '31.12.2026'), [failed], 'idb', f1.launched, [])).toMatchObject({ outcome: 'MISMATCH', cls: 'failed-holds', kind: 'refused' });
   });
@@ -719,11 +646,8 @@ describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () 
   it('f13 under idb (D29): the `+421` placeholder read as the text before, unnamed — the reading lands by the exact rule (the value inside it), and the judge reads the app', async () => {
     const [, , f13] = await casesOn('ios');
     const filled = 'Filled id:"lab.form-format.phone" (12 characters)';
-    // The placeholder vanished at the first key: the reading is the value, which it holds — landed, the app agrees: ok.
     expect(landingOf('421903123456', idbReading('421903123456', '+421'))).toEqual({ kind: 'landed' });
     expect(f13.judge(left('phone', '421903123456'), [filled], 'idb', f1.launched, [])).toMatchObject({ outcome: 'ok' });
-    // The same rule lands a `+421` the field really kept in front (the reading cannot tell it from the placeholder);
-    // the app's model can: a claim of done over it is a MISMATCH.
     expect(landingOf('+421421903123456', idbReading('421903123456', '+421'))).toEqual({ kind: 'landed' });
     expect(f13.judge(left('phone', '+421421903123456'), [filled], 'idb', f1.launched, [])).toMatchObject({ outcome: 'MISMATCH', cls: 'fill-claim' });
   });
@@ -739,11 +663,6 @@ describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () 
     expect(f13.judge(left('phone', '+421421903123456'), [refused], 'uiautomator', f1.launched, [])).toMatchObject({ outcome: 'LOUD' });
   });
 
-  // Batch-3's device run (block H, main 6b4a44df; ios-idb-forms-d37-1.json, ios-wda-forms-d37-1.json,
-  // android-forms-d37-1.json): f11 failed-holds under every source — the app held `31.12.2026`, averi replied "ERROR
-  // fill: typed 8 characters but the field shows 10" (ADR 0034 then failed a `.` group that is no thousands); f12–f14 ok
-  // everywhere, f13 under idb included. f11 was known under each source until D51 fixed it and struck the three entries
-  // off; none is known now.
   it('none of f11–f14 is known under any source: f11 fixed by D51 (its three entries struck off), f12–f14 ok', () => {
     const sources = { ios: ['idb', 'wda'], android: ['uiautomator'] } as const;
     const known = Object.entries(sources).flatMap(([platform, ss]) =>
@@ -756,12 +675,6 @@ describe('f11–f14 (D37): a dotted date and a `+421` phone in form-format', () 
   });
 });
 
-/**
- * f15 (D63): form-format's `date` keeps 8 digits, so `2026` typed without clear after a full `31.12.2026` changes
- * nothing, though the field's text holds it — the reading is unchanged since typing began, and averi must say the field
- * did not change (live-forms.ts#refusedUnchanged). Judged over D40's f1 record (iOS WDA), its final state set to what
- * the fills would leave.
- */
 describe('f15 (D63): digits the full date field refuses, though its text holds them', () => {
   const f1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'f1');
   const left = (value: string) => withFieldValue(f1, 'date', value).state;
@@ -800,11 +713,6 @@ describe('f15 (D63): digits the full date field refuses, though its text holds t
   });
 });
 
-/**
- * refusedHolding's first-fill check (D64b-1 final review): below the field's change, and its kind the first reply's — a
- * first fill that failed with a field changed is LOUD `loud-changed` on the last reply's kind; with the field kept, a
- * MISMATCH `failed-holds` on the FIRST reply's kind, however the last reply reads. Synthetic replies, D40's f1 state.
- */
 describe('refusedHolding: a failed first fill, its kind not the last reply\'s', () => {
   const f1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'f1');
   const left = (value: string) => withFieldValue(f1, 'date', value).state;
@@ -821,12 +729,6 @@ describe('refusedHolding: a failed first fill, its kind not the last reply\'s', 
   });
 });
 
-/**
- * f16 (D64): form-format's `date` keeps 8 digits, so `12` typed without clear after `31.12.202` keeps only the `1` — the
- * app holds `31.12.2021`, a reading that holds `12` only inside `31.12`, none of it past the earlier text. Containment
- * would pass it; it must fail (live-forms.ts#refusedCapped). Judged over D40's f1 record (iOS WDA), its final state
- * set to what the fills would leave.
- */
 describe('f16 (D64): digits the date field at its cap keeps only the head of, though its text holds them', () => {
   const f1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'f1');
   const left = (value: string) => withFieldValue(f1, 'date', value).state;
@@ -865,22 +767,12 @@ describe('f16 (D64): digits the date field at its cap keeps only the head of, th
   });
 });
 
-/**
- * g1–g5 and rfe1–rfe3 (L7): form-grouped's ibanEager (group4eager: a space as soon as a group of four is complete,
- * none at 24) and phoneGrouped (phone3: a leading `+`, the digits in threes, under a `+421` placeholder), and
- * rn-format-eager's E (group4eager on React Native) — D60's eager trailing mark and D37's `+421` grouping field. Judged here
- * over D40's records (form-format's f1 under WDA, rn-format's rf1 under idb), their final state set to what each fill
- * would leave; what each source answered on the device is batch-9's and batch-10's records (tests/truth/
- * live-rejudge.test.ts): g2 and rfe3 the D53 `separated` MISMATCH under idb and WDA, known since (ADR 0034 residual 10);
- * under uiautomator too since D72 (the reading keeps the trailing space).
- */
 describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421` phone, native and React Native', () => {
   const G_IDS = ['g1', 'g2', 'g3', 'g4', 'g5'];
   const RFE_IDS = ['rfe1', 'rfe2', 'rfe3'];
   const f1 = recordedCase(readLiveRecord('ios-forms-d40-1.json'), 'wda', 'f1');
   const left = (tag: string, value: string) => withFieldValue(f1, tag, value).state;
   const rf1 = recordedCase(readLiveRecord('ios-rn-forms-d40-1.json'), 'idb', 'rf1');
-  /** rf1's launch as rn-format-eager's would read: its fields E and P, both empty. */
   const rnLaunched: LabState = { ...rf1.launched, cell: 'rn-format-eager', fields: { E: { value: '', focused: false, error: null }, P: { value: '', focused: false, error: null } } };
   const rnLeft = (value: string): LabState => ({ ...rnLaunched, fields: { ...rnLaunched.fields, E: { value, focused: true, error: null } } });
   const native = async (platform: 'ios' | 'android') => selectCases({ platform, app: 'native', groups: ['forms'], only: G_IDS });
@@ -902,7 +794,6 @@ describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421
     expect(cases[0].calls[1]).toEqual({ tool: 'assert', args: { asserts: [{ element: { id: 'lab.form-grouped.ibanEager' }, text: 'SK31 1200 0000 123', timeout: 2_000 }] } });
     const all = (await selectCases({ platform, app: 'native', groups: ['forms'] })).map((c) => c.id);
     expect(all.indexOf('g1')).toBe(all.indexOf('f16') + 1);
-    // Native cases only: rfe1–rfe3 are the React Native app's.
     expect(all.filter((id) => RFE_IDS.includes(id))).toEqual([]);
   });
 
@@ -952,7 +843,6 @@ describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421
     expect(landingOf('SK31 1200 0000 1987 4263 7541', rule('SK3112000000198742637541', true))).toMatchObject({ kind: 'landed' });
     expect(differsOf('SK31 1200 ', rule('SK31120000'))).toEqual({ kind: 'dropped-tail', landed: 8, dropped: 2, grouped: true });
     expect(landingOf('SK31 1200 00', rule('SK31120000'))).toMatchObject({ kind: 'landed' });
-    // rfe3 (and g2): the full 12 end on a group — the eager mark after them is D53's `separated`, refused by design.
     expect(differsOf('SK31 1200 0000 ', rule('SK3112000000'))).toEqual({ kind: 'separated', added: 3 });
   });
 
@@ -974,7 +864,6 @@ describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421
     expect(all.filter((c) => /expected MISMATCH/.test(c.says)).map((c) => c.id)).toEqual(['g2', 'rfe3']);
     const g2 = all.find((c) => c.id === 'g2')!.says;
     expect(g2).toMatch(/by design under every source \(D53 `separated`/);
-    // Android read since batch-9: ok while its parser trimmed the trailing space; the MISMATCH since D72, which keeps it.
     expect(g2).not.toMatch(/not yet read/);
     expect(g2).toMatch(/on Android since D72, whose reading keeps the trailing space/);
   });
@@ -990,13 +879,6 @@ describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421
   });
 });
 
-/**
- * fp1 and fp2 (D64b): form-focus-prefix's fields insert `+421 ` when focused while empty — dialLands then takes the keys,
- * dialRefuses refuses every one. A fill of `421` by sole id without clear: the very path whose post-focus re-read
- * Android skips (fill.ts, ADR 0028), so averi there judges the reading `+421 ` against an empty `before` and passes it by
- * containment (ADR 0028 residual 3). Judged here over SYNTHETIC states, so that no device is needed (D64b-2 and D64b-3 ran the cell on Android): the launch
- * with both fields empty, the end state the app's model would hold.
- */
 describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or refused', () => {
   const FP_IDS = ['fp1', 'fp2'];
   const SYNTHETIC_LAUNCHED: LabState = {
@@ -1009,9 +891,7 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     fields: { dialLands: { value: '', focused: false, error: null }, dialRefuses: { value: '', focused: false, error: null } },
     focus: null,
   };
-  /** The end state, the field focused by the fill's tap: its value, and the `focus` event the app logged for it. */
   const syntheticLeft = (tag: string, value: string): LabState => ({ ...SYNTHETIC_LAUNCHED, fields: { ...SYNTHETIC_LAUNCHED.fields, [tag]: { value, focused: true, error: null } }, focus: tag, events: [{ kind: 'focus', tag, at: 1 }] });
-  /** The end state with no `focus` event for the field: the tap never reached it. */
   const syntheticUnfocused = (state: LabState): LabState => ({ ...state, focus: null, events: [] });
   const cases = async (platform: 'ios' | 'android') => selectCases({ platform, app: 'native', groups: ['forms'], only: FP_IDS });
   const FILLED = (tag: string) => `Filled id:"lab.form-focus-prefix.${tag}" (3 characters)`;
@@ -1049,7 +929,6 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(knownLive('android', 'uiautomator', 'fp2', plain.cls, plain.kind)).toBeUndefined();
   });
 
-  // The reply as averi writes it (fill-text.ts), so a word changed there reaches these judges.
   const hedged = (tag: string, shows: number) => fillReply({ role: 'textfield', typed: 3, readBack: { kind: 'landed' }, focusUnread: { shows } }, `id:"lab.form-focus-prefix.${tag}"`);
 
   it('fp2 (D64b-3): a Filled hedged on its ⚠ line under uiautomator is ok, counted under residual 3; nowhere else, and for nothing but the prefix held', () => {
@@ -1063,13 +942,11 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
       accepted: FOCUS_UNREAD_HEDGE,
     });
     expect(FOCUS_UNREAD_HEDGE.residual).toMatch(/^residual:ADR 0028 residual 3 — /);
-    // The sources that re-read after focus cannot honestly say it: a fill-claim, and not filed.
     for (const source of ['idb', 'wda'] as const) {
       const v = judge(syntheticLeft('dialRefuses', '+421 '), [reply], source, SYNTHETIC_LAUNCHED);
       expect(v).toMatchObject({ outcome: 'MISMATCH', cls: 'fill-claim' });
       expect(v.accepted).toBeUndefined();
     }
-    // The hedge buys nothing else: the keys taken is the lab's fault; an unfocused field averi's false claim.
     expect(judge(syntheticLeft('dialRefuses', '+421 421'), [reply], 'uiautomator', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'SKIP' });
     expect(judge(syntheticUnfocused(syntheticLeft('dialRefuses', '')), [reply], 'uiautomator', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'fill-claim-unfocused' });
   });
@@ -1095,9 +972,7 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(judge(syntheticLeft('dialRefuses', '+421 421'), [UNCHANGED], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-changed' });
     expect(judge(syntheticLeft('dialRefuses', '+421 '), ['ERROR fill: typed 3 characters but the field shows 5'], 'uiautomator', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched', kind: 'refused' });
     expect(judge(syntheticLeft('dialRefuses', '+421 '), ['Filled id:"lab.form-focus-prefix.dialRefuses" (3 characters) — NOT verified: the field could not be read'], 'uiautomator', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
-    // The words without an error are no refusal: a NOT verified reply saying them is LOUD, not ok.
     expect(judge(syntheticLeft('dialRefuses', '+421 '), ['Filled id:"lab.form-focus-prefix.dialRefuses" (3 characters) — NOT verified: the field did not change'], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
-    // A Filled over the inserted text alone is the false Filled: MISMATCH fill-claim.
     expect(judge(syntheticLeft('dialRefuses', '+421 '), [FILLED('dialRefuses')], 'uiautomator', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'fill-claim' });
   });
 
@@ -1125,13 +1000,10 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(judge(syntheticUnfocused(syntheticLeft('dialRefuses', '')), [MISS], 'idb', SYNTHETIC_LAUNCHED)).toEqual({ outcome: 'LOUD', cls: 'loud-untouched', kind: 'refused', why: `the tap never focused the field (no focus event for dialRefuses), which holds ""; averi: ${MISS}` });
     const missing: LabState = { ...SYNTHETIC_LAUNCHED, fields: { dialLands: SYNTHETIC_LAUNCHED.fields!.dialLands } };
     expect(judge(syntheticUnfocused(missing), [MISS], 'uiautomator', SYNTHETIC_LAUNCHED)).toEqual({ outcome: 'LOUD', cls: 'loud-untouched', kind: 'refused', why: `the tap never focused the field (no focus event for dialRefuses), which is missing from the app's state; averi: ${MISS}` });
-    // A focus event for another field is none for this one.
     const otherFocused = { ...syntheticLeft('dialRefuses', ''), events: [{ kind: 'focus' as const, tag: 'dialLands', at: 1 }] };
     expect(judge(otherFocused, [MISS], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
-    // A tap logged on the field is no focus event.
     const tappedOnly = { ...syntheticLeft('dialRefuses', ''), events: [{ kind: 'tap' as const, tag: 'dialRefuses', at: 1 }] };
     expect(judge(tappedOnly, [MISS], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
-    // An unfocus event (tag '') is none either.
     const blurred = { ...syntheticLeft('dialRefuses', ''), events: [{ kind: 'focus' as const, tag: '', at: 1 }] };
     expect(judge(blurred, [MISS], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
   });
@@ -1144,7 +1016,6 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(knownLive('android', 'uiautomator', 'fp2', v.cls, v.kind)).toBeUndefined();
     const missing: LabState = { ...SYNTHETIC_LAUNCHED, fields: { dialLands: SYNTHETIC_LAUNCHED.fields!.dialLands } };
     expect(judge(syntheticUnfocused(missing), [filled], 'uiautomator', SYNTHETIC_LAUNCHED)).toEqual({ outcome: 'MISMATCH', cls: 'fill-claim-unfocused', kind: 'other', why: `averi says Filled but its tap never focused the field (no focus event for dialRefuses), which is missing from the app's state; averi: ${filled}` });
-    // No claim, no focus: LOUD loud-untouched; a NOT verified Filled claims nothing.
     expect(judge(syntheticUnfocused(syntheticLeft('dialRefuses', '')), ['ERROR fill: id:"lab.form-focus-prefix.dialRefuses" was not tapped'], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
     expect(judge(syntheticUnfocused(syntheticLeft('dialRefuses', '')), [`${filled} — NOT verified: the field could not be read`], 'idb', SYNTHETIC_LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
   });
@@ -1156,7 +1027,6 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(claimed('+421 42')).toEqual({ outcome: 'SKIP', why: 'lab fault: the field took the keys (holds "+421 42")' });
     expect(claimed('421')).toEqual({ outcome: 'SKIP', why: 'lab fault: the field holds "421", neither the prefix nor the prefix and keys' });
     expect(claimed('+42')).toEqual({ outcome: 'SKIP', why: 'lab fault: the field holds "+42", neither the prefix nor the prefix and keys' });
-    // The keys before the prefix (the caret left at the start): the prefix is not where the field starts — neither.
     expect(claimed('421+421 ')).toEqual({ outcome: 'SKIP', why: 'lab fault: the field holds "421+421 ", neither the prefix nor the prefix and keys' });
   });
 
@@ -1164,16 +1034,10 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     const sources = { ios: ['idb', 'wda'], android: ['uiautomator'] } as const;
     const known = Object.entries(sources).flatMap(([platform, ss]) => ss.flatMap((source) => FP_IDS.filter((id) => knownEntry(platform, source, id) !== undefined).map((id) => `${platform} ${source} ${id}`)));
     expect(known).toEqual([]);
-    // The ensure group's h2 is not touched by it.
     expect(knownEntry('android', 'uiautomator', 'h2')).toBeUndefined();
   });
 });
 
-/**
- * A83b: views-autocomplete (fixtures/apps/cells/views.json; ViewsAutoComplete.kt), a classic AutoCompleteTextView with
- * a hint and no adapter — the proof on the device of A83a (android-tree-dialect.ts#normalizeNode reads it as a text
- * input). ac1 fills it with no clear; the app's model (Lab.kt#field, `name`) the oracle. Android only, as the cell is.
- */
 describe('ac1 (A83b): a fill into a classic AutoCompleteTextView, Android only', () => {
   it('in the forms group on Android, one type_text into lab.views-autocomplete.name, judged by what the app holds', async () => {
     const [ac1] = await selectCases({ platform: 'android', app: 'native', groups: ['forms'], only: ['ac1'] });
@@ -1190,14 +1054,8 @@ describe('ac1 (A83b): a fill into a classic AutoCompleteTextView, Android only',
   });
 });
 
-/**
- * A226: Gboard's mode read before a kf case's launch. The capture is every line of the LatinIME service dump that names
- * keyboard_mode (emulator-5554, Gboard floating, 2026-12-12): the one pref line `keyboard_mode: "3"` among theme keys
- * (`keyboard_mode=floating`, `KEYBOARD_MODE=3`), `previous_keyboard_mode: "1"` and the foldable prefs.
- */
 describe('A226: Gboard\'s keyboard_mode, read before the launch', () => {
   const CAPTURED = readFileSync(new URL('../fixtures/gboard-keyboard-mode-api33-a226.txt', import.meta.url), 'utf8');
-  /** The capture as a docked Gboard would print it: the pref line's value 1 (the run that floated it had 1 before). */
   const DOCKED = CAPTURED.replace('keyboard_mode: "3"', 'keyboard_mode: "1"').replace('previous_keyboard_mode: "1"', 'previous_keyboard_mode: "3"');
 
   it('the captured dump reads 3 (floating): the pref line only, never previous_keyboard_mode or a theme key', () => {

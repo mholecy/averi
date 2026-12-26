@@ -14,13 +14,6 @@ import { FakeAdapter } from '../helpers/fake.js';
 import { paint, usableOf, type Rgb } from '../helpers/pixels.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-/**
- * A nested run's sibling listed AFTER the target that draws over it is an untold peer of any kind
- * (ui-tree/reading-order.ts#peersOf): refused with no screenshot, lifted only where the eyes see the target on top
- * (verify/eyes.ts#judgeOrder, every guard it had). Pinned from A's side of the lab's views-drawn-over capture
- * (averi_lab, API 33) at the cell's geometry. The capture and the decision: ADR 0015's D84 amendment.
- */
-
 const ANDROID = '../fixtures/truth/android-averi_lab-api33';
 const file = async (name: string): Promise<Buffer> => readFile(new URL(`${ANDROID}/${name}`, import.meta.url));
 const xml = async (): Promise<string> => (await file('views-drawn-over.xml')).toString('utf8');
@@ -29,7 +22,6 @@ const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
 const USABLE = usableOf(PHONE);
 const cell = (tag: string) => `lab.views-drawn-over.${tag}`;
 
-/** The capture with one more FrameLayout listed after B (location order kept: the run stays marked), not clickable. */
 const withSibling = async (id: string, bounds: string): Promise<UiNode> =>
   parseDump(
     (await xml()).replace(
@@ -41,7 +33,6 @@ const withSibling = async (id: string, bounds: string): Promise<UiNode> =>
 const questionOf = (t: UiNode, target: UiNode, seen?: readonly OrderSeen[]): PairQuestion | undefined =>
   pairQuestion(t, target, sceneOf(t, seen === undefined ? undefined : seenOrderOf(target, seen)).standing(target, USABLE, { of: 'tap' }));
 const pairsOf = (q: PairQuestion | undefined): readonly OrderPair[] => (q?.asks === 'order' ? q.pairs : []);
-/** The target's exposure on the eyes' answers (none: no screenshot). */
 const exposureOf = (t: UiNode, target: UiNode, seen?: readonly OrderSeen[]) =>
   drawOrder(t, seen === undefined ? undefined : seenOrderOf(target, seen)).exposure(target, PHONE);
 
@@ -122,8 +113,6 @@ describe('D84 through scroll_until on the capture: A stops where it stands', () 
   });
 });
 
-// Synthetic frames at the cell's geometry (1080x2220, scale 1): the screen white, A blue, B red — and each shape where
-// the eyes must NOT lift B.
 const WHITE: Rgb = [255, 255, 255];
 const BLUE: Rgb = [30, 136, 229];
 const RED: Rgb = [229, 57, 53];
@@ -167,9 +156,6 @@ describe('D84 negatives at the cell\'s geometry: the later-listed B is lifted on
     expect(covers).toEqual([{ node: b, order: 'untold', presented: false }]);
   });
 
-  // A touch layer holding A's centre (540,391) and reaching below A's bottom (a sibling narrower than A ending above
-  // its bottom is A's own content, draw-order.ts#NOT_DRAWN's `onTarget`, excused) — what the listing cannot tell from
-  // B.
   const withLayer = (): Promise<UiNode> => withSibling('lab.layer', '[400,340][1040,500]');
 
   it('a later-listed sibling that draws nothing (a touch layer) over A\'s centre, no screenshot: a cover, its order untold — refused', async () => {
@@ -200,9 +186,6 @@ describe('D84 negatives at the cell\'s geometry: the later-listed B is lifted on
   });
 });
 
-// A later-listed sibling over A's bottom-right corner, below B, clear of A's centre (540,391): the listing's peer, but
-// not `after`'s (it holds no centre), so no untold cover — the draw order's own `drawn` cover, which the eyes are never
-// asked about.
 describe('D84: a later-listed sibling clear of the target\'s centre stays the draw order\'s `drawn` cover, the eyes not asked', () => {
   const withCorner = (): Promise<UiNode> => withSibling('lab.corner', '[900,455][1040,500]');
 

@@ -16,35 +16,20 @@ import { formatSeconds } from '../../src/util/duration.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts); a test that runs a
-// whole budget out runs on virtual time (tests/helpers/virtual-time.ts), so the recorded sleeps alone move its clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 afterEach(() => {
   vi.useRealTimers();
 });
 
-// ANDROID'S PRESENTED WINDOW (docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md):
-// `uiautomator dump` lists the ACTIVE window only, so beneath an AlertDialog or a ModalBottomSheet the screen's targets
-// are not in the tree at all. The parser marks its root as such a listing (`UiNode.activeWindowOnly`) and marks the
-// window presented when the dump shows it is (`UiNode.presentation`: a floating window, `dialog`; a window whose scrim
-// lies above its sheet, `screen`); the presentation module reads the root's mark as a window listed alone
-// (ui-tree/presentation.ts#byMarks), ui-tree/miss.ts the listing's, and the verbs refuse to stroke or wait on a target the tree cannot list beneath it.
-//
-// The captures are the lab app's (fixtures/apps/android on truth/phase-3, captured by scripts/truth/capture-android.ts
-// on the averi_lab AVD, Pixel 3a profile, API 33, 1080x2220): tests/fixtures/truth/android-averi_lab-api33/<cell>.xml,
-// copied unchanged — bottom-sheet-dialog and dialog-fullscreen from truth/round-7 (round 7's cells, lab note LW1:
-// docs/bugs/2026-10-19-lab-android-views-bottom-sheet-dialog-is-no-presented-window-scroll-until-strokes-its-scrim-and-dismisses-it.md).
-
 type Cell = 'alert-dim' | 'sheet-medium' | 'bottom-sheet-dialog' | 'dialog-fullscreen' | 'form-picker' | 'open';
 
-/** A lab capture as the adapter parses it (the status line uiautomator appends cut, as AndroidAdapter.uiTree does). */
+/** Cuts the status line uiautomator appends. */
 const capture = (cell: Cell): UiNode => {
   const raw = readFileSync(new URL(`../fixtures/uiautomator-lab-${cell}.xml`, import.meta.url), 'utf8');
   return parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
 };
 
 const PIXEL: DeviceScreen = { width: 1080, height: 2220, statusBand: 66 };
-/** `scroll_until`'s rules on the Pixel, as the golden asks it (direction down, the defaults). */
 const RULES = { direction: 'down', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: PIXEL } as const;
 
 describe('the presentation module asks the shape of a uiautomator root (it marks the listing, not a presentation)', () => {
@@ -132,7 +117,6 @@ describe('scroll_until for a target the tree cannot list beneath the presented w
 describe('tap: the wait for a target the tree cannot list beneath the presented window names the layer', () => {
   const adapter = (tree: UiNode) => ({ uiTree: async () => tree });
   const FAST = { ambiguous: 'first' as const, timeoutMs: 30, pollMs: 2 };
-  /** The error the wait for `selector` on `tree` throws. */
   const waitFails = (tree: UiNode, selector: string): Promise<Error> =>
     resolveSettled(adapter(tree), selector, FAST).then(
       () => {
@@ -171,11 +155,6 @@ describe('tap: the wait for a target the tree cannot list beneath the presented 
   });
 });
 
-// ADR 0018's residuals 18 and 19 (accepted by the owner, 2026-10-18): a presented window the dump gives no fact for — the
-// fully expanded picker sheet (form-picker: no scrim, only Material's "Drag handle"), a full-screen dialog — is not
-// marked, so the screen beneath is missing from the tree with no presented wording. Every reply that says a target is
-// not in a uiautomator tree, and does not already say a window is presented, carries the one hint
-// (ui-tree/miss.ts#ACTIVE_WINDOW_HINT): the tree lists only the active window, so close an open sheet or dialog first.
 describe('a target not in a uiautomator tree that marks no presented window: the active-window hint', () => {
   const adapter = (tree: UiNode) => ({ uiTree: async () => tree });
   const FAST = { ambiguous: 'first' as const, timeoutMs: 30, pollMs: 2 };
@@ -225,10 +204,6 @@ describe('a target not in a uiautomator tree that marks no presented window: the
   });
 });
 
-// Round 7 (ADR 0018 decision 5, refined): every assert's "not found within …" on such a tree carries the hint too, in
-// the place its last read's error would take (verify/poll-verdict.ts#notFound) — the tree asserts', the rect
-// assert's and the pixel asserts'. Not a found element's wrong content, not a failed last read, not a tree listing
-// every window.
 describe('an assert whose element is not in a uiautomator tree: the active-window hint after "not found within …"', () => {
   const verifier = (tree: UiNode) => new Verifier(new FakeAdapter({ sheet: tree }, 'sheet'), { pollMs: 2, timeoutMs: 30 });
   const NOT_FOUND = `not found within ${formatSeconds(30)}`;
@@ -306,11 +281,6 @@ describe('scroll_until\'s covered stop (a keyboard over the whole screen) on a t
   });
 });
 
-// THE WINDOW MANAGER'S WORD (ADR 0018, "Android's window by the window manager's word"): the dump has no fact for a
-// full-screen dialog (dialog-fullscreen) or an expanded sheet with no scrim (form-picker), but the window manager types
-// the focused window — a Dialog's is TYPE_APPLICATION, an activity's TYPE_BASE_APPLICATION. Asked on a miss only (an
-// adb call after the wait, or before scroll_until's first stroke), it marks the root presented, or says the screen is
-// alone and drops the active-window hint; where it gives no word, the replies keep the active-window hint.
 describe('a miss on an unmarked uiautomator tree asks the window manager', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const lab = (cell: string): UiNode => {
@@ -318,7 +288,6 @@ describe('a miss on an unmarked uiautomator tree asks the window manager', () =>
     return parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
   };
   const word = (cell: string): FocusedWindow => parseFocusedWindow(readFileSync(new URL(`${cell}.windows.txt`, TRUTH), 'utf8'));
-  /** An adapter whose tree is `tree` and whose window manager answers `window`, counting the asks. */
   const device = (tree: UiNode, window?: FocusedWindow) => {
     const fake = new FakeAdapter({ s: tree }, 's');
     fake.viewportSize = PIXEL;
@@ -394,7 +363,6 @@ describe('a miss on an unmarked uiautomator tree asks the window manager', () =>
     const v = new Verifier(fake, { pollMs: 2, timeoutMs: 30 });
     expect((await v.assert({ element: { id: 'lab.dialog-fullscreen.S' }, absent: true })).pass).toBe(false);
     expect((await v.assert({ element: { id: 'lab.dialog-fullscreen.S' }, text: 'no such text' })).detail).toMatch(/^element found but content was/);
-    // …and so when the element seen with the wrong content is gone from the last read: the finding is the reply.
     const dialog = lab('dialog-fullscreen');
     const without = { ...dialog, children: [] };
     let reads = 0;
@@ -405,7 +373,7 @@ describe('a miss on an unmarked uiautomator tree asks the window manager', () =>
   });
 
   it('a pixel assert whose finding stands when its element is gone from the last read never asks: the finding is the reply', async () => {
-    // On the faked clock 400 ms is the first round's settled pair (300 ms) and dozens of reads without the element after.
+    // 400 ms covers the settled pair (300 ms) and many reads without the element after it.
     useVirtualTime();
     const { fake, asked } = device(lab('dialog-fullscreen'), word('dialog-fullscreen'));
     fake.nextScreenshot = readFileSync(new URL('dialog-fullscreen.png', TRUTH));

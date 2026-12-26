@@ -2,24 +2,9 @@ import { encodePng } from '../adapters/png-encode.js';
 import type { DeviceAdapter, RawImage, ScreenCapture } from '../adapters/types.js';
 import { decodePng } from './png.js';
 
-/**
- * ONE CAPTURE of the screen, as the pixel readers hold it (D19, docs/adr/0035-android-captures-raw-pixels.md): the
- * device's PNG (iOS; Android where the raw path is refused) or its raw pixels (Android's
- * `screencap 2>/dev/null | gzip -1`), with the other form made on demand, once:
- * - `decode()` — the pixels: a raw capture's as they are, a PNG's through verify/png.ts#decodePng, which throws on a
- *   damaged one (the caller words it). Memoized, the throw too: the region check and the frame's measurement decode a
- *   capture once between them;
- * - `png()` — the bytes where a PNG leaves the process (shown, stored or recognized): the device's as they are, a
- *   raw capture's encoded on the host (adapters/png-encode.ts) — the one encode a frame pays, and only when someone
- *   asks;
- * - `equals()` — the stability wait's question: two PNGs by their bytes (the device's encoder is deterministic), two
- *   raw captures by their pixels — no encode, no decode. A PNG beside a raw capture (the adapter fell back between
- *   them) by their decodes; one that does not decode equals nothing.
- */
+/** docs/adr/0035-android-captures-raw-pixels.md */
 export class Shot {
-  /** A raw capture's PNG, once encoded. */
   #encoded: Promise<Buffer> | undefined;
-  /** A PNG capture's pixels, once decoded — or its decode error. */
   #decoded: { image: RawImage } | { error: unknown } | undefined;
 
   private constructor(private readonly capture: ScreenCapture) {}
@@ -28,7 +13,6 @@ export class Shot {
     return new Shot(capture);
   }
 
-  /** A shot of PNG bytes: `screenshot()` of an adapter without `capture()` (iOS, the test fakes), or `capture()`'s `-p` fallback. */
   static ofPng(bytes: Buffer): Shot {
     return new Shot({ kind: 'png', bytes });
   }
@@ -39,7 +23,6 @@ export class Shot {
     return this.#encoded;
   }
 
-  /** The pixels; throws decodePng's error for a PNG that does not decode, every time it is asked. */
   decode(): RawImage {
     if (this.capture.kind === 'rgba') return this.capture.image;
     if (this.#decoded === undefined) {
@@ -61,11 +44,6 @@ export class Shot {
     }
   }
 
-  /**
-   * The same screen: see the class doc for how each pair of forms is compared. Exactly — bytes, or decoded pixels for a
-   * mixed raw/PNG pair — so it relies on the adapter's one-source rule (adapters/types.ts#DeviceAdapter.screenshot): a
-   * still screen captures to equal frames.
-   */
   equals(other: Shot): boolean {
     const [a, b] = [this.capture, other.capture];
     if (a.kind === 'png' && b.kind === 'png') return a.bytes.equals(b.bytes);
@@ -74,25 +52,13 @@ export class Shot {
   }
 }
 
-/**
- * One capture from `adapter`: its `capture()` when it has one (Android, D19), else its `screenshot()` (iOS, the test
- * fakes).
- *
- * A PNG of 0 bytes is refused here too. The adapter is the owner of "these bytes are a screenshot" — each platform
- * refuses an empty or non-PNG result, and a raw frame of the wrong length, as a transport error naming its device and
- * command (adapters/screenshot-bytes.ts) — so in production this never fires; it is the wait's own floor under that
- * contract, for an adapter that breaks it: two empty buffers are equal, so a dead emulator's two 0-byte captures would
- * come back as a SETTLED frame the `screenshot` tool returns with no note. Length only, not the signature: the frames
- * are opaque bytes to the wait (the tests' fakes use short tags), and a non-PNG that reaches a measuring caller already
- * fails its decode, with its own wording, in `captureFrame`.
- */
 export async function captureShot(adapter: Pick<DeviceAdapter, 'screenshot' | 'capture'>): Promise<Shot> {
   if (adapter.capture === undefined) return Shot.ofPng(nonEmpty(await adapter.screenshot()));
   const shot = await adapter.capture();
   return shot.kind === 'png' ? Shot.ofPng(nonEmpty(shot.bytes)) : Shot.of(shot);
 }
 
-/** `bytes`, unless there are none (`captureShot`'s floor). */
+/** Two empty buffers are equal: without this floor a dead device's captures would settle. */
 function nonEmpty(bytes: Buffer): Buffer {
   if (bytes.length === 0) {
     throw new Error(

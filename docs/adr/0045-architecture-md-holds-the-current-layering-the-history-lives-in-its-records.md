@@ -1,6 +1,6 @@
 # 45. ARCHITECTURE.md holds the current layering; the history lives in its records
 
-Status: accepted 2026-11-11 (performance backlog row A32, docs/plans/2026-10-30-performance-backlog.md; architecture
+Status: accepted 2026-11-11; what it says of comments in `src/` is superseded by ADR 0051 (performance backlog row A32, docs/plans/2026-10-30-performance-backlog.md; architecture
 review 2026-11-11, card 14, docs/architecture-reviews/2026-11-11-ten-agent-review.html). Docs only: no behaviour
 changes, golden unchanged.
 

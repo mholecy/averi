@@ -17,19 +17,9 @@ import { execErrorLikeExec } from '../helpers/exec-error.js';
 import { deepLinkText } from '../../src/mcp/tool-text.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
 
-// The one sleep owner, recorded and not waited on; on virtual time (tests/helpers/virtual-time.ts) each recorded sleep moves the clock
-// by its length, so the wait's deadline plays out in virtual time.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-// D49a (2026-11-02, spec-D49 and its orchestrator decisions; ADR 0032's D49a amendment): `open_deep_link` replied
-// "Opened" while iOS asked "Open in “AveriLab”?" over SpringBoard — batch-1 D's probe, where every launch after the
-// link stayed behind the alert. A link whose scheme the project's own app declares (its Info.plist's
-// CFBundleURLTypes, read on the host with plutil at appinfo's Path) is followed by launch's bounded foreground wait
-// (ios-foreground.ts); any other link is opened with no wait.
-
-
 let stderr: { mock: { calls: unknown[][] } };
-/** The stderr lines other than the accessibility write's announcement. */
 const stderrLines = () => stderr.mock.calls.map((c: unknown[]) => String(c[0])).filter((l: string) => !l.startsWith('averi: set com.apple.Accessibility'));
 
 beforeEach(() => {
@@ -64,7 +54,6 @@ describe("IosAdapter.openDeepLink — a link nothing expects is opened alone (no
     expect(d.calls).toEqual([...WRITES, openurl('averilab')]);
   });
 
-  // D49a: iOS's own schemes are never the project's app — no lookup at all.
   it.each(['tel:+421900', 'TELPROMPT:1', 'mailto:a@b.c', 'sms:1', 'facetime:a', 'facetime-audio:a', 'maps://?q=x', 'itms-apps://x', 'itms-services://x', 'app-settings:', 'shortcuts://run', 'x-apple-health://'])(
     'one of iOS\'s own schemes (%s): the writes and openurl, nothing else',
     async (url) => {
@@ -79,7 +68,6 @@ describe("IosAdapter.openDeepLink — a link nothing expects is opened alone (no
     const d = lab([bundle(LAB)]);
     expect(await d.adapter.openDeepLink('contacts://new', { appId: LAB })).toEqual({ holder: 'none' });
     expect(await d.adapter.openDeepLink('x-apples://new', { appId: LAB })).toEqual({ holder: 'none' });
-    // D58: the lookup runs before the writes (it decides the pre-approval); no pre-approval for a scheme not declared.
     expect(d.calls).toEqual([
       'xcrun simctl appinfo AAAA-1111 dev.averi.lab',
       PLUTIL,
@@ -107,7 +95,6 @@ describe("IosAdapter.openDeepLink — a link nothing expects is opened alone (no
 const couldNotRead = (why: string) =>
   `averi: could not read dev.averi.lab's URL schemes (${why}) — opening averilab://d49 without waiting for dev.averi.lab ` +
   'to come forward, and will not wait for it on later links until the app is installed again';
-/** The line of a failure that is not cached (appinfo's: the app may be installed later outside averi) — asked again next link. */
 const notYetRead = (why: string) =>
   `averi: could not read dev.averi.lab's URL schemes (${why}) — opening averilab://d49 without waiting for dev.averi.lab ` +
   'to come forward; asked again on the next link';
@@ -149,8 +136,6 @@ describe('IosAdapter.openDeepLink — the schemes could not be read: opened, one
     expect(stderrLines()).toEqual([notYetRead('simctl exited 2: No such file or directory (NSPOSIXErrorDomain, code 2)')]);
   });
 
-  // An appinfo failure is not cached — the app may be installed outside averi (Xcode, `simctl install`
-  // by hand), and every later own-scheme link would otherwise reply a bare "Opened".
   it('a link before the app is installed, then the app appears outside averi: the next link looks up again and waits', async () => {
     let installed = false;
     const d = lab([bundle(LAB)], { info: () => (installed ? LAB_INFO : new Error('simctl appinfo: no such bundle')) });
@@ -187,7 +172,6 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
     expect(d.calls.filter((c) => c.startsWith('plutil'))).toEqual([PLUTIL, PLUTIL]);
   });
 
-  // D58: the lookup decides the scheme's pre-approval, which must land before openurl.
   it('the lookup first, then the writes with the pre-approval, then openurl', async () => {
     const d = lab([bundle(LAB)]);
     await d.adapter.openDeepLink('averilab://d49', { appId: LAB });
@@ -199,7 +183,7 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
     expect(await d.adapter.openDeepLink('averilab://d49', { appId: LAB })).toEqual({ holder: 'none' });
     expect(d.asks()).toBe(3);
     expect(sleeps).toEqual([FOREGROUND_POLL_MS, FOREGROUND_POLL_MS]);
-    expect(d.calls.filter((c) => c.startsWith('xcrun simctl appinfo'))).toHaveLength(1); // the names share the lookup
+    expect(d.calls.filter((c) => c.startsWith('xcrun simctl appinfo'))).toHaveLength(1);
   });
 
   it('WebDriverAgent reads SpringBoard to the bound: asks until it and no longer, then a ⚠ note that leads with the link', async () => {
@@ -215,11 +199,7 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
     expect(d.asks()).toBe(FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS);
   });
 
-  // T4: a HISTORICAL WORDING pin over a synthetic source: batch-5's D49A E2 reply (main 28c1d37d, WDA, the "Open in
-  // “AveriLab”?" alert up, its activeAppInfo naming SpringBoard: wda-activeappinfo-springboard-b5.json, read in
-  // wda-tree-source.test.ts), before D54 read the alert. On that device today the alert IS found at the bound (D54:
-  // WDA_ALERT, the same run's /source) and the reply is the alert instead; this wording is today's only when the alert
-  // read finds none or fails, as the synthetic source here makes it.
+  // A reply recorded before averi read the alert; said today only when the alert read finds none.
   it('SpringBoard to the bound and no alert read: batch-5 E2\'s reply, byte for byte', async () => {
     const d = lab([SPRINGBOARD], { tree: new Error('no alert read') });
     const outcome = await d.adapter.openDeepLink('averilab://cell/open', { appId: LAB });
@@ -240,8 +220,6 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
     expect(linkTextOf(outcome)).toMatch(/\(every launch stays behind it until then\)\. 3 s after opening averilab:\/\/d49 in dev\.averi\.lab \("AveriLab"\), the UI tree was still the app labelled "Contacts" — /);
   });
 
-  // D49a: a launch before WDA is up stays silent, but an own-scheme link may wait behind "Open in …?" — so it says it
-  // did not check rather than a bare "Opened".
   it('WebDriverAgent not up yet (declined): no wait — and a short note that it was not checked', async () => {
     const d = lab([{ kind: 'declined' }]);
     expect(linkTextOf(await d.adapter.openDeepLink('averilab://d49', { appId: LAB }))).toBe(
@@ -252,7 +230,6 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
     expect(sleeps).toEqual([]);
   });
 
-  // D49a: "did not see it come forward" only when the wait read another app; when it could not tell, the lead says so.
   it('the ask fails: no "did not see" — a lead that it could not check, then launch\'s "could not check" note worded for the link', async () => {
     const outcome = await lab([new Error('WDA /wda/activeAppInfo request failed: ECONNREFUSED\nstack')]).adapter.openDeepLink('averilab://d49', { appId: LAB });
     expect(linkTextOf(outcome)).toBe(
@@ -278,10 +255,6 @@ describe("IosAdapter.openDeepLink — a link to the project's own scheme waits l
   });
 });
 
-// D54 (D49b, 2026-11-02; ADR 0032's D54 amendment): when iOS's "Open in “AveriLab”?" is what holds the link, the
-// reply names it — its title and its buttons at their centres — instead of the vague note. Batch-5 D49A's captures
-// (E2): idb lists the alert alone under SpringBoard; WDA's activeAppInfo names com.apple.springboard while it is up,
-// and its /source holds the Alert. On either source the happy path makes no device call the alert check would add.
 const OPEN_IN = {
   title: 'Open in “AveriLab”?',
   buttons: [
@@ -338,7 +311,7 @@ describe("IosAdapter.openDeepLink — iOS's \"Open in …?\" alert named (D54)",
     expect(await d.adapter.openDeepLink('averilab://d54', { appId: LAB })).toEqual(ALERT);
     expect(d.asks()).toBe(FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS);
     expect(d.reads()).toBe(1);
-    expect(d.calls.filter((c) => c.includes('appinfo'))).toHaveLength(1); // the names come from the lookup's cache
+    expect(d.calls.filter((c) => c.includes('appinfo'))).toHaveLength(1);
   });
 
   it('SpringBoard, then the app before the bound: no /source read', async () => {
@@ -388,8 +361,6 @@ describe("IosAdapter.openDeepLink — iOS's \"Open in …?\" alert named (D54)",
     expect(await d.adapter.openDeepLink('averilab://d54', { appId: LAB })).toEqual({ holder: 'alert', alert: { ...OPEN_IN, asksForApp: false } });
   });
 
-  // D54: on idb the names are asked at the first label. When they cannot be read, an alert whose title reads the
-  // English "Open in “…”?" needs none, so it is named all the same; only one that needs the names is "could not check".
   const NO_NAMES = appinfo(undefined, undefined, { path: LAB_PATH });
 
   it("idb, the app's names unreadable: the English-form alert is named (not as asking for the app) — one describe-all, no pause", async () => {
@@ -414,15 +385,10 @@ describe("IosAdapter.openDeepLink — iOS's \"Open in …?\" alert named (D54)",
   });
 });
 
-// D56 (2026-11-02; ADR 0032's D56 amendment): a launch behind iOS's system alert — an unanswered "Open in “AveriLab”?"
-// keeps every launch behind it (batch-2) — names it and its buttons' centres in its ⚠ note, from the same reads as a
-// link's (D54): on idb the label read that lists it, on WDA one short /source at the bound. The launch still never
-// fails, and its happy path makes no call the alert check would add.
 describe("IosAdapter.launch — the system alert it waits behind, named in its note (D56)", () => {
   const LAUNCH = 'xcrun simctl launch AAAA-1111 dev.averi.lab';
   const APPINFO = 'xcrun simctl appinfo AAAA-1111 dev.averi.lab';
   const ALERT_NOTE = LAUNCH_ALERT_NOTE;
-  /** D48's note for a WDA launch that read SpringBoard to the bound, byte for byte. */
   const D48_SPRINGBOARD =
     '3 s after launching dev.averi.lab, WebDriverAgent still read SpringBoard (the home screen, the launch animation or ' +
     "a system alert) as the active app — a ui_snapshot now reads that app's tree, on which an absent check passes. " +
@@ -503,8 +469,8 @@ describe("IosAdapter.launch — the system alert it waits behind, named in its n
     expect(d.reads()).toBe(1);
   });
 
-  // The asymmetry the amendment states: on WDA any SpringBoard alert at the bound is named — no title gate, and no
-  // names to judge one with (a launch asks none); on idb only "Open in “…”?" or a title naming the app (above).
+  // Deliberate: under WDA any SpringBoard alert at the bound is named, under idb only one whose title asks to open or
+  // names the app.
   it('WebDriverAgent: a SpringBoard alert titled "Allow notifications?" at the bound is named all the same, no appinfo', async () => {
     const other = structuredClone(WDA_ALERT);
     const retitle = (n: UiNode): void => {
@@ -531,10 +497,7 @@ describe("IosAdapter.launch — the system alert it waits behind, named in its n
   });
 });
 
-// D24's memory of which app is in front (ios.ts#FrontApp): a link that brought the project's app forward is a launch
-// of it; one that did not — or was not checked — leaves the memory where it was.
 describe('IosAdapter.openDeepLink — which app the typing goes into', () => {
-  /** An adapter that launched the lab app and saw it drop a tail, then launched another app — so typing does not split. */
   async function afterAnotherLaunch(answers: ApplicationLabel[], tree?: UiNode) {
     let next: ApplicationLabel[] = [bundle(LAB)];
     let i = 0;
@@ -549,7 +512,7 @@ describe('IosAdapter.openDeepLink — which app the typing goes into', () => {
     };
     const exec: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
-      if (full.startsWith('idb ui text')) typed.push(args.at(-1)!); // `ui text --udid U -- <text>` (D74)
+      if (full.startsWith('idb ui text')) typed.push(args.at(-1)!);
       if (full.startsWith('xcrun simctl appinfo')) return { stdout: Buffer.from(LAB_INFO), stderr: '' };
       if (full.startsWith('plutil ')) return { stdout: Buffer.from(LAB_TYPES), stderr: '' };
       return { stdout: Buffer.alloc(0), stderr: '' };
@@ -594,12 +557,6 @@ describe('IosAdapter.openDeepLink — which app the typing goes into', () => {
   });
 });
 
-// D58 (2026-11-02; ADR 0032's D58 amendment): iOS asks "Open in “AveriLab”?" once per simulator because simctl's opener
-// (CoreSimulatorBridge) has no remembered answer for the scheme. Before a link to the project's own scheme, averi
-// writes the answer an Open tap records — com.apple.launchservices.schemeapproval,
-// com.apple.CoreSimulator.CoreSimulatorBridge-->averilab = dev.averi.lab — beside the accessibility writes, so the
-// alert should not come. Every other link, and launch(), writes nothing new; every reply is unchanged; D54's naming
-// stays the fallback when the simulator ignores the write.
 describe("IosAdapter.openDeepLink — the project's own scheme pre-approved for simctl's opener (D58)", () => {
   const APPINFO = 'xcrun simctl appinfo AAAA-1111 dev.averi.lab';
   const ANNOUNCED =

@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { codeOf, commentBlocksOf, commentsOf, corpus, existing, lineAt, linePointers, titlesOf, wordsOf, type CommentBlock, type Line } from '../helpers/comments.js';
 
-/**
- * The comments and test titles of src/, scripts/ and tests/ say nothing a machine can see is false: no path to a file
- * that is not there, no line number, no backticked name that no code holds, no bare review label or caller list. Each
- * rule below names its hits as `file:line  rule  fragment`; a fix rewords the comment, never the rule.
- * Not checked, on purpose: whether the prose is true, history told as today ("no longer", "the old"), how many callers
- * a name has (those need a reader), and titles held in variables or `.each(table)` rows not written inline.
- */
+/** Each rule names its hits as file:line rule fragment; a fix rewords the comment, never the rule. */
 
-/** What a rule reads a line against: the checkout's files and directories, and the words its code is made of. */
 interface Checkout {
   files: ReadonlySet<string>;
-  /** Every file's tails after a slash (`verify/capture.ts`, `capture.ts`): what a bare name may be. */
   tails: ReadonlySet<string>;
   dirs: ReadonlySet<string>;
   pathsSorted: readonly string[];
@@ -30,7 +22,6 @@ const checkoutOf = (files: readonly string[], words: ReadonlySet<string>): Check
   return { files: new Set(files), tails, dirs, pathsSorted: [...files, ...dirs].sort(), words };
 };
 
-/** Whether some file or directory of the checkout starts with `prefix`. */
 const startsSome = (ctx: Checkout, prefix: string): boolean => {
   let lo = 0;
   let hi = ctx.pathsSorted.length;
@@ -43,15 +34,8 @@ const startsSome = (ctx: Checkout, prefix: string): boolean => {
 };
 
 const MINIATURE = 'a file of the miniature checkout tests/truth/side-cache.test.ts writes to a temporary folder';
-/**
- * Paths not in this checkout that its comments and titles name on purpose: the superrepo's scripts the parity code
- * ports, a batch kept with its evidence, a test's made-up checkout. An entry nothing
- * names any more, or that the checkout holds now, is a stale line.
- */
+/** Paths the comments name on purpose; an entry nothing names, or the checkout holds, is stale. */
 const OUT_OF_REPO: ReadonlyMap<string, string> = new Map([
-  ['scripts/color-parity.py', "the superrepo's colour math, which src/verify/color-parity.ts and ciede2000.ts port"],
-  ['scripts/rect-parity.py', "the superrepo's rect parity, which src/verify/rect-parity.ts ports"],
-  ['batch-13.ts', 'a lab batch kept with its evidence, outside the repo (scripts/truth/batch/runner.ts says so)'],
   ['src/a.ts', MINIATURE],
   ['src/a2.ts', MINIATURE],
   ['src/b.ts', MINIATURE],
@@ -61,18 +45,15 @@ const OUT_OF_REPO: ReadonlyMap<string, string> = new Map([
 ]);
 
 const ROOTS = 'src|scripts|tests|docs|fixtures|skill';
-/** A path under one of the roots, and what follows it when it is a pattern: a glob, a brace list, a placeholder. */
 const ROOTED = new RegExp(`(?<![\\w./@-])((?:${ROOTS})/[\\w./@-]*[\\w@])([.-]?[*{<…])?`, 'g');
-/** A .ts or .mts name with no root, after nothing that makes it a pattern (`<family>.known.ts`, `draw-order*.test.ts`). */
 const BARE_TS = new RegExp(`(?<![\\w./@<>*{}…-])((?:[\\w-]+/)*[\\w.-]+\\.m?ts)(?![\\w/])`, 'g');
 
-/** (a) A path that names no file or directory of the checkout. */
 function missingPaths(text: string, ctx: Checkout): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(ROOTED)) {
     const [, p, pattern] = m;
     if (ctx.files.has(p) || ctx.dirs.has(p) || OUT_OF_REPO.has(p)) continue;
-    // A pattern's head, or a record named by its number (`docs/adr/0044`): some path starts with it.
+    // A pattern's head, or a record named by its number.
     if (pattern !== undefined ? startsSome(ctx, p) : startsSome(ctx, `${p}-`)) continue;
     if (p.endsWith('.js') && ctx.files.has(p.replace(/\.js$/, '.ts'))) continue;
     out.push(p);
@@ -86,57 +67,20 @@ function missingPaths(text: string, ctx: Checkout): string[] {
   return out;
 }
 
-/**
- * Names the comments cite in backticks that no code of this repo holds, by where they come from. An entry the code
- * holds now, or that no comment cites any more, is a stale line.
- */
+/** Names no code of this repo holds; an entry the code holds, or no comment cites, is stale. */
 const EXTERNAL_NAMES: readonly { origin: string; why: string; names: readonly string[] }[] = [
-  {
-    origin: 'Android SDK and Jetpack',
-    why: "the platform code a dump's shape comes from, cited where averi reads it",
-    names: [
-      'textAllCaps',
-      'ViewGroup.ViewLocationHolder.compareBoundsOfTree',
-      'ViewGroup.addChildrenForAccessibility',
-      'View.populateAccessibilityNodeInfoDrawingOrderInParent',
-      'addChildrenForAccessibility',
-      'onInitializeAccessibilityNodeInfoInternal',
-      'BottomSheetDialogFragment',
-      'KeyCharacterMap.getEvents',
-      'Popup',
-      'touchBoundsInRoot',
-      'reverseLayout',
-    ],
-  },
-  { origin: 'adb', why: 'its quoting and its device states, which averi parses or mirrors', names: ['escape_arg', 'authorizing', 'connecting'] },
-  { origin: 'Apple: UIKit, CoreGraphics, the simulator runtime, WebDriverAgent', why: 'what an iOS reading or a WDA call is made of', names: ['CGImage', 'df', 'inputAccessoryView', 'keyboardDismissMode', 'onDrag', 'keyNames', 'fb_activeApplication'] },
-  { origin: 'Python and fb-idb', why: "the interpreter and the CLI averi's idb helper runs inside", names: ['PYTHONPATH', 'PYTHONSAFEPATH', 'prog', 'video'] },
-  { origin: 'React Native', why: 'the props and roles a React Native screen is built with', names: ['absoluteFill', 'tablist'] },
-  { origin: 'TypeScript', why: 'a compiler option, which tsconfig.json holds and no code does', names: ['rootDir'] },
-  { origin: 'the MCP protocol', why: "the handshake's field the server's version is reported in", names: ['serverInfo', 'serverInfo.version'] },
-  { origin: 'a made-up identifier', why: 'field-errors.ts: an error message identified some other way than its field', names: ['error_iban'] },
-  { origin: 'a made-up reading', why: "fill-landing.ts: what a field shows when typing lands before the caret's text", names: ['aba'] },
-  {
-    origin: "the client app's ids and its device checks",
-    why: 'the measured screens, backend replies and checks a finding was made on (docs/bugs/)',
-    names: ['invalid_grant', 'credit_select', 'user_settings.overview', 'base.color4', 'goto_payment_type_chooser', 'CompanyAcme', 'title_then_submit'],
-  },
-  { origin: "averi's own records", why: 'a heading quoted from docs/adr/0016, naming the method that ADR deleted', names: ['shadowing'] },
+  { origin: 'adb', why: 'its quoting, which averi mirrors', names: ['escape_arg'] },
 ];
 
 const EXTERNAL: ReadonlySet<string> = new Set(EXTERNAL_NAMES.flatMap((g) => g.names));
-/** A backticked identifier, dotted or not, its call parentheses dropped. */
 const IDENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 
-/** The platforms whose possessive owns the backticked name after it — UIKit's `UIScrollView`, Material's, an RN Pressable's: their names are theirs. */
 const PLATFORM_OWNERS = ['UIKit', 'Material', 'Pressable'];
 const PLATFORM_POSSESSIVE = new RegExp(`\\b(?:${PLATFORM_OWNERS.join('|')})(?:'s|’s) $`);
 
-/** The backticked identifiers of a line, but those a platform's possessive owns (PLATFORM_OWNERS) and values with spaces. */
 function backticked(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(/`([^`\n]+)`/g)) {
-    // A value with its spaces (`Jan `) is text, not a name.
     const name = m[1].replace(/\(\)$/, '');
     if (!IDENT.test(name)) continue;
     if (PLATFORM_POSSESSIVE.test(text.slice(0, m.index))) continue;
@@ -145,30 +89,21 @@ function backticked(text: string): string[] {
   return out;
 }
 
-/** (c) A backticked identifier that no code holds (every dotted part a code word), and no reviewed outside name. */
 const unknownNames = (text: string, ctx: Checkout): string[] =>
   backticked(text).filter((name) => !EXTERNAL.has(name) && !name.split('.').every((part) => ctx.words.has(part)));
 
 const REVIEW_LABELS = [/\breview round \d+\b/gi, /\bcode[- ]review\b/gi, /\b(?:BLOCKER|MAJOR|MINOR|NIT)-\d+\b/g, /\ba review found\b/gi, /\bthe reviewer(?:'s|’s)/gi];
-/**
- * An id that a review label may follow: a backlog, decision, slice or finding id (A53, D7b, T7b, S1, LE2 — the prefixes
- * the repo's ids use), an ADR, a lab id, a lab round.
- */
+/** Ids a review label may follow: backlog, decision, slice, finding and lab ids, an ADR, a lab round. */
 const OWNED = /(?:\b(?:[ADTPSHFGKLR]|LE|LV|NI)\d+[a-z]?\d*(?:'s|’s)?|\bADR \d{4}|\blab [\w-]+(?:'s|’s)?|\bround \d+(?:'s|’s))[\s,(]*$/;
 const CALLER_PHRASES = [/\b(?:the|its) (?:one|only|sole) (?:reader|writer|producer|caller)s?\b/gi, /\b(?:used|called) (?:only )?by\b/gi];
 
-/** (d) A review label no id owns, or a sentence about who calls what. */
 const reviewLabelMatches = (text: string): RegExpMatchArray[] => REVIEW_LABELS.flatMap((re) => [...text.matchAll(re)].filter((m) => !OWNED.test(text.slice(0, m.index))));
 const callerPhraseMatches = (text: string): RegExpMatchArray[] => CALLER_PHRASES.flatMap((re) => [...text.matchAll(re)]);
 const reviewLabels = (text: string): string[] => reviewLabelMatches(text).map((m) => m[0]);
 const callerPhrases = (text: string): string[] => callerPhraseMatches(text).map((m) => m[0]);
 
-/**
- * The list entries no longer needed: an OUT_OF_REPO path nothing cites or the checkout holds (a file or a folder), an
- * EXTERNAL_NAMES name no backtick cites or the code holds.
- */
 function staleEntries(prose: readonly Line[], ctx: Checkout): string[] {
-  // The guard's own text cites every entry; only the rest of the prose keeps one needed.
+  // The guard's own text cites every entry, so only the rest of the prose counts.
   const held = prose.filter((l) => !GUARD.has(l.file));
   const named = new Set(held.flatMap((l) => backticked(l.text)));
   const staleOut = [...OUT_OF_REPO.keys()].filter((p) => !held.some((l) => l.text.includes(p)) || ctx.files.has(p) || ctx.dirs.has(p));
@@ -176,13 +111,17 @@ function staleEntries(prose: readonly Line[], ctx: Checkout): string[] {
   return [...staleOut, ...staleNames];
 }
 
-/** The guard's own files: their examples name nothing on purpose; the pins below hold them. */
+/** Their examples name nothing on purpose. */
 const GUARD = new Set(['tests/docs/comments.test.ts', 'tests/docs/references.test.ts', 'tests/helpers/comments.ts']);
 
 const hits = (lines: readonly Line[], rule: string, find: (text: string) => string[]): string[] =>
   lines.filter((l) => !GUARD.has(l.file)).flatMap((l) => find(l.text).map((f) => `${l.file}:${l.line}  ${rule}  ${f}`));
 
-/** A phrase rule over whole comments (a phrase wrapped across lines included), each hit at the line it starts on. */
+const MAX_COMMENT_LINES = 5;
+
+const overlong = (blocks: readonly CommentBlock[]): string[] =>
+  blocks.filter((b) => b.starts.length > MAX_COMMENT_LINES).map((b) => `${b.file}:${b.line}  too long  ${b.starts.length} lines`);
+
 const blockHits = (blocks: readonly CommentBlock[], rule: string, find: (text: string) => RegExpMatchArray[]): string[] =>
   blocks.filter((b) => !GUARD.has(b.file)).flatMap((b) => find(b.text).map((m) => `${b.file}:${lineAt(b, m.index!)}  ${rule}  ${m[0]}`));
 
@@ -234,7 +173,7 @@ describe('the comment rules, each on what it names and what it keeps', () => {
     expect(missingPaths('a bare capturing.ts', PIN_CTX)).toEqual(['capturing.ts']);
     expect(
       missingPaths(
-        'src/verify/capture.ts, src/verify/, tests/fixtures/truth/ios/blur-menu.{idb,wda}.json, tests/fixtures/truth/ios/blur-*.json, docs/adr/0044, src/util/sleep.js, tests/differential/golden/<family>.known.ts, capture.ts, scripts/color-parity.py',
+        'src/verify/capture.ts, src/verify/, tests/fixtures/truth/ios/blur-menu.{idb,wda}.json, tests/fixtures/truth/ios/blur-*.json, docs/adr/0044, src/util/sleep.js, tests/differential/golden/<family>.known.ts, capture.ts, src/a.ts',
         PIN_CTX,
       ),
     ).toEqual([]);
@@ -248,19 +187,24 @@ describe('the comment rules, each on what it names and what it keeps', () => {
   it("(c) a backticked name no code holds is named; a code word, a dotted chain of them and a platform's possessive are kept", () => {
     expect(unknownNames('its `homeFocus`, `preLen()`', PIN_CTX)).toEqual(['homeFocus', 'preLen']);
     expect(unknownNames("Foo's `madeUpName`, Lab's `otherMadeUp`", PIN_CTX)).toEqual(['madeUpName', 'otherMadeUp']);
-    // A title's own words hold nothing up: its unknown name is caught against the file's code.
     const source = "it('reads `noSuchReader` once', () => { clipThenInset(); });";
     const fileCtx = checkoutOf([], wordsOf(codeOf('x.test.ts', source)));
     expect(titlesOf('x.test.ts', source).flatMap((t) => unknownNames(t.text, fileCtx))).toEqual(['noSuchReader']);
     expect(unknownNames("`clipThenInset`, `Modifier.clickable`, UIKit's `UIScrollView`, `a value with spaces`, `JJan `", PIN_CTX)).toEqual([]);
   });
 
+  it('(e) a comment of six lines is named, one of five is kept, blank lines not counted', () => {
+    const block = (n: number): string => ['/**', ...Array.from({ length: n }, (_, i) => ` * word ${i}`), ' *', ' */'].join('\n');
+    expect(overlong(commentBlocksOf('x.ts', block(5)))).toEqual([]);
+    expect(overlong(commentBlocksOf('x.ts', block(6)))).toEqual(['x.ts:2  too long  6 lines']);
+    expect(overlong(commentBlocksOf('x.ts', Array.from({ length: 6 }, (_, i) => `// word ${i}`).join('\n')))).toEqual(['x.ts:1  too long  6 lines']);
+  });
+
   it('a list entry is stale once nothing cites it or the checkout holds it — a file, a code word', () => {
     const cites: Line[] = [...OUT_OF_REPO.keys(), ...EXTERNAL].map((p, i) => ({ file: 'x.ts', line: i + 1, text: `see ${p} and \`${p}\`` }));
     expect(staleEntries(cites, checkoutOf([], new Set()))).toEqual([]);
-    // Cited by the guard's own text alone, an entry is cited nowhere.
     expect(staleEntries(cites.map((l) => ({ ...l, file: 'tests/docs/comments.test.ts' })), checkoutOf([], new Set()))).toEqual([...OUT_OF_REPO.keys(), ...EXTERNAL]);
-    expect(staleEntries(cites.slice(1), checkoutOf(['batch-13.ts'], new Set(['rootDir'])))).toEqual(['scripts/color-parity.py', 'batch-13.ts', 'rootDir']);
+    expect(staleEntries(cites.slice(1), checkoutOf(['src/b.ts'], new Set(['escape_arg'])))).toEqual(['src/a.ts', 'src/b.ts', 'escape_arg']);
   });
 
   it('(d) a bare review label and a caller phrase are named; a label an id owns is kept', () => {
@@ -271,7 +215,6 @@ describe('the comment rules, each on what it names and what it keeps', () => {
       'a review found',
       "the reviewer's",
     ]);
-    // A determiner owns nothing: a label is bare whatever article it wears.
     expect(reviewLabels("the code review's renames; their review round 4; the code-review renamed it; A3 after its review round 1")).toEqual([
       'review round 4',
       'review round 1',
@@ -279,7 +222,6 @@ describe('the comment rules, each on what it names and what it keeps', () => {
       'code-review',
     ]);
     expect(reviewLabels("T7b's review round 1 records; ADR 0032 NIT-2; A53's code review; D7b, review round 2; round 7's code review; A3's review round 1; LE2's code review")).toEqual([]);
-    // Capitals and digits are no id unless the repo's ids start so.
     expect(reviewLabels("XY12's code review; Q9's review round 1")).toEqual(['review round 1', 'code review']);
     expect(callerPhrases('launch is its one writer; the only reader; used by run.ts; Used ONLY by the CLI; called by tap')).toEqual([
       'its one writer',
@@ -293,8 +235,9 @@ describe('the comment rules, each on what it names and what it keeps', () => {
 });
 
 describe('the comments and test titles of src/, scripts/ and tests/', () => {
+
   const { files, comments, blocks, titles, codeWords, fixtureWords } = corpus();
-  // The guard's own strings are examples, not code: a name its pins make up holds nothing up.
+  // The guard's own strings are examples, not code.
   const words = new Set(fixtureWords);
   for (const [file, w] of codeWords) if (!GUARD.has(file)) for (const word of w) words.add(word);
   const ctx = checkoutOf(files, words);
@@ -319,6 +262,10 @@ describe('the comments and test titles of src/, scripts/ and tests/', () => {
       ...blockHits(blocks, 'caller phrase', callerPhraseMatches),
       ...hits(titles, 'caller phrase', callerPhrases),
     ]).toEqual([]);
+  });
+
+  it('(e) run to five lines at most: the story belongs in an ADR', () => {
+    expect(overlong(blocks)).toEqual([]);
   });
 
   it('every OUT_OF_REPO and EXTERNAL_NAMES entry is still needed: cited, and not in this repo', () => {

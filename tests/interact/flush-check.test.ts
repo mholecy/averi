@@ -8,29 +8,15 @@ import type { Edge } from '../../src/ui-tree/geometry.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * THE FLUSH CHECK through its interface (interact/flush-check.ts): a `fully: true` stop's match in a clipping list, as
- * rects, in; the verdict out — none, the stop's `Flush`, the proven cut (`FlushCut`), the witness to ask first, or the
- * probe or reveal to send — with whether the read settles or may wait. Each read is judged as the round judges it
- * (interact/scroll-read.ts#judgeRead) on an Android-sized screen, the list marked as Android marks a clipping
- * container. When the round shows the check a stop at all, and what it does with the verdict, is pinned in its play
- * tables (tests/interact/scroll-flush-reveal.test.ts, scroll-rounds.test.ts).
- */
-
 const SCREEN_BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const SCREEN: UsableScreen = { box: SCREEN_BOX, boxes: [SCREEN_BOX], oriented: SCREEN_BOX, from: 'device' };
-/** The probe's travel cap: 0.08 of the screen's long side (course.ts#PROBE_MAX_TRAVEL_FRACTION). */
 const CAP = 177;
-/** A list of the lab's bounded-flush shape: `[0,1046][1080,1541]` — its axis untold, as a lazy list's, so it serves the left and right edges too. */
 const LIST: Rect = { x: 0, y: 1046, width: 1080, height: 495 };
-/** A page LIST is nested in, its bottom LIST's (T13: a match flush with the page alone). */
 const PAGE: Rect = { x: 0, y: 500, width: 1080, height: 1041 };
-/** A row from under a 100-px header pinned at LIST's top to LIST's bottom (T13). */
 const UNDER_HEADER: Rect = { x: 128, y: 1146, width: 825, height: 395 };
 const SWIPE: Stroke = { from: { x: 540, y: 1400 }, to: { x: 540, y: 1200 } };
-const TAP: Stroke = { from: { x: 540, y: 1443 }, to: { x: 540, y: 1425 } }; // 18 px, under twice the slop
+const TAP: Stroke = { from: { x: 540, y: 1443 }, to: { x: 540, y: 1425 } };
 
-/** How a stop is shown: its list (and that list's axis, untold by default), what is listed after the row in it, the stroke drawn and the probe's means. */
 interface StopShown {
   list?: Rect;
   axis?: ScrollAxis;
@@ -40,18 +26,13 @@ interface StopShown {
   gesture?: Rect;
   offered?: AppliedKeyboard;
   corroborated?: boolean;
-  /** The keyboard cover the read applied (`ProbeMeans.cover`); none by default. */
   cover?: AppliedKeyboard;
-  /** An outer clipping scroller of this rect, scrolling vertically, the list nested in it (a carousel in a page). */
   within?: Rect;
-  /** The gesture band's line on the gesture box (`ProbeMeans.gestureTop`); none by default. */
   gestureTop?: number;
 }
 
-/** The stop the round shows the check: the match at `rect` in a clipping list at `list`, judged `fully`. */
 function stopAt(rect: Rect, shown: StopShown = {}): FlushStop {
   const { list = LIST, axis, after = [], budget = true, gesture = SCREEN_BOX, offered, corroborated, cover, within, gestureTop } = shown;
-  // `drawn: undefined` given is no stroke handed back; left out, the default swipe.
   const drawn = 'drawn' in shown ? shown.drawn : SWIPE;
   const row = node({ role: 'button', identifier: 'S', rect: { ...rect } });
   const scrollable = node({ role: 'scrollable', clipsDescendants: true, ...(axis !== undefined && { scrollAxis: axis }), rect: { ...list }, children: [row, ...after] });
@@ -67,20 +48,17 @@ function stopAt(rect: Rect, shown: StopShown = {}): FlushStop {
   };
 }
 
-/** `seen`'s verdict with what a test reads of it: a probe's way, reach and travel, its check left out. */
 function said(seen: FlushSeen): unknown {
   const { verdict } = seen;
   if (verdict.of !== 'probe') return verdict;
   return { of: 'probe', toward: verdict.toward, reach: verdict.stroke.reach, maxTravel: verdict.stroke.maxTravel };
 }
 
-/** The check after `verdict`'s probe was sent (the round keeps the verdict's check). */
 function sent(verdict: FlushVerdict): FlushCheck {
   if (verdict.of !== 'probe') throw new Error(`no probe: ${verdict.of}`);
   return verdict.check;
 }
 
-/** A row flush on `edge` of `list`, `shows` px of it along the edge's axis — the part of it the list shows. */
 function flushOn(edge: Edge, shows: number, list: Rect = LIST): Rect {
   switch (edge) {
     case 'bottom':
@@ -94,12 +72,9 @@ function flushOn(edge: Edge, shows: number, list: Rect = LIST): Rect {
   }
 }
 
-/** The verdict on a stop flush on the bottom edge of `LIST` that a probe or reveal which held settled. */
 const CHECKED = { of: 'flush', flush: { edge: 'bottom', container: LIST, checked: true } } as const;
-/** A cut a stroke proved, showing `revealed` px more, and two held reveals after it: the hedge, never `checked` (T11). */
 const HELD = (revealed: number) => ({ of: 'flush', flush: { edge: 'bottom', container: LIST, checked: false, why: 'held', revealed } }) as const;
 
-/** The direction whose axis an edge lies on and that a probe toward it keeps (any along the axis: the probe goes toward the edge). */
 const ALONG: Record<Edge, Direction> = { bottom: 'down', top: 'up', right: 'right', left: 'left' };
 
 describe('the flush check', () => {
@@ -143,10 +118,6 @@ describe('the flush check', () => {
     expect(said(seeFlush(inFlight, stopAt(flushOn('bottom', 22), { drawn: TAP })))).toEqual({ of: 'flush', flush: { edge: 'bottom', container: LIST, checked: false, why: 'tap' } });
   });
 
-  // The proof on every edge: the probe moved the row, which lies flush on the same edge with 60 px more of it showing,
-  // its uncut edge carried those 60 px. The reveal's travel: half the room from the uncut edge to the list's far side
-  // (`roomPast`: 413 px for a row showing 82 of a 495-px list, so 206), and, toward a top or left edge, the probe's
-  // cap kept.
   it.each([
     ['bottom', 206],
     ['top', CAP],
@@ -162,7 +133,6 @@ describe('the flush check', () => {
 
   it.each([
     ['moved, flush on the same edge with less of it showing', flushOn('bottom', 12), LIST, { of: 'probe', toward: 'down', reach: 0.25, maxTravel: CAP }],
-    // The list grows 40 px at its bottom and the row's cut bounds with it; its top stays at 1519 — nothing scrolled.
     ['grown with its uncut edge where it was', { x: 128, y: 1519, width: 825, height: 62 }, { ...LIST, height: LIST.height + 40 }, { of: 'probe', toward: 'down', reach: 0.25, maxTravel: CAP }],
     ['no longer flush', { x: 128, y: 1300, width: 825, height: 176 }, LIST, { of: 'none' }],
   ])('a probe after which the match is %s proved nothing: it may wait, and no reveal is sent', (_, now, list, verdict) => {
@@ -175,19 +145,15 @@ describe('the flush check', () => {
   it('a proven cut is kept while the match lies flush on that edge of that list — reads that judge no stop leave it — and let go once it lies anywhere else', () => {
     const inFlight = sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22))).verdict);
     const proved = seeFlush(inFlight, stopAt(flushOn('bottom', 82))).check;
-    // A read with no stop, then the row flush there again after a stroke that was no reveal: still proven, a reveal at once.
     const kept = seeFlush(seeFlush(proved, undefined).check, stopAt(flushOn('bottom', 120)));
     expect(kept).toMatchObject({ settles: false, waits: false });
     expect(said(kept)).toEqual({ of: 'probe', toward: 'down', reach: 1, maxTravel: Math.floor((1541 - 120 - 1046) / 2) });
-    // Flush with another list (its container moved): let go — the read judged like any other, a quarter probe again.
     const moved = seeFlush(proved, stopAt(flushOn('bottom', 82, { ...LIST, y: 1000 }), { list: { ...LIST, y: 1000 } }));
     expect(moved).toMatchObject({ waits: true });
     expect(said(moved)).toMatchObject({ of: 'probe', reach: 0.25 });
-    // Flush on another edge of that list: let go — a quarter probe toward that edge.
     const across = seeFlush(proved, stopAt(flushOn('top', 22)));
     expect(across).toMatchObject({ waits: true });
     expect(said(across)).toEqual({ of: 'probe', toward: 'up', reach: 0.25, maxTravel: CAP });
-    // Off the edge: let go, and gone for the reads after it.
     const off = seeFlush(proved, stopAt({ x: 128, y: 1200, width: 825, height: 176 }));
     expect(off).toMatchObject({ waits: true, verdict: { of: 'none' } });
     expect(seeFlush(off.check, stopAt(flushOn('bottom', 82)))).toMatchObject({ waits: true });
@@ -199,10 +165,8 @@ describe('the flush check', () => {
     const spent = seeFlush(inFlight, stopAt(now, { budget: false }));
     expect(spent.verdict).toMatchObject({ of: 'cut', cut: { of: 'flushCut', edge: 'bottom', container: LIST, revealed: 60, why: 'budget', judged: { node: { rect: now } } } });
     expect(said(seeFlush(startFlush('down'), stopAt(now, { budget: false })))).toEqual({ of: 'flush', flush: { edge: 'bottom', container: LIST, checked: false, why: 'budget' } });
-    // A reveal that moved nothing, drawn too short to tell from a tap: the cut, `tap`.
     const reveal = sent(seeFlush(seeFlush(inFlight, stopAt(now)).check, stopAt(now)).verdict);
     expect(seeFlush(reveal, stopAt(now, { drawn: TAP })).verdict).toMatchObject({ of: 'cut', cut: { why: 'tap', revealed: 60 } });
-    // No room for a reveal (the gesture box off the list): the cut, `room` — where an unproven stop is only unchecked.
     const away: Rect = { x: 0, y: 100, width: 1080, height: 200 };
     expect(seeFlush(inFlight, stopAt(now, { gesture: away })).verdict).toMatchObject({ of: 'cut', cut: { why: 'room', revealed: 60 } });
     expect(said(seeFlush(startFlush('down'), stopAt(now, { gesture: away })))).toEqual({ of: 'flush', flush: { edge: 'bottom', container: LIST, checked: false, why: 'room' } });
@@ -229,7 +193,6 @@ describe('the flush check', () => {
   });
 
   it('a keyboard the moot rule offered and never asked about: the witness first — then the probe over the screen, or above the keyboard it stood by', () => {
-    // A keyboard whose line lies above the whole list: stood by, no probe has room above it.
     const offered: AppliedKeyboard = { topCover: { x: 0, y: 1000, width: 1080, height: 1220 }, above: undefined, remedy: { dismissal: 'none' }, line: { y: 1000, witnessed: true } };
     const at = flushOn('bottom', 22);
     expect(said(seeFlush(startFlush('down'), stopAt(at, { offered })))).toEqual({ of: 'witness' });
@@ -246,15 +209,8 @@ describe('the flush check', () => {
   });
 });
 
-/**
- * D62, T11: a reveal that moved nothing is doubted once — the same reveal sent again — and accepted only when that one
- * holds too, however far the stroke that proved the cut carried the match. A first probe that held with no proof is
- * doubted the same way (T12, below).
- */
 describe('the flush check doubts a reveal that held on a proven cut (D62, T11)', () => {
-  /** A 74-px probe: the lab's bounded list's (tests/interact/scroll-flush-reveal.test.ts). */
   const PROBE: Stroke = { from: { x: 540, y: 1480 }, to: { x: 540, y: 1406 } };
-  /** The check with the cut proved by `PROBE`, which showed `grown` px more of a row showing 22 at the list's bottom. */
   function provedBy(grown: number, { drawn }: { drawn: Stroke | undefined } = { drawn: PROBE }): FlushSeen {
     const inFlight = sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22))).verdict);
     return seeFlush(inFlight, stopAt(flushOn('bottom', 22 + grown), { drawn }));
@@ -285,7 +241,6 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
 
   it('a retry that moved and grew it is a fresh proof: a reveal that holds after it is doubted again', () => {
     const doubted = seeFlush(sent(provedBy(60).verdict), stopAt(flushOn('bottom', 82)));
-    // 100 px drawn, 68 px more of it showing.
     const retry: Stroke = { from: { x: 540, y: 1480 }, to: { x: 540, y: 1380 } };
     const fresh = seeFlush(sent(doubted.verdict), stopAt(flushOn('bottom', 150), { drawn: retry }));
     expect(said(fresh)).toEqual(reveal(150));
@@ -294,8 +249,6 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
     expect(said(seeFlush(sent(again.verdict), stopAt(flushOn('bottom', 150))))).toEqual(HELD(68));
   });
 
-  // ADR 0013 LV2 point 3's row cut by 40 px, which the 74-px probe brings whole at the list's end —
-  // the legitimate case the doubt pays for: one retry, then the hedge.
   it('LV2\'s row cut by 40 px, revealed whole by the 74-px probe: the held reveal is sent again, and hedged when that one holds', () => {
     const doubted = seeFlush(sent(provedBy(40).verdict), stopAt(flushOn('bottom', 62)));
     expect(said(doubted)).toEqual(reveal(62));
@@ -303,7 +256,6 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
   });
 
   it('a doubted reveal with a keyboard the moot rule offered and never asked about: the witness first, then the reveal — the read shown again with the check from before the witness doubts it again', () => {
-    // A keyboard whose line lies across the list's lower band: stood by, the reveal is drawn above it.
     const offered: AppliedKeyboard = { topCover: { x: 0, y: 1400, width: 1080, height: 820 }, above: undefined, remedy: { dismissal: 'none' }, line: { y: 1400, witnessed: true } };
     const inFlight = sent(provedBy(60).verdict);
     const ask = seeFlush(inFlight, stopAt(flushOn('bottom', 82), { offered }));
@@ -311,11 +263,8 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
     const answered = seeFlush(inFlight, stopAt(flushOn('bottom', 82), { offered, corroborated: true }));
     expect(answered).toMatchObject({ settles: true, waits: false });
     expect(said(answered)).toEqual(reveal(82));
-    // Clear of the keyboard it stood by: it touches down above the keyboard's line — over the list alone it would
-    // touch down under it.
     expect(answered.verdict).toMatchObject({ of: 'probe', stroke: { coverTop: 1400, points: { from: { y: 1329 } } } });
     expect(seeFlush(inFlight, stopAt(flushOn('bottom', 82))).verdict).toMatchObject({ of: 'probe', stroke: { points: { from: { y: 1443 } } } });
-    // That reveal held too: the hedge.
     expect(said(seeFlush(sent(answered.verdict), stopAt(flushOn('bottom', 82))))).toEqual(HELD(60));
   });
 
@@ -347,9 +296,6 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
     expect(said(seeFlush(sent(once.verdict), stopAt(flushOn('bottom', 22), { drawn: PROBE })))).toEqual(CHECKED);
   });
 
-  // batch-9 run 0 (carousel-recycler-free, the 440-px pre-drag, then `left fully: true`): C flush with its carousel's
-  // right edge; the probe (batch-10's points at that geometry, 142 px) moved it 135 px and proved the cut; the reveal
-  // (half the 372-px room) was never taken by the app, and the read after it — C where the reveal left from — passed.
   it('batch-9: the reveal the app never took after a probe that carried C 135 of 142 px is no pass — the reveal again, or the cut at the bound', () => {
     const CLIP: Rect = { x: 66, y: 380, width: 948, height: 234 };
     const carouselStop = (rect: Rect, drawn: Stroke | undefined, budget = true): FlushStop => stopAt(rect, { list: CLIP, within: SCREEN_BOX, drawn, budget });
@@ -368,13 +314,8 @@ describe('the flush check doubts a reveal that held on a proven cut (D62, T11)',
   });
 });
 
-/**
- * T12: a first probe that held, with no proof, is doubted once — the same first probe sent again — and `checked` only when
- * that one holds too: a stroke the app did not take reads the same as content that ended, and no read tells them apart.
- */
 describe('the flush check doubts a first probe that held (T12)', () => {
   const FIRST = { of: 'probe', toward: 'down', reach: 0.25, maxTravel: CAP } as const;
-  /** The check after the first probe on a row showing 22 at the list's bottom held once. */
   const heldOnce = (more: StopShown = {}): FlushSeen => seeFlush(sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22))).verdict), stopAt(flushOn('bottom', 22), more));
 
   it('a first probe that held: settled, no proof — the same first probe again, not a reveal', () => {
@@ -422,13 +363,10 @@ describe('the flush check doubts a first probe that held (T12)', () => {
 
   it('a held probe toward another edge from the same rect is doubted again: the slot is by rect AND edge', () => {
     const row = flushOn('bottom', 22);
-    // A list whose top lies on the row's top: the same rect, flush on that list's top instead.
     const below: Rect = { x: 0, y: row.y, width: 1080, height: 400 };
     const first = seeFlush(startFlush('down'), stopAt(row));
-    // The probe toward the bottom held, the row now flush on the top of the list below: doubted, a probe toward the top.
     const towardTop = seeFlush(sent(first.verdict), stopAt(row, { list: below }));
     expect(towardTop.verdict).toMatchObject({ of: 'probe', toward: 'up' });
-    // That one held too: its edge is not the one that held first — doubted again, not checked.
     expect(seeFlush(sent(towardTop.verdict), stopAt(row, { list: below })).verdict).toMatchObject({ of: 'probe', toward: 'up' });
   });
 
@@ -447,18 +385,13 @@ describe('the flush check doubts a first probe that held (T12)', () => {
   });
 });
 
-// D68 (interact/aim-floor.ts): on a proven cut, the room left on the match's uncut side under what a stroke of this
-// call no longer than the next reveal carried it over that cut — no reveal, the round stops (`aim`). The carousel of
-// batch-10's recycler record: C flush with its right edge, the reveal's floor 48 px.
 describe('the flush check stops a proven cut no swipe can bring whole (D68)', () => {
   const CLIP: Rect = { x: 66, y: 380, width: 948, height: 234 };
-  /** Another carousel the card could lie flush in: wider, its right edge at 1040. */
   const WIDE: Rect = { x: 40, y: 380, width: 1000, height: 234 };
   const right = (x: number, list: Rect = CLIP): Rect => ({ x, y: 380, width: list.x + list.width - x, height: 234 });
   const left = (width: number): Rect => ({ x: 66, y: 380, width, height: 234 });
   const stroke = (px: number): Stroke => ({ from: { x: 824, y: 497 }, to: { x: 824 - px, y: 497 } });
   const shown = (rect: Rect, drawn: Stroke | undefined, more: StopShown = {}): FlushStop => stopAt(rect, { list: CLIP, within: SCREEN_BOX, drawn, ...more });
-  /** The check after the first probe on C at `from` and a read after a `px`-px stroke left it at `to` (flush on CLIP's right). */
   const provedAt = (from: number, to: number, px: number): FlushSeen => seeFlush(sent(seeFlush(startFlush('left'), shown(right(from), undefined)).verdict), shown(right(to), stroke(px)));
 
   it('the probe proved the cut, a 48-px reveal carried C 20 px, 14 px are left: no reveal — the stop, its facts; budget left or not', () => {
@@ -505,8 +438,6 @@ describe('the flush check stops a proven cut no swipe can bring whole (D68)', ()
   });
 
   it('every measured stroke of the call is kept, a read between that proved nothing included (a held reveal D62 doubts)', () => {
-    // The probe carried C 140 px; a 48-px reveal 20 more (74 px left: sent on); the next reveal held — doubted, sent
-    // again; that one (drawn 100) carried it 60, leaving 14: the 48-px stroke's 20 px decide.
     const proved = provedAt(300, 160, 142);
     const measured = seeFlush(sent(proved.verdict), shown(right(140), stroke(48)));
     expect(measured.verdict).toMatchObject({ of: 'probe' });
@@ -516,7 +447,6 @@ describe('the flush check stops a proven cut no swipe can bring whole (D68)', ()
   });
 
   it('judged on the reveal the plan would send above the keyboard: a keyboard line 64 px into the list leaves no room for it — the cut (`room`), not the stop; the line stood by only once the witness was asked; at the bound alike', () => {
-    // The lab's bounded-list shape, bottom edge: a 74-px probe grew S 53 px, a 48-px reveal 27 more; 15 px left.
     const PROBE74: Stroke = { from: { x: 540, y: 1480 }, to: { x: 540, y: 1406 } };
     const R48: Stroke = { from: { x: 540, y: 1480 }, to: { x: 540, y: 1432 } };
     const offered: AppliedKeyboard = { topCover: { x: 0, y: 1110, width: 1080, height: 1110 }, above: undefined, remedy: { dismissal: 'none' }, line: { y: 1110, witnessed: true } };
@@ -532,10 +462,6 @@ describe('the flush check stops a proven cut no swipe can bring whole (D68)', ()
   });
 });
 
-/**
- * T13: the bounds the mutation run (scripts/mutation/scope.json) found no test holding — what proves a cut and what does
- * not, which scroll views the probe is planned over, and when the witness is asked.
- */
 describe('the flush check\'s bounds (T13)', () => {
   it('a probe that held with no stroke handed back: unchecked `tap` — no stroke known, so none proved the edge', () => {
     const inFlight = sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22))).verdict);
@@ -544,19 +470,15 @@ describe('the flush check\'s bounds (T13)', () => {
 
   it('a proof within a pixel: the uncut edge carried 61 px for 60 px more shown is a proof; 1 px more shown is none', () => {
     const inFlight = sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22))).verdict);
-    // 60 px more of it, its top carried 61 px: its bottom 1 px inside the list's, still flush.
     const carried = seeFlush(inFlight, stopAt({ x: 128, y: 1519 - 61, width: 825, height: 82 }));
     expect(carried).toMatchObject({ settles: false, waits: false });
     expect(said(carried)).toMatchObject({ of: 'probe', reach: 1 });
-    // Moved sideways, and 1 px more of it: no proof — the read judged like any other, a quarter probe again.
     const grownOne = seeFlush(inFlight, stopAt({ x: 140, y: 1518, width: 825, height: 23 }));
     expect(grownOne).toMatchObject({ settles: false, waits: true });
     expect(said(grownOne)).toMatchObject({ of: 'probe', reach: 0.25 });
   });
 
   it('a probe after which the match lies flush on another edge, of an outer scroller: no proof — a first probe toward that edge', () => {
-    // The list nested in a page whose bottom is the list's: the row, flush on the list's top, grows to fill the list —
-    // flush now only on the page's bottom, though its top stayed put and it grew.
     const inFlight = sent(seeFlush(startFlush('up'), stopAt(flushOn('top', 22), { within: PAGE })).verdict);
     const filled = seeFlush(inFlight, stopAt({ x: 128, y: 1046, width: 825, height: 495 }, { within: PAGE }));
     expect(filled).toMatchObject({ settles: false, waits: true });
@@ -564,7 +486,6 @@ describe('the flush check\'s bounds (T13)', () => {
   });
 
   it('flush with an outer scroller only: the probe is drawn over that one, never over the list nested in it', () => {
-    // The row fills its list; the list's bottom is the page's: flush on the page's bottom alone.
     const seen = seeFlush(startFlush('down'), stopAt(LIST, { axis: 'vertical', within: PAGE }));
     expect(seen.verdict).toMatchObject({ of: 'probe', toward: 'down', stroke: { box: PAGE } });
   });
@@ -576,26 +497,21 @@ describe('the flush check\'s bounds (T13)', () => {
   });
 
   it('a cut let go, then the match flush there again: a first probe, however little room is left — the aim floor is a proven cut\'s alone', () => {
-    // The lab's bounded-list shape: a 74-px probe grew S 53 px, so the cut was proven and that stroke measured.
     const PROBE74: Stroke = { from: { x: 540, y: 1480 }, to: { x: 540, y: 1406 } };
     const proved = seeFlush(sent(seeFlush(startFlush('down'), stopAt(flushOn('bottom', 400))).verdict), stopAt(flushOn('bottom', 453), { drawn: PROBE74 }));
     const off = seeFlush(proved.check, stopAt({ x: 128, y: 1200, width: 825, height: 176 }));
     expect(off.verdict).toEqual({ of: 'none' });
-    // Back on the bottom edge, 15 px of room on its uncut side — under the 53 px that stroke carried it.
     const back = seeFlush(off.check, stopAt(flushOn('bottom', 480)));
     expect(back).toMatchObject({ waits: true });
     expect(said(back)).toMatchObject({ of: 'probe', toward: 'down', reach: 0.25 });
   });
 
   it('a stop flush on its list\'s top with a node pinned at that same edge: one flush edge, the list\'s own — never both edges', () => {
-    // A 1-px header laid at the list's top, the row's top on its bottom: pinned there, on the edge the row already lies
-    // flush with (1 px into the list, within a pixel).
     const header = node({ role: 'container', identifier: 'H', rect: { x: 0, y: 1046, width: 1080, height: 1 }, children: [node({ role: 'text', label: 'Section', rect: { x: 400, y: 1046, width: 281, height: 1 } })] });
     const row: Rect = { x: 128, y: 1047, width: 825, height: 22 };
     expect(said(seeFlush(startFlush('up'), stopAt(row, { after: [header] })))).toEqual({ of: 'probe', toward: 'up', reach: 0.25, maxTravel: CAP });
   });
 
-  // A header pinned at the list's top (the sticky-header shape above), the row from its bottom down.
   const pinnedHeader = () => node({ role: 'container', identifier: 'H', rect: { x: 0, y: 1046, width: 1080, height: 100 }, children: [node({ role: 'text', label: 'Section', rect: { x: 400, y: 1070, width: 281, height: 52 } })] });
 
   it('a row from under a pinned header to its list\'s bottom fills the list: `fills`, top first, the header named', () => {

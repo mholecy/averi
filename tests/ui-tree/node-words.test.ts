@@ -3,8 +3,6 @@ import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { coverName, coverText, labelWords, layerLabelWords, listedText, nodeText, outsideScrollViewText, quoted, subjectWords } from '../../src/ui-tree/node-words.js';
 import { node } from '../helpers/fake.js';
 
-/** ui-tree/node-words.ts: how a sentence names a node, and the A54 rule in every form of it. */
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
 describe('the forms of a node\'s name (nodeText, coverText, outsideScrollViewText, coverName)', () => {
@@ -119,7 +117,6 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
     expect(subjectWords(field({ value: 'Secret42', secure: true }), 'Password')).toBe('"Password"');
     expect(subjectWords(field({ value: 'Password', placeholder: 'Password', secure: true }), 'Password')).toBe('"Password"');
     expect(subjectWords(field({ value: 'Secret42' }), 'Secret42')).toBe('"Secret42"');
-    // A padded password: its label, trimmed when read, is its reading too.
     expect(subjectWords(field({ label: 'hunter2', value: 'hunter2 ', secure: true }), 'hunter2')).toBe('<7 characters>');
   });
 });

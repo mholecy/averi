@@ -6,10 +6,6 @@ import { lookAt, lookOn } from '../../src/ui-tree/look.js';
 import { readFile } from 'node:fs/promises';
 import { node } from '../helpers/fake.js';
 
-// ONE LOOK per read (ui-tree/look.ts), through its interface: the scene derived once, and the keyboard position over
-// that scene and the look's reading, built once. What
-// each verb does with a look is pinned through the verb (tap-judgement, look-scene, pixel-chrome, scroll-read,
-// keyboard-line-agreement); here, what a look is.
 const { walked } = vi.hoisted(() => ({ walked: [] as UiNode[] }));
 vi.mock('../../src/ui-tree/standing.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/ui-tree/standing.js')>();
@@ -19,7 +15,6 @@ vi.mock('../../src/ui-tree/standing.js', async (importOriginal) => {
 const BOX = { x: 0, y: 0, width: 402, height: 874 };
 const tree = (): UiNode => node({ role: 'container', rect: { ...BOX }, children: [node({ role: 'button', identifier: 'b', rect: { x: 10, y: 10, width: 100, height: 40 } })] });
 const NO_KEYBOARD = { ofKeyboard: () => false };
-/** idb's number pad as recorded: its band's top at 589, its key `5`. */
 const pad = async (): Promise<UiNode> =>
   parseIdbDescribeAll(JSON.stringify(JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-number-pad.json', import.meta.url), 'utf8')).elements));
 

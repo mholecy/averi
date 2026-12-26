@@ -123,12 +123,10 @@ describe('the verdicts', () => {
   });
 });
 
-/** A phone that holds `typed` characters and a scroll offset; the tree shows what `shows` makes of them. */
 function groundOf(shows: (typed: number, quietMs: number) => number, o: { over?: () => boolean; kinds?: (FailureKind | 'connected')[]; positions?: readonly number[]; noOffsets?: boolean; nullRoot?: boolean } = {}) {
   let typed = 0;
   let cell = '';
   let accepted = 0;
-  /** The reads since the last action: each finds the screen at its own place of `positions`. */
   let reads = 0;
   const ended: number[] = [];
   const state = (): LabState => ({ cell, ready: true, screen: { x: 0, y: 0, width: 100, height: 200 }, scale: 1, frames: { 5: { x: 10, y: 10, width: 20, height: 20 } }, events: [], scrollViews: { list: { x: 0, y: 0, width: 100, height: 200 }, page: { x: 0, y: 0, width: 100, height: 200 } }, ...(o.noOffsets !== true && { offsets: { list: 0, page: 0 } }), fields: { pin: { value: '1'.repeat(typed), focused: false, error: null }, name: { value: 'a'.repeat(typed), focused: true, error: null } } });
@@ -226,7 +224,6 @@ it('the watch on the device ends by itself, and says when it met no reader', () 
   expect(watchCommand(41)).toContain('-gt 250');
 });
 
-/** A phone whose reader may keep what it read before a launch as long as it holds; `ticks`: the screen changes by itself, for so many dumps. */
 function treesOn(o: { stale?: boolean; drops?: boolean; ticks?: number; phases?: boolean } = {}) {
   const { ground } = groundOf((n) => n);
   let [cell, connection, dumps, launches, polls] = ['', 0, 0, 0, 0];
@@ -331,7 +328,7 @@ describe('before and after the legs', () => {
     expect(read).toEqual({ accessibility_enabled: '0', enabled_accessibility_services: 'null' });
     expect(settingsLine(read, read)).toMatch(/: OK/);
     expect(settingsLine(read, { ...read, accessibility_enabled: '1' })).toMatch(/: WARN — accessibility_enabled was 0, is 1/);
-    // Never set and off are one: Android writes 0 when the last UiAutomation lets go.
+    // Android writes 0 when the last UiAutomation lets go, so never set and 0 are one.
     const neverSet = await settingsOf(async () => 'null\n');
     expect(settingsLine(neverSet, read)).toMatch(/: OK/);
     const unread = await settingsOf(async () => Promise.reject(new Error('offline')));

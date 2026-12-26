@@ -7,10 +7,6 @@ import { everyNode } from '../../src/adapters/types.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { APP_COPY_IN_TREE_READ, EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASK, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
 
-// The golden leak judge (scripts/differential/golden-spec/leak.ts): ADR 0043's A54 rule — no reply quotes an input's
-// own text — judged over every replayed reply. Its reading of a raw tree's inputs, the sentinel transform, and the
-// judge with its named exceptions, each on hand-made payloads and replies.
-
 const wda = (...children: object[]) => JSON.stringify({ value: { type: 'Application', label: 'App', children: [{ type: 'Window', children }] }, sessionId: 's' });
 const idb = (...nodes: object[]) => JSON.stringify([{ type: 'Application', AXLabel: 'App', AXValue: null }, ...nodes]);
 const dump = (...nodes: string[]) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">${nodes.join('')}</hierarchy>`;
@@ -65,7 +61,6 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
       { key: 'a.user#0', value: 'jan', secure: false },
       { key: 'a.pin#0', value: '•••••t', secure: true },
     ]);
-    // averi's own reading of the same dump: the same inputs, so the judge judges what averi masks (A181).
     expect([...everyNode(parseDump(payload))].filter((n) => n.role === 'textfield').map((n) => [n.identifier, n.secure ?? null])).toEqual([
       ['a.name', null],
       ['a.name', null],
@@ -101,7 +96,6 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
       ['pin#0', '••••ZqbXvbKwb'],
       ['email#0', 'ZqcXvcKwc'],
     ]);
-    // Everything but the inputs' values as it was: the placeholder, the title's value.
     const root = JSON.parse(s.payload) as { value: { children: { children: { placeholderValue?: string; value?: string }[] }[] } };
     expect(root.value.children[0].children.map((c) => [c.placeholderValue, c.value])).toEqual([
       ['e.g. Jan', 'ZqaXvaKwa'],
@@ -164,8 +158,6 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
       filter: 'value:"ZqcXvcKwc"',
       at: 'label:"ZqbXvbKwb"',
     });
-    // Only a whole value: an expected copy that holds one, a regex condition, an identifier keep it — and a word that
-    // only ends in a field's name (`context:`, `sub-text:`) is no condition.
     const kept = { error: 'PIN must have 4 digits', selector: 'text~"Jan Š" id:"Jan"', text: 'Jan Šťastný', note: 'context:Jan sub-text:"Jan Š"' };
     expect(swapped(kept, swaps)).toEqual(kept);
   });
@@ -187,7 +179,6 @@ describe('leakCheck: one capture\'s replies judged against its inputs\' texts', 
     expect(c.mismatch).toBe('quotes an input\'s text: 1 of 1 replies');
     expect(c.reply).toBe(['Quotes an input\'s text: 1 of 1 replies, 1 text', '- a tap: lab.f.name#0 (11 characters): ERROR Timed out — near textfield "<11 characters of lab.f.name#0>" (0,40 100x10)⏎more'].join('\n'));
     expect(c.reply).not.toMatch(/Jan|Šť/);
-    // A long reply is cut to the quote's surroundings, an ellipsis where it is cut.
     const long = leakCheck('run/f.xml', 'values', [row('a', `${'x'.repeat(100)} Jan Šťastný ${'y'.repeat(100)}`)], [NAME], []);
     expect(long.reply.split('\n')[1]).toBe(`- a tap: lab.f.name#0 (11 characters): …${'x'.repeat(59)} <11 characters of lab.f.name#0> ${'y'.repeat(59)}…`);
   });
@@ -239,7 +230,6 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(judged(asked('ui_snapshot', `${tree}${BLOCK}⚠ near "Jan Šťastný"`)).mismatch).toBeDefined();
     expect(judged(asked('ui_snapshot', '⚠ "Jan Šťastný" is not JSON')).mismatch).toBeDefined();
     expect(judged(asked('assert', tree)).mismatch).toBeDefined();
-    // A secure field's text with no bullet is not the tree read's: averi prints it all bullets (A189).
     expect(TREE_READ.excuses(asked('ui_snapshot', tree), 'Jan ', { ...NAME, secure: true })).toBe(false);
   });
 
@@ -257,7 +247,6 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
       asked('ui_snapshot', JSON.stringify([{ role: 'textfield', label, secure: true, error: 'PIN must have 4 digits', value }, { role: 'text', label: 'Use 4 digits' }], null, 2));
     expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••'), 'digi', PIN)).toBe(true);
     expect(judged(tree('••••••••'), PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: the app's copy in the tree read 1)");
-    // An input's value or label holding it, a plain input's text, the note beneath: no.
     expect(APP_COPY_IN_TREE_READ.excuses(tree('4 digits'), 'digi', PIN)).toBe(false);
     expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••', 'PIN, 4 digits'), 'digi', PIN)).toBe(false);
     expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••'), 'digi', { ...PIN, secure: false })).toBe(false);

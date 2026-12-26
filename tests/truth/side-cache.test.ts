@@ -9,7 +9,6 @@ import { decidedAsHost, goldenEnv, harnessDigest, harnessImports, sideCache, sid
 
 const HOST: Host = { node: 'v26.0.0', ocr: { asked: 'swift-driver version: 1.120.5 Apple Swift version 6.2; macOS 26A100' } };
 
-/** A checkout in miniature: golden.ts loading src/a.ts (which loads src/a2.ts), and a type from src/b.ts. */
 const FILES: Record<string, string> = {
   'scripts/differential/golden.ts': ["import { a } from '../../src/a.js';", "import type { B } from '../../src/b.js';", "export const g = (b: B) => a(b);"].join('\n'),
   'scripts/differential/side.ts': 'export const side = 1;',
@@ -126,14 +125,13 @@ describe('side-cache.ts — the harness the runs depend on (harnessImports, harn
 });
 
 describe('side-cache.ts — this host (thisHost): the probe golden decides by, and the recognizer that reads', () => {
-  /** A host whose swiftc answers `toolchain`, whose probe reads `reading` (a list: one a run, the last again), whose sw_vers answers `build` (or fails). */
   const host = (toolchain: string, reading: string | string[], build?: string) => {
     const probed: string[] = [];
     const exec = async (cmd: string, args: string[]) => {
       const out = (s: string) => ({ stdout: Buffer.from(s), stderr: '' });
       if (cmd === 'swiftc' && args[0] === '--version') return out(toolchain);
       if (cmd === 'swiftc') {
-        writeFileSync(args[2], ''); // the probe, "compiled" (into the temp dir: removed after these tests)
+        writeFileSync(args[2], '');
         compiled.push(args[2].replace(/\.\d+$/, ''));
         return out('');
       }
@@ -227,7 +225,6 @@ describe('side-cache.ts — the cache on disk (sideCache)', () => {
   });
 });
 
-/** HOST where Vision does not run. */
 const SKIPPED: Host = { ...HOST, ocr: { skipped: 'Vision answers nilError' } };
 
 describe('side-cache.ts — the environment a side runs in (goldenEnv)', () => {

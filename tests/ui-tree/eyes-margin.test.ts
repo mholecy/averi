@@ -7,13 +7,6 @@ import { isInteractive } from '../../src/ui-tree/selectors.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-/**
- * A TEXT IN A CONTROL'S TOUCH MARGIN (ui-tree/cover.ts#marginText) and the eyes' question of it (ui-tree/eyes.ts
- * #pairQuestion's `clear`): Compose dumps a control's touch target, grown to 48 dp past what it draws, and lays the next
- * field's title in that margin — on the lab's form-keyboard after `back`, phone `55,1280 970x132` (drawn `55,1296
- * 970x99`) and `vs.title` `55,1406 258x56` over its dumped bottom 6 px. The tree only suspects; the eyes decide.
- * docs/bugs/2026-10-19-lab-android-fully-true-on-phone-after-back-refused-under-the-next-fields-title-its-touch-target-overlaps.md
- */
 const fixtures = new URL('../fixtures/', import.meta.url);
 const read = (path: string): UiNode => parseDump(readFileSync(new URL(path, fixtures), 'utf8'));
 const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
@@ -26,7 +19,6 @@ const fullyQuestion = (tree: UiNode, id = PHONE) => {
   const target = byId(tree, id);
   return pairQuestion(tree, target, sceneOf(tree).standing(target, SCREEN, { of: 'fully' }));
 };
-/** `tree` with the node `id` patched — the real dump, one fact changed. */
 const patched = (tree: UiNode, id: string, patch: Partial<UiNode>): UiNode => {
   const walk = (n: UiNode): UiNode => (n.identifier === id ? { ...n, ...patch } : { ...n, children: n.children.map(walk) });
   return walk(tree);
@@ -65,7 +57,6 @@ describe('pairQuestion — the clear question of a `fully` stop under texts in i
     const cover = sceneOf(t).order.exposure(phone, BOX).covers.find((c) => c.node.identifier === VS_TITLE)!;
     const title = cover.node;
     const at = (rect: UiNode['rect']) => ({ ...cover, node: { ...title, rect } });
-    // phone 55,1280 970x132 (bottom 1412, centre 540,1346); the title 55,1406 258x56.
     expect(marginText(cover, phone, t)).toBe(true);
     expect(marginText(at({ x: 55, y: 1250, width: 258, height: 56 }), phone, t), 'over the top edge instead').toBe(true);
     expect(marginText(at({ x: 55, y: 1406, width: 966, height: 56 }), phone, t), '4 px of phone beside it').toBe(true);
@@ -100,11 +91,7 @@ describe('pairQuestion — the clear question of a `fully` stop under texts in i
   });
 });
 
-/**
- * Every (control, cover) pair the suspicion holds of, over every Android tree the tests carry — frozen, so a widened
- * predicate shows up here. Each one checked against the truth frames (state.json): the text lies in the margin, 6–11 px
- * clear of what the field draws.
- */
+/** Frozen, so a widened predicate shows up here. */
 describe('marginText — over every Android capture', () => {
   const trees = [
     ...readdirSync(new URL('truth/', fixtures)).filter((d) => d.startsWith('android')).flatMap((d) => readdirSync(new URL(`truth/${d}/`, fixtures)).filter((f) => f.endsWith('.xml')).map((f) => `truth/${d}/${f}`)),
@@ -129,14 +116,12 @@ describe('marginText — over every Android capture', () => {
         }
       }
     }
-    // The API 37 capture of form-keyboard, its two reads alike: the same pairs as API 33's.
     const on37 = MARGIN_TEXTS.filter((pair) => pair.startsWith('form-keyboard.')).map((pair) => `truth/android-averi_lab37-api37/${pair}`);
     expect(on37).toHaveLength(18);
     expect(found).toEqual([...MARGIN_TEXTS, ...on37]);
   });
 });
 
-/** `<capture> <control>@<its y> <- <text>@<its y>`: 82 pairs in 14 trees, the form cells' fields under their next title or error text. */
 const MARGIN_TEXTS: readonly string[] = [
   'android-lab-form-keyboard-after-back.xml lab.form-keyboard.reference@370 <- lab.form-keyboard.message.title@496',
   'android-lab-form-keyboard-after-back.xml lab.form-keyboard.message@552 <- lab.form-keyboard.street.title@678',

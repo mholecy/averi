@@ -8,12 +8,7 @@ import { sceneOf, type PixelStanding, type Standing } from '../../src/ui-tree/st
 import { presentationOf } from '../../src/ui-tree/presentation.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 
-// AN IN-WINDOW BACKDROP (adapters/wda-source.ts#inWindowBackdrops; ADR 0018 residual 9): a SwiftUI menu card laid in
-// the screen's own container over a dimmed backdrop. WDA lists the backdrop as a childless `Other` the screen's size,
-// after the container of the screen beneath it at the same origin — WDA lists siblings by their top, ties in the order
-// they are drawn (measured on the lab's blur-menu-grouped, blur-menu-stacked, tap-catcher-beneath and
-// tap-catcher-stacked: two declaration orders, one listing). The parser marks the backdrop a presented `backdrop` (judged as a `screen` layer, its remedy worded apart), so
-// what is listed before it lies under it (ui-tree/presentation.ts#byMarks).
+// WDA lists siblings by their top, ties in the order they are drawn.
 
 const TRUTH = fileURLToPath(new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url));
 const lab = async (cell: string): Promise<UiNode> => parseWdaSource(await readFile(join(TRUTH, `${cell}.wda.json`), 'utf8'));
@@ -22,7 +17,6 @@ const box = (width: number, height: number) => ({ x: 0, y: 0, width, height });
 const IPHONE: UsableScreen = { box: box(402, 874), boxes: [box(402, 874)], statusBand: 62, oriented: box(402, 874), from: 'device' };
 const TAP = { of: 'tap' } as const;
 
-/** The nodes the parser marks presented, each `<role> <x>,<y> <w>x<h> <kind>`. */
 const marks = (tree: UiNode): string[] =>
   [...everyNode(tree)].filter((n) => n.presentation !== undefined).map((n) => `${n.role} ${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height} ${n.presentation} children=${n.children.length}`);
 
@@ -51,19 +45,14 @@ describe('inWindowBackdrops — the lab\'s captures (iPhone 17, iOS 27.0, WDA)',
   });
 });
 
-// Synthetic payloads, one condition of the rule broken at a time: the lab's grouped shape, reduced.
 const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const el = (type: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({ type, rawIdentifier: null, label: null, rect: SCREEN, isVisible: '1', isAccessible: '0', children: [], ...over });
 const button = (tag: string, y: number, over: Record<string, unknown> = {}) => el('Button', { rawIdentifier: tag, label: tag, rect: rect(51, y, 300, 64), isAccessible: '1', ...over });
-/** The screen beneath: a container at the origin holding two rows. */
 const beneath = (over: Record<string, unknown> = {}) => el('Other', { children: [button('A', 110), button('B', 290)], ...over });
-/** The hidden backdrop: a childless `Other` the screen's size, `0/0`. */
 const hiddenBackdrop = (over: Record<string, unknown> = {}) => el('Other', { isVisible: '0', ...over });
-/** The screen beneath as WDA reads it under a presented screen: it and every row `isVisible="0"`. */
 const wholly0Beneath = () => beneath({ isVisible: '0', children: [button('A', 110, { isVisible: '0' }), button('B', 290, { isVisible: '0' })] });
 const card = () => el('Other', { rect: rect(51, 380, 300, 64), children: [button('K', 380)] });
-/** A payload: the app's Window holding one layer that holds `kids` (flags on the root). */
 const payload = (...kids: Record<string, unknown>[]) => el('Application', { children: [el('Window', { children: [el('Other', { isVisible: '0', children: kids })] })] });
 const parsed = (p: Record<string, unknown>) => marks(parseWdaSourceValue(p));
 const ONE = ['container 0,0 402x874 backdrop children=0'];
@@ -152,8 +141,6 @@ describe('inWindowBackdrops — two backdrops in one Window', () => {
 });
 
 describe('inWindowBackdrops — the sweep', () => {
-  // The lab's chooser rebuild (chooser-over-list, ADR 0015's 2026-10-22 amendment) dims its list with the same shape: a hidden
-  // childless screen-sized leaf listed after the list at its origin, the card after it — its R refused "close it first".
   it('over every raw WDA /source payload in tests/fixtures, a backdrop (a childless node marked presented) is marked in the three grouped blur menus and the chooser rebuild only', async () => {
     const root = fileURLToPath(new URL('../fixtures/', import.meta.url));
     const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith('.json')).sort();

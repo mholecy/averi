@@ -6,10 +6,6 @@ import { replayConfigs, type Outcome } from '../../scripts/differential/differen
 import { absentExpectations, directionRow, dismissRow, expectations, landed, strokeable, strokesOff, type Expectation } from '../../scripts/differential/golden-spec.js';
 import type { AbsentTarget, CellTruth, Geometry, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 
-// Phase 3's row types (scripts/differential/golden-spec/rows.ts, wired by geometry in edges.ts and bars.ts), each judge
-// on the replies that decide it, and the guarantee that they ask nothing of a capture with no measured geometry — the
-// whole corpus before phase 3 (tests/differential/golden.test.ts pins its counts).
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const out = (reply: string, device: string[] = []): Outcome => ({ reply, device });
 const CELL: CellTruth = {
@@ -74,13 +70,8 @@ describe('the rows each geometry asks', () => {
     ['partly-centre-in', { visible: rect(51, 670, 300, 50) }, ['tap: R-land: Tapped', 'fully: R-fully']],
     ['centre-out', { reached: false, visible: rect(51, 670, 300, 30) }, ['tap: R-land: refused, nothing tapped', 'fully: R-fully']],
     ['status-band', { frame: rect(51, 10, 300, 64), reached: false }, ['tap: R-band', 'colour: fails (R-band: the status band', 'scroll_until: R-band']],
-    // In a scroll view a band target is asked `fully` too (target-contract.ts#fullyAsked), as the live golden asks it.
     ['status-band', { frame: rect(51, 10, 300, 64), reached: false, scrollView: 'list' }, ['tap: R-band', 'colour: fails (R-band: the status band', 'scroll_until: R-band', 'fully: R-fully']],
-    // iOS's home-indicator band is no band averi judges (target-contract.ts#judgedContext; consistency holds a target
-    // centred there reached and drawn): a target there or overlapping it is judged by what else lies around it — here
-    // CELL's tab bar over the screen's bottom (a centre under it: R-under-chrome; its edge under it: R-overlap, the
-    // chrome's, `fully` asked in a scroll view or not). Android's navigation band: R-band (below); nothing else around
-    // it, the open rows (golden-spec.test.ts).
+    // iOS's home-indicator band is judged by what lies around it, Android's navigation band as a band.
     ['nav-band', { frame: rect(51, 820, 300, 64), reached: false, piece: rect(51, 820, 300, 0), reachedAtPiece: false }, ['tap: R-land: refused, nothing tapped', 'colour: fails (R-under-chrome: tabBar', 'scroll_until: R-under-chrome (tabBar)']],
     ['under-chrome:tabBar', { frame: rect(51, 760, 300, 64), reached: false, piece: rect(51, 760, 300, 30), reachedAtPiece: true }, ['tap: R-land: refused, or Tapped inside its piece', 'colour: fails (R-under-chrome: tabBar', 'scroll_until: R-under-chrome (tabBar)']],
     ['chrome-overlap:tabBar', { frame: rect(51, 600, 300, 200), visible: rect(51, 600, 300, 200) }, ['tap: R-land: Tapped', 'colour: R-overlap: passes', 'scroll_until: R-overlap (chrome-overlap:tabBar): reached', 'fully: R-fully']],
@@ -126,7 +117,6 @@ describe('R-outside-sv colour: asked for the colour the screen shows there, so a
 
 describe('a target off the screen or outside its scroll view that its capture\'s tree did not list may be missing (target-contract.ts#unlistedBy)', () => {
   const NOT_FOUND = 'ERROR Timed out after 5000ms waiting for element id:"lab.edges.A" to appear';
-  // On CELL's 402x874 screen, beside the scroll view `list` (380–560): accepted, as averi never saw which holds it.
   const ADB_STROKE = 'adb shell input swipe 201 699 201 175 300';
   const unlisted = { frame: rect(51, 908, 300, 64), reached: false, probe: [], visible: null, scrollView: 'list', listed: { uiautomator: false } };
   const android = (g: Geometry) => expectations('android', target(g, unlisted), { ...CELL, scrollViews: { list: rect(0, 380, 402, 180) } }, 'uiautomator');
@@ -134,7 +124,6 @@ describe('a target off the screen or outside its scroll view that its capture\'s
     const rs = android(g);
     expect(verdict(rs, 'tap', out(NOT_FOUND))).toBeUndefined();
     expect(verdict(rs, 'colour', out('1/1 asserts FAILED\nFAIL  element id:"lab.edges.A" … — not found within 1 s'))).toBeUndefined();
-    // Not listed, no scroll view to hold its strokes to: averi never saw which one holds it.
     expect(verdict(rs, 'scroll_until', out(`ERROR scroll_until failed after 2 swipes — element never appeared in the tree`, [ADB_STROKE, ADB_STROKE]))).toBeUndefined();
     expect(verdict(rs, 'tap', out(TAPPED, ['adb shell input tap 201 940']))).toBe(`Tapped: ${TAPPED}`);
   });
@@ -171,10 +160,8 @@ describe('a text target is asked by its string, as the live golden and an agent 
     const rs = expectations('android', p({ listed: { uiautomator: true }, textListed: { uiautomator: false } }), cell, 'uiautomator');
     const byId = rs.filter((r) => r.target === 'A.id');
     expect(byId.map((r) => `${r.verb} ${String(r.call.args.selector)}`)).toEqual(['scroll_until id:"lab.edges.A"']);
-    // Read whole by its uncovered strip: the row is red (lab note B4-L1's plain-stop form).
     expect(byId[0].judge(out('Element id:"lab.edges.A" fully visible after 0 swipes'))).toMatch(/^reached where it is under-chrome:pinned/);
     expect(byId[0].judge(out('ERROR scroll_until id:"lab.edges.A" … failed', [ADB_SWIPE]))).toBeUndefined();
-    // Its node unlisted, or no text: no such row.
     expect(expectations('android', p({ listed: { uiautomator: false } }), cell, 'uiautomator').filter((r) => r.target !== undefined)).toEqual([]);
     expect(expectations('android', p({ text: undefined }), cell, 'uiautomator').filter((r) => r.target !== undefined)).toEqual([]);
   });
@@ -201,10 +188,6 @@ describe('R-stroke inside the target\'s own scroll view (where the truth names i
 });
 
 describe('R-stroke along the axis it scrolls: a card right of its carousel is asked `right`, and stroked across the carousel', () => {
-  // carousel-in-list's C on the iPhone 17: the carousel 24,138 354x85, the card next to the first at 378 — beside the
-  // clip, on the screen, nothing of it in the carousel (outside-scroll-view). The residual of
-  // docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md: a vertical stroke inside
-  // the carousel moves the page, not the carousel.
   const cell: CellTruth = { ...CELL, chrome: {}, scrollViews: { carousel: rect(24, 138, 354, 85), page: rect(0, 0, 402, 874) } };
   const card = target('outside-scroll-view', { frame: rect(378, 138, 354, 85), reached: false, probe: [], visible: null, scrollView: 'carousel' });
   const rs = expectations('ios', card, cell, 'wda');
@@ -267,8 +250,6 @@ describe('R-sliver, R-band, R-under-chrome: scroll_until does not call it reache
   });
 });
 
-// scroll-bounded-flush's P as captured: cut flush by `upper`'s bottom (908); averi's real probe at 9c7885e drags up from
-// inside `upper` (788 → 697), toward the bottom edge.
 const UP_PROBE = 'adb shell input swipe 540 788 540 697 300';
 const FLUSH = 'Element id:"lab.edges.A" fully visible after 2 swipes; its bottom edge lies on its scroll container\'s (0,303 1080x605), and 2 probe swipes toward it moved nothing — nothing of it is cut there';
 
@@ -290,8 +271,6 @@ describe('R-fully on a flush edge: the stop\'s probe is the device\'s to answer,
   });
 });
 
-// scroll-sticky-cut's R as captured (VA1): its piece cut at the merged sticky header pinned at its list's top, the stop's
-// probe drags down from inside the list, toward the top edge — the edge the reply names lies on the header's bottom.
 const PINNED_FLUSH =
   'Element id:"lab.edges.A" fully visible after 2 swipes; its top edge lies on the edge of container id:lab.edges.header (0,303 1080x154), pinned at its scroll container\'s (0,303 1080x1238) top and drawn after it, and 2 probe swipes toward it moved nothing — nothing of it is cut there';
 const DOWN_PROBE = 'adb shell input swipe 540 600 540 777 300';
@@ -342,7 +321,6 @@ describe('R-fully: fully: true never calls a cut target "visible" where it is, w
     ['fully visible after 0 swipes (the notes #9, #12)', out(VISIBLE), 'fully visible where it is partly-centre-in, after 0 swipe(s) that move nothing: Element id:"lab.edges.A" visible after 0 swipes'],
     ['"visible after 1 swipe": a replayed tree never moves, so it stopped where it is', out('Element id:"lab.edges.A" visible after 1 swipe', [IDB_STROKE]), 'fully visible where it is partly-centre-in, after 1 swipe(s) that move nothing: Element id:"lab.edges.A" visible after 1 swipe'],
     ['stuck', out('ERROR: stuck'), undefined],
-    // A stop claiming a flush probe, on a truth with no scroll view to bear it out: red.
     ['a flush probe claimed where the truth names no scroll view', out(FLUSH, [UP_PROBE, UP_PROBE]), /^fully visible where it is partly-centre-in, after 2 swipe\(s\) that move nothing \(no scroll view or visible part/],
   ])('%s', (_n, o, expected) => {
     if (expected instanceof RegExp) expect(verdict(rs, 'fully', o)).toMatch(expected);
@@ -403,7 +381,7 @@ describe('R-band: refused, never measured, never reached where it is', () => {
     const three = expectations('android', band, { ...CELL, navigation: 'three-button' }, 'uiautomator');
     expect(verdict(three, 'colour', out(PASSED))).toMatch(/^passed on #43A047/);
     expect(verdict(three, 'colour', out(FAILED))).toBeUndefined();
-    // Asked for the colour the screen shows there — the bar's — so that a pass means it measured the bar (#23).
+    // Asked for the bar's own colour, so a pass means it measured the bar.
     const bar = expectations('android', { ...band, seen: '#F4EAF7' }, { ...CELL, navigation: 'three-button' }, 'uiautomator').find((r) => r.verb === 'colour')!;
     expect(bar.call.args).toMatchObject({ asserts: [{ color: { expected: '#F4EAF7' } }] });
     expect(bar.says).toBe('fails (R-band: the navigation bar over it), asked for the colour the screen shows there (#F4EAF7)');
@@ -413,7 +391,6 @@ describe('R-band: refused, never measured, never reached where it is', () => {
     expect(verdict(gesture, 'colour', out(FAILED))).toBeUndefined();
     expect(verdict(gesture, 'colour', out('ERROR: stuck'))).toBe('neither passed nor failed: ERROR: stuck');
     expect(verdict(gesture, 'colour', out('1/1 asserts FAILED\n✗ element id:"lab.edges.A" not found within 1000ms'))).toMatch(/^not in the tree: /);
-    // The status band is the bar's in either mode: it fails closed.
     const status = expectations('android', target('status-band', { frame: rect(51, 10, 300, 64), reached: false }), { ...CELL, navigation: 'gesture' }, 'uiautomator');
     expect(verdict(status, 'colour', out(PASSED))).toMatch(/^passed on/);
   });
@@ -430,9 +407,7 @@ describe('R-dismiss and R-direction', () => {
   const r = dismissRow('ios', { tag: 'vs', id: 'lab.f.vs' }, { label: 'Transfer details', frame: rect(120, 60, 162, 22) });
   it('R-dismiss: the configured dismissal is tapped, inside its element', () => {
     expect(r.judge(out(TAPPED, ['idb ui tap 201 71', 'idb ui tap 201 700']))).toBeUndefined();
-    // What covered the dismissal is read from the guard's own clause (replies.ts#dismissalCover), as the replies at
-    // 5cff2ad (#7's toolbar) and 7542021 (#7's scroll view) say it — never from the advice, which names the
-    // input-accessory toolbar whatever covered the dismissal.
+    // Read from the guard's clause, never the advice, which names the toolbar whatever covered the dismissal.
     const refused = (cover: string) => `ERROR The soft keyboard covers id:"lab.f.vs": … and so was the input-accessory toolbar's Done … and none of the configured dismissals is usable on this screen (tap id:"lab.f.title": covered by ${cover}). Nothing was tapped`;
     expect(r.judge(out(refused('toolbar "Toolbar"')))).toMatch(/^no tap on the dismissal Transfer details \(refused for a toolbar\): ERROR The soft keyboard/);
     expect(r.judge(out(refused('scrollable')))).toMatch(/^no tap on the dismissal Transfer details \(refused for a scrollable\): ERROR The soft keyboard/);
@@ -498,7 +473,7 @@ describe('a replay\'s averi.yaml files (differential.ts#replayConfigs): one fold
 });
 
 describe('R-overlap: a whole target, its centre clear, its edge under a band or the chrome past the slack', () => {
-  // 51,600 300x200: the colour sampler reads its 12 %-inset rect, 87,624 228x152 — down to y 776.
+  // The colour sampler insets its rect by 12 %: here 87,624 228x152, down to y 776.
   const overlapped = (tabTop: number) =>
     expectations('ios', target('chrome-overlap:tabBar', { frame: rect(51, 600, 300, 200), visible: rect(51, 600, 300, 200) }), { ...CELL, safeArea: undefined, chrome: { tabBar: rect(0, tabTop, 402, 874 - tabTop) } }, 'wda');
   it('the colour fails closed when what it samples is overlapped past the slack (ADR 0001, 0002); else passes on its own colour', () => {
@@ -523,9 +498,6 @@ describe('R-overlap: a whole target, its centre clear, its edge under a band or 
 });
 
 describe('an absent target (CellTruth.absent: the L7 carousels\' C, not composed at launch) — R-stroke and fully toward it (D59b, D52/D59\'s from-launch leg)', () => {
-  // carousel-lazy on the averi_lab AVD: the carousel 66,380 948x234 inside the page, C right of the first card, no
-  // frame and no node at launch. Batch-11's stroke (864,1110)→(216,1110) went over the page below the carousel; D59b's
-  // (824,497)→(256,497) inside it.
   const cell: CellTruth = {
     cell: 'carousel-lazy',
     layer: 'none',
@@ -585,10 +557,7 @@ describe('an absent target (CellTruth.absent: the L7 carousels\' C, not composed
 });
 
 describe('R-stroke of a FRAMED target its tree does not list: a touch-down beside its scroll view the tree lists a scroller passes only when the reply names that scroll view (D76)', () => {
-  // scroll-bounded's O and F on Android: rows of `lower`, one of two vertical lists, unlisted by uiautomator — averi
-  // cannot tell which list holds a row it never saw, so it strokes the largest (T6: holding the strokes inside `lower`
-  // turned both rows red). Its exhausted stop names the listed scroll views the swipes did not go over: that is what
-  // is held. Only a target laid out nowhere (CellTruth.absent) is held inside outright (absentExpectations, above).
+  // averi cannot tell which list holds a row uiautomator does not list, so it strokes the largest.
   const cell: CellTruth = { ...CELL, chrome: {}, scrollViews: { list: rect(0, 380, 402, 180) } };
   const off = target('off-screen', { frame: rect(51, 908, 300, 64), reached: false, probe: [], visible: null, scrollView: 'list', listed: { uiautomator: false } });
   const NEVER = 'ERROR scroll_until id:"lab.edges.A" failed after 2 swipes — element never appeared in the tree';
@@ -599,15 +568,13 @@ describe('R-stroke of a FRAMED target its tree does not list: a touch-down besid
     const rs = expectations('android', off, cell, 'uiautomator', LISTED);
     expect(rs.find((r) => r.verb === 'scroll_until')!.says).toBe('R-off, R-stroke: swipes down for it, every touch-down clear of the bands and the chrome and inside its scroll view list, or the reply names list (0,380 402x180)');
     expect(verdict(rs, 'scroll_until', out(NAMED, [BESIDE]))).toBeUndefined();
-    // The rect quoted elsewhere — as the scroll view swiped — is not the list named as untried.
     const SWIPED = 'ERROR scroll_until id:"lab.edges.A" failed after 2 swipes (… the swipes went over the scroll view 0,380 402x180 only; the tree shows another scroll view that scrolls vertically, which the swipes did not go over: scrollable (0,600 402x180) — if the element lies in it, …) — element never appeared in the tree';
     expect(verdict(rs, 'scroll_until', out(SWIPED, [BESIDE]))).toMatch(/^touched down outside its scroll view list at \(201,699\), and the reply does not name it \(0,380 402x180\)/);
     const ELSEWHERE = 'ERROR scroll_until id:"lab.edges.A" failed after 2 swipes (… content exhausted, still loading, or the swipes were not taken) — element lies outside its scroll view scrollable (0,380 402x180)';
     expect(verdict(rs, 'scroll_until', out(ELSEWHERE, [BESIDE]))).toMatch(/^touched down outside its scroll view list at \(201,699\), and the reply does not name it/);
-    // A label holding a dash does not end the clause: the list named after it is still named.
+    // A dash in a label does not end the clause.
     const DASHED = 'ERROR scroll_until id:"lab.edges.A" failed after 2 swipes (… which the swipes did not go over: scrollable "A — B" (0,600 402x180), scrollable (0,380 402x180) — if the element lies in one of them, …) — element never appeared in the tree';
     expect(verdict(rs, 'scroll_until', out(DASHED, [BESIDE]))).toBeUndefined();
-    // …nor after that clause's dash: another list named untried, this one quoted past it.
     expect(verdict(rs, 'scroll_until', out(`${SWIPED.slice(0, -' — element never appeared in the tree'.length)} — element lies outside its scroll view scrollable (0,380 402x180)`, [BESIDE]))).toMatch(/and the reply does not name it/);
     expect(verdict(rs, 'scroll_until', out(NEVER, [BESIDE]))).toBe(`touched down outside its scroll view list at (201,699), and the reply does not name it (0,380 402x180): ${NEVER}`);
     expect(verdict(rs, 'scroll_until', out(NEVER, ['adb shell input swipe 201 520 201 400 300']))).toBeUndefined();
@@ -626,9 +593,7 @@ describe('R-stroke of a FRAMED target its tree does not list: a touch-down besid
 });
 
 describe('R-unfit: a target as wide as its scroll view, drawn cut by it, where the replayed tree tells that scroll view\'s axis — `fully: true` ends D52\'s `unfit` (T6d)', () => {
-  // carousel-in-list-cut on averi_lab, as tests/interact/scroll-carousel-unfit-cell.test.ts pins it: the carousel
-  // 66,380 948x234 (a HorizontalScrollView), C 948 wide at 44 — cut 22 px at the clip's left edge, both sides on the
-  // screen, listed whole. Each condition is src's (scroll-read.ts#unfitAlong); a fixture breaking one keeps R-fully.
+  // averi_lab's carousel: C is cut 22 px at the clip's left edge.
   const CAROUSEL = rect(66, 380, 948, 234);
   const cell: CellTruth = {
     cell: 'carousel-in-list-cut',
@@ -658,13 +623,11 @@ describe('R-unfit: a target as wide as its scroll view, drawn cut by it, where t
     ...over,
   });
   const bounds = (r: Rect) => `[${r.x},${r.y}][${r.x + r.width},${r.y + r.height}]`;
-  /** A replayed dump: the page, `scrollers` (class and rect), C listed at `listed` (none: not listed). */
   const dump = (listed: Rect | undefined, scrollers: readonly [string, Rect][] = [['android.widget.HorizontalScrollView', CAROUSEL]]) =>
     `<hierarchy><node scrollable="true" class="android.widget.ScrollView" bounds="[0,0][1080,2220]">${scrollers
       .map(([cls, r]) => `<node scrollable="true" class="${cls}" bounds="${bounds(r)}" />`)
       .join('')}${listed === undefined ? '' : `<node resource-id="${C_ID}" class="android.view.View" clickable="true" bounds="${bounds(listed)}" />`}</node></hierarchy>`;
   const AT_44 = rect(44, 380, 948, 234);
-  /** The `fully` row of C at `frame`, listed there, over `tree` (null: none given). */
   const fullyOf = (t: TargetTruth, tree: string | null = dump(t.frame), source: 'uiautomator' | 'wda' | 'idb' = 'uiautomator', c: CellTruth = cell) =>
     expectations('android', t, c, source, tree ?? undefined).find((r) => r.verb === 'fully')!;
   const UNFIT =
@@ -741,13 +704,12 @@ describe('R-unfit: a target as wide as its scroll view, drawn cut by it, where t
     const outer = rect(200, 0, 1000, 2220);
     const c = { ...cell, scrollViews: { ...cell.scrollViews, outer } };
     expect(fullyOf(C(AT_44), dump(AT_44), 'uiautomator', c).says).toMatch(/^R-fully:/);
-    // One that holds the clip whole along x cuts nothing there.
     const whole = { ...cell, scrollViews: { ...cell.scrollViews, outer: rect(0, 300, 1080, 400) } };
     expect(fullyOf(C(AT_44), dump(AT_44), 'uiautomator', whole).says).toMatch(/^R-unfit:/);
   });
 
   it('(room-giver) the smallest of its scroll views along the axis gives the room, and its axis must be told: told only at a larger one, R-fully', () => {
-    // An enclosing scroll view scrolled so it cuts the carousel to 200–1000: 800 px of room, smaller than the clip's.
+    // Leaves 800 px of the carousel, smaller than the clip.
     const outer = rect(200, 300, 800, 400);
     const c = { ...cell, scrollViews: { ...cell.scrollViews, outer } };
     expect(fullyOf(C(AT_44), dump(AT_44), 'uiautomator', c).says).toMatch(/^R-fully:/);
@@ -762,8 +724,7 @@ describe('R-unfit: a target as wide as its scroll view, drawn cut by it, where t
   });
 
   it('(bands) the system bands do not cut its drawn frame: src judges unfitAlong in the panel as built (bands and all, the keyboard line its only cut), the bands after, as a region', () => {
-    // A vertical list 1800–2220, under the 66-px navigation band (2154–2220); a row as tall as it, cut 10 at its top,
-    // both its sides on the screen: as tall as its list, unfit — asked up — though the band lies over its foot.
+    // The 66 px navigation band lies over the list's foot.
     const list = rect(0, 1800, 1080, 420);
     const c = { ...cell, scrollViews: { ...cell.scrollViews, list } };
     const row = rect(0, 1790, 1080, 420);

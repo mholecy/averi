@@ -9,11 +9,6 @@ import { ANDROID_BUILD_NEED, APK_PATH, askBuild, BUILD_SECS, checkDevice, CATALO
 import type { NeedCtx } from '../../../scripts/truth/batch/runner.js';
 import { CATALOG, LAB_UDID, labWorld, runOf, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-// scripts/truth/batch/lab-build.ts over the fake host (lab-fakes.ts: catalog.ts --check, xcodegen, xcodebuild,
-// java_home, gradlew, unzip — each answered, nothing built): the two build needs, main's catalog checked once before
-// either, each build a bounded step logged in the lab folder, gradlew --stop after every Android build, and the lab
-// block. Real files in a temp dir.
-
 let dir: string;
 let repo: string;
 let world: LabWorld;
@@ -114,7 +109,6 @@ describe('the Android build: JDK 17, gradlew assembleDebug, then gradlew --stop 
     const run = runOf(world);
     const r = await need(b, ANDROID_BUILD_NEED).check(needCtx(run, LAB_UDID, { PATH: '/bin', ANDROID_HOME: '/sdk' }));
     const apk = join(repo, APK_PATH);
-    // Strict: nothing passed over, so no warning key at all.
     expect(r).toStrictEqual({ ok: true, how: `built from the checkout under test (${apk}) under JDK 17: ${join(dir, 'jdk17')} (from java_home); its assets/cells.json main's; the Gradle daemon stopped` });
     const cwd = join(repo, 'fixtures/apps/android');
     const log = join(dir, 'lab', 'android-build.log');
@@ -152,7 +146,6 @@ describe('the Android build: JDK 17, gradlew assembleDebug, then gradlew --stop 
     expect(r).toEqual({ ok: true, how: expect.stringContaining(`under JDK 17: ${own} (from JAVA_HOME);`) });
     expect(run.seen.some((s) => s.words.startsWith(JAVA_HOME))).toBe(false);
     expect(run.seen.find((s) => s.words.endsWith('assembleDebug'))?.env).toEqual({ JAVA_HOME: own });
-    // The agent's sandbox: java_home finds none; the JDK is in a JVM folder (zulu-17.jdk on the owner's host).
     fresh({ buildFails: 'java' });
     const jvms = join(dir, 'jvms');
     const zulu = join(jvms, 'zulu-17.jdk', 'Contents', 'Home');
@@ -168,16 +161,13 @@ describe('the Android build: JDK 17, gradlew assembleDebug, then gradlew --stop 
       how,
       warning: `java_home -v 17 → nothing: exit 1 Unable to find any JVMs matching version "17"; ${join(dir, 'none')}: no *.jdk (or unreadable) — the build used the one from JavaVirtualMachines`,
     });
-    // Said once: the build's later answers — the device need's ensure, a recheck — come without it.
     expect(await kit.android.ensure(needCtx(sandboxed))).toStrictEqual({ ok: true, how });
     expect(await need(kit, ANDROID_BUILD_NEED).check(needCtx(sandboxed))).toStrictEqual({ ok: true, how });
     expect(kit.android.builtUnder?.()).toBe(`JDK 17: ${zulu} (from JavaVirtualMachines)`);
-    // A failed build stays failed for every asker.
     const noJdk = labBuild({ jvms: [join(dir, 'none')] });
     const failedAgain = [await noJdk.android.ensure(needCtx(sandboxed)), await need(noJdk, ANDROID_BUILD_NEED).check(needCtx(sandboxed))];
     expect(failedAgain.map((r) => (r as { ok: boolean }).ok)).toEqual([false, false]);
     expect(sandboxed.seen.find((c) => c.words.endsWith('assembleDebug'))?.env).toEqual({ JAVA_HOME: zulu });
-    // A JRE 17 (no bin/javac) is passed over: Gradle needs the compiler.
     rmSync(join(zulu, 'bin', 'javac'));
     expect(await need(labBuild({ jvms: [jvms] }), ANDROID_BUILD_NEED).check(needCtx())).toMatchObject({ ok: false, why: expect.stringContaining('zulu-17.jdk (no bin/javac (a JRE))') });
   });
@@ -264,7 +254,6 @@ describe('the Gradle daemon after an interrupted Android build: the kit\'s last 
     const run = runOf(world);
     await b.lastly({ run, step: say });
     expect(run.seen.map((s) => s.words)).toEqual([`${join(repo, 'fixtures/apps/android', 'gradlew')} --stop`]);
-    // Its reason: the stop that failed, not a cut build.
     expect(steps.at(-1)).toBe("NOTE lab android: the Gradle daemon stopped at the run's end (its --stop failed: exit 1 busy)");
   });
 
@@ -325,7 +314,6 @@ describe("checkDevice's warnings (batch-13): the readying's (the companion entry
       how: `the device; this run's build installed under ${jdk}; cells main's`,
       warning: 'entry stale; java_home → nothing',
     });
-    // askBuild's own answer: no builtUnder, no warning key when the build has none.
     expect(await askBuild(ctx, { build: met() })).toStrictEqual({ built: '/app.apk' });
     expect(await askBuild(ctx, { build: met('w', jdk) })).toStrictEqual({ built: '/app.apk', builtUnder: jdk, warning: 'w' });
   });

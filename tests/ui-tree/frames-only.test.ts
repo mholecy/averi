@@ -5,9 +5,6 @@ import { androidTrees } from '../helpers/android-trees.js';
 import { node, unwalkable } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
-// FRAMES ONLY (ui-tree/placed.ts#framesOnly): every descendant of a node, not the node itself, is an empty frame — a
-// bare `container` (`emptyFrame`). Draw order's `structural` frame excuse asks it of every candidate for every target,
-// so it answers at the first descendant that is no empty frame, without walking the rest.
 const frame = (...children: UiNode[]): UiNode => node({ role: 'container', children });
 
 describe('framesOnly — every descendant an empty frame', () => {
@@ -41,14 +38,12 @@ describe('framesOnly — every descendant an empty frame', () => {
     let falses = 0;
     for (const [, tree] of trees) {
       for (const n of everyNode(tree)) {
-        // the plain definition, walking every descendant: the oracle
         const expected = n.children.every((child) => [...everyNode(child)].every(emptyFrame));
         expect(framesOnly(n)).toBe(expected);
         asked++;
         if (!expected) falses++;
       }
     }
-    // the sweep asks both answers, many times over
     expect(asked).toBeGreaterThan(1000);
     expect(falses).toBeGreaterThan(100);
     expect(asked - falses).toBeGreaterThan(100);

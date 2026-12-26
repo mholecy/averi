@@ -8,7 +8,6 @@ describe('packageVersion', () => {
     const path = fileURLToPath(new URL('../../package.json', import.meta.url));
     const { version } = JSON.parse(await readFile(path, 'utf8')) as { version: string };
     expect(await packageVersion()).toBe(version);
-    // The bug this replaces: a literal that never moved off the first release.
     expect(await packageVersion()).not.toBe('0.0.1');
   });
 });

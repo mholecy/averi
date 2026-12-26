@@ -3,9 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { uncleanWarning } from '../../scripts/perf/session.js';
 
-// baseline.ts's arguments, asked of the script itself: every refusal below comes before it asks a device anything, and
-// the one of an unknown scenario names the tree source the run would have had.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 function refusal(...argv: string[]): string {
   const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/perf/baseline.ts', '--device', 'none', ...argv], { cwd: ROOT, encoding: 'utf8' });

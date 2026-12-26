@@ -11,109 +11,34 @@ import { RAW_SCREENCAP } from '../../src/adapters/android.js';
 import { decodePng } from '../../src/verify/png.js';
 
 /**
- * The fake device of the differential harness: the PROCESS boundary, faked
- * once for the whole process. averi's device commands go through
- * `child_process.execFile` (WDA's xcodebuild and the idb helper spawn
- * instead, and the spawn throws here), so that is the one place a device can
- * be answered without reaching into either side's modules: `idb`, `xcrun
- * simctl`, `adb` and the OCR recognizer's `swiftc` are answered here from the
- * recording and a small device profile, and each command is written to the
- * call log — what the tool would have SENT. Both sides of a run share it; the
- * harness runs one call at a time and resets the device between calls.
- *
- * It is also the guarantee that a differential run touches no device: every
- * other way to start a process (`spawn`, `exec`, the sync forms, `fork`) and
- * `fetch` throw, and an `execFile` of an unknown binary fails as a missing one.
- * A command of a known binary this fake does not model is answered with
- * nothing and logged as `UNMODELLED <command>` — the run counts them, so a
- * tool that starts asking something new shows up instead of reading a silent
- * empty answer.
- *
- * What it answers:
- *  - iOS: `idb describe --json` the screen in points (no screen: it fails),
- *    `idb ui describe-all --json` the recording's raw idb payload, `xcrun
- *    simctl io … screenshot <file>` the frame written to the file and `idb
- *    screenshot -` the same frame on stdout (D26b — simctl's frame for both:
- *    no Dynamic Island), every `idb
- *    ui` input accepted; `simctl launch`, `terminate`, the accessibility
- *    `defaults write`, `appinfo` (the recording's app as its display name),
- *    the app running (`launchctl list`), no log.
- *  - Android: `uiautomator dump` the recording's raw XML, `wm size` the
- *    screen (no screen: it fails), `dumpsys window displays` a captured
- *    device in tests/fixtures (API 33 Pixel_3a, keyboard hidden or shown; API
- *    36 without an IME source), the `mInputShown` witness and the touchable
- *    region (docked or floating Gboard, tests/helpers/android-dumps.ts's
- *    measurements), `screencap 2>/dev/null | gzip -1` (android.ts#RAW_SCREENCAP) the frame raw (D19) and `screencap -p` as a PNG, every `input` accepted — and
- *    `input keyevent 4` (back) hides a shown keyboard, as Gboard does; the app
- *    running (`pidof`), no log. A ground-truth capture with the IME up serves
- *    the device's own keyboard answers instead (DeviceProfile.ime), and a
- *    capture's own `dumpsys window displays` with the IME down is served
- *    while the keyboard is hidden (DeviceProfile.windowDisplays: its system
- *    bands, the navigation mode's own); the window manager's word on the
- *    focused window only from a capture that holds it (DeviceProfile
- *    .windowManager), else it fails.
- *  - The frame: one grey PNG, one rect of it painted (`paint`) when the
- *    caller asks — what a colour assert on that rect must sample; or, for
- *    a ground-truth capture (golden.ts), the screenshot the device showed.
- *  - `swiftc` compiles nothing (an empty file where the binary goes), and
- *    the "recognizer" reads no text in any region — unless the real one is
- *    asked for (useRecognizer('vision'), the golden mode's OCR rows):
- *    then `swiftc` and the compiled recognizer (averi's own, under
- *    `averi-ocr-bin`) are the host's, run as they are — macOS Vision reading
- *    the screenshot the fake serves. Nothing else reaches a process.
+ * Faked for the whole process, so that a run can reach no device. A command the fake does not model is logged as
+ * UNMODELLED, never silently answered.
  */
 
-/** The soft keyboard: hidden, docked (the API 33 band), or floating (Gboard's panel over a collapsed strip). */
 export type KeyboardState = 'hidden' | 'shown' | 'floating';
 
 export interface DeviceProfile {
   platform: Platform;
-  /** undefined: the screen query fails (`idb describe` / `wm size`) — the tools' no-screen path. */
+  /** undefined: the screen query fails. */
   screen: Screen | undefined;
-  /** The screenshot's size, in pixels — answered whether or not the screen query is. */
   frame: Screen;
-  /** iOS raw idb: what `ui describe-all` prints. */
   idbPayload?: string;
-  /** Android raw: what `uiautomator dump /dev/tty` prints (the status line is appended). */
   dumpXml?: string;
-  /** Android: the soft keyboard at the start of each call — `shown` by default with `ime`, else `hidden`. */
   keyboard?: KeyboardState;
-  /** Android: whose `dumpsys window displays` — the API 33 Pixel_3a (default) or the API 36 device with no IME source. */
   displays?: 'api33' | 'api36';
-  /** iOS: the app's display name `simctl appinfo` answers. */
   app?: string;
-  /** The captured screenshot (PNG): answered as it is, in place of the grey frame — `frame` must be its size. */
   screenshot?: Buffer;
-  /**
-   * Android, a ground-truth capture with the IME up (scripts/truth/schema.ts#ImeCapture): the device's own answers to
-   * the keyboard queries, served in place of the stock dumps — `shown` while the keyboard is (the profile's keyboard
-   * unless it says otherwise), `hidden`'s witness once a `back` hid it; `dumpsys window displays` then is
-   * windowDisplays (CellTruth.displays), else the stock dump.
-   */
   ime?: ImeCapture;
   /**
-   * Android, a ground-truth capture with the IME up: the dump of the screen after one `back` hid it
-   * (CellTruth.afterBack) — answered for `uiautomator dump` once `input keyevent 4` has been sent in the call, as the
-   * layout the app takes then (the bar back at the bottom). Only the dump is swapped: the screenshot stays the IME-up
-   * one, so no colour row may rely on the screen after back.
+   * Only the dump is swapped after a back: the screenshot stays the one with the IME up, so no colour row may rely on
+   * the screen after back.
    */
   afterBackXml?: string;
-  /**
-   * Android, a ground-truth capture (scripts/truth/schema.ts#CellTruth.displays): the device's own `dumpsys window
-   * displays` with the IME down, answered in place of the stock dump while the keyboard is hidden — its system bands
-   * (a three-button capture's navigation bar from 2088, not the stock gesture band from 2154).
-   */
   windowDisplays?: string;
-  /**
-   * Android, a ground-truth capture (scripts/truth/schema.ts#CellTruth.windows): the window manager's word on the
-   * focused window as the trees were read, answered for that command (WINDOW_MANAGER_WORD). Without it the command
-   * fails — never a stock dump, which would type a capture's sheet as the app's screen — and averi reads the window as
-   * unknown.
-   */
+  /** Without it the command fails, never a stock dump, which would type a capture's sheet as the app's screen. */
   windowManager?: string;
 }
 
-/** A rect of the frame, in its pixels, painted one colour. */
 export interface Paint {
   rect: { x: number; y: number; width: number; height: number };
   rgb: readonly [number, number, number];
@@ -122,7 +47,6 @@ export interface Paint {
 interface DeviceState {
   profile: DeviceProfile;
   keyboard: KeyboardState;
-  /** The dump answered now: the profile's, until a `back` swaps in its afterBackXml. */
   dumpXml?: string;
   paint?: Paint;
   calls: string[];
@@ -130,39 +54,26 @@ interface DeviceState {
 
 let current: DeviceState | undefined;
 
-/**
- * Who reads text off a frame: `none` the fake recognizer (no text in any region, the differential's default), `vision`
- * the host's — the side's own recognizer compiled by the real `swiftc` and run on the frame the fake serves (the golden
- * mode's `ocr` rows, judged against real pixels: golden.ts#ocrAvailability). Set for the whole process, and before the
- * side's first OCR read: averi memoizes its `swiftc --version` probe per process (src/verify/ocr.ts#swiftToolchain), so
- * a switch after it would key the real recognizer by the fake compiler's version, and the reverse.
- */
+/** Set before the side's first OCR read: src/verify/ocr.ts#swiftToolchain is memoized per process. */
 export type Recognizer = 'none' | 'vision';
 let recognizer: Recognizer = 'none';
 export function useRecognizer(r: Recognizer): void {
   recognizer = r;
 }
-/**
- * Where averi caches its compiled recognizer (src/verify/ocr.ts#VisionOcr: `<tmpdir>/averi-ocr-bin/recognizer-<key>`) —
- * a path prefix, so no other command whose name merely mentions it is taken for the recognizer.
- */
+/** Where src/verify/ocr.ts#VisionOcr caches its compiled recognizer. */
 const RECOGNIZER_DIR = join(tmpdir(), 'averi-ocr-bin') + sep;
 export const isRecognizerBinary = (cmd: string) => cmd.startsWith(RECOGNIZER_DIR);
-/** The OCR recognizer's commands: its compiler, and the binary averi caches (isRecognizerBinary). */
 const isRecognizer = (cmd: string) => cmd === 'swiftc' || isRecognizerBinary(cmd);
 
-/** Point the fake at a device for the calls that follow; the call log, the keyboard and the paint start over. */
 export function useDevice(profile: DeviceProfile): void {
   if (profile.screenshot !== undefined) servedScreenshot(profile.frame, profile.screenshot);
   current = { profile, keyboard: profile.keyboard ?? (profile.ime !== undefined ? 'shown' : 'hidden'), calls: [], ...(profile.dumpXml !== undefined && { dumpXml: profile.dumpXml }) };
 }
 
-/** Paint `paint.rect` of every frame until the next reset (one call). */
 export function paintFrame(paint: Paint): void {
   if (current !== undefined) current.paint = paint;
 }
 
-/** The device calls made since `useDevice` (or the last `resetDevice`), consecutive repeats folded as `×N`. */
 export function deviceCalls(): string[] {
   const out: string[] = [];
   let last: string | undefined;
@@ -180,26 +91,17 @@ export function deviceCalls(): string[] {
   return out;
 }
 
-/** Log a device read the fake did not answer itself — a recorded tree served at the tree-source seam. */
 export function logCall(line: string): void {
   current?.calls.push(line);
 }
 
-/** A new call: an empty log, the profile's keyboard again, no paint. */
 export function resetDevice(): void {
   if (current !== undefined) useDevice(current.profile);
 }
 
-// --- PNG frames, built once per size and paint ---
-
 const frames = new Map<string, Buffer>();
-/** A PNG's size, from its IHDR chunk (bytes 16–23, big-endian). */
+/** From the PNG's IHDR chunk. */
 export const pngSize = (png: Buffer): Screen => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
-/**
- * A captured screenshot, checked against the profile's frame: the tools read the size from the PNG they are served, so a
- * profile whose frame says otherwise would describe one device and serve another. Asserted when the profile is set
- * (useDevice) and again when the frame is served.
- */
 function servedScreenshot(screen: Screen, screenshot: Buffer): Buffer {
   const size = pngSize(screenshot);
   if (size.width !== screen.width || size.height !== screen.height) {
@@ -226,10 +128,7 @@ function frame(screen: Screen, paint: Paint | undefined, screenshot?: Buffer): B
   return png;
 }
 
-/**
- * The frame as Android's capture answers it (D19, android.ts#RAW_SCREENCAP): the API 28+ raw header — width, height,
- * RGBA_8888, sRGB — and the PNG's pixels, gzipped. Built once per PNG.
- */
+/** Android's raw screencap since API 28: width, height, format (RGBA_8888), colour space (sRGB), then the pixels. */
 function rawFrame(png: Buffer): Buffer {
   let raw = rawFrames.get(png);
   if (raw === undefined) {
@@ -243,12 +142,10 @@ function rawFrame(png: Buffer): Buffer {
 }
 const rawFrames = new WeakMap<Buffer, Buffer>();
 
-// --- the Android device profiles ---
-
 const FIXTURES = new URL('../../tests/fixtures/', import.meta.url);
 const fixture = (name: string) => readFileSync(new URL(name, FIXTURES), 'utf8');
 const API33 = { hidden: fixture('dumpsys-window-displays-api33-keyboard-hidden.txt'), shown: fixture('dumpsys-window-displays-api33-keyboard-shown.txt') };
-/** Floating Gboard (tests/helpers/android-dumps.ts GBOARD.floating): the IME inset is only the 132-px collapse strip. */
+/** Floating Gboard: the IME inset is only the 132-px collapse strip. */
 const API33_FLOATING = API33.hidden
   .replaceAll(
     'InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false',
@@ -263,7 +160,6 @@ const TOUCHABLE: Record<KeyboardState, string> = {
   floating: '  touchable region=SkRegion((359,1269,1040,1912)(0,2088,1080,2220))\n',
 };
 
-/** The captured IME readings for the keyboard's state now (DeviceProfile.ime), when the profile has them. */
 const captured = (profile: DeviceProfile, keyboard: KeyboardState) => profile.ime?.[keyboard === 'hidden' ? 'hidden' : 'shown'];
 
 function displays(profile: DeviceProfile, keyboard: KeyboardState): string {
@@ -273,15 +169,9 @@ function displays(profile: DeviceProfile, keyboard: KeyboardState): string {
   return keyboard === 'hidden' ? API33.hidden : keyboard === 'shown' ? API33.shown : API33_FLOATING;
 }
 
-/**
- * The one app the fake device has installed: the app a replay's config names and launches, and the one a recorded WDA
- * source names as active.
- */
 export const REPLAYED_APP = 'differential.app';
 
 const appinfo = (name: string) => `{\n    CFBundleDisplayName = "${name}";\n    CFBundleIdentifier = "${REPLAYED_APP}";\n    CFBundleName = "${name}";\n}\n`;
-
-// --- answering a command ---
 
 class CommandError extends Error {
   constructor(message: string, readonly code: number | string) {
@@ -328,8 +218,7 @@ function answer(cmd: string, args: string[], stdin: string | undefined): Answer 
     return unmodelled(`simctl ${verb} ${rest.join(' ')}`);
   }
   if (cmd === 'idb') {
-    // runIdb's `--udid U` out, and the `--` a typing's text follows (D74, `ui text --udid U -- <text>`): the call is
-    // recorded as `idb ui text <text>`, as a side from before D74 sends it, so both sides' calls read alike.
+    // The `--` before a typed text is dropped: an older side sends none, and both sides' calls must read alike.
     const at = args.indexOf('--udid');
     const rest = at === -1 ? [] : args.slice(at + 2);
     const argv = at === -1 ? args : [...args.slice(0, at), ...(rest[0] === '--' ? rest.slice(1) : rest)];
@@ -339,7 +228,6 @@ function answer(cmd: string, args: string[], stdin: string | undefined): Answer 
       if (profile.screen === undefined) throw new CommandError('differential: idb describe answered nothing', 1);
       return JSON.stringify({ screen_dimensions: { width_points: profile.screen.width, height_points: profile.screen.height } });
     }
-    // D26b: iOS's capture (ios.ts#screenshotVia) — the same frame simctl's file holds, on stdout.
     if (line === 'screenshot -') {
       device.calls.push('idb screenshot');
       return frame(profile.frame, device.paint, profile.screenshot);
@@ -409,14 +297,11 @@ function answer(cmd: string, args: string[], stdin: string | undefined): Answer 
   throw new CommandError(`spawn ${cmd} ENOENT`, 'ENOENT');
 }
 
-// --- the process boundary ---
-
 type ExecFileCallback = (err: (Error & { code?: number | string; killed?: boolean; signal?: string }) | null, stdout: Buffer, stderr: Buffer) => void;
 
 function fakeExecFile(cmd: string, args: readonly string[] | undefined, opts: unknown, cb?: ExecFileCallback) {
   const callback = (typeof opts === 'function' ? opts : cb) as ExecFileCallback;
-  // The real recognizer (useRecognizer): the host's swiftc and the binary it built, in the host's environment (the fake
-  // DEVELOPER_DIR would send swiftc nowhere).
+  // In the host's environment: the fake DEVELOPER_DIR would send swiftc nowhere.
   if (recognizer === 'vision' && isRecognizer(cmd) && realExecFile !== undefined) {
     const given = typeof opts === 'object' && opts !== null ? (opts as Record<string, unknown>) : {};
     const run = realExecFile as unknown as (file: string, args: string[], options: object, callback: ExecFileCallback) => unknown;
@@ -452,7 +337,6 @@ const refuse = (name: string) => () => {
 };
 
 let installed = false;
-/** The host's execFile and DEVELOPER_DIR, kept by installFakeDevice for the real recognizer (useRecognizer). */
 let realExecFile: typeof childProcess.execFile | undefined;
 let hostDeveloperDir: string | undefined;
 const hostEnv = (): NodeJS.ProcessEnv => {
@@ -462,10 +346,6 @@ const hostEnv = (): NodeJS.ProcessEnv => {
   return env;
 };
 
-/**
- * The host's own exec, for the one thing the harness itself runs on the host: golden.ts's probe of the recognizer
- * (ocrAvailability). Rejects as adapters/exec.ts does (an Error with its stderr), resolves stdout and stderr.
- */
 export function hostExec(cmd: string, args: string[], stdin?: string): Promise<{ stdout: Buffer; stderr: string }> {
   const run = realExecFile ?? childProcess.execFile;
   return new Promise((resolve, reject) => {
@@ -477,11 +357,8 @@ export function hostExec(cmd: string, args: string[], stdin?: string): Promise<{
 }
 
 /**
- * Replace the process functions — before either side is imported, so their
- * `import { execFile } from 'node:child_process'` binds the fake
- * (syncBuiltinESMExports updates the ESM view of the builtin) — and `fetch`
- * (WdaServer's transport). Idempotent. DEVELOPER_DIR is set so xcode-env.ts
- * skips its `xcrun --find` probe.
+ * Must run before either side is imported: syncBuiltinESMExports updates the ESM view that their `execFile` import
+ * binds.
  */
 export function installFakeDevice(): void {
   if (installed) return;
@@ -494,9 +371,7 @@ export function installFakeDevice(): void {
   syncBuiltinESMExports();
   globalThis.fetch = refuse('fetch') as unknown as typeof fetch;
   process.env.DEVELOPER_DIR = '/differential/fake/Developer';
-  // No idb helper (D7a, src/adapters/idb-helper.ts): it is a spawned Python, not an execFile, so this fake could not
-  // answer it — and the call log pins the CLI's argv per call. Every idb call stays the CLI.
+  // The idb helper and the Android reader are spawned, which this fake refuses.
   process.env.AVERI_IDB_HELPER = 'off';
-  // Nor the Android reader (ADR 0050), a spawned `adb shell` for the same reason: every tree is a `uiautomator dump`.
   process.env.AVERI_ANDROID_READER = 'off';
 }

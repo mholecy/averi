@@ -4,21 +4,7 @@ import type { AdapterRegistry } from '../../src/mcp/registry.js';
 import type { Side } from './side.js';
 
 /**
- * One averi server and its client in this process: the server a side's (or this checkout's) `createAveriServer` builds
- * over the registry handed in, a real MCP client over the SDK's in-memory transport. Each caller calls through `client`
- * in its own reply encoding and keeps its own registry.
- *
- * The connection owns the registry once handed it:
- *  - open: the server connects before the client (the client's initialize needs it listening). An open that fails
- *    (a server that cannot be built too) closes what it opened, the registry included, and throws its own error, not
- *    a close's.
- *  - close: the client, then the server, then the registry's shutdown — what stops the adapters' child processes
- *    (WebDriverAgent, the idb helper), so node can exit. Each is tried whatever the one before it threw (D82: a
- *    dead device must not keep the server's processes alive); the first failure is thrown after the last. A side's
- *    registry from before its shutdown (f9b4a67f) has none to call.
- *
- * `driver` names who drives it (`live-golden`, `differential`, `perf-baseline`): the client's name and the server's
- * reported version both.
+ * Every step of a close is tried whatever the one before it threw: a dead device must not keep child processes alive.
  */
 export interface InProcess {
   client: Client;

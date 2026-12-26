@@ -3,22 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// T4: Android's "Open with" chooser as uiautomator dumps it, parsed by the production parser (parseUiautomatorXml with
-// the port production wires). uiautomator-lab-resolver.xml is batch-10's D55 E2 capture (averi_lab, API 33, main
-// 139256a2): `uiautomator dump` 1.5 s after `am start -a VIEW -d averilab://shared/open` from the launcher, both
-// focus lines naming android/com.android.internal.app.ResolverActivity; the fresh layout (no last-chosen entry), 27
-// nodes, all package `android`, as the device wrote it (uiautomator's trailing status line was not kept). D55c's
-// build reads it by resource id (`resolver_list`, `text1`, `button_once`, `button_always`); the
-// `resolver_list_with_default` layout (after a "Just once") is batch-13's uiautomator-lab-resolver-with-default-*.xml
-// (D55d), pinned in android-chooser.test.ts.
-// android-ui-snapshot-lab-resolver.json is averi's own ui_snapshot reply on the same chooser, batch-10's E4a (a later
-// raise of the same link, the same main): the fixture's parse is that reply byte for byte, but for the two `disabled`
-// marks D66 added (docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md) and the seven `readingOrder`
-// marks D75 added (a classic run in AOSP's location order, adapters/android-accessibility-order.ts; ui_snapshot prints
-// them, as it does iOS's). The recorded reply is device evidence and stays as it was taken.
+// Captured on averi_lab (API 33). The snapshot fixture is averi's own reply on the same chooser, recorded before the
+// marks stripped below existed.
 
 const raw = readFileSync(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8');
-/** The chooser's tree as the adapter parses it (any status line after the last `>` cut, as AndroidAdapter.uiTree does), parsed once: no test changes it. */
 const chooserTree: UiNode = parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
 const byId = (root: UiNode, id: string): UiNode[] => [...everyNode(root)].filter((n) => n.identifier === id);
 const oneById = (root: UiNode, id: string): UiNode => {
@@ -31,7 +19,6 @@ const oneById = (root: UiNode, id: string): UiNode => {
 describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator parser yields today', () => {
   it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below), the `frameworkId` marks (A136, below) and the `clickable` marks (A185, D90, below), which ui_snapshot does not print', () => {
     const reply = readFileSync(new URL('../fixtures/android-ui-snapshot-lab-resolver.json', import.meta.url), 'utf8');
-    // The node's own indent, then everything up to its (empty) children: the mark is the node's last key.
     const marked = (id: string) => new RegExp(`^( *)("identifier": "${id}",[\\s\\S]*?"children": \\[\\])`, 'm');
     const expected = reply.replace(marked('button_once'), '$1$2,\n$1"disabled": true').replace(marked('button_always'), '$1$2,\n$1"disabled": true');
     expect(expected.match(/"disabled": true/g)).toHaveLength(2);
@@ -63,8 +50,6 @@ describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator p
   });
 
   it('no presentation mark: the sheet\'s window spans the screen from 0,0 with no scrim node — no recognizer knows it', () => {
-    // Today's reading: the chooser is a sheet over the launcher, yet its window dumps as a plain screen (D55's focus
-    // read names it instead: android-chooser.ts). No row plans a mark from the tree.
     expect(chooserTree.presentation).toBeUndefined();
   });
 
@@ -99,8 +84,6 @@ describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator p
   });
 
   it('"Just once" and "Always" by their ids, buttons marked `disabled` as the dump\'s enabled="false" says (D66); no other node is', () => {
-    // D66: without the mark, a tap on one would reply a bare "Tapped" while nothing happened. The fresh layout's
-    // buttons stay disabled until a row is selected; D55c reads the mark.
     expect(raw).toMatch(/text="Just once" resource-id="android:id\/button_once" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     expect(raw).toMatch(/text="Always" resource-id="android:id\/button_always" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     const root = chooserTree;

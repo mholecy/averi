@@ -7,16 +7,6 @@ import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { colorSampleRect } from '../../src/verify/color-parity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-/**
- * AN OVERLAID EDGE (ui-tree/later-edges.ts#OverlaidEdge), end to end: Compose leaves out of a node's bounds what a node
- * drawn after it covers, so a node partly under a pinned button is dumped ending exactly at that node. Where that node
- * is an OVERLAY (the edge's class, tests/ui-tree/later-edges.test.ts — which also pins the layout neighbours and the
- * rows in a scroll view that are none), the `fully` stop and the pixel assert treat it as the cover
- * (ui-tree/cover.ts#CoverOrder's `overlaid`), and a role-less node cut to a strip by it is a sliver. Over the lab's real
- * captures (tests/fixtures/truth/android-averi_lab-api33).
- * docs/bugs/2026-10-16-lab-android-fully-calls-a-row-under-a-pinned-button-fully-visible.md
- */
-
 const lab = async (cell: string): Promise<UiNode> =>
   parseDump(await readFile(new URL(`../fixtures/truth/android-averi_lab-api33/${cell}.xml`, import.meta.url), 'utf8'));
 const find = (tree: UiNode, test: (n: UiNode) => boolean, what: string): UiNode => {
@@ -26,7 +16,6 @@ const find = (tree: UiNode, test: (n: UiNode) => boolean, what: string): UiNode 
 };
 const byId = (tree: UiNode, id: string): UiNode => find(tree, (n) => n.identifier === id, id);
 
-/** The lab AVD (Pixel 3a, 1080x2220), its status band 66 and gesture navigation band from 2154. */
 const box = { x: 0, y: 0, width: 1080, height: 2220 };
 const AVD: UsableScreen = { box, boxes: [box], statusBand: 66, navigationBand: 2154, oriented: box, from: 'device' };
 const FULLY = { of: 'fully' } as const;
@@ -35,7 +24,6 @@ const TAP = { of: 'tap' } as const;
 const COLOUR: PixelPurpose = { of: 'pixel', reads: colorSampleRect, glyphs: false };
 const OCR: PixelPurpose = { of: 'pixel', reads: (rect) => rect, glyphs: true };
 
-/** A standing as one plain value: its kind, the node it names, and its remedy. */
 const said = (s: Standing | PixelStanding): unknown => {
   const named = (n: UiNode): string => n.identifier ?? n.label ?? `${n.role} ${JSON.stringify(n.rect)}`;
   const remedy = s.kind === 'reachable' ? {} : { remedy: s.remedy.of };
@@ -51,7 +39,6 @@ const said = (s: Standing | PixelStanding): unknown => {
   }
 };
 const standing = (tree: UiNode, node: UiNode, purpose: Purpose) => sceneOf(tree).standing(node, AVD, purpose);
-/** The overlaid cover among a standing's covers (ui-tree/cover.ts#CoverOrder's `overlaid`), or undefined. */
 const overlaidOf = (s: Standing | PixelStanding): Cover | undefined => s.facts.covers.find((c) => c.order.kind === 'overlaid');
 
 describe('OverlaidEdge — pinned-bar P: dumped 127,1846 825x110, ending where Continue 66,1956 948x154 begins; its frame runs 66 px on under it', () => {
@@ -59,10 +46,7 @@ describe('OverlaidEdge — pinned-bar P: dumped 127,1846 825x110, ending where C
     const t = await lab('pinned-bar');
     const p = byId(t, 'lab.pinned-bar.P');
     const s = standing(t, p, FULLY);
-    // Neither P nor Continue lies in a scroll view (the cell lists none): no scroll moves either (D87).
     expect(said(s)).toEqual({ kind: 'covered', cover: 'lab.pinned-bar.continue', remedy: 'bothPinned' });
-    // The exposure found no cover: the tree shows the button only by the cut — its one cover, the overlaid edge's, which
-    // the standing names.
     const button = byId(t, 'lab.pinned-bar.continue');
     expect(s.facts.covers).toEqual([{ node: button, reach: button.rect, order: { kind: 'overlaid', edge: 'bottom' }, presented: false }]);
     expect(s.kind === 'covered' && s.cover).toBe(s.facts.covers[0]);
@@ -104,7 +88,6 @@ describe('OverlaidEdge — text-under-bar P: a role-less clickable dumped as the
 });
 
 describe('OverlaidEdge — found first, else overlaid: the cover a judgement found wins over the cut (standing.ts#fullyStanding, #pixelStanding)', () => {
-  /** A row 100,1000 400x100 in no scroll view, and a later button 50..1030 wide reaching past it at both ends, overlapping its bottom by `overlap` px. */
   const barOver = (overlap: number) => {
     const t = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
   <node class="android.view.View" clickable="true" resource-id="node" bounds="[100,1000][500,1100]"><node class="android.widget.TextView" text="Row" bounds="[120,1020][480,1080]" /></node><node class="android.widget.Button" clickable="true" resource-id="bar" bounds="[50,${1100 - overlap}][1030,1300]"><node class="android.widget.TextView" text="Continue" bounds="[400,1150][680,1250]" /></node>

@@ -13,11 +13,6 @@ import { byId } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * A tap moved off a covered centre keeps off a sibling in the target that takes a tap of its own (backlog A235, ADR
- * 0015's amendment). SYNTHETIC: classic runs in AOSP's location order, left to right and, mirrored, right to left. X
- * holds T's centre; B, a clickable ViewGroup (a React Native Pressable with no role), lies whole in T clear of it.
- */
 type Sibling = readonly [id: string, bounds: string, attributes?: string];
 const CLICKABLE = 'class="android.view.ViewGroup" clickable="true"';
 const dump = (siblings: readonly Sibling[], run = '[0,200][1080,1200]'): UiNode =>
@@ -36,7 +31,6 @@ const aimAt = async (tree: UiNode, eyes?: OrderEyes): Promise<Aim> => {
   const look = lookAt(tree, { ofKeyboard: () => false, remedy: { dismissal: 'none' } } as never);
   return (await judgeTap({ viewport: async () => SCREEN }, { id: 'T' }, { node: byId(tree, 'T'), look }, undefined, eyes && { eyes })).aim();
 };
-/** T's largest clear part above X, where B lies, and the one below X, which is as large. */
 const [ABOVE, BELOW] = [500, 660];
 
 describe('a tap moved off a covered centre keeps off a sibling in the target that takes a tap of its own', () => {
@@ -116,7 +110,6 @@ describe('a tap moved off a covered centre keeps off a sibling in the target tha
   });
 
   it.each([[2, ABOVE], [3, BELOW]])('a clickable sibling overlapping T by %i px (geometry.ts#PIXEL_OVERLAP_SLACK is 2): the tap at y %i', async (px, y) => {
-    // Kept off, B narrows the piece above X, so the one below is the larger.
     expect((await aimAt(dump([['B', `[100,450][${270 + px},540]`], X, T]))).point.y).toBe(y);
   });
 
@@ -146,18 +139,12 @@ describe('a tap moved off a covered centre keeps off a sibling in the target tha
   });
 });
 
-/**
- * The lab's bar cells, a button added over the bar's centre, which leaves a part of Continue clear at its left. A target
- * pinned at the screen's bottom is drawn over what scrolls under it (reading-order.ts#readingOrderOf), so the row under
- * it takes no tap there.
- */
 describe('a target pinned at the screen\'s bottom is kept off no row reaching past it, only off a control lying whole on it', () => {
   const SCREEN_IOS = { x: 0, y: 0, width: 402, height: 874 };
   const cell = (file: string): UiNode => {
     const text = readFileSync(new URL(`../fixtures/truth/ios-iphone17-ios27/${file}`, import.meta.url), 'utf8');
     return file.endsWith('.idb.json') ? parseIdbDescribeAll(text) : parseWdaSource(text);
   };
-  /** What of `target` a tap may be moved to with a button laid over its centre as its sibling. */
   const under = (tree: UiNode, target: UiNode, cover: Rect) => {
     const run = [...everyNode(tree)].find((n) => n.children.includes(target))!;
     expect(run.readingOrder).toBe(true);
@@ -172,7 +159,6 @@ describe('a target pinned at the screen\'s bottom is kept off no row reaching pa
     expect(e.tapAt).toEqual({ point: { x: 58, y: 796 }, moved: true, piece: { x: 24, y: 779, width: 68, height: 34 } });
   });
 
-  // A flat list's chrome is told by its place, not by the pin: judged in a box that ends above its centre.
   it('nor a flat list\'s chrome: idb\'s floating tab bar item over Target R, its Back button over a field scrolled up under it', async () => {
     const above = (tree: UiNode, id: string) => {
       const n = byId(tree, id);
@@ -183,7 +169,6 @@ describe('a target pinned at the screen\'s bottom is kept off no row reaching pa
     expect(above(scrolled, 'BackButton').aimedOffControls).toEqual([]);
   });
 
-  // The pin goes by shape, so a list's last row in the bottom band reads as pinned too.
   it.each([['in the bottom band', 0], ['higher up', -1020]])('a control lying whole on the target is kept off, %s', async (_, dy) => {
     const at = (l: number, t: number, r: number, b: number) => `[${l},${t + dy}][${r},${b + dy}]`;
     const button = 'class="android.widget.Button" text="x"';
@@ -205,7 +190,6 @@ describe('a target pinned at the screen\'s bottom is kept off no row reaching pa
   });
 
   it('the price: a small control scrolled whole beneath a pinned button moves the tap elsewhere, or refuses it', () => {
-    /** Where Continue's tap goes with a 60x50 control beneath it at each of `xs`, listed before it. */
     const tapWith = (...xs: number[]) => {
       const tree = cell('pinned-bar.wda.json');
       const bar = [...everyNode(tree)].find((n) => n.identifier?.endsWith('.continue') === true)!;

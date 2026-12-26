@@ -6,7 +6,6 @@ import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
 import type { UiNode } from '../../src/adapters/types.js';
 
-/** The one node a selector matches in a fixture — a mismatch is a fixture bug, not a resolution question. */
 const findOne = (tree: UiNode, selector: string): UiNode => {
   const found = findAll(tree, selector);
   expect(found).toHaveLength(1);
@@ -16,11 +15,9 @@ const findOne = (tree: UiNode, selector: string): UiNode => {
 const fixture = (name: string) =>
   readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
 
-// Real /source dumps (iPhone 17 / iOS 26.5, WDA 16.1.7, captured 2026-08-12).
+// Captured on iOS 26.5, WDA 16.1.7.
 const RN_MYPORT = await fixture('wda-source-rn-myport.json');
 const SKELETON_LOGIN = await fixture('wda-source-skeleton-login.json');
-// The same app's login screen, nothing focused (captured 2026-10-07; the
-// keyboard fixtures' K3 — see wda-source-keyboard.test.ts for the capture).
 const MYPORT_LOGIN = await fixture('wda-source-myport-login-no-keyboard.json');
 
 function flatten(root: UiNode): UiNode[] {
@@ -33,7 +30,6 @@ function flatten(root: UiNode): UiNode[] {
   return out;
 }
 
-/** Synthetic WDA node with the measured field shape; override per test. */
 function el(type: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     type,
@@ -53,9 +49,7 @@ describe('parseWdaSource — RN fixture (the idb-invisible identifiers)', () => 
   const nodes = flatten(tree);
 
   it('keeps the whole nested tree, including invisible nodes, but the text echoes (31 of 35)', () => {
-    // 35 elements in the dump; the 4 unidentified StaticText children that
-    // echo their <Text> parent (placeholder_title/status/gateway/scope) are
-    // dropped (wda-source.ts#isTextEcho).
+    // 35 in the dump; the 4 text echoes are dropped.
     expect(nodes).toHaveLength(31);
   });
 
@@ -67,7 +61,6 @@ describe('parseWdaSource — RN fixture (the idb-invisible identifiers)', () => 
   it('surfaces the RN host view: an Other node WITH rawIdentifier becomes a container with id', () => {
     const screen = nodes.find((n) => n.identifier === 'placeholder_screen');
     expect(screen).toMatchObject({ role: 'container', label: null });
-    // Selectors must resolve it — this is the id idb could not see at all.
     expect(findOne(tree, 'id:placeholder_screen')).toBe(screen);
   });
 
@@ -100,7 +93,7 @@ describe('parseWdaSource — native skeleton fixture', () => {
     expect(nodes.filter((n) => n.role === 'button')).toHaveLength(13);
     expect(nodes.filter((n) => n.role === 'image')).toHaveLength(4);
     expect(nodes.filter((n) => n.role === 'text')).toHaveLength(3);
-    // Not `find(label === ...)`: an ancestor Other carries the propagated label too.
+    // An ancestor carries the propagated label too, so a find by label alone would miss the button.
     expect(nodes.some((n) => n.role === 'button' && n.label === 'Password login')).toBe(true);
   });
 
@@ -110,23 +103,16 @@ describe('parseWdaSource — native skeleton fixture', () => {
   });
 
   it('resolution under WDA label propagation: the interactive Button wins over its label-carrying ancestor', () => {
-    // The nested tree surfaces what idb's flat list hid: an ancestor `Other`
-    // carries the same propagated label as its Button descendant. A text:
-    // selector matches both — the shared resolution policy (interact/resolve.ts)
-    // must disambiguate to the Button.
     const matches = findAll(tree, 'text:"Password login"');
-    expect(matches.length).toBeGreaterThan(1); // the ambiguity is real in this fixture
-    const resolved = resolveNow(tree, 'text:"Password login"', { ambiguous: 'refuse' }); // the tools' mode — and it does not need to refuse
+    expect(matches.length).toBeGreaterThan(1);
+    const resolved = resolveNow(tree, 'text:"Password login"', { ambiguous: 'refuse' });
     expect(resolved?.node.role).toBe('button');
     expect(resolved?.note).toContain('picked the only interactive one');
   });
 });
 
 describe('parseWdaSource — a React Native <Text> is one element, not its echo (2026-10-08)', () => {
-  // WDA reports every RN <Text> as a StaticText (the testID's) holding ONE
-  // unidentified StaticText with the identical label, value and rect. Kept,
-  // the copy would read "Prihlásenie Prihlásenie" in the text table's tree
-  // fallback and a text: selector would match twice (wda-source.ts#isTextEcho).
+  // WDA reports a React Native Text as a StaticText holding an identical copy of itself.
   const tree = parseWdaSource(MYPORT_LOGIN);
 
   it('login_title on the real capture is a leaf text node carrying the id, label and value', () => {
@@ -215,8 +201,6 @@ describe('parseWdaSource — normalization and input shapes', () => {
     expect(tree).toMatchObject({ role: 'textfield', value: 'alice' });
   });
 
-  // D27 (2026-10-31): XCUIElementTypeActivityIndicator — a UIActivityIndicatorView, React Native's <ActivityIndicator> —
-  // arrives as `ActivityIndicator` (WDA strips the prefix) and is a spinner: `progress`, so showsProgress sees it.
   it('maps ActivityIndicator to "progress", which showsProgress reads as loading', () => {
     const tree = parseWdaSourceValue(
       el('Window', {
@@ -228,8 +212,7 @@ describe('parseWdaSource — normalization and input shapes', () => {
     expect(showsProgress(tree)).toBe(true);
   });
 
-  // The stated residual (D27): a hidden spinner — 0/0, a covered layer's — still reads as loading.
-  // Not filtered by decision: the hold and scroll_until fall back to their bounded windows, the safe direction.
+  // Accepted: a hidden spinner still reads as loading, the safe direction.
   it('a hidden (0/0) ActivityIndicator on a loaded screen still makes showsProgress true', () => {
     const tree = parseWdaSourceValue(
       el('Window', {
@@ -244,8 +227,7 @@ describe('parseWdaSource — normalization and input shapes', () => {
     expect(showsProgress(tree)).toBe(true);
   });
 
-  // The residual's other half: an OFF-SCREEN spinner — a FlatList ListFooterComponent below the viewport, visible to WDA —
-  // still reads as loading: the list is still loading a page, so scroll_until must not call it exhausted.
+  // Deliberate: the list is still loading a page.
   it('a visible ActivityIndicator wholly below the screen (a list footer) on a loaded screen still makes showsProgress true', () => {
     const tree = parseWdaSourceValue(
       el('Window', {
@@ -290,11 +272,7 @@ describe('parseWdaSource — normalization and input shapes', () => {
     expect(tree.children.find((n) => n.identifier === 'offscreen')).toBeDefined();
   });
 
-  // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md (iOS
-  // section): WDA's `value` of an EMPTY field is its placeholder — `textfield
-  // id:Company value 'Company'` on the Contacts sheet, iOS 27.0. The shape
-  // below is that reading; `placeholderValue` is XCUITest's own field, not
-  // in the shrunk fixtures (wda-source-keyboard.test.ts strips it).
+  // WDA's value of an empty field is its placeholder.
   it('carries placeholderValue as the node\'s placeholder, value untouched; absent when none, null or ""', () => {
     const empty = parseWdaSourceValue(el('TextField', { rawIdentifier: 'Company', value: 'Company', placeholderValue: 'Company' }));
     expect(empty).toMatchObject({ role: 'textfield', identifier: 'Company', value: 'Company', placeholder: 'Company' });
@@ -302,7 +280,6 @@ describe('parseWdaSource — normalization and input shapes', () => {
     expect(full).toMatchObject({ value: 'Acme', placeholder: 'Company' });
     for (const placeholderValue of [undefined, null, ''])
       expect(parseWdaSourceValue(el('TextField', { value: 'Acme', placeholderValue }))).not.toHaveProperty('placeholder');
-    // Nested like every other field: a child's placeholder is the child's.
     const tree = parseWdaSourceValue(el('Window', { children: [el('TextField', { rawIdentifier: 'q', placeholderValue: 'Search' })] }));
     expect(tree).not.toHaveProperty('placeholder');
     expect(findOne(tree, 'id:q').placeholder).toBe('Search');
@@ -316,9 +293,7 @@ describe('parseWdaSource — normalization and input shapes', () => {
 });
 
 describe('parseWdaSource — field error pairing on the nested tree', () => {
-  // Measured convention (payment form, 2026-08-05): the field's title AND its
-  // validation message share the field's accessibilityIdentifier — title
-  // above, error below. In the nested tree they live in DIFFERENT branches.
+  // Measured: a field's title and its error share its identifier, in different branches of the tree.
   const form = (extraTexts: Record<string, unknown>[] = []) =>
     el('Window', {
       children: [

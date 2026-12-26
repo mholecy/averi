@@ -5,39 +5,10 @@ import { fmtMs } from './report.js';
 import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats.js';
 
 /**
- * Two builds' performance baselines, scenario by scenario: what a change did to each call an agent makes.
- *
- *   node --import tsx scripts/perf/compare.ts --before a1.json a2.json a3.json --after b1.json b2.json b3.json [--json]
- *
- * Each file is one block: a results JSON of baseline.ts (`--out`), one session of one build. Run the blocks in the order
- * A, B, B, A, A, B — A the build before, B the one after — on one device, with the same arguments and nothing else on
- * the host: a host that warms or slows over the session then weighs on both builds nearly alike, where A, A, A, B, B, B
- * would show it as the change.
- *
- * A scenario is `faster` or `slower` only where all of these hold, else `not shown` (or `withheld`, below):
- * - each side has at least MIN_BLOCKS blocks;
- * - every block after lies on the same side of every block before (their median walls);
- * - the pooled median changed by more than the largest gap between two blocks of one build, and by at least
- *   MIN_CHANGE_PCT of the median before.
- * How often an unchanged build exits 1, in 3 000 simulated sessions (20 scenarios, 5 repeats, three blocks a side;
- * tests/perf/compare.test.ts draws 300 of the first two): never where runs vary by 2 %; in 5.5 % where blocks vary by 2 %
- * besides, and about 32 % where they vary by 5 %; in 11 % where runs vary by 5 % and blocks do not. A real 15 % win is
- * found in over 99.9 % of scenarios in the first two. So on a restless host a lone `slower` is worth a second session.
- * Where any block, of either build, lost an ok run of a scenario, or has fewer than half of its runs to time beside the
- * stalled ones, the verdict is `withheld`: a slowdown must not pass beside a flake. There is no tolerance: where every
- * call fails once in 200, most sessions have a verdict withheld. Read the row, mend the scenario or run again. A
- * scenario that never had an ok run on either side cannot run here (`ocr` with no recognizer): `not shown`.
- * There is no score over the scenarios: a mean hides the call that got slower.
- *
- * Walls are over the ok runs with no stalled screenshot where every block has some (D26, stats.ts#scenarioStalls; the
- * row is marked `*`), else over every ok run. Refused, for they measure something else: blocks of another platform,
- * device, app, tree source, harness setting or list of calls, one whose `auto` fell back to idb, one of a dirty commit,
- * and two builds on one side.
- *
- * Exit: 0, 1 on a `slower` or a `withheld` scenario, 2 on input it cannot compare.
+ * Run the blocks in the order A, B, B, A, A, B: a host that warms or slows then weighs on both builds nearly alike,
+ * where A, A, A, B, B, B would show it as the change.
  */
 
-/** The part of a results JSON this reads. */
 export interface BlockJson {
   meta: {
     platform: string;
@@ -60,39 +31,30 @@ export interface Block {
   json: BlockJson;
 }
 
-/** The fewest blocks a side a verdict is given on: two of each fall apart by chance once in three, three once in ten. */
+/** Two blocks of each build fall apart by chance once in three, three once in ten. */
 const MIN_BLOCKS = 3;
-/** The smallest change called one, in % of the median before. */
 const MIN_CHANGE_PCT = 5;
 
 export type Verdict = 'faster' | 'slower' | 'not shown' | 'withheld';
 
-/** One scenario's runs of one build. */
 export interface Side {
   ok: number;
-  /** A block has fewer ok runs than the repeats asked for, or its wall rests on fewer than half of them. */
   short: boolean;
-  /** The runs asked for: a session that ended early made fewer. */
   planned: number;
-  /** Each block's median wall, in the order given; undefined for a block with none to time. */
   blockWallMs: (number | undefined)[];
-  /** The median wall over the blocks' runs together. */
   wallMs?: number;
 }
 
-/** One scenario, before and after; a change is after less before, undefined where a side measured nothing. */
 export interface ScenarioComparison {
   id: string;
   before: Side;
   after: Side;
-  /** The walls are over the runs with no stalled screenshot. */
   stallFree: boolean;
   wallMs?: number;
   wallPct?: number;
   deviceCalls?: number;
   sleptMs?: number;
   verdict: Verdict;
-  /** A smaller share of the planned runs was ok after than before. */
   lostOk: boolean;
 }
 
@@ -102,14 +64,10 @@ export interface Comparison {
   scenarios: ScenarioComparison[];
 }
 
-// --- what may be compared ---
-
-/** What two blocks must share: the device, what was asked of it, and how. */
 const SAME = ['platform', 'device', 'described', 'app', 'treeSource', 'repeat', 'env', 'node', 'cpus'] as const satisfies readonly (keyof BlockJson['meta'])[];
 
 const callsOf = (b: Block) => JSON.stringify(b.json.scenarios.map(({ id, tool, args }) => ({ id, tool, args })));
 
-/** Throws on blocks that measure different things, naming the file and what differs. */
 function refuseUnlike(before: readonly Block[], after: readonly Block[]): void {
   const all = [...before, ...after];
   const [first] = all;
@@ -127,8 +85,6 @@ function refuseUnlike(before: readonly Block[], after: readonly Block[]): void {
     if (new Set(side.map((b) => b.json.meta.commit?.head)).size > 1) throw new Error(`two builds on the ${name} side`);
   }
 }
-
-// --- the comparison ---
 
 type Runs = BlockJson['scenarios'][number]['runs'];
 
@@ -149,7 +105,7 @@ function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Si
   };
 }
 
-/** Whether the blocks show a change (the module's comment has the rule). */
+/** `withheld`: a slowdown must not pass beside a flake. */
 function verdictOf(before: Side, after: Side): Verdict {
   if (before.ok === 0 && after.ok === 0) return 'not shown';
   if (before.short || after.short) return 'withheld';
@@ -183,7 +139,6 @@ function compareScenario(id: string, before: readonly Runs[], after: readonly Ru
   };
 }
 
-/** The builds compared, a scenario each; throws on blocks that cannot be. */
 export function compareBlocks(before: readonly Block[], after: readonly Block[]): Comparison {
   refuseUnlike(before, after);
   const build = (blocks: readonly Block[]) => ({ head: blocks[0].json.meta.commit!.head, files: blocks.map((b) => b.file) });
@@ -199,8 +154,6 @@ export function compareBlocks(before: readonly Block[], after: readonly Block[])
 }
 
 export const exitCodeOf = (c: Comparison): 0 | 1 => (c.scenarios.some((s) => s.verdict === 'slower' || s.verdict === 'withheld') ? 1 : 0);
-
-// --- the text ---
 
 const signed = (x: number, digits = 0) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`;
 const orDash = (x: number | undefined, text: (x: number) => string) => (x === undefined ? '—' : text(x));
@@ -229,8 +182,6 @@ export function comparisonTable({ before, after, scenarios }: Comparison): strin
   ];
 }
 
-// --- the command line ---
-
 const USAGE = 'usage: compare.ts --before <a1.json> [<a2.json> …] --after <b1.json> [<b2.json> …] [--json]';
 
 export function parseCompareArgs(argv: readonly string[]): { before: string[]; after: string[]; json: boolean } {
@@ -257,7 +208,6 @@ async function readBlock(file: string): Promise<Block> {
   return { file, json: json as BlockJson };
 }
 
-/** The exit code; what was compared goes to stdout, why it could not be to stderr. */
 export async function main(argv: readonly string[]): Promise<0 | 1 | 2> {
   try {
     const args = parseCompareArgs(argv);

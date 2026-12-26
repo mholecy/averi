@@ -8,10 +8,6 @@ import { keyboardMayCoverText } from '../../src/interact/target-text.js';
 import { KEYBOARD_UNLISTED, missNote } from '../../src/ui-tree/miss.js';
 import { IDB_STROKE_ABOVE_KEYBOARD, twice } from './golden/known.js';
 
-// The golden spec's judges (scripts/differential/golden-spec/*.ts, behind the façade golden-spec.ts), each on the
-// replies that decide it — the real ones, as the committed captures produce them (tests/differential/golden.test.ts
-// runs those), and the ones a fix must not slip past.
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const out = (reply: string, device: string[] = []): Outcome => ({ reply, device });
 const row = (rows: readonly Expectation[], verb: string): Expectation => {
@@ -77,12 +73,7 @@ const target = (over: Partial<TargetTruth>): TargetTruth => ({
   ...over,
 });
 
-/**
- * An open target its replayed source does not list (TargetTruth.listed): the lab's UIKit table row under idb, which lists
- * no identifier on any element (docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md).
- * The honest answer is not tapped, nothing sent, the source's limit named; under WDA, which lists it, the rows are the
- * open ones. The replies below are worded as averi words them, the source's limit by missNote.
- */
+/** idb lists no identifier on a UIKit table row, so not tapping and naming that limit is the honest answer. */
 describe('an open target the replayed source does not list (sheet-long-list R under idb)', () => {
   const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const cell = JSON.parse(readFileSync(new URL('sheet-long-list.truth.json', IOS), 'utf8')) as CellTruth;
@@ -167,16 +158,12 @@ describe('a target beneath a presented layer', () => {
   });
 });
 
-/** The presented remedy as a miss note says it (src/ui-tree/miss.ts#missNote): a dialog's window, a sheet's layer. */
 const PRESENTED_WINDOW = missNote({ of: 'presented', layer: { kind: 'dialog' }, listed: 'window' })!;
 const PRESENTED_LAYER = missNote({ of: 'presented', layer: { kind: 'screen' }, listed: 'layer' })!;
 
 /**
- * A target beneath a presented layer that the replayed tree does not list (D32 slice 1): uiautomator dumps the active
- * window only, idb lists only the presented layer. The colour assert's "not found" is then the honest answer — judged
- * (`absent`, from the payload: truth.ts#listedIn), not vacuous — but only one that names the way out its row asks: the
- * presented remedy (as the tap row, never the active-window hint) — or, under idb, idb's reasons. The replies are the
- * captures' own.
+ * uiautomator dumps the active window only and idb the presented layer only, so not found is honest if it names the way
+ * out.
  */
 describe('a target beneath a presented layer its replayed tree does not list', () => {
   const capture = (run: string, cell: string, source: 'uiautomator' | 'idb' | 'wda') => {
@@ -249,13 +236,7 @@ describe('a field under the keyboard', () => {
   });
 });
 
-/**
- * A field under the keyboard that idb's tree does not list (form-keyboard.idb: idb lists nothing beneath the keyboard).
- * Its colour, ocr and scroll_until rows judge the "not found" (`absent`, from the payload), as the presented colour
- * row: green only where it names idb's reasons — and, for scroll_until and the tap, the soft keyboard too; the
- * presented remedy is not this row's way out. The tap's timeout names the keyboard where idb's keys are read up by
- * shape (D32 K1, src/interact/resolve.ts#notFound). The replies are the capture's own.
- */
+/** idb lists nothing beneath the keyboard. */
 describe('a field under the keyboard its replayed tree does not list (form-keyboard under idb)', () => {
   const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const truth = JSON.parse(readFileSync(new URL('form-keyboard.truth.json', IOS), 'utf8')) as CellTruth;
@@ -299,15 +280,12 @@ describe('a field under the keyboard its replayed tree does not list (form-keybo
     expect(s.judge(out(stop(REASONS, KEYBOARD), ['idb ui swipe 201 699 201 175 --duration 1.502']))).toMatch(/^touched down under the keyboard at \(201,699\)/);
   });
 
-  // Green: idb's reasons AND the keyboard idb lists nothing beneath. Red: idb's reasons alone (the timeout before
-  // K1), the keyboard without idb's words, a bare not-found, a tap sent.
   it('the tap (K1): judged unlisted, on idb\'s reasons and the keyboard idb lists nothing beneath', () => {
     const t = row(idbRows, 'tap');
     expect(t.absent).toBeDefined();
     const wait = (...notes: string[]) =>
       [`ERROR Timed out after 5000ms waiting for element id:"${ID}" to appear`, ...notes.map((n) => `  (${n})`)]
         .join('\n');
-    // The line the tap's wait says (src/interact/resolve.ts#notFound), built from its own exports.
     const KEYS = keyboardMayCoverText({ lineY: 590, remedy: { dismissal: 'none' } }, KEYBOARD_UNLISTED.idb);
     const UNLISTED = /^not found, without naming idb's reasons and the soft keyboard idb lists nothing beneath: /;
     expect(t.judge(out(wait(KEYS, REASONS)))).toBeUndefined();
@@ -355,7 +333,6 @@ describe('a field partly hidden whose probe fired another control (the phone fie
 describe('replyKind: what kind of reply it is, pinned on every known mismatch (golden.test.ts)', () => {
   it.each([
     ['ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear', 'not found'],
-    // the wait that MATCHED nodes, none usable (clipped out, 0×0): the target is in the tree — a refusal (#10's A)
     ['ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear\n  (it matched only nodes clipped out above its scroll container (scrolled past it) — scroll_until it with direction: "up" first)', 'refused'],
     ['ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear\n  (it matched only 0×0 nodes (scrolled off screen, or collapsed) — if it is in a scroll view, scroll_until it first)', 'refused'],
     ['ERROR scroll_until id:"lab.x" failed after 2 swipes (…) — element never appeared in the tree', 'not found'],

@@ -23,9 +23,7 @@ describe('monotonicNow: elapsed time, which a wall clock set under the process d
 });
 
 /**
- * Every file of src/ and scripts/ whose code (comments left out) reads the wall clock as a number, and why: each a date,
- * or the installer of a virtual clock. A deadline or an elapsed time is on src/util/clock.ts#monotonicNow; a file that
- * needs a date it does not list is added here with its reason.
+ * A deadline or an elapsed time belongs on src/util/clock.ts#monotonicNow. Add a file here only when it needs a date.
  */
 const WALL_CLOCK_READERS: Readonly<Record<string, string>> = {
   'src/adapters/ios.ts': "the log window's start is a date: `log show --start` reads the host's wall time",
@@ -36,10 +34,6 @@ const WALL_CLOCK_READERS: Readonly<Record<string, string>> = {
   'scripts/truth/device-state.ts': 'a device read is dated (its ISO `t`); its strokes are timed on the elapsed clock',
 };
 
-/**
- * The wall clock read as a number: `Date.now` (spaced or not), `Date['now']` (any quote), a date's `.getTime()`, and
- * `+new Date`. A `Date[]` type is no read.
- */
 const WALL_CLOCK_READ = /\bDate\s*\.\s*now\b|\bDate\s*\[\s*['"`]|\.getTime\s*\(|\+\s*new\s+Date\b/;
 
 describe('the wall clock is read for dates only', () => {
