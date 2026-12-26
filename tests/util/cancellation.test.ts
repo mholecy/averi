@@ -1,9 +1,34 @@
+import { getEventListeners } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asUnit, callCancelled, CallCancelledError, cancelledBy, throwIfCancelled, uncut } from '../../src/util/cancellation.js';
 import { sleep } from '../../src/util/sleep.js';
 
 const LONG_MS = 60_000;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('a sleep leaves nothing behind', () => {
+  it('no listener on the signal once it ran out', async () => {
+    const { signal } = new AbortController();
+    await cancelledBy(signal, async () => {
+      for (let i = 0; i < 3; i++) await sleep(1);
+    });
+    expect(getEventListeners(signal, 'abort')).toEqual([]);
+  });
+
+  it('no timer once the call was cancelled', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const slept = cancelledBy(controller.signal, () => sleep(LONG_MS));
+    expect(vi.getTimerCount()).toBe(1);
+    controller.abort();
+    await expect(slept).rejects.toBeInstanceOf(CallCancelledError);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
 
 describe('a sleep in a cancelled call', () => {
   it('wakes at once and rejects', async () => {

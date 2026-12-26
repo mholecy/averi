@@ -1,4 +1,4 @@
-import { asUnit, CallCancelledError, cancelledBy } from '../../src/util/cancellation.js';
+import { asCommand, CallCancelledError, cancelledBy } from '../../src/util/cancellation.js';
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -471,7 +471,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     const controller = new AbortController();
     const wda: IosTreeSource = { ...WDA_NO_TREE, startBeforeLaunch: async () => controller.abort() };
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: wda });
-    const launching = cancelledBy(controller.signal, () => asUnit(() => adapter.launch('com.app', { clearState: true })));
+    const launching = cancelledBy(controller.signal, () => asCommand(() => adapter.launch('com.app', { clearState: true })));
     await expect(launching).rejects.toBeInstanceOf(CallCancelledError);
     expect(calls).toEqual([]);
   });

@@ -7,7 +7,7 @@ import { IdbHelper } from '../adapters/idb-helper.js';
 import { androidUnusable, defaultDiscovery, type DeviceDiscovery, type ListOpts } from '../adapters/discovery.js';
 import type { Device, DeviceAdapter, Platform } from '../adapters/types.js';
 import { drawnOverStrip } from '../ui-tree/draw-order.js';
-import { uncut } from '../util/cancellation.js';
+import { throwIfCancelled, uncut } from '../util/cancellation.js';
 
 function unusableNamed(device: Device | undefined): string | undefined {
   const why = device === undefined ? undefined : androidUnusable(device);
@@ -114,6 +114,7 @@ export class AdapterRegistry {
       throw new Error(unusable === undefined ? `Device "${deviceId}" is ${device.state} — boot it first` : `Android device ${unusable}`);
     }
     this.assertOpen(); // Again after the await: a shutdown during the probe must not leave a binding behind.
+    throwIfCancelled();
     const previous = this.bindings.get(platform);
     if (previous && previous.deviceId !== deviceId) this.evict(platform, previous.deviceId);
     else this.evict(platform, deviceId, (adapter) => adapter.fallback !== undefined);

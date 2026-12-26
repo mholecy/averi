@@ -6,7 +6,7 @@ import { AndroidAdapter } from '../../src/adapters/android.js';
 import { IosAdapter } from '../../src/adapters/ios.js';
 import { resetWdaPortAllocatorForTests, wdaPortFor } from '../../src/adapters/wda.js';
 import type { Device, DeviceAdapter, Platform } from '../../src/adapters/types.js';
-import { cancelledBy } from '../../src/util/cancellation.js';
+import { CallCancelledError, cancelledBy } from '../../src/util/cancellation.js';
 import { sleep } from '../../src/util/sleep.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { device, recordingListing } from '../helpers/listing.js';
@@ -341,13 +341,29 @@ describe('AdapterRegistry', () => {
     await registry.select('android', 'phone');
     await registry.get('android', {});
     let stopped = false;
+    const controller = new AbortController();
     created[0]!.onDispose = async () => {
+      controller.abort();
       await sleep(1);
       stopped = true;
     };
-    await cancelledBy(AbortSignal.abort(), () => registry.select('android', 'emulator-5554'));
+    await cancelledBy(controller.signal, () => registry.select('android', 'emulator-5554'));
     await registry.shutdown();
     expect(stopped).toBe(true);
+  });
+
+  it('a select() cancelled during its probe keeps the pin and the adapter', async () => {
+    const controller = new AbortController();
+    let cancelling = false;
+    const { registry, created } = makeRegistry([device('phone'), device('emulator-5554')], () => {
+      if (cancelling) controller.abort();
+    });
+    await registry.select('android', 'phone');
+    await registry.get('android', {});
+    cancelling = true;
+    await expect(cancelledBy(controller.signal, () => registry.select('android', 'emulator-5554'))).rejects.toBeInstanceOf(CallCancelledError);
+    expect(registry.boundId('android')).toBe('phone');
+    expect(created[0]!.disposed).toBe(0);
   });
 
   it('re-selecting the SAME device keeps its adapters undisposed', async () => {

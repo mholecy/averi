@@ -20,13 +20,17 @@ Status: accepted 2026-12-26 (finding R40 of docs/audits/2026-12-26-full-code-rev
     can take minutes, so the adapter asks once more after it, before anything is wiped.
   - a fill, from its focus tap to its read-back: stopped between, the field is left emptied or with half the value,
     and only the read-back finds a dropped tail.
+- **A typing through WebDriverAgent** may wait for the same start, so it asks again before it sends the keys. Inside a
+  fill it sends them all the same: the field may be cleared by then.
+- **A cancelled `select_device`** keeps the old pin and adapter when its probe had not ended.
 - **Not units:** the digits of a `type_pin` (the last digit often submits, so finishing could confirm a payment nobody
   wants any more; a part of the PIN stays typed), the strokes of a `swipe` with `times`, a keyboard dismissal and the
   tap after it.
 - **A cancellation is no failure of the app.** The flow engine asks the call, not the error's class
   (`util/cancellation.ts#callCancelled`), because a command under way may fail with the device's own error: no
   `optional:` skips it, no rung, salvage or recovery follows it. The read seam throws it (ADR 0036's rule).
-- **The wipe count stays right:** a refused launch is not counted, one that began is.
+- **The wipe count stays right:** a launch counts once it has returned, whether or not the call was cancelled
+  meanwhile. A refused one is not counted, nor one that wiped and then failed (as before this ADR).
 
 ## How the signal gets there
 
@@ -39,12 +43,17 @@ wraps the registry's adapter in `mcp/stoppable.ts#stoppable` for the call.
   share theirs.
 - The danger of an ambient signal is work that several calls share: a WebDriverAgent start, a memoized read. All of it
   runs inside an adapter method, and there the signal cuts no wait. The registry's disposals are kept whole likewise.
+- `adapter.keyboard` is an object, and its methods are not wrapped: they only ask the device, wait in no sleep of
+  averi's, share no memoized answer, and a failed one already reads `unknown`.
 - The proxy asks the adapter itself for each member, so getters, private fields and its caches keyed by a tree work as
   before. The registry goes on caching the bare adapter.
 
 ## Residuals
 
 - A command under way is waited for: up to a tree read, the 3 s wait for a launched app, or a WebDriverAgent start.
+- An input through idb that waits while another call's recovery reconnects the companion (its own 30 s bound at most)
+  is still sent after a cancel; so is an iOS deep link after its scheme lookup and the settings written before it. No
+  other command waits for a start: the idb helper's falls to the CLI, Android's reader serves reads alone.
 - A cancelled fill goes on for its typing and at most its read-back's rounds, retyping a dropped tail if it finds one.
 - Synchronous facts, `viewport`, the keyboard's oracle, `isAppRunning` and `logs` are not refused: they change nothing
   on the device, and every loop that asks them also reads the tree or sleeps.
