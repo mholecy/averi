@@ -184,6 +184,9 @@ describe('judgeScroll\'s verdicts, whole', () => {
     expect(judge('T')).toMatchObject({ outcome: 'ok' });
     expect(judge('T', 'T')).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
     expect(judge()).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
+    expect(judge('T', 'T').why).toMatch(/T fired 2×$/);
+    const unread = judgeScroll(c, [STOP, 'Tapped id:"x"'], { ...reached, events: [tap('T'), tap('T')] }, launched);
+    expect(unread).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim', why: expect.stringMatching(/T fired 2× since the launch, the state at the stop unread: a stroke's press may be among them$/) });
   });
   it('a stop that held, then a refusal of the target the stop showed: the tap\'s LOUD, after the stop', () => {
     const quiet = { ...reached, events: [] };

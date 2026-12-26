@@ -145,7 +145,7 @@ const overAFill =
     const v = judge(s, replies, ...rest);
     const [first] = replies;
     if (v.outcome !== 'ok' || claimsDone(first)) return v;
-    return harnessFaultOn(first) ?? { outcome: 'LOUD', why: `the fill before the clear failed, so the clear proved nothing: ${short(first)}` };
+    return harnessFaultOn(first) ?? { outcome: 'LOUD', why: `the fill before the clear was not proven, so the clear proved nothing: ${short(first)}` };
   };
 
 const FORMS: Omit<Case, 'group'>[] = [
