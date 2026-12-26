@@ -1,0 +1,2415 @@
+{
+ "leg": "a259",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "secs": 987,
+ "judged": {
+  "verdict": "PASS",
+  "why": "the wait can be 200 ms: no key went wrong after 100 or 200; none in 100 still allows 3 in 100 (3.0 %) over all, and 3 in 10 (30.0 %) for one field and situation; wrong 0 of 100 at 100 ms, 0 of 100 at 200 ms, 0 of 40 at 350 ms; longest real wait 102, 202 and 352 ms"
+ },
+ "missing": [],
+ "uncounted": [],
+ "givenUp": [],
+ "cut": false,
+ "readings": [
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 350,
+   "waited": 351,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 351,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 351,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 351,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 350,
+   "waited": 351,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 350,
+   "waited": 351,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 350,
+   "waited": 351,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 200,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 350,
+   "waited": 351,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 200,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 351,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 200,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 350,
+   "waited": 352,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 350,
+   "waited": 352,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 200,
+   "waited": 201,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 100,
+   "waited": 101,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 200,
+   "waited": 202,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 200,
+   "waited": 200,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 100,
+   "waited": 100,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose PIN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "7391",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose name",
+   "situation": "up",
+   "wait": 200,
+   "waited": 201,
+   "held": "Novak1",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "down",
+   "wait": 100,
+   "waited": 102,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "up",
+   "wait": 200,
+   "waited": 200,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose amount",
+   "situation": "down",
+   "wait": 100,
+   "waited": 100,
+   "held": "135 798",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "Compose IBAN",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "SK31 42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "down",
+   "wait": 100,
+   "waited": 101,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  },
+  {
+   "field": "React Native",
+   "situation": "up",
+   "wait": 200,
+   "waited": 202,
+   "held": "Pays42",
+   "late": false,
+   "took": true,
+   "touched": true
+  }
+ ]
+}
