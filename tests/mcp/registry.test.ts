@@ -6,6 +6,8 @@ import { AndroidAdapter } from '../../src/adapters/android.js';
 import { IosAdapter } from '../../src/adapters/ios.js';
 import { resetWdaPortAllocatorForTests, wdaPortFor } from '../../src/adapters/wda.js';
 import type { Device, DeviceAdapter, Platform } from '../../src/adapters/types.js';
+import { cancelledBy } from '../../src/util/cancellation.js';
+import { sleep } from '../../src/util/sleep.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { device, recordingListing } from '../helpers/listing.js';
 
@@ -332,6 +334,20 @@ describe('AdapterRegistry', () => {
     expect(oldWda.disposed).toBe(1);
     expect(await registry.get('ios', { treeSource: 'wda' })).not.toBe(oldWda);
     expect(created.filter((a) => a.disposed > 0)).toHaveLength(2);
+  });
+
+  it('a cancelled select() still disposes the old device\'s adapter to its end', async () => {
+    const { registry, created } = makeRegistry([device('phone'), device('emulator-5554')]);
+    await registry.select('android', 'phone');
+    await registry.get('android', {});
+    let stopped = false;
+    created[0]!.onDispose = async () => {
+      await sleep(1);
+      stopped = true;
+    };
+    await cancelledBy(AbortSignal.abort(), () => registry.select('android', 'emulator-5554'));
+    await registry.shutdown();
+    expect(stopped).toBe(true);
   });
 
   it('re-selecting the SAME device keeps its adapters undisposed', async () => {

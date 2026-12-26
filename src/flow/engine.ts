@@ -29,6 +29,7 @@ import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline, errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
+import { callCancelled } from '../util/cancellation.js';
 import { UserRegexError } from '../util/user-regex.js';
 import { resultText, Verifier } from '../verify/assert.js';
 import {
@@ -161,6 +162,7 @@ const notSkippable = (e: unknown): e is NotSkippable =>
  * What the ladder must not escalate past: re-running flows cannot fix it, and the next rung may be the destructive one.
  */
 const isTerminal = (e: unknown): boolean =>
+  callCancelled() ||
   e instanceof SetupError ||
   e instanceof UnreadTreeRefusal ||
   e instanceof OptionalNotSkipped ||
@@ -515,7 +517,7 @@ export class FlowEngine {
     try {
       return await fn();
     } catch (e) {
-      if (noVerdictIn(e)) throw e;
+      if (callCancelled() || noVerdictIn(e)) throw e;
       this.logFailed(`⚠ ${label}`, `failed — ${failureQuote(e)}`, e);
       return undefined;
     }

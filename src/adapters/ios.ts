@@ -19,6 +19,7 @@ import { ViewportMemo } from './viewport-memo.js';
 import { iosGestureBand, iosSidewaysStatusBand, iosStatusBand } from './ios-screen-bands.js';
 import { isAppDataContainer, resetDataContainer } from './ios-data-container.js';
 import { sleep } from '../util/sleep.js';
+import { throwIfCancelled } from '../util/cancellation.js';
 import type { Typeable } from './typeable.js';
 import { typingPathOf } from './ios-typing.js';
 
@@ -182,6 +183,8 @@ export class IosAdapter implements DeviceAdapter {
     this.warmIdb();
     // Awaited first, so the source's start never races the wipe or the launch (ADR 0046).
     await this.treeSource.startBeforeLaunch?.(bundleId);
+    // That start can take minutes, and nothing is wiped yet (ADR 0052).
+    throwIfCancelled();
     // Both must have ended before anything is thrown or launched (ADR 0047, amendment A248).
     const before = await Promise.allSettled([
       opts.clearState ? this.clearAppData(bundleId) : undefined,

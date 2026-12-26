@@ -1,3 +1,4 @@
+import { CallCancelledError } from '../../src/util/cancellation.js';
 import { describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
@@ -27,6 +28,11 @@ const tree: UiNode = {
 };
 
 describe('readTreeOrMiss', () => {
+  it('throws a refused read of a cancelled call: it is no miss to poll past', async () => {
+    const refused = new CallCancelledError();
+    await expect(readTreeOrMiss({ uiTree: () => Promise.reject(refused) })).rejects.toBe(refused);
+  });
+
   it('returns the tree and no error on a successful read', async () => {
     const read = await readTreeOrMiss({ uiTree: async () => tree });
     expect(read.tree).toBe(tree);

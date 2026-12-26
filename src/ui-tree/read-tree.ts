@@ -2,6 +2,7 @@ import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapter
 import { monotonicNow } from '../util/clock.js';
 import { UserRegexError } from '../util/user-regex.js';
 import { sleep } from '../util/sleep.js';
+import { CallCancelledError } from '../util/cancellation.js';
 import type { Verdict } from './verdict.js';
 import { READ_FAILED } from './miss.js';
 
@@ -16,7 +17,7 @@ export async function readTreeOrMiss(adapter: Pick<DeviceAdapter, 'uiTree'>): Pr
   try {
     return { tree: await adapter.uiTree() };
   } catch (e) {
-    if (e instanceof PersistentReadError) throw e;
+    if (e instanceof PersistentReadError || e instanceof CallCancelledError) throw e;
     return { error: e instanceof Error ? e : new Error(String(e)) };
   }
 }

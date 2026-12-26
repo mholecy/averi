@@ -7,6 +7,7 @@ import { IdbHelper } from '../adapters/idb-helper.js';
 import { androidUnusable, defaultDiscovery, type DeviceDiscovery, type ListOpts } from '../adapters/discovery.js';
 import type { Device, DeviceAdapter, Platform } from '../adapters/types.js';
 import { drawnOverStrip } from '../ui-tree/draw-order.js';
+import { uncut } from '../util/cancellation.js';
 
 function unusableNamed(device: Device | undefined): string | undefined {
   const why = device === undefined ? undefined : androidUnusable(device);
@@ -56,9 +57,12 @@ export const defaultRegistryDeps: Readonly<RegistryDeps> = {
   discovery: defaultDiscovery,
 };
 
-/** The async wrapper turns a synchronous throw into a rejection. */
+/**
+ * The async wrapper turns a synchronous throw into a rejection. Uncut: a cancelled select_device must still stop a
+ * WebDriverAgent.
+ */
 const disposeQuietly = (adapter: DeviceAdapter): Promise<void> =>
-  (async () => adapter.dispose?.())().catch(() => undefined);
+  uncut(async () => adapter.dispose?.()).catch(() => undefined);
 
 /**
  * Adapters are cached per platform, device and tree-source kind, not reconfigured, so concurrent calls with different

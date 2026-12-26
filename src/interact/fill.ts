@@ -14,6 +14,7 @@ import { soleIdOf } from '../ui-tree/selectors.js';
 import { endingWith, errorMessage } from '../util/error-message.js';
 import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
+import { asUnit } from '../util/cancellation.js';
 import { resolveClearOfKeyboard } from './keyboard.js';
 import type { TapOptions } from './tap.js';
 import { describeTarget, type Target } from './resolve.js';
@@ -81,11 +82,23 @@ export async function fillField(
     }
   };
   refuseUntypeable();
-  const { clear } = opts;
-  const pollMs = opts.valuePollMs ?? opts.pollMs ?? DEFAULT_VALUE_POLL_MS;
-  const { node, note: resolutionNote, keyboardHidden, point, moved, liesOn, tree: resolvedIn } = await resolveClearOfKeyboard(adapter, target, opts);
+  const resolved = await resolveClearOfKeyboard(adapter, target, opts);
   // Again: the first read can change what the adapter types (iOS `treeSource: auto` falls back to idb, ADR 0046).
   refuseUntypeable();
+  // Cut short, it could leave the field emptied or holding half the value (ADR 0052).
+  return asUnit(() => fillResolved(adapter, target, value, opts, resolved));
+}
+
+async function fillResolved(
+  adapter: DeviceAdapter,
+  target: Target,
+  value: string,
+  opts: FillOptions,
+  resolved: Awaited<ReturnType<typeof resolveClearOfKeyboard>>,
+): Promise<FillResult> {
+  const { clear } = opts;
+  const pollMs = opts.valuePollMs ?? opts.pollMs ?? DEFAULT_VALUE_POLL_MS;
+  const { node, note: resolutionNote, keyboardHidden, point, moved, liesOn, tree: resolvedIn } = resolved;
   const note = focusTapNote(resolutionNote, moved);
   const isInput = node.role === INPUT_ROLE;
   // Why the read after the focus tap may be skipped: ADR 0028.

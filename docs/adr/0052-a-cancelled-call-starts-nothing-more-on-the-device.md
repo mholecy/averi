@@ -1,0 +1,51 @@
+# 52. A cancelled call starts nothing more on the device
+
+Status: accepted 2026-12-26 (finding R40 of docs/audits/2026-12-26-full-code-review.md). Not yet run on a device.
+
+## Context
+
+- No tool handler read the MCP request's abort signal. A `run_flow` the client had cancelled at 0.8 s still launched
+  with `clearState` at 2.0 s and tapped at 2.5 s, beside the agent's next call.
+- A client cancels when the user stops it, when its request timeout passes, and when the connection closes.
+- The answer of a cancelled call is dropped by the SDK, so only what reaches the device matters.
+
+## Decision
+
+- **A command is a unit.** Every `DeviceAdapter` method that reads the tree, captures or acts is refused once the call
+  is cancelled. One that has begun runs to its end, its own pauses included (ADR 0037: a cut typing leaves part of the
+  text).
+- **A pause between commands ends at once.** `util/sleep.ts#sleep` rejects when the call it runs in is cancelled.
+- **Larger units, finished though the call is cancelled:**
+  - `launch`: the wipe and the start are one adapter method. On iOS the start of WebDriverAgent comes before both and
+    can take minutes, so the adapter asks once more after it, before anything is wiped.
+  - a fill, from its focus tap to its read-back: stopped between, the field is left emptied or with half the value,
+    and only the read-back finds a dropped tail.
+- **Not units:** the digits of a `type_pin` (the last digit often submits, so finishing could confirm a payment nobody
+  wants any more; a part of the PIN stays typed), the strokes of a `swipe` with `times`, a keyboard dismissal and the
+  tap after it.
+- **A cancellation is no failure of the app.** The flow engine asks the call, not the error's class
+  (`util/cancellation.ts#callCancelled`), because a command under way may fail with the device's own error: no
+  `optional:` skips it, no rung, salvage or recovery follows it. The read seam throws it (ADR 0036's rule).
+- **The wipe count stays right:** a refused launch is not counted, one that began is.
+
+## How the signal gets there
+
+`AsyncLocalStorage`, in one module (`util/cancellation.ts`). `mcp/tools.ts` runs each handler in a store of its own and
+wraps the registry's adapter in `mcp/stoppable.ts#stoppable` for the call.
+
+- Passed explicitly, the signal would go through every poll, settle and verb of `flow/`, `interact/`, `verify/` and
+  `ui-tree/`, and one forgotten parameter would silently poll on. Two seams, the adapter and `sleep`, cover them all.
+- Each call has its own store, so calls that overlap (ADR 0030 R2) do not stop each other; the legs of one `verify`
+  share theirs.
+- The danger of an ambient signal is work that several calls share: a WebDriverAgent start, a memoized read. All of it
+  runs inside an adapter method, and there the signal cuts no wait. The registry's disposals are kept whole likewise.
+- The proxy asks the adapter itself for each member, so getters, private fields and its caches keyed by a tree work as
+  before. The registry goes on caching the bare adapter.
+
+## Residuals
+
+- A command under way is waited for: up to a tree read, the 3 s wait for a launched app, or a WebDriverAgent start.
+- A cancelled fill goes on for its typing and at most its read-back's rounds, retyping a dropped tail if it finds one.
+- Synchronous facts, `viewport`, the keyboard's oracle, `isAppRunning` and `logs` are not refused: they change nothing
+  on the device, and every loop that asks them also reads the tree or sleeps.
+- Nothing serializes calls: the next call may still meet the end of a unit of the cancelled one.

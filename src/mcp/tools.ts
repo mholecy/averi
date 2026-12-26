@@ -32,8 +32,10 @@ import { formatLogExcerpt, LOG_GREP_FLAGS, LOG_MAX_LINES } from '../run/log-exce
 import { runVerification } from '../run/verify.js';
 import { claimed } from '../run/claims.js';
 import { normalizePlatforms } from './platforms.js';
+import { stoppable } from './stoppable.js';
 import { regexSource } from '../util/regex.js';
 import { recordRefusingProto } from '../util/record.js';
+import { cancelledBy } from '../util/cancellation.js';
 import { FOREGROUND_WAIT_MS, WDA_READY_TIMEOUT_MS, type DeviceAdapter, type Platform, type UiNode } from '../adapters/types.js';
 import { PIXEL_OVERLAP_SLACK } from '../ui-tree/geometry.js';
 
@@ -160,7 +162,11 @@ const refuseNegative = (name: string, value: number | undefined): void => {
 export function createAveriServer({ registry, version }: AveriServerDeps): McpServer {
   const server = new McpServer({ name: 'averi', version }, { instructions: serverInstructions(version) });
 
-  const registerTool: typeof server.registerTool = server.registerTool.bind(server);
+  const registerTool: typeof server.registerTool = (name, config, handler) => {
+    const run = handler as (...call: unknown[]) => unknown;
+    const stopping = (...call: unknown[]): unknown => cancelledBy((call.at(-1) as { signal: AbortSignal }).signal, () => run(...call));
+    return server.registerTool(name, config, stopping as typeof handler);
+  };
 
   // One per server, which is the session: a module global would be shared by every server in the process.
   const session = new EngineSession();
@@ -169,8 +175,8 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
    * Always with the project's tree source: without it the registry would bind a second adapter to the simulator.
    * docs/adr/0032
    */
-  const deviceFor = (p: Platform, cfg: AveriConfig | undefined): Promise<DeviceAdapter> =>
-    registry.get(p, { treeSource: iosToolSettings(cfg, p).treeSource });
+  const deviceFor = async (p: Platform, cfg: AveriConfig | undefined): Promise<DeviceAdapter> =>
+    stoppable(await registry.get(p, { treeSource: iosToolSettings(cfg, p).treeSource }));
 
   const serve = async (p: Platform, policy: ConfigPolicy, cp: string | undefined): Promise<Served> => {
     const { cfg } = await loadForCall(policy, cp);
