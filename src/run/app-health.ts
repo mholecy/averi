@@ -26,24 +26,73 @@ function crashBlocks(lines: string[], platform: Platform): string[][] {
   return blocks;
 }
 
-const CRASHED_PROCESS = /(?:\bProcess: |\bANR in |>>> |\bForce finishing activity (?:\d+ )?)([\w-]+(?:\.[\w-]+)+)/;
+const CRASH_REPORT = /(?:\bProcess: |\bCmdline: |>>> )([\w-]+(?:\.[\w-]+)+)/;
+const SYSTEM_REPORT = /(?:\bANR in |\bForce finishing activity (?:\d+ )?(?:ActivityRecord\{\S+ \S+ )?)([\w-]+(?:\.[\w-]+)+)/;
+const LOGCAT_PID = /^\S+ \S+\s+(\d+)\s+\d+ [VDIWEF] /;
+const TOMBSTONE_PID = /\bpid: (\d+), tid: /;
+const FATAL_SIGNAL_PROCESS = /\bFatal signal .*, pid (\d+) \((.+)\)/;
+/** Of a longer process name libc's `Fatal signal` line shows the end alone. */
+const LIBC_NAME_CHARS = 15;
+const CODE_PATH_SUFFIX = /(\/data\/app\/(?:~~[^/]+\/)?[\w.]+)-[^/\s]*/g;
 
-/** The process a block names decides: the stack of a variant (`….dev`) holds the same classes. */
-function isCrashOf(appId: string, block: string[]): boolean {
-  const processes = block.flatMap((line) => CRASHED_PROCESS.exec(line)?.[1] ?? []);
-  if (processes.length > 0) return processes.includes(appId);
-  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-])`);
-  return block.some((line) => mention.test(line));
+const processIn = (line: string): string | undefined => (CRASH_REPORT.exec(line) ?? SYSTEM_REPORT.exec(line))?.[1];
+
+const logcatPid = (line: string): string | undefined => LOGCAT_PID.exec(line)?.[1];
+
+/** Who crashed, by the pid that wrote the report (a tombstone's is its dumper's) and by the crashed pid it names. */
+function reportedProcesses(lines: string[]): Map<string, string> {
+  const byPid = new Map<string, string>();
+  for (const line of lines) {
+    const process = CRASH_REPORT.exec(line)?.[1];
+    if (process === undefined) continue;
+    for (const pid of [logcatPid(line), TOMBSTONE_PID.exec(line)?.[1]]) if (pid !== undefined) byPid.set(pid, process);
+  }
+  return byPid;
+}
+
+type Whose = 'app' | 'unnamed' | 'another';
+
+function whoseCrash(block: string[], appId: string, byPid: ReadonlyMap<string, string>): Whose {
+  const writer = logcatPid(block[0]);
+  const signal = FATAL_SIGNAL_PROCESS.exec(block[0]);
+  const reported = [writer, signal?.[1]].flatMap((pid) => (pid === undefined ? [] : (byPid.get(pid) ?? [])));
+  const named = block.flatMap((line) => processIn(line) ?? []);
+  if ([...named, ...reported].includes(appId)) return 'app';
+  const ofThisWriter = block.filter((line) => logcatPid(line) === writer).flatMap((line) => processIn(line) ?? []);
+  // The stack of a variant (`….dev`) holds the app's own classes, so a named process goes before a mention.
+  if (ofThisWriter.length > 0 || reported.length > 0) return 'another';
+  if (signal?.[2] === appId.slice(-LIBC_NAME_CHARS)) return 'app';
+  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-]|(?:\\.\\w+)+/)`);
+  return block.some((line) => mention.test(line.replace(CODE_PATH_SUFFIX, '$1'))) ? 'app' : 'unnamed';
 }
 
 const EXCERPT_LINES = 24;
 
+/** Whole blocks in the order given while there is room, the last one cut; then in the order of the log. */
+function fitted(blocks: string[][], preferred: string[][]): string[] {
+  let room = EXCERPT_LINES;
+  const taken = new Map<string[], string[]>();
+  for (const block of preferred) {
+    taken.set(block, block.slice(0, room));
+    room -= taken.get(block)!.length;
+  }
+  return blocks.flatMap((block) => taken.get(block) ?? []);
+}
+
 function crashExcerpt(lines: string[], platform: Platform, appId: string): string {
   const blocks = crashBlocks(lines, platform);
   if (blocks.length === 0) return '(no crash signature in the last 60s of logs)';
-  const own = blocks.filter((block) => isCrashOf(appId, block));
-  const head = own.length > 0 ? 'Crash excerpt:' : `Crash lines from the device log (none says it is ${appId}'s, may be another process):`;
-  return [head, ...(own.length > 0 ? own : blocks).flat().slice(0, EXCERPT_LINES)].join('\n');
+  const byPid = reportedProcesses(lines);
+  const whose = new Map(blocks.map((block) => [block, whoseCrash(block, appId, byPid)]));
+  const of = (wanted: Whose): string[][] => blocks.filter((block) => whose.get(block) === wanted);
+  const own = of('app');
+  // An unnamed block may be the app's too: iOS names the executable alone.
+  return own.length > 0
+    ? ['Crash excerpt:', ...fitted(blocks, [...own, ...of('unnamed')])].join('\n')
+    : [
+        `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
+        ...fitted(blocks, [...of('unnamed'), ...of('another')]),
+      ].join('\n');
 }
 
 export interface AppHealth {
