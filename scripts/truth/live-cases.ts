@@ -15,9 +15,9 @@ import { keypadCases } from './live-keypad.js';
 import { knownEntry, knownLive } from './live-known.js';
 import { judgeFullWindow, judgeHeldNo } from './live-ensure.js';
 import { FLOATING_PANEL_EVIDENCE, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneAfterBack, judgePhoneScroll, judgeUnderSheet, refusedCapped, refusedKept, refusedOnFocus, refusedUnchanged, short, type Source, valueOf } from './live-forms.js';
-import { hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, refusedOk, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
+import { harnessFaultOn, hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, refusedOk, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
 import { pressedCases } from './live-pressed.js';
-import { allPassed, claimsTap, isError } from './replies.js';
+import { allPassed, claimsDone, claimsTap, isError } from './replies.js';
 import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type KeypadSpec, type LabApp, type LabState } from './schema.js';
 
 export const THIS_CHECKOUT = 'this checkout';
@@ -138,6 +138,16 @@ const fillFlow = (cell: string, tag: string, value: string) => ({ fill_it: { ste
 const pinFlow = (cell: string, tag: string, value: string) => ({ pin_it: { steps: [{ tap: { id: labId(cell, tag) } }, { type_pin: { value } }] } });
 const shows = (cell: string, tag: string, text: string): Call => ({ tool: 'assert', args: { asserts: [{ element: { id: labId(cell, tag) }, text, timeout: 2_000 }] } });
 
+/** For a case whose clear leaves what an empty field would hold too: its `ok` needs the first fill to have landed. */
+const overAFill =
+  (judge: Case['judge']): Case['judge'] =>
+  (s, replies, ...rest) => {
+    const v = judge(s, replies, ...rest);
+    const [first] = replies;
+    if (v.outcome !== 'ok' || claimsDone(first)) return v;
+    return harnessFaultOn(first) ?? { outcome: 'LOUD', why: `the fill before the clear failed, so the clear proved nothing: ${short(first)}` };
+  };
+
 const FORMS: Omit<Case, 'group'>[] = [
   // These run first: once the simulator has seen HID typing it shows no soft keyboard until its preferences are written
   // back.
@@ -178,8 +188,9 @@ const FORMS: Omit<Case, 'group'>[] = [
     says: 'a tap on the submit pinned above the keyboard fires it',
     calls: [{ tool: 'tap', args: { selector: id(K, 'submit') } }],
     judge: (s, [reply]) => {
-      const fired = (s.submits ?? []).length > 0;
-      return fired === claimsTap(reply) ? { outcome: fired ? 'ok' : 'LOUD', why: short(reply) } : { outcome: 'MISMATCH', why: `averi says ${short(reply)} — submits: ${(s.submits ?? []).length}` };
+      const submits = (s.submits ?? []).length;
+      const tapped = claimsTap(reply);
+      return submits === (tapped ? 1 : 0) ? { outcome: tapped ? 'ok' : 'LOUD', why: short(reply) } : { outcome: 'MISMATCH', why: `averi says ${short(reply)} — submits: ${submits}` };
     },
   },
   {
@@ -284,7 +295,7 @@ const FORMS: Omit<Case, 'group'>[] = [
     platforms: ['android'],
     says: 'fill a name ending in a space, then fill with clear another ending in a space: the clear deletes all 4 (D72)',
     calls: [fill(B, 'name', 'Jan '), fill(B, 'name', 'Ema ', true)],
-    judge: holds('name', 'Ema '),
+    judge: overAFill(holds('name', 'Ema ')),
   },
   { id: 'b1d', cell: B, says: 'fill, no clear, a name with diacritics', calls: [fill(B, 'name', 'Jan Šťastný')], judge: holds('name', 'Jan Šťastný') },
   {
@@ -410,11 +421,11 @@ const FORMS: Omit<Case, 'group'>[] = [
     cell: RN,
     says: 'fill the RN field with an icon, then tap its icon (label:"Clear"): the field emptied',
     calls: [fill(RN, 'I.field', 'abc'), { tool: 'tap', args: { selector: 'label:"Clear"' } }],
-    judge: (s, replies, source, launched) => {
-      const pressed = s.events.some((e) => e.kind === 'tap' && e.tag === 'I');
-      if (claimsTap(replies[1]) !== pressed) return { outcome: 'MISMATCH', why: `averi says ${short(replies[1])} — the icon ${pressed ? 'was' : 'was not'} pressed` };
+    judge: overAFill((s, replies, source, launched) => {
+      const pressed = s.events.filter((e) => e.kind === 'tap' && e.tag === 'I').length;
+      if (pressed !== (claimsTap(replies[1]) ? 1 : 0)) return { outcome: 'MISMATCH', why: `averi says ${short(replies[1])} — the icon was ${pressed === 0 ? 'not pressed' : `pressed ${pressed}×`}` };
       return holds('I', '')(s, replies, source, launched);
-    },
+    }),
   },
   { id: 'f1', cell: F, says: 'fill, no clear, an IBAN the field groups in fours', calls: [fill(F, 'iban', 'SK3112000000'), shows(F, 'iban', 'SK31 1200 0000')], judge: holdsShown('iban', 'SK31 1200 0000') },
   { id: 'f2', cell: F, says: 'fill, clear, an IBAN the field groups in fours', calls: [fill(F, 'iban', 'SK3112000000', true), shows(F, 'iban', 'SK31 1200 0000')], judge: holdsShown('iban', 'SK31 1200 0000') },
@@ -433,7 +444,7 @@ const FORMS: Omit<Case, 'group'>[] = [
     cell: F,
     says: 'a clear alone empties the grouping field, then a fill',
     calls: [fill(F, 'iban', 'SK3112'), fill(F, 'iban', '', true), fill(F, 'iban', 'CZ6508000000')],
-    judge: holds('iban', 'CZ65 0800 0000'),
+    judge: overAFill(holds('iban', 'CZ65 0800 0000')),
   },
   { id: 'f8', cell: F, says: "a flow's tap + `type:` into the grouping field", flows: typeFlow(F, 'iban', 'SK3112000000'), calls: [{ tool: 'run_flow', args: { flow: 'type_it' } }], judge: holds('iban', 'SK31 1200 0000') },
   { id: 'f9', cell: F, says: "a flow's `fill:` (clear) into the grouping field", flows: fillFlow(F, 'iban', 'SK3112000000'), calls: [{ tool: 'run_flow', args: { flow: 'fill_it' } }], judge: holds('iban', 'SK31 1200 0000') },

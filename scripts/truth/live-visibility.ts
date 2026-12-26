@@ -121,15 +121,18 @@ export function refusedOk(reply: string, v: LiveVerdict): LiveVerdict {
 }
 
 /**
- * A `Tapped` that fired it is ok whatever `fires` says: the probe at the centre is not the only tap that reaches it.
+ * A `Tapped` that fired it once is ok whatever `fires` says: the probe at the centre is not the only tap that reaches
+ * it. `before` is the state read just before the tap: a scroll's stroke may have pressed the target already.
  */
-export function judgeTap(tag: string, fires: boolean, reply: string, state: LabState, launched: LabState): LiveVerdict {
+export function judgeTap(tag: string, fires: boolean, reply: string, state: LabState, launched: LabState, before: LabState = launched): LiveVerdict {
   const fired = firedSince(state, launched);
-  const own = fired.filter((e) => e.kind === 'tap' && e.tag === tag);
+  const byTheTap = firedSince(state, before);
+  const own = byTheTap.filter((e) => e.kind === 'tap' && e.tag === tag);
   const others = fired.filter((e) => !(e.kind === 'tap' && e.tag === tag));
   const kind = replyKind(reply);
   if (kind === 'Tapped') {
-    if (own.length === 0) return { outcome: 'MISMATCH', cls: 'tap-claim', kind, why: `averi says ${short(reply)} — the app logged ${eventsText(fired)}` };
+    if (own.length === 0) return { outcome: 'MISMATCH', cls: 'tap-claim', kind, why: `averi says ${short(reply)} — the app logged ${eventsText(byTheTap)}` };
+    if (own.length > 1) return { outcome: 'MISMATCH', cls: 'tap-claim', kind, why: `averi says ${short(reply)} — ${tag} fired ${own.length}×` };
     if (others.length > 0) return { outcome: 'MISMATCH', cls: 'tap-claim', kind, why: `averi says ${short(reply)} — the app fired ${eventsText(others)} besides ${tag}` };
     return { outcome: 'ok', kind, why: `${short(reply)}${fires ? '' : ' (fired, where the probe at its centre did not reach it)'}` };
   }
@@ -253,7 +256,7 @@ export function judgeScroll(
   const end = f0 === undefined || region === undefined ? 0 : distanceAt(state.offsets?.[c.view] ?? launched.offsets?.[c.view] ?? 0, f0, launched.offsets?.[c.view] ?? 0, region, c.axis);
   const breaks = directionBreaks(strokesSince(state, launched), classed, c.view, swipesOf(scroll), end);
   const stop = c.fully ? 'fully visible' : 'visible';
-  const tapped = tap === undefined ? undefined : judgeTap(c.tag, holds, tap, final, launched);
+  const tapped = tap === undefined ? undefined : judgeTap(c.tag, holds, tap, final, launched, atStop === final ? launched : atStop);
   const tapBroke = tapped?.outcome === 'MISMATCH' && tapped.cls !== 'harness-fault' ? tapped : undefined;
   const unchanged = unchangedClaimBroken(scroll, strokesSince(state, launched));
   const kind = replyKind(scroll);
