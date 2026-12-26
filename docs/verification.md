@@ -424,8 +424,8 @@ the row says otherwise.
 
 | Command | Options the usage does not say | Exit code |
 | --- | --- | --- |
-| `scripts/differential/golden.ts` | | 0, or 1 on a new or drifted mismatch, a harness fault or a broken target; `--census` judges nothing |
-| `scripts/differential/run.ts` | `--cap N`, `--tools a,b`, `--only <regex on tree id>`, `--worktrees <dir>`, `--all` (writes `calls.jsonl` too) | 0 with differences too: read `report.md` |
+| `scripts/differential/golden.ts` | | 0, or 1 on a new or drifted mismatch, a harness fault or a broken target, or when nothing is selected to replay; `--census` judges nothing |
+| `scripts/differential/run.ts` | `--cap N`, `--tools a,b`, `--only <regex on tree id>`, `--worktrees <dir>`, `--all` (writes `calls.jsonl` too) | 0 with differences too: read `report.md`; 1 when no tree is selected, a selected tree was not compared, or `--tools` or `--cap` is mistyped |
 | `scripts/truth/calibrate.ts` | `[--worktrees <dir>] [--note <n>,<n>] [--out <file>] [--remove] [--cache <dir>] [--no-cache]` | 0, or 1 on a verdict the table does not expect or an unrecorded regression |
 | `scripts/truth/catalog.ts` | none: rewrites `fixtures/apps/cells.json`; `--check` writes nothing | `--check`: 1 when the file is stale |
 | `scripts/truth/capture.ts`, `scripts/truth/capture-android.ts` | | 1 on a broken or failed cell, or a halted run |

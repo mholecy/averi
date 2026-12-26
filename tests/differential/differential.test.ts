@@ -60,6 +60,12 @@ describe('compareRecording', { timeout: 30_000 }, () => {
     }
   });
 
+  it('a tree neither side can read is marked unread, with no difference; one that reads is not', async () => {
+    const broken = { ...sample[1], payload: '{"not":"a list"}' };
+    expect(await compareRecording(broken, side, side, { cap: 1 })).toMatchObject({ unread: true, diffs: [] });
+    expect('unread' in (await compareRecording(sample[1], side, side, { cap: 1, tools: new Set(['ui_snapshot']) }))).toBe(false);
+  });
+
   it('a colour assert samples its target painted its own colour: the visible targets pass, each on its own colour', async () => {
     const result = await compareRecording(sample[0], side, side, { cap: 14, tools: new Set(['ui_snapshot', 'assert']), keepAll: true });
     const colour = result.all!.filter((r) => r.variant === 'screen' && JSON.stringify(r.call.args).includes('"color"'));

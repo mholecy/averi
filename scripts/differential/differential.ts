@@ -39,6 +39,8 @@ export interface RecordingResult {
   calls: number;
   perTool: Record<string, { calls: number; diffs: number; ms: number }>;
   unmodelled: Record<string, number>;
+  /** The first ui_snapshot failed on both sides: no target was found to compare. */
+  unread?: true;
   diffs: CallResult[];
   all?: CallResult[];
 }
@@ -60,7 +62,7 @@ interface Variant {
 
 type AssertKind = 'element' | 'color' | 'ocr';
 
-const EVERY: ReadonlySet<ToolName> = new Set(['ui_snapshot', 'tap', 'scroll_until', 'swipe', 'type_text', 'assert', 'launch_app']);
+export const TOOLS: ReadonlySet<ToolName> = new Set(['ui_snapshot', 'tap', 'scroll_until', 'swipe', 'type_text', 'assert', 'launch_app']);
 const SCREENLESS: ReadonlySet<ToolName> = new Set(['tap', 'assert']);
 const GUARDED: ReadonlySet<ToolName> = new Set(['tap']);
 const KEYBOARD: ReadonlySet<ToolName> = new Set(['tap', 'scroll_until']);
@@ -86,8 +88,8 @@ function variantsOf(recording: Recording, snapshot: Snapshot): Variant[] {
   ];
   if (p === 'android') {
     return [
-      { name: 'keyboard hidden', profile: { platform: p, screen, frame, keyboard: 'hidden' }, tools: EVERY },
-      { name: 'keyboard shown', profile: { platform: p, screen, frame, keyboard: 'shown' }, tools: EVERY },
+      { name: 'keyboard hidden', profile: { platform: p, screen, frame, keyboard: 'hidden' }, tools: TOOLS },
+      { name: 'keyboard shown', profile: { platform: p, screen, frame, keyboard: 'shown' }, tools: TOOLS },
       { name: 'keyboard floating', profile: { platform: p, screen, frame, keyboard: 'floating' }, tools: KEYBOARD },
       { name: 'API 36, keyboard shown', profile: { platform: p, screen, frame, keyboard: 'shown', displays: 'api36' }, tools: KEYBOARD },
       { name: 'no screen', profile: { platform: p, screen: undefined, frame, keyboard: 'hidden' }, tools: SCREENLESS },
@@ -96,7 +98,7 @@ function variantsOf(recording: Recording, snapshot: Snapshot): Variant[] {
   }
   const base = { platform: p, screen, frame, ...(app !== undefined && { app }) };
   const out: Variant[] = [
-    { name: 'screen', profile: base, tools: EVERY },
+    { name: 'screen', profile: base, tools: TOOLS },
     { name: 'no screen', profile: { ...base, screen: undefined }, tools: SCREENLESS },
     ...costly,
   ];
@@ -323,6 +325,8 @@ export function replayConfigs(): ReplayConfigs {
   };
 }
 
+const failed = (reply: string): boolean => /^(ERROR|THROW) /.test(reply);
+
 const same = (a: Outcome, b: Outcome) => a.reply === b.reply && a.device.length === b.device.length && a.device.every((c, i) => c === b.device[i]);
 
 export async function compareRecording(recording: Recording, oldSide: Side, newSide: Side, opts: Options = {}): Promise<RecordingResult> {
@@ -335,7 +339,7 @@ export async function compareRecording(recording: Recording, oldSide: Side, newS
 }
 
 async function compareUnder(configs: ReplayConfigs, recording: Recording, oldSide: Side, newSide: Side, opts: Options): Promise<RecordingResult> {
-  const tools = opts.tools ?? EVERY;
+  const tools = opts.tools ?? TOOLS;
   const result: RecordingResult = {
     recording: recording.id,
     parser: recording.form === 'raw' ? 'exercised' : 'not exercised',
@@ -375,6 +379,7 @@ async function compareUnder(configs: ReplayConfigs, recording: Recording, oldSid
   let o = await connect(oldSide, recording, base.profile);
   let n = await connect(newSide, recording, base.profile);
   const snap = await both(base.name, o, n, { tool: 'ui_snapshot', args: { platform: recording.platform } }, baseConfig);
+  if (failed(snap.old.reply) && failed(snap.new.reply)) result.unread = true;
   const snapshot = snapshotOf(snap.old.reply, snap.new.reply);
   const targets = snapshot.targets.slice(0, opts.cap ?? Infinity);
 

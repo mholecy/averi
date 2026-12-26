@@ -60,6 +60,10 @@ node --import tsx scripts/differential/run.ts --old e1384aa --corpus <corpus dir
      [--new <ref | path>] [--shards N] [--cap N] [--tools tap,scroll_until] [--only <regex on tree id>] [--worktrees <dir>] [--all]
 ```
 
+A run that would compare nothing fails (exit 1): an `--only` that matches no tree, an unknown `--tools` name, a `--cap`
+that is no whole number, a selected tree without a result. A tree neither side can read (`ui_snapshot` fails on both) is
+named in a WARNING; it is no failure, for a broken capture may be compared on purpose.
+
 `node --import tsx`, not `npx tsx`: tsx's CLI opens an IPC pipe some sandboxes refuse. Git worktrees and the child
 processes need a shell that may create them. The run writes `report.md` (counts per tool, unmodelled device commands,
 the trees with diffs, the diffs grouped by what changed — numbers and quoted values blurred so one change on many trees
@@ -182,7 +186,7 @@ node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth [
 ```
 
 `--only` keeps the captures a token names (a cell, a capture with or without its extension, either behind its run; a
-token naming none is an error); `--json` prints the results as data (`GoldenJson`) in place of the report; `--census`, the
+token naming none is an error, and so is a run left with no capture to replay); `--json` prints the results as data (`GoldenJson`) in place of the report; `--census`, the
 leak judge's census (below). `--against` a `--json` file of an earlier run (the one before a fix) prints, in place of
 the report, what changed since
 (`golden-diff.ts`): every check whose verdict, reply, device calls or faults differ, and every check only one run asks —

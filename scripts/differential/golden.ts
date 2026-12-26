@@ -10,7 +10,7 @@ import type { DeviceProfile } from './fake-device.js';
 import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type SecureMark, type Verb } from './golden-spec.js';
 import { HARNESS_ERROR, replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
-import { pct, type CellTruth, type ImeCapture } from '../truth/schema.js';
+import type { CellTruth, ImeCapture } from '../truth/schema.js';
 import { consistency, controlConsistency, outOfProcessKeyboard } from '../truth/truth.js';
 import { hostExec, useRecognizer } from './fake-device.js';
 import { ocrDecision, ocrSkip, probeHarness } from './ocr-probe.js';
@@ -212,17 +212,17 @@ export function goldenReport(results: readonly GoldenResult[], verdict?: Ratchet
   return lines.join('\n');
 }
 
-export { pct };
-
 export const cellOf = (r: Pick<Recording, 'file'>) => r.file.slice(0, r.file.indexOf('.') < 0 ? undefined : r.file.indexOf('.'));
 const stemOf = (r: Pick<Recording, 'file'>) => r.file.replace(/\.(json|xml)$/, '');
 
 export const parseOnly = (value: string | undefined): string[] | undefined =>
   value === undefined ? undefined : value.split(',').map((t) => t.trim()).filter((t) => t !== '');
 
-/** A token that names no capture is an error: a filter that matches nothing would read as all green. */
+/** A token that names no capture is an error, and so is a selection of none: a replay of nothing would read as all green. */
 export function selectRecordings<R extends Pick<Recording, 'run' | 'file'>>(recordings: readonly R[], only: readonly string[] | undefined): R[] {
+  if (recordings.length === 0) throw new Error('golden: the corpus holds no capture with a truth');
   if (only === undefined) return [...recordings];
+  if (only.length === 0) throw new Error('golden --only: no capture named');
   const matches = (r: R, token: string) => {
     const slash = token.lastIndexOf('/');
     if (slash >= 0 && token.slice(0, slash) !== r.run) return false;
