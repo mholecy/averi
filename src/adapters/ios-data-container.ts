@@ -5,6 +5,7 @@
  */
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { errorMessage } from '../util/error-message.js';
 import { escapeRegExp } from '../util/regex.js';
 
 export const FRESH_CONTAINER_DIRS = ['Documents', 'Library/Caches', 'Library/Preferences', 'SystemData', 'tmp'] as const;
@@ -20,8 +21,13 @@ export function isAppDataContainer(path: string, udid: string): boolean {
 }
 
 export async function resetDataContainer(container: string): Promise<void> {
-  for (const entry of await readdir(container)) {
-    if (entry !== CONTAINER_METADATA) await rm(join(container, entry), { recursive: true, force: true });
+  const entries = await readdir(container);
+  try {
+    for (const entry of entries) {
+      if (entry !== CONTAINER_METADATA) await rm(join(container, entry), { recursive: true, force: true });
+    }
+    for (const dir of FRESH_CONTAINER_DIRS) await mkdir(join(container, dir), { recursive: true });
+  } catch (e) {
+    throw new Error(`the wipe failed half-way, so the app's data may be partly deleted: ${errorMessage(e)}`, { cause: e });
   }
-  for (const dir of FRESH_CONTAINER_DIRS) await mkdir(join(container, dir), { recursive: true });
 }

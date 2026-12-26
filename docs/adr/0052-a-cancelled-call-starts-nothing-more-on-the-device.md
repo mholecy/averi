@@ -67,5 +67,5 @@ wraps the registry's adapter in `mcp/stoppable.ts#stoppable` for the call.
 The adapter tells of the wipe as soon as it is done (`adapters/types.ts#LaunchOptions`, `onWiped`), so
 `flow/launch.ts#launchApp` counts it though the start then fails or the call is cancelled. The error keeps its class and
 its first line; the wipe is said beneath it (`launch_app`) or on the flow's `⚠ clearState` trace line, also when an
-`optional:` or a later rung goes past the failure. An iOS wipe that itself fails half-way is not counted: its own error
-is the answer.
+`optional:` or a later rung goes past the failure. An iOS wipe that itself fails half-way is not counted, but its
+error says first that the app's data may be partly deleted (`adapters/ios-data-container.ts#resetDataContainer`).
