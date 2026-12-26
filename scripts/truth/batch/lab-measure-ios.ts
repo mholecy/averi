@@ -31,7 +31,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * - `a252-actions`, `a252-idle`: scripts/truth/measure-wda.ts's, on that iPhone 17 and the native app: about 5 and 7
  *   minutes, the second up to 14 when many places seem to wait; bounded at 8 and 15, the builds before them aside;
  * - `a253-pair`: scripts/truth/measure-pair.ts's, on that iPhone 17 and the native app: about 13 minutes, bounded at 20;
- * - `a259`: scripts/truth/measure-focus.ts's, on that iPhone 17 and the native app: about 20 minutes, bounded at 30;
+ * - `a259`: scripts/truth/measure-focus.ts's, on that iPhone 17 and the native app: about 21 minutes, bounded at 30;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which

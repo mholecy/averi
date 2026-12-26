@@ -1,87 +1,89 @@
 import { execFile } from 'node:child_process';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { promisify } from 'node:util';
-import { AndroidAdapter } from '../../src/adapters/android.js';
 import { IDB_HELPER_CALL_END, type IdbHelperCall } from '../../src/adapters/idb.js';
-import type { Point, Rect } from '../../src/adapters/types.js';
+import type { DeviceAdapter, Point, Rect } from '../../src/adapters/types.js';
 import { DEFAULT_FOCUS_DELAY_MS } from '../../src/interact/fill.js';
-import { iosAdapterFor } from '../../src/mcp/registry.js';
-import { drawnOverStrip } from '../../src/ui-tree/draw-order.js';
+import { defaultFactory, iosAdapterFor } from '../../src/mcp/registry.js';
 import { runAndroidLeg } from './android-leg.js';
 import { boundedExec } from './android-reader.js';
 import { firstLineOf, messageOf } from './batch/words.js';
 import { IosLab, pause, type LabDevice } from './lab-device.js';
+import { HELPER_MS } from './measure-pair.js';
 import type { Judged, Reading } from './measure-reader.js';
 import { compact } from './measure-wipe.js';
 import type { LabApp, LabState } from './schema.js';
 
 /**
  * Backlog A259: may a fill wait less than src/interact/fill.ts#DEFAULT_FOCUS_DELAY_MS between its focus tap and its
- * first key, with no key lost? Each trial taps an empty field by averi's own adapter, waits, types by it, and compares
- * what the field holds once it has settled. One leg of each platform's measurement:
+ * first key, with no key lost? Each trial reads the tree, taps an empty field, waits and types, all by the adapter averi
+ * itself builds, and compares what the field holds once it has settled. One leg of each platform's measurement:
  *
  *   npm run truth:measure:android -- --leg a259 --serial <lab emulator> [--out <dir>]
  *   ONLY=a259 npm run truth:measure:ios -- --out <dir outside the checkout>
  *
- * The value, the focus and iOS's keyboard are read from the app's own state (schema.ts#LabState), never from a tree;
- * Android's keyboard is averi's own question. On iOS the input is idb's, and only what averi's idb helper served counts:
- * the `idb` command starts slowly, which would lengthen the wait that is measured.
+ * The value, the focus and iOS's keyboard are the app's own (schema.ts#LabState), never a tree's; Android's keyboard is
+ * averi's question. On iOS the `idb` command starts slowly, a longer wait: only what averi's idb helper served counts.
  *
- * A wait passes when no trial at it lost, doubled or reordered a key, or put one into another field; a key that came
- * late has come. 200 ms is recommended only when 100 passes too, for a margin. A field that goes wrong
- * at today's wait tells nothing about the wait: it is named, and none of its trials count. A trial that did not start
- * from the state wanted, or whose tap gave the field no focus at all, does not count and is named.
- *
- * iOS's React Native is left out: its field drops the end of idb's burst after any wait (src/adapters/ios.ts
- * #FIRST_KEY_ALONE_MS), and its app is a long build.
+ * A trial is wrong when a key was lost, doubled or reordered, went into another field, or the field was left without focus
+ * or value; a key that came late has come. 200 ms is recommended only when none was wrong at 100 and at 200, in any field
+ * and situation; what goes wrong at today's wait, the control, is named and excuses nothing. A trial that began from
+ * another state, or waited WAIT_SLACK_MS too long, does not count and is named. A field and situation must first take the
+ * focus at the control: one that never does, or fails to start, is given up, and the verdict is for the rest. iOS's React
+ * Native is left out: its field drops the end of some of idb's bursts (7 of 40 at six characters:
+ * src/adapters/ios.ts#FIRST_KEY_ALONE_MS), and its app is a long build.
  *
  * On Android exit 0: it can be shorter; 2: refused; 3: leave it, or it could not tell.
  */
 export const FOCUS_LEG = 'a259';
 /** The leg's bound: past it no trial is begun, and what was read is judged. */
 export const FOCUS_SECS = 1800;
-export const NOW = DEFAULT_FOCUS_DELAY_MS;
-export const SHORTER = [100, 200] as const;
+export const CONTROL = DEFAULT_FOCUS_DELAY_MS;
+const SHORTER = [100, 200] as const;
 const RECOMMENDED = 200;
-export const WAITS: readonly number[] = [...SHORTER, NOW];
-/** The trials that count, of a shorter wait and of today's, the control. */
-export const WANTED = { shorter: 100, now: 40 } as const;
-const wantedAt = (wait: number): number => (wait === NOW ? WANTED.now : WANTED.shorter);
+export const WAITS: readonly number[] = [...SHORTER, CONTROL];
+/** The trials that count, wanted at each wait. */
+export const WANTED: Readonly<Record<number, number>> = { 100: 100, 200: 100, [CONTROL]: 40 };
 /** The fewest trials of a shorter wait in which a situation counts as met. */
 export const SITUATION_LEAST = 15;
+/** How far over its wait a trial may be and count: a longer one would excuse the wait asked for. */
+const WAIT_SLACK_MS = 30;
 
 /** The keyboard before the tap; `up`: another field has the focus. */
 export type Situation = 'down' | 'up';
+const SITUATIONS: readonly Situation[] = ['down', 'up'];
+const KINDS = ['plain', 'secure', 'self-formatting'] as const;
 export interface Field {
   field: string;
+  kind: (typeof KINDS)[number];
   app: LabApp;
   cell: string;
   tag: string;
   /** No character twice, so that one lost is told from one doubled. */
   text: string;
-  /** The field that raises the keyboard where no trial before has left it up. */
+  /** The field that raises the keyboard where the trial before has not left it up. */
   from: string;
 }
 const formFields = (plain: string, formatting: string): Field[] => [
-  { field: `${plain} name`, app: 'native', cell: 'form-basic', tag: 'name', text: 'Novak1', from: 'email' },
-  { field: `${plain} PIN (secure)`, app: 'native', cell: 'form-basic', tag: 'pin', text: '7391', from: 'email' },
-  { field: `${formatting} IBAN (formats itself)`, app: 'native', cell: 'form-format', tag: 'iban', text: 'SK3142', from: 'ibanShown' },
-  { field: `${formatting} amount (formats itself)`, app: 'native', cell: 'form-format', tag: 'amount', text: '135798', from: 'ibanShown' },
+  { field: `${plain} name`, kind: 'plain', app: 'native', cell: 'form-basic', tag: 'name', text: 'Novak1', from: 'email' },
+  { field: `${plain} PIN`, kind: 'secure', app: 'native', cell: 'form-basic', tag: 'pin', text: '7391', from: 'email' },
+  { field: `${formatting} IBAN`, kind: 'self-formatting', app: 'native', cell: 'form-format', tag: 'iban', text: 'SK3142', from: 'ibanShown' },
+  { field: `${formatting} amount`, kind: 'self-formatting', app: 'native', cell: 'form-format', tag: 'amount', text: '135798', from: 'ibanShown' },
 ];
 export const ANDROID_FIELDS: readonly Field[] = [
   ...formFields('Compose', 'Compose'),
-  { field: 'React Native', app: 'react-native', cell: 'rn-field', tag: 'N', text: 'Pays42', from: 'M' },
+  { field: 'React Native', kind: 'plain', app: 'react-native', cell: 'rn-field', tag: 'N', text: 'Pays42', from: 'M' },
 ];
 export const IOS_FIELDS: readonly Field[] = [
   ...formFields('SwiftUI', 'UIKit'),
-  { field: 'UIKit password (secure)', app: 'native', cell: 'secure-fields', tag: 'uikit-word', text: 'Geh529', from: 'uikit-dots' },
+  { field: 'UIKit password', kind: 'secure', app: 'native', cell: 'secure-fields', tag: 'uikit-word', text: 'Geh529', from: 'uikit-dots' },
 ];
 
-interface Group {
-  field: Field;
-  situation: Situation;
-}
-/** Every field in both situations; `up` right after another field of its cell was typed into, which may leave it so. */
+type Group = { field: Field; situation: Situation };
+/**
+ * Every field in both situations. In a cell of two, `up` follows the other field's typing, which may have left the
+ * keyboard up for it; a cell's only field has just been filled, and is launched again.
+ */
 export function groupsOf(fields: readonly Field[]): Group[] {
   return [...new Set(fields.map((f) => f.cell))].flatMap((cell) => {
     const own = fields.filter((f) => f.cell === cell);
@@ -104,15 +106,13 @@ export interface FocusTrial {
   /** What went wrong with the keys; absent when they landed whole. */
   wrong?: string;
 }
-/** A trial that does not count, and why. */
-export interface Uncounted extends Pick<FocusTrial, 'field' | 'situation' | 'wait'> {
-  why: string;
-}
+/** A trial that does not count, or a field and situation given up at it, and why. */
+export type Uncounted = Pick<FocusTrial, 'field' | 'situation' | 'wait'> & { why: string };
 
 export interface FocusGround {
   fields: readonly Field[];
   lab(app: LabApp): Pick<LabDevice, 'launch' | 'state'>;
-  adapter: { tap(x: number, y: number): Promise<void>; typeText(text: string): Promise<void> };
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'tap' | 'typeText'>;
   /** The keyboard's frame while it is on the screen. */
   keyboard(s: LabState): Promise<Rect | undefined>;
   over(): boolean;
@@ -120,20 +120,19 @@ export interface FocusGround {
   now(): number;
 }
 
+const STRAYS = 'keys in ';
 /** What is wrong with `held` after `text` was typed into an empty field, `strays` the other fields it changed. */
 export function wrongWith(text: string, held: string, strays: readonly string[]): string | undefined {
   const got = [...compact(held)];
   const times = (all: readonly string[], c: string) => all.filter((x) => x === c).length;
   const sum = (of: (c: string) => number) => [...new Set([...text])].reduce((n, c) => n + Math.max(0, of(c)), 0);
-  const lost = sum((c) => times([...text], c) - times(got, c));
-  const doubled = sum((c) => times(got, c) - times([...text], c));
-  const other = got.filter((c) => !text.includes(c)).length;
-  const said = [
-    ...(lost > 0 ? [`${lost} lost`] : []),
-    ...(doubled > 0 ? [`${doubled} doubled`] : []),
-    ...(other > 0 ? [`${other} not typed`] : []),
-    ...(strays.length > 0 ? [`keys in ${strays.join(', ')}`] : []),
-  ];
+  const wrong = {
+    lost: sum((c) => times([...text], c) - times(got, c)),
+    doubled: sum((c) => times(got, c) - times([...text], c)),
+    'not typed': got.filter((c) => !text.includes(c)).length,
+  };
+  const said = Object.entries(wrong).filter(([, n]) => n > 0).map(([what, n]) => `${n} ${what}`);
+  if (strays.length > 0) said.push(`${STRAYS}${strays.join(', ')}`);
   if (said.length > 0) return said.join(', ');
   return got.join('') === text ? undefined : 'reordered';
 }
@@ -145,26 +144,19 @@ const QUIET_MS = 500;
 const LATE_MS = 3000;
 /** The longest a value is waited for, whatever it does. */
 const VALUE_MS = 8000;
-const RAISE_MS = 5000;
-/** After the keyboard is said to be up: its slide, which iOS announces before it begins. */
-const REST_MS = 600;
+/** The keyboard has this long to come up, then this long to slide: iOS announces it before it moves. */
+const [RAISE_MS, REST_MS] = [5000, 600];
 /** Trials of a field and situation in a row that did not count before it is given up. */
 const GIVE_UP = 3;
 
-const centre = (r: Rect): Point => ({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) });
-const within = (p: Point, r: Rect): boolean => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
-const frameOf = (s: LabState, tag: string): Rect => {
-  const f = s.frames[tag];
-  if (f === undefined) throw new Error(`the app reports no frame of ${tag}`);
-  return f;
+const centreOf = (s: LabState, tag: string): Point => {
+  const r = s.frames[tag];
+  if (r === undefined) throw new Error(`the app reports no frame of ${tag}`);
+  return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
 };
 
-interface Screen {
-  s: LabState;
-  keyboard: Rect | undefined;
-}
 /** Why the screen is not the one a trial starts from. */
-function unfit({ field: { tag }, situation }: Group, { s, keyboard }: Screen): string | undefined {
+function unfit({ field: { tag }, situation }: Group, { s, keyboard }: { s: LabState; keyboard: Rect | undefined }): string | undefined {
   const value = s.fields?.[tag]?.value;
   if (value === undefined) return 'the app reports no value';
   if (value !== '') return 'the field is not empty';
@@ -172,181 +164,185 @@ function unfit({ field: { tag }, situation }: Group, { s, keyboard }: Screen): s
   if (situation === 'down') return keyboard !== undefined ? 'the keyboard is up' : focused.length > 0 ? `${focused[0]} has the focus` : undefined;
   if (keyboard === undefined) return 'the keyboard is down';
   if (focused.length === 0 || focused.includes(tag)) return 'no other field has the focus';
-  return within(centre(frameOf(s, tag)), keyboard) ? 'the keyboard lies over it' : undefined;
+  return centreOf(s, tag).y >= keyboard.y ? 'the keyboard lies over it' : undefined;
 }
+const WRONG_START = 'not the state wanted: ';
 
 export interface FocusReading {
   trials: FocusTrial[];
   uncounted: Uncounted[];
-  /** The fields and situations given up, each with why. */
-  givenUp: string[];
-  /** The bound came first. */
+  givenUp: Uncounted[];
+  /** Not all trials were made. */
   cut: boolean;
 }
 
-const nameOf = ({ field, situation }: { field: string; situation: Situation }): string => `${field}, keyboard ${situation}`;
-/** The fields that go wrong at today's wait: whatever they do at a shorter one, it is not the wait's. */
-const faultyOf = (trials: readonly FocusTrial[]): Set<string> => new Set(trials.filter((t) => t.wait === NOW && t.wrong !== undefined).map((t) => t.field));
-
 /**
- * Rounds over every field and situation, each at every wait that still lacks trials, the waits in turn, until each has
- * those it wants: what is given up is made up for by the others, and a run cut short holds as much of each.
+ * First every field and situation at the control, until a tap has focused it; then rounds over them, each at every wait
+ * that still lacks trials, the waits in turn. `kept` is handed the reading so far after every trial.
  */
-export async function focus(g: FocusGround): Promise<FocusReading> {
-  const trials: FocusTrial[] = [];
-  const uncounted: Uncounted[] = [];
-  const givenUp: string[] = [];
+export async function focus(g: FocusGround, kept: (r: FocusReading) => void = () => undefined): Promise<FocusReading> {
+  const reading: FocusReading = { trials: [], uncounted: [], givenUp: [], cut: true };
+  const { trials, uncounted, givenUp } = reading;
   const failed = new Map<Group, number>();
+  const proven = new Set<Group>();
   let live = groupsOf(g.fields);
   /** The cell in front, when a trial left it so. */
   let front: string | undefined;
 
-  const screen = async (field: Field): Promise<Screen> => {
+  const screen = async (field: Field) => {
     const s = await g.lab(field.app).state();
     if (s === undefined) throw new Error('the app reports no state');
     return { s, keyboard: await g.keyboard(s) };
   };
   const stand = async (group: Group): Promise<LabState> => {
     const { field, situation } = group;
-    if (situation === 'up' && front === field.cell) {
-      const left = await screen(field);
-      if (unfit(group, left) === undefined) return left.s;
+    if (situation === 'down' || front !== field.cell || unfit(group, await screen(field)) !== undefined) {
+      front = undefined;
+      const launched = await g.lab(field.app).launch(field.cell);
+      front = field.cell;
+      if (situation === 'up') {
+        const from = centreOf(launched, field.from);
+        await g.adapter.tap(from.x, from.y);
+        for (const since = g.now(); (await screen(field)).keyboard === undefined && g.now() - since < RAISE_MS; ) await g.pause(POLL_MS);
+        await g.pause(REST_MS);
+      }
     }
-    front = undefined;
-    const launched = await g.lab(field.app).launch(field.cell);
-    front = field.cell;
-    if (situation === 'up') {
-      const from = centre(frameOf(launched, field.from));
-      await g.adapter.tap(from.x, from.y);
-      for (const since = g.now(); (await screen(field)).keyboard === undefined && g.now() - since < RAISE_MS; ) await g.pause(POLL_MS);
-      await g.pause(REST_MS);
-    }
+    // As a fill finds its field: the read may disturb the app the tap goes to.
+    await g.adapter.uiTree();
     const found = await screen(field);
     const why = unfit(group, found);
-    if (why !== undefined) throw new Error(`not the state wanted: ${why}`);
+    if (why !== undefined) throw new Error(`${WRONG_START}${why}`);
     return found.s;
   };
-  const trial = async (group: Group, wait: number): Promise<FocusTrial> => {
+  /** Whatever became of the keys is read, though the typing failed. `took`: the field had the focus. */
+  const trial = async (group: Group, wait: number): Promise<{ read: FocusTrial; took: boolean }> => {
     const { app, tag, text, field } = group.field;
     const before = await stand(group);
-    const at = centre(frameOf(before, tag));
+    const at = centreOf(before, tag);
     await g.adapter.tap(at.x, at.y);
     const tapped = g.now();
     await g.pause(wait);
     const waited = Math.round(g.now() - tapped);
-    await g.adapter.typeText(text);
+    if (waited > wait + WAIT_SLACK_MS) throw new Error(`waited ${waited} ms for ${wait}`);
+    const failure = await g.adapter.typeText(text).then(() => undefined, (e: unknown) => firstLineOf(messageOf(e)));
+    let took = false;
     const told = async () => {
       const s = await g.lab(app).state();
       const held = s?.fields?.[tag]?.value;
-      if (s === undefined || held === undefined) throw new Error('the app reports no value after the typing');
-      const strays = Object.entries(s.fields!).filter(([t, f]) => t !== tag && f.value !== (before.fields?.[t]?.value ?? '')).map(([t]) => t);
-      return { s, held, strays, wrong: wrongWith(text, held, strays), all: JSON.stringify(Object.values(s.fields!).map((f) => f.value)) };
+      const strays = Object.entries(s?.fields ?? {}).filter(([t, f]) => t !== tag && f.value !== (before.fields?.[t]?.value ?? '')).map(([t]) => t);
+      took ||= (held ?? '') !== '' || s?.fields?.[tag]?.focused === true || (s?.events.slice(before.events.length).some((e) => e.kind === 'focus' && e.tag === tag) ?? false);
+      return { held: held ?? '', wrong: held === undefined && strays.length === 0 ? 'no value after the typing' : wrongWith(text, held ?? '', strays) };
     };
     const typed = g.now();
-    const first = await told();
-    let last = first;
+    let last = await told();
+    const early = last.held;
     for (let since = typed; g.now() - since < (last.wrong === undefined ? QUIET_MS : LATE_MS) && g.now() - typed < VALUE_MS; ) {
       await g.pause(POLL_MS);
       const next = await told();
-      if (next.all !== last.all) since = g.now();
+      if (next.held !== last.held || next.wrong !== last.wrong) since = g.now();
       last = next;
     }
-    const { s, held, wrong } = last;
-    // A touch the app never took: the keys had nowhere to go after any wait.
-    const took = held !== '' || s.fields?.[tag]?.focused === true || s.events.slice(before.events.length).some((e) => e.kind === 'focus' && e.tag === tag);
-    if (!took) throw new Error('the tap did not focus it');
-    return { field, situation: group.situation, wait, waited, held, late: first.all !== last.all, ...(wrong !== undefined && { wrong }) };
+    if (failure !== undefined && last.wrong === undefined) throw new Error(failure);
+    const wrong = failure === undefined ? last.wrong : `${last.wrong} (${failure})`;
+    return { read: { field, situation: group.situation, wait, waited, held: last.held, late: early !== last.held, ...(wrong !== undefined && { wrong }) }, took };
+  };
+  const attempt = async (group: Group, wait: number): Promise<void> => {
+    const at = { field: group.field.field, situation: group.situation, wait };
+    let why: string | undefined;
+    try {
+      const { read, took } = await trial(group, wait);
+      if (took) proven.add(group);
+      if (!proven.has(group)) why = 'no tap focused it';
+      // Of a field never focused only the keys another one took tell anything.
+      if (why === undefined || read.wrong?.includes(STRAYS) === true) trials.push(read);
+      else uncounted.push({ ...at, why });
+    } catch (e) {
+      why = firstLineOf(messageOf(e));
+      uncounted.push({ ...at, why });
+    }
+    failed.set(group, why === undefined ? 0 : (failed.get(group) ?? 0) + 1);
+    if (why !== undefined) front = undefined;
+    if (why !== undefined && failed.get(group) === GIVE_UP) {
+      live = live.filter((l) => l !== group);
+      givenUp.push({ ...at, why });
+    }
+    kept(structuredClone(reading));
   };
 
-  const lacking = (): number[] => {
-    const faulty = faultyOf(trials);
-    return WAITS.filter((wait) => trials.filter((t) => t.wait === wait && !faulty.has(t.field)).length < wantedAt(wait));
-  };
+  for (const group of live) while (live.includes(group) && !proven.has(group) && !g.over()) await attempt(group, CONTROL);
+  const lacking = () => WAITS.filter((wait) => trials.filter((t) => t.wait === wait).length < WANTED[wait]);
   for (let round = 0, due = lacking(); live.length > 0 && due.length > 0; round++, due = lacking()) {
     // The control wants fewer: every other round.
-    const waits = round % 2 === 1 && due.length > 1 ? due.filter((w) => w !== NOW) : due;
+    const waits = round % 2 === 1 && due.length > 1 ? due.filter((w) => w !== CONTROL) : due;
     for (let pass = 0; pass < waits.length; pass++) {
-      for (const [i, group] of [...live].entries()) {
-        if (!live.includes(group)) continue;
-        if (g.over()) return { trials, uncounted, givenUp, cut: true };
-        const { field, situation } = { field: group.field.field, situation: group.situation };
-        const wait = waits[(pass + round + i) % waits.length];
-        try {
-          const read = await trial(group, wait);
-          trials.push(read);
-          failed.delete(group);
-          if (faultyOf([read]).size > 0) live = live.filter((l) => l.field !== group.field);
-        } catch (e) {
-          front = undefined;
-          const why = firstLineOf(messageOf(e));
-          uncounted.push({ field, situation, wait, why });
-          const times = (failed.get(group) ?? 0) + 1;
-          failed.set(group, times);
-          if (times < GIVE_UP) continue;
-          live = live.filter((l) => l !== group);
-          givenUp.push(`${nameOf({ field, situation })}: ${why}`);
-        }
+      for (const [i, group] of live.entries()) {
+        if (g.over()) return reading;
+        await attempt(group, waits[(pass + round + i) % waits.length]);
       }
     }
   }
-  return { trials, uncounted, givenUp, cut: false };
+  return { ...reading, cut: false };
 }
 
-const SITUATIONS: readonly Situation[] = ['down', 'up'];
-/** `3/n` as a share: what none seen in `n` trials still leaves possible, at 95 %. */
-const possible = (n: number): string => `3 in ${n} (${(300 / n).toFixed(1)} %)`;
+const nameOf = ({ field, situation }: Pick<FocusTrial, 'field' | 'situation'>): string => `${field}, keyboard ${situation}`;
 
-/** The verdict, and the trials it rests on. */
-export function judgeFocus({ trials, uncounted, givenUp, cut }: FocusReading): Judged & { counted: FocusTrial[] } {
-  const faulty = faultyOf(trials);
-  const controlled = new Set(trials.filter((t) => t.wait === NOW).map((t) => t.field));
-  const counted = trials.filter((t) => controlled.has(t.field) && !faulty.has(t.field));
-  const at = (wait: number) => counted.filter((t) => t.wait === wait);
+/** The verdict over `fields`: the header's rule, and what the trials can bound. */
+export function judgeFocus({ trials, uncounted, givenUp, cut }: FocusReading, fields: readonly Field[]): Judged {
+  const at = (wait: number, among: readonly FocusTrial[] = trials) => among.filter((t) => t.wait === wait);
   const wrong = (ts: readonly FocusTrial[]) => ts.filter((t) => t.wrong !== undefined);
-  const own = [...faulty].map((field) => {
-    const now = trials.filter((t) => t.field === field && t.wait === NOW);
-    return `${field} in ${wrong(now).length} of ${now.length} (${wrong(now)[0].wrong})`;
-  });
-  const uncontrolled = [...new Set(trials.map((t) => t.field))].filter((f) => !controlled.has(f));
-  const late = counted.filter((t) => t.late).length;
+  const share = (ts: readonly FocusTrial[]) => `${wrong(ts).length} of ${ts.length}`;
+  const shares = (ts: readonly FocusTrial[]) => WAITS.map((w) => `${share(at(w, ts))} at ${w} ms`).join(', ');
+  const byField = (us: readonly Uncounted[]) => [...new Set(us.map((u) => u.field))].map((f) => `${f} ${us.filter((u) => u.field === f).length}`).join(', ');
+  const listed = (label: string, said: string) => (said === '' ? [] : [`${label}${said}`]);
   const said = [
-    ...(cut ? [`PARTIAL, cut at ${FOCUS_SECS / 60} minutes`] : []),
-    `wrong ${WAITS.map((w) => `${wrong(at(w)).length} of ${at(w).length} at ${w} ms`).join(', ')}`,
-    ...(own.length === 0 ? [] : [`${NOW} ms itself goes wrong, a finding of its own that tells nothing about the wait: ${own.join('; ')}`]),
-    ...(uncontrolled.length === 0 ? [] : [`no trial at ${NOW} ms, so not judged: ${uncontrolled.join(', ')}`]),
-    ...(givenUp.length === 0 ? [] : [`given up: ${givenUp.join('; ')}`]),
-    ...(uncounted.length === 0 ? [] : [`not counted: ${WAITS.map((w) => `${uncounted.filter((u) => u.wait === w).length} at ${w} ms`).join(', ')}`]),
-    ...(late === 0 ? [] : [`late but whole: ${late}`]),
+    ...(cut ? ['PARTIAL, not every trial was made'] : []),
+    `wrong ${shares(trials)}`,
+    `longest real wait ${WAITS.map((w) => Math.max(0, ...at(w).map((t) => t.waited))).join(', ').replace(/, (\d+)$/, ' and $1')} ms`,
+    ...listed(`${CONTROL} ms goes wrong too: `, [...new Set(wrong(at(CONTROL)).map((t) => t.field))].map((f) => `${f} ${shares(trials.filter((t) => t.field === f))}`).join('; ')),
+    ...listed('given up: ', givenUp.map((u) => `${nameOf(u)}: ${u.why}`).join('; ')),
+    ...listed('not counted for a wrong start: ', byField(uncounted.filter((u) => u.why.startsWith(WRONG_START)))),
+    ...listed('not counted for another reason: ', byField(uncounted.filter((u) => !u.why.startsWith(WRONG_START)))),
+    ...listed('late but whole: ', String(trials.filter((t) => t.late && t.wrong === undefined).length || '')),
   ].join('; ');
+
+  const met = groupsOf(fields)
+    .map(({ field, situation }) => ({ field, situation, trials: trials.filter((t) => t.field === field.field && t.situation === situation) }))
+    .filter((m) => SHORTER.every((w) => at(w, m.trials).length > 0) && !givenUp.some((u) => u.field === m.field.field && u.situation === m.situation));
+  const names = [...new Set(met.map((m) => m.field))].map((f) => `${f.field} (${SITUATIONS.filter((s) => met.some((m) => m.field === f && m.situation === s)).join(', ')})`);
+  const verdict = (v: Judged['verdict'], why: string): Judged => ({ verdict: v, why: `${givenUp.length === 0 ? '' : `for ${names.join(', ') || 'no field'} only: `}${why}; ${said}` });
 
   const losses = SHORTER.flatMap((wait) =>
     [...new Set(wrong(at(wait)).map(nameOf))].map((name) => {
-      const own = at(wait).filter((t) => nameOf(t) === name);
-      return `${wait} ms in ${wrong(own).length} of ${own.length} (${name}: ${wrong(own)[0].wrong})`;
+      const its = at(wait).filter((t) => nameOf(t) === name);
+      return `${wait} ms in ${share(its)} (${name}: ${wrong(its)[0].wrong})`;
     }),
   );
-  if (losses.length > 0) return { verdict: 'WARN', why: `LEAVE it at ${NOW} ms, keys went wrong after ${losses.join('; ')}; ${said}`, counted };
+  if (losses.length > 0) return verdict('WARN', `LEAVE it at ${CONTROL} ms, keys went wrong after ${losses.join('; ')}`);
   const short = [
-    ...WAITS.filter((w) => at(w).length < wantedAt(w)).map((w) => `${at(w).length} of ${wantedAt(w)} trials at ${w} ms`),
-    ...SITUATIONS.flatMap((s) => SHORTER.map((w) => [s, w, at(w).filter((t) => t.situation === s).length] as const))
-      .filter(([, , n]) => n < SITUATION_LEAST)
-      .map(([s, w, n]) => `${n} of ${SITUATION_LEAST} with the keyboard ${s} at ${w} ms`),
+    ...WAITS.filter((w) => at(w).length < WANTED[w]).map((w) => `${at(w).length} of ${WANTED[w]} trials at ${w} ms`),
+    ...SITUATIONS.flatMap((s) => {
+      const times = (w: number) => at(w).filter((t) => t.situation === s).length;
+      return [
+        ...SHORTER.filter((w) => times(w) < SITUATION_LEAST).map((w) => `${times(w)} of ${SITUATION_LEAST} with the keyboard ${s} at ${w} ms`),
+        ...KINDS.filter((k) => !met.some((m) => m.field.kind === k && m.situation === s)).map((k) => `no ${k} field with the keyboard ${s}`),
+      ];
+    }),
   ];
-  if (short.length > 0) return { verdict: 'INCONCLUSIVE', why: `no key went wrong, but only ${short.join(', ')}; ${said}`, counted };
-  const chosen = at(RECOMMENDED);
-  const fewest = Math.min(...[...new Set(chosen.map(nameOf))].map((name) => chosen.filter((t) => nameOf(t) === name).length));
-  const bound = `none in ${chosen.length} still allows ${possible(chosen.length)} over all, and ${possible(fewest)} for one field and situation`;
-  return { verdict: 'PASS', why: `the wait can be ${RECOMMENDED} ms: no key went wrong after ${SHORTER.join(' or ')}; ${bound}; ${said}`, counted };
+  if (short.length > 0) return verdict('INCONCLUSIVE', `no key went wrong, but only ${short.join(', ')}`);
+  // The rule of three: what none seen in `n` trials still leaves possible, at 95 %.
+  const possible = (n: number) => `3 in ${n} (${(300 / n).toFixed(1)} %)`;
+  const [all, fewest] = [at(RECOMMENDED).length, Math.min(...met.map((m) => at(RECOMMENDED, m.trials).length))];
+  return verdict('PASS', `the wait can be ${RECOMMENDED} ms: no key went wrong after ${SHORTER.join(' or ')}; none in ${all} still allows ${possible(all)} over all, and ${possible(fewest)} for one field and situation`);
 }
 
-/** The verdict and the answer.json: `readings` holds what counts alone, for measure-records.ts#keepBetter counts them. */
-export async function focusAnswer(g: FocusGround) {
-  const reading = await focus(g);
-  const { counted, ...judged } = judgeFocus(reading);
-  const { trials, ...rest } = reading;
+const answerOf = ({ trials, ...rest }: FocusReading, fields: readonly Field[]) => {
+  const judged = judgeFocus({ trials, ...rest }, fields);
   const missing = judged.verdict === 'INCONCLUSIVE' ? [judged.why.split(';')[0]] : [];
-  return { judged, answer: { missing, ...rest, readings: counted, notJudged: trials.filter((t) => !counted.includes(t)) } satisfies Reading & Record<string, unknown> };
-}
+  return { judged, answer: { missing, ...rest, readings: trials } satisfies Reading & Record<string, unknown> };
+};
+/** The verdict and what answer.json holds; `kept` is handed them as they stand after every trial. */
+export const focusAnswer = async (g: FocusGround, kept: (a: ReturnType<typeof answerOf>) => void = () => undefined) =>
+  answerOf(await focus(g, (r) => kept(answerOf(r, g.fields))), g.fields);
 
 export const focusMain = (o: { serial?: string; out?: string }): Promise<number> =>
   runAndroidLeg(
@@ -355,16 +351,20 @@ export const focusMain = (o: { serial?: string; out?: string }): Promise<number>
       label: 'a259 focus delay',
       apps: ['native', 'react-native'],
       secs: FOCUS_SECS,
-      size: `${WANTED.shorter} trials at each of ${SHORTER.join(' and ')} ms and ${WANTED.now} at ${NOW}, about 17 minutes`,
+      size: `${WAITS.map((w) => `${WANTED[w]} trials at ${w} ms`).join(', ')}, about 22 minutes`,
       record: (api) => `${FOCUS_LEG}-api${api}`,
-      run({ serial, labs, over }) {
-        const adapter = new AndroidAdapter({ serial, drawnOverStrip });
+      async run({ serial, labs, over }) {
+        const adapter = defaultFactory('android', serial);
         const keyboard = async () => {
-          const k = await adapter.keyboard.state();
+          const k = await adapter.keyboard!.state();
           if (k.state === 'unknown') throw new Error('whether the keyboard is up is not known');
           return k.state === 'shown' ? k.frame : undefined;
         };
-        return focusAnswer({ fields: ANDROID_FIELDS, lab: (app) => labs[app], adapter, keyboard, over, pause, now: () => performance.now() });
+        try {
+          return await focusAnswer({ fields: ANDROID_FIELDS, lab: (app) => labs[app], adapter, keyboard, over, pause, now: () => performance.now() });
+        } finally {
+          await adapter.dispose?.();
+        }
       },
     },
     o,
@@ -383,29 +383,28 @@ export async function byHelper(act: () => Promise<void>): Promise<void> {
   if (!served) throw new Error("the `idb` command served it, not averi's helper");
 }
 
-/** The time idb's helper is given to come up. */
-const HELPER_MS = 5000;
-
-/** The leg on a simulator (measure-ios.ts): `said` its answer, `missing` why it is not whole. */
-export async function iosFocus(udid: string): Promise<{ leg: string; question: string; missing: string[]; said: string }> {
-  // Bounded, or one simctl call that hangs would cost every trial read.
+/** The leg on a simulator (measure-ios.ts): `said` its answer, `missing` why it is not whole; `kept` has it after every trial. */
+export async function iosFocus(udid: string, kept: (answer: object) => void): Promise<{ leg: string; question: string; missing: string[]; said: string }> {
+  // Bounded: a simctl call that hangs must not cost the trials after it.
   const lab = new IosLab(udid, { exec: boundedExec(promisify(execFile), 60_000) });
   const adapter = iosAdapterFor(udid, 'idb');
+  const question = `May a fill wait less than ${CONTROL} ms between its focus tap and its first key? (idb's input; the values are the app's own, no tree's)`;
+  const told = ({ judged, answer }: Awaited<ReturnType<typeof focusAnswer>>) => ({ leg: FOCUS_LEG, question, said: judged.why, ...answer });
   try {
     const from = performance.now();
-    // Starts the helper; a first read that fails costs nothing, each trial says who served it.
+    // Starts the helper; each trial says by itself who served it.
     await adapter.uiTree().catch(() => undefined);
     await pause(HELPER_MS);
-    const { judged, answer } = await focusAnswer({
+    const ground: FocusGround = {
       fields: IOS_FIELDS,
       lab: () => lab,
-      adapter: { tap: (x, y) => byHelper(() => adapter.tap(x, y)), typeText: (text) => byHelper(() => adapter.typeText(text)) },
+      adapter: { uiTree: () => adapter.uiTree(), tap: (x, y) => byHelper(() => adapter.tap(x, y)), typeText: (text) => byHelper(() => adapter.typeText(text)) },
       keyboard: async (s) => (s.keyboard?.visible === true ? s.keyboard.frame : undefined),
       over: () => performance.now() - from > FOCUS_SECS * 1000,
       pause,
       now: () => performance.now(),
-    });
-    return { leg: FOCUS_LEG, question: "May a fill wait less than 350 ms between its focus tap and its first key? (idb's input; the values are the app's own, no tree is read)", said: judged.why, ...answer };
+    };
+    return told(await focusAnswer(ground, (a) => kept(told(a))));
   } finally {
     await adapter.dispose();
     await lab.close();

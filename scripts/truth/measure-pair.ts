@@ -324,7 +324,7 @@ export const iosHands = (lab: Pick<IosLab, 'launch' | 'state' | 'simctl' | 'udid
 });
 
 /** The time idb's helper is given to come up; until then each call pays the `idb` command's start. */
-const HELPER_MS = 5000;
+export const HELPER_MS = 5000;
 
 /** The leg on a simulator (measure-ios.ts): `said` its answer, `missing` why it is not whole. */
 export async function iosPair(lab: IosLab): Promise<{ leg: string; question: string; missing: string[]; said: string }> {

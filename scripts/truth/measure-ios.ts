@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { iosGestureBand, iosSidewaysStatusBand, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
@@ -732,7 +732,12 @@ async function main(): Promise<number> {
   mkdirSync(out, { recursive: true });
   const write = (file: string, data: string | Buffer) => writeFileSync(join(out, file), data);
   if (leg === PAIR_LEG || leg === FOCUS_LEG) {
-    const answer = { device, ...(await (leg === PAIR_LEG ? iosPair(new IosLab(udid)) : iosFocus(udid))) };
+    // Renamed into place: killed while it writes, the leg leaves the answer before.
+    const keep = (so: object) => {
+      write('answer.json.part', json({ device, ...so }));
+      renameSync(join(out, 'answer.json.part'), join(out, 'answer.json'));
+    };
+    const answer = { device, ...(await (leg === PAIR_LEG ? iosPair(new IosLab(udid)) : iosFocus(udid, keep))) };
     write('answer.json', json(answer));
     for (const m of answer.missing) console.error(`missing: ${m}`);
     return answer.missing.length === 0 ? 0 : 1;
