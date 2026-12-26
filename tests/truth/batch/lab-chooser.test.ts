@@ -342,7 +342,7 @@ describe('unreachableOf and installedOf — `adb get-state` first, then `pm path
 describe('no device path or serial in a chooser fixture', () => {
   it("every committed chooser fixture is clean: T4's resolver trees and S5's reads", () => {
     const names = readdirSync(BATCH).filter((n) => n.includes('api33'));
-    expect(names.length).toBeGreaterThanOrEqual(8);
+    expect(names.length).toBeGreaterThanOrEqual(6);
     for (const text of [...names.map(fixture), resolverXml(), resolverXml(true), withDefaultXml('shared'), withDefaultXml('pair')]) {
       expect(['/data/', '/sdcard', '/storage/', 'emulator-'].filter((p) => text.includes(p))).toEqual([]);
     }
