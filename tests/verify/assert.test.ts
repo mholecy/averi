@@ -2157,6 +2157,18 @@ describe('assertSpecSchema', () => {
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, absent: true, error: 'y' })).toThrow();
   });
 
+  it.each([
+    ['text and match', { text: '100', match: '^1' }],
+    ['text and error', { text: '100', error: 'Too high' }],
+    ['match and error', { match: '^1', error: 'Too high' }],
+    ['text, match and error', { text: '', match: '^1', error: '' }],
+  ])('rejects an element assert of %s: only one of them would be checked', (_, checks) => {
+    const result = assertSpecSchema.safeParse({ element: { id: 'amount' }, ...checks });
+    expect(result.error?.issues.map((i) => i.message)).toEqual([
+      'an element assert checks one of text, match, error — write a separate assert for each',
+    ]);
+  });
+
   it('accepts the documented shapes', () => {
     expect(assertSpecSchema.parse({ element: { id: 'x' } })).toBeDefined();
     expect(assertSpecSchema.parse({ element: { id: 'x' }, error: 'Required' })).toBeDefined();
@@ -2318,6 +2330,51 @@ describe('poll cadence and preconditions', () => {
       pass: true,
     });
     expect(reads).toBe(1);
+  });
+
+  describe('absent, a node off the screen size read earlier (an unfold, `wm size`)', () => {
+    const FOLDED = { width: 1080, height: 2092 };
+    const UNFOLDED = { width: 2208, height: 1840 };
+    const resizedFake = (size: { width: number; height: number }) => {
+      const fake = new FakeAdapter(
+        {
+          form: node({
+            role: 'container',
+            rect: { x: 0, y: 0, ...UNFOLDED },
+            children: [
+              node({ role: 'text', label: 'Transfer', rect: { x: 40, y: 100, width: 400, height: 60 } }),
+              node({ role: 'button', label: 'Pay', identifier: 'pay', rect: { x: 1300, y: 1500, width: 400, height: 120 } }),
+            ],
+          }),
+        },
+        'form',
+      );
+      const asked: boolean[] = [];
+      fake.viewport = async (opts?: { fresh?: boolean }) => {
+        asked.push(opts?.fresh === true);
+        return opts?.fresh === true ? size : FOLDED;
+      };
+      return { fake, asked };
+    };
+    const absentPay = { element: { id: 'pay' }, absent: true } as const;
+
+    it('fails when the size read again shows it on the screen', async () => {
+      const { fake, asked } = resizedFake(UNFOLDED);
+      expect(await new Verifier(fake, FAST).assert(absentPay)).toMatchObject({ pass: false, detail: expect.stringContaining('still visible') });
+      expect(asked.filter((fresh) => fresh)).toHaveLength(1);
+    });
+
+    it('passes when the size read again still leaves it off the screen', async () => {
+      const { fake, asked } = resizedFake(FOLDED);
+      expect(await new Verifier(fake, FAST).assert(absentPay)).toMatchObject({ pass: true, detail: '1 node(s) in tree but none is on the screen' });
+      expect(asked).toEqual([false, true]);
+    });
+
+    it('a pass on nothing found reads no size again', async () => {
+      const { fake, asked } = resizedFake(UNFOLDED);
+      expect(await new Verifier(fake, FAST).assert({ element: { id: 'gone' }, absent: true })).toMatchObject({ pass: true });
+      expect(asked).toEqual([false]);
+    });
   });
 
   it('absent reads the viewport once, and a viewport failure THROWS rather than passing', async () => {

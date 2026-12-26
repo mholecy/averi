@@ -4,6 +4,7 @@ import { collectRects, rectText } from '../ui-tree/geometry.js';
 import { clipThenInset, insetBy, pngRegion, type MeasuredFrame, type EdgeBounds, type PngRegion, type RgbaImage } from './capture.js';
 import { failClosed } from './fail-closed.js';
 import { problemsThrownBy, positiveTolerance, type LayoutAnchor, type LayoutContract } from './layout-contract.js';
+import { comparedScope, nothingCompared } from './parity-scope.js';
 import { headerWithRule, row as tableRow, type Column } from './table.js';
 
 export const DEFAULT_TOLERANCE_DE = 8.0;
@@ -409,8 +410,9 @@ export function compareColorParity(
 
 export function colorParityVerdict(r: ColorParityResult): string {
   if (r.pass) {
-    const n = r.rows.filter((row) => row.verdict !== 'MISSING').length;
-    return `color parity: WITHIN TOLERANCE (dE ${r.toleranceDe.toFixed(2)} / contract ${r.contractToleranceDe.toFixed(2)}) on ${n === r.anchorCount ? `all ${n}` : `${n}`} anchor(s).`;
+    const compared = r.rows.filter((row) => row.verdict === 'OK').length;
+    if (compared === 0) return `color parity: ${nothingCompared(r.anchorCount)}`;
+    return `color parity: WITHIN TOLERANCE (dE ${r.toleranceDe.toFixed(2)} / contract ${r.contractToleranceDe.toFixed(2)}) ${comparedScope(compared, r.anchorCount)}.`;
   }
   const bits: string[] = [];
   if (r.findings.length > 0) bits.push(`${r.findings.length} COLOR DELTA(S) OVER TOLERANCE`);

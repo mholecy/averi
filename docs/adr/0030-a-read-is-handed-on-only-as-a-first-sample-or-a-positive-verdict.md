@@ -12,6 +12,7 @@ Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Resi
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
 Amended 2026-12-25 (A249, withdrawn the same day by A255): a fill's and a scroll_until's last read offered to a settle — see "Amendment: A249".
 Amended 2026-12-25 (A250): pixel asserts share a settled frame — see "Amendment: A250" below.
+Amended 2026-12-26: an absence does not rest on a held screen size — see "Amendment: the screen size" below.
 
 ## Context
 
@@ -338,3 +339,11 @@ before, for A247's reason. A flow's `assert:` has no pixel asserts, so nothing e
   they agree; a later look of the card's own might have found it gone. For a toast of 2 s before two asserts in a row
   the arrival times that give a false pass are up to 250 ms wider on idb (fakes).
 - A change after the frame, for up to a second (R1).
+
+## Amendment: the screen size under an absence (2026-12-26)
+
+The adapter keeps the screen size it read first, and a fold or a `wm size` change leaves that size stale. A visible node
+outside the old size then passed as absent. So an `absent` that would hold only because the nodes found lie off the
+screen, in an assert or in a flow's condition, reads the size again and is judged on it. A condition reads it once, and
+only when the whole condition would hold. Nothing found, or a fail, costs no extra call. A size that cannot be read
+again throws, as the first read does.

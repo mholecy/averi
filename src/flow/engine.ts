@@ -907,7 +907,7 @@ export class FlowEngine {
   private evaluate(cond: Condition, tree: UiNode): Promise<Verdict> {
     return evaluateCondition(cond, tree, {
       detectOf: (name) => this.detectOf(name),
-      viewport: () => this.adapter.viewport(),
+      viewport: (opts) => this.adapter.viewport(opts),
     });
   }
 

@@ -286,7 +286,7 @@ Asserts, the layout contract, rect/colour/text parity, OCR and screenshot diffin
   of a reading; ADR 0025).
 - **Parity** — `layout-contract.ts` (one contract feeds every dimension), `rect-parity.ts`, `color-parity.ts`
   (`ciede2000.ts`), `text-parity.ts`, `contribution.ts` (what one leg contributes), `table.ts` (column mechanics only;
-  deliberately not a reporting framework).
+  deliberately not a reporting framework), `parity-scope.ts` (how a table's last line counts the anchors it compared).
 - **The eyes' judge** — `eyes.ts` (`eyesOn`: one screenshot per question, or for both of one tree, judged; handed into the verbs at the
   composition roots, required by their options), `listed-beside.ts` (the judges of a target's own wrapper and of a row's
   link), `region-colours.ts` (what colours a region of a screenshot shows: the leaf both judge by).

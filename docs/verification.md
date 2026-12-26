@@ -51,7 +51,10 @@ flows:
   a raw tree check would pass on one platform and fail on the other for the same screen. On a
   BARE tree (only wrappers, unlabeled decoration, or iOS's status bar and launch icon — a cold launch's decor or splash) absence is
   undecided, never satisfied: the assert fails `could not verify …`, `wait:`/`branch:` keep
-  polling, and a state `detect:` reads it as unknown.
+  polling, and a state `detect:` reads it as unknown. Before a node found off the screen passes as
+  absent, the screen size is read again, so a fold or a `wm size` change does not hide a visible one.
+- **One check per element assert**: `text`, `match` or `error`. A spec that names more than one is
+  refused; write a separate assert for each.
 - **`fill`** clears opt-in only: typing APPENDS on both platforms, but dev flavors may pre-fill
   login fields that must survive. Fills are verified against a fresh accessibility tree when the
   field exposes its text — a clear-fill that lands wrong is wiped and retyped once; a no-clear
@@ -153,6 +156,11 @@ arithmetic, so averi checks it with numbers (a port of the convergence superrepo
 Anchor ids are the elements' test identifiers (identical on both platforms), each given once: a
 contract that names one id on two anchors is refused when it is read, since every table keys its
 rows by id. Omitted fields are compared platform-to-platform only, never against the contract.
+
+The last line of each table (rect, color, text) counts only the anchors it compared, and names how
+many it did not: on a single-platform run an anchor with a token `bg`, or with `y` alone; a
+`text_dynamic` anchor on any run. A table that compared none says `NOTHING COMPARED` and does not
+fail the run: read it as no evidence.
 
 ## Color parity
 

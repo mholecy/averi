@@ -18,6 +18,7 @@ import {
 import { failClosed } from './fail-closed.js';
 import { namePairs, ocrFold, readingDifference, readingMatch, type RecognizerDifference } from './ocr-fold.js';
 import type { PixelMeasureInput, PollVerdict } from './poll-verdict.js';
+import { nothingCompared } from './parity-scope.js';
 import { headerWithRule, row as tableRow, type Column } from './table.js';
 
 /**
@@ -522,8 +523,13 @@ export function compareTextParity(
 
 export function textParityVerdict(r: TextParityResult): string {
   if (r.pass) {
-    const n = r.rows.filter((row) => row.verdict !== 'MISSING').length;
-    return `text parity: MATCHES (size tolerance ${r.sizeTolerancePct.toFixed(2)}%) on ${n} of ${r.anchorCount} anchor(s) — ${r.anchorCount - r.checkedCount} not opted in.`;
+    const compared = r.rows.filter((row) => row.verdict === 'OK').length;
+    if (compared === 0) return `text parity: ${nothingCompared(r.anchorCount)}`;
+    const uncompared = r.checkedCount - compared;
+    return (
+      `text parity: MATCHES (size tolerance ${r.sizeTolerancePct.toFixed(2)}%) on ${compared} of ${r.anchorCount} anchor(s) — ` +
+      `${r.anchorCount - r.checkedCount} not opted in${uncompared > 0 ? `, ${uncompared} not compared` : ''}.`
+    );
   }
   const bits: string[] = [];
   const text = r.findings.filter((f) => f.field === 'text').length;

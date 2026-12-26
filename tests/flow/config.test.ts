@@ -486,6 +486,12 @@ flows:
     ).toThrow(/Invalid averi\.yaml/);
   });
 
+  it('rejects an assert step that names two checks, saying to write one assert for each', () => {
+    expect(() =>
+      parseConfig('app: {}\nflows:\n  f:\n    steps:\n      - assert:\n          - { element: { id: x }, text: "100", error: Required }\n'),
+    ).toThrow(/flows\.f\.steps\.0\.assert\.0: an element assert checks one of text, match, error — write a separate assert for each/);
+  });
+
   it('rejects an assert step whose match is not a valid regex, naming the step\'s path', () => {
     expect(() =>
       parseConfig('app: {}\nflows:\n  f:\n    steps:\n      - assert:\n          - { element: { id: x }, match: "(" }\n'),

@@ -18,24 +18,41 @@ export interface Condition {
 
 export interface ConditionContext {
   detectOf(state: string): Condition;
-  viewport(): Promise<DeviceScreen>;
+  viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen>;
 }
 
 export async function evaluateCondition(cond: Condition, tree: UiNode, ctx: ConditionContext): Promise<Verdict> {
+  let passedOffScreen = false;
+  const verdict = await judge(cond, tree, { ...ctx, onOffScreenPass: () => (passedOffScreen = true) });
+  if (verdict !== 'yes' || !passedOffScreen) return verdict;
+  // The held size is stale after a fold or `wm size`.
+  const screen = await ctx.viewport({ fresh: true });
+  return judge(cond, tree, { ...ctx, viewport: async () => screen });
+}
+
+interface JudgeContext extends ConditionContext {
+  /** Called when an absence holds only because the nodes found lie off the screen. */
+  onOffScreenPass?(): void;
+}
+
+async function judge(cond: Condition, tree: UiNode, ctx: JudgeContext): Promise<Verdict> {
   if (cond.element) {
     const found = findBySpec(tree, cond.element);
-    return cond.absent ? absenceVerdict(found, await ctx.viewport(), tree) : presenceVerdict(found, tree);
+    if (!cond.absent) return presenceVerdict(found, tree);
+    const verdict = absenceVerdict(found, await ctx.viewport(), tree);
+    if (verdict === 'yes' && found.length > 0) ctx.onOffScreenPass?.();
+    return verdict;
   }
-  if (cond.state !== undefined) return evaluateCondition(ctx.detectOf(cond.state), tree, ctx);
+  if (cond.state !== undefined) return judge(ctx.detectOf(cond.state), tree, ctx);
   if (cond.any) return combine(cond.any, 'yes', tree, ctx);
   if (cond.all) return combine(cond.all, 'no', tree, ctx);
   return 'no';
 }
 
-async function combine(arms: Condition[], decisive: 'yes' | 'no', tree: UiNode, ctx: ConditionContext): Promise<Verdict> {
+async function combine(arms: Condition[], decisive: 'yes' | 'no', tree: UiNode, ctx: JudgeContext): Promise<Verdict> {
   let unknown = false;
   for (const arm of arms) {
-    const v = await evaluateCondition(arm, tree, ctx);
+    const v = await judge(arm, tree, ctx);
     if (v === decisive) return decisive;
     if (v === 'unknown') unknown = true;
   }

@@ -430,11 +430,17 @@ export class Verifier {
     const description = `element ${describeElementSpec(element)} is absent`;
     const run = async (): Promise<PollVerdict> => {
       // Absence means nothing without the screen, so an unreadable viewport throws.
-      const viewport = await this.adapter.viewport();
+      let viewport = await this.adapter.viewport();
       return this.treePoll(
-        (tree) => {
+        async (tree) => {
           const found = findBySpec(tree, element);
-          return pollOnVerdict(absenceVerdict(found, viewport, tree), {
+          let verdict = absenceVerdict(found, viewport, tree);
+          if (verdict === 'yes' && found.length > 0) {
+            // The held size is stale after a fold or `wm size`.
+            viewport = await this.adapter.viewport({ fresh: true });
+            verdict = absenceVerdict(found, viewport, tree);
+          }
+          return pollOnVerdict(verdict, {
             pass: true,
             detail:
               found.length > 0 ? `${found.length} node(s) in tree but none is on the screen` : undefined,

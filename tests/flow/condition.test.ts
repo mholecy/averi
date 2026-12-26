@@ -60,6 +60,51 @@ describe('a leaf: present and absent, on a rendered and on a bare tree', () => {
     expect(await evaluate(absent('card'), bare)).toBe('unknown');
   });
 
+  describe('absent, a node off the screen size read earlier (an unfold, `wm size`)', () => {
+    const UNFOLDED = { width: 2208, height: 1840 };
+    const tree = (): UiNode =>
+      node({
+        role: 'container',
+        rect: { x: 0, y: 0, ...UNFOLDED },
+        children: [
+          node({ role: 'text', label: 'Transfer', identifier: 'title', rect: { x: 40, y: 100, width: 400, height: 60 } }),
+          node({ role: 'button', label: 'Pay', identifier: 'pay', rect: { x: 1300, y: 1500, width: 400, height: 120 } }),
+        ],
+      });
+    const resized = (size: { width: number; height: number }, states: Record<string, Condition> = {}) => {
+      const asked: boolean[] = [];
+      const viewport = async (opts?: { fresh?: boolean }) => {
+        asked.push(opts?.fresh === true);
+        return opts?.fresh === true ? size : VIEWPORT;
+      };
+      return { asked, c: { ...ctx(states), viewport } };
+    };
+
+    it.each<[string, Condition]>([
+      ['a leaf', absent('pay')],
+      ['a state', { state: 'no_pay' }],
+      ['an all', { all: [absent('pay'), present('title')] }],
+      ['an any', { any: [present('modal'), absent('pay')] }],
+    ])('%s holds only on the size read again, read once', async (_, cond) => {
+      const states = { no_pay: absent('pay') };
+      const unfolded = resized(UNFOLDED, states);
+      expect(await evaluate(cond, tree(), unfolded.c)).toBe('no');
+      const unchanged = resized(VIEWPORT, states);
+      expect(await evaluate(cond, tree(), unchanged.c)).toBe('yes');
+      for (const { asked } of [unfolded, unchanged]) expect(asked.filter((fresh) => fresh)).toHaveLength(1);
+    });
+
+    it.each<[string, Condition, Verdict]>([
+      ['nothing found', absent('modal'), 'yes'],
+      ['a condition another arm fails', { all: [absent('pay'), present('modal')] }, 'no'],
+      ['a visible node', absent('title'), 'no'],
+    ])('%s reads no size again', async (_, cond, verdict) => {
+      const { c, asked } = resized(UNFOLDED);
+      expect(await evaluate(cond, tree(), c)).toBe(verdict);
+      expect(asked).not.toContain(true);
+    });
+  });
+
   it('absent in landscape: judged on the turned screen the tree\'s window witnesses, not the portrait panel the device reports', async () => {
     const landscape = node({
       role: 'container',
