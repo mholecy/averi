@@ -8,7 +8,7 @@ import { clippedOutText, revealText } from './sides.js';
 import { presentedLayerName, presentedRemedy } from './remedy-text.js';
 import { bareReadingOf, type BareReading } from './bare-tree.js';
 import { isBareTreeMemo } from './verdict.js';
-import { errorAfterHeadline, errorHeadline } from '../util/error-message.js';
+import { errorAfterHeadline, errorHeadline, errorMessage } from '../util/error-message.js';
 
 export type Miss =
   | { readonly of: 'unread'; readonly error?: Error }
@@ -145,7 +145,18 @@ export const saysTopLayerOnly = (miss: Miss): boolean => miss.of === 'noIdListed
 export const READ_FAILED = 'last UI tree read failed';
 
 /** Quotes the error's scrubbed `message` alone, never its `stderr` or `cause` (ADR 0043). */
-export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHeadline(error)}`;
+export const unreadWords = (error: Error): string =>
+  error instanceof ScreenSizeUnread ? errorHeadline(error) : `${READ_FAILED}: ${errorHeadline(error)}`;
+
+export const SIZE_UNREAD = 'the screen size could not be read';
+
+/** Costs a poll the round, as a failed tree read does: the tree was read, but an absence on it cannot be judged. */
+export class ScreenSizeUnread extends Error {
+  constructor(cause: unknown, again: boolean) {
+    super(`${SIZE_UNREAD}${again ? ' again' : ''}, so the absence is not verified: ${errorMessage(cause)}`, { cause });
+    this.name = 'ScreenSizeUnread';
+  }
+}
 
 export const unreadAdvice = (error: Error): string | undefined => errorAfterHeadline(error);
 

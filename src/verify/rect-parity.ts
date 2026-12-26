@@ -3,6 +3,7 @@ import { collectRects } from '../ui-tree/geometry.js';
 import { failClosed } from './fail-closed.js';
 import { problemsThrownBy, positiveTolerance, type LayoutAnchor, type LayoutContract } from './layout-contract.js';
 import type { WindowWidth } from './scale.js';
+import { comparedScope, nothingCompared } from './parity-scope.js';
 import { headerWithRule, row, type Column } from './table.js';
 
 /**
@@ -351,23 +352,22 @@ function aspectThresholdLive(r: RectParityResult): boolean {
   return r.aspectTolerancePct !== r.tolerancePct && judgedFields(r).includes('aspect');
 }
 
-/** A threshold that judged nothing must not be announced. */
-function judgedFields(r: RectParityResult): RectField[] {
-  const out = new Set<RectField>();
-  for (const e of r.entries) {
-    if (e.kind !== 'field' || (e.field === 'aspect' && e.aspectOptOut === true)) continue;
-    if (e.dAc !== undefined || e.dIc !== undefined || e.dAi !== undefined) out.add(e.field);
-  }
-  return [...out];
+function judgedEntries(r: RectParityResult): { anchor: string; field: RectField }[] {
+  return r.entries.flatMap((e) =>
+    e.kind === 'field' && e.field !== 'y' && (e.dAc !== undefined || e.dIc !== undefined || e.dAi !== undefined)
+      ? [{ anchor: e.anchor, field: e.field }]
+      : [],
+  );
 }
+
+/** A threshold that judged nothing must not be announced. */
+const judgedFields = (r: RectParityResult): RectField[] => [...new Set(judgedEntries(r).map((e) => e.field))];
 
 export function rectParityVerdict(r: RectParityResult): string {
   if (r.pass) {
-    const scope =
-      r.skipped.length > 0
-        ? `on ${r.anchorCount - r.skipped.length} anchor(s) (${r.skipped.length} skipped)`
-        : `on all ${r.anchorCount} anchor(s)`;
-    return `rect parity: WITHIN TOLERANCE (${thresholdLabel(r, judgedFields(r))}) ${scope}.`;
+    const compared = new Set(judgedEntries(r).map((e) => e.anchor)).size;
+    if (compared === 0) return `rect parity: ${nothingCompared(r.anchorCount)}`;
+    return `rect parity: WITHIN TOLERANCE (${thresholdLabel(r, judgedFields(r))}) ${comparedScope(compared, r.anchorCount)}.`;
   }
   const bits: string[] = [];
   if (r.findings.length > 0) {

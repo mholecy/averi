@@ -19,6 +19,7 @@ import {
   presentedAloneHeadline,
   READ_FAILED,
   saysTopLayerOnly,
+  ScreenSizeUnread,
   TOP_LAYER_ONLY_HINT,
   TREE_SOURCE_REMEDY,
   unreadAdvice,
@@ -160,6 +161,15 @@ describe('missNote — the words, once', () => {
     expect(withMissNote('not found within 1 s', { of: 'unread', error: idbEmpty })).toBe(
       'not found within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))',
     );
+  });
+
+  it('a screen size that could not be read is said in its own words, not as a failed tree read, its later lines as advice', () => {
+    const cause = new Error('adb: device offline\nrestart the emulator');
+    const again = new ScreenSizeUnread(cause, true);
+    expect(again).toMatchObject({ name: 'ScreenSizeUnread', cause });
+    expect(unreadWords(again)).toBe('the screen size could not be read again, so the absence is not verified: adb: device offline');
+    expect(unreadAdvice(again)).toBe('restart the emulator');
+    expect(unreadWords(new ScreenSizeUnread(cause, false))).toBe('the screen size could not be read, so the absence is not verified: adb: device offline');
   });
 
   it('unreadAdvice: what unreadWords leaves out, the later lines as one line — none for a one-line error (A165)', () => {

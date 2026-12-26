@@ -230,6 +230,20 @@ describe('compareTextParity — dynamic anchors', () => {
     expect(r.rows[0].dynamic).toBe(true);
     expect(r.rows[0].verdict).toBe('—');
     expect(r.notes.join(' ')).toContain('text_dynamic');
+    expect(r.pass).toBe(true);
+    expect(textParityVerdict(r)).toBe('text parity: NOTHING COMPARED on any of 1 anchor(s).');
+  });
+
+  it('the verdict counts the anchors compared and names those not', () => {
+    const c = contract([{ id: 'title', text: 'Pay' }, { id: 'balance', text_dynamic: true }, { id: 'icon' }]);
+    const tree = (width: number, balance: string): UiNode => root(width, [text('title', 'Pay'), text('balance', balance)]);
+    const r = compareTextParity(c, { android: { tree: tree(1080, '1,121.00') }, ios: { tree: tree(402, '1 121,00') } });
+    expect(r.rows.map((row) => row.verdict)).toEqual(['OK', '—']);
+    expect(textParityVerdict(r)).toBe(
+      'text parity: MATCHES (size tolerance 10.00%) on 1 of 3 anchor(s) — 1 not opted in, 1 not compared.',
+    );
+    const every = compareTextParity(contract([{ id: 'title', text: 'Pay' }]), { android: { tree: tree(1080, '') } });
+    expect(textParityVerdict(every)).toBe('text parity: MATCHES (size tolerance 10.00%) on 1 of 1 anchor(s) — 0 not opted in.');
   });
 
   it('a dynamic anchor is never size-checked either', () => {

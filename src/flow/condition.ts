@@ -1,5 +1,7 @@
 import type { DeviceScreen, UiNode } from '../adapters/types.js';
 import { describeElementSpec, type ElementSpec } from '../ui-tree/element-spec.js';
+import { ScreenSizeUnread } from '../ui-tree/miss.js';
+import { screenSizeFor } from '../ui-tree/read-tree.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import { absenceVerdict, presenceVerdict, type Verdict } from '../ui-tree/verdict.js';
 
@@ -18,28 +20,57 @@ export interface Condition {
 
 export interface ConditionContext {
   detectOf(state: string): Condition;
-  viewport(): Promise<DeviceScreen>;
+  viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen>;
 }
 
+/** Throws a `ScreenSizeUnread` when only a size that could not be read leaves it undecided. */
 export async function evaluateCondition(cond: Condition, tree: UiNode, ctx: ConditionContext): Promise<Verdict> {
+  let judged = await judge(cond, tree, { detectOf: ctx.detectOf, viewport: () => screenSizeFor(ctx.viewport) });
+  if (judged.verdict === 'yes' && judged.offScreen === true) {
+    // The held size is stale after a fold or `wm size`.
+    let again: Promise<DeviceScreen> | undefined;
+    judged = await judge(cond, tree, { detectOf: ctx.detectOf, viewport: () => (again ??= screenSizeFor(ctx.viewport, { fresh: true })) });
+  }
+  if (judged.verdict === 'unknown' && judged.unsized !== undefined) throw judged.unsized;
+  return judged.verdict;
+}
+
+interface Judged {
+  verdict: Verdict;
+  /** A `yes` that holds only because nodes found lie off the screen. */
+  offScreen?: boolean;
+  unsized?: ScreenSizeUnread;
+}
+
+async function judge(cond: Condition, tree: UiNode, ctx: ConditionContext): Promise<Judged> {
   if (cond.element) {
     const found = findBySpec(tree, cond.element);
-    return cond.absent ? absenceVerdict(found, await ctx.viewport(), tree) : presenceVerdict(found, tree);
+    if (!cond.absent) return { verdict: presenceVerdict(found, tree) };
+    try {
+      return { verdict: absenceVerdict(found, await ctx.viewport(), tree), offScreen: found.length > 0 };
+    } catch (e) {
+      if (e instanceof ScreenSizeUnread) return { verdict: 'unknown', unsized: e };
+      throw e;
+    }
   }
-  if (cond.state !== undefined) return evaluateCondition(ctx.detectOf(cond.state), tree, ctx);
+  if (cond.state !== undefined) return judge(ctx.detectOf(cond.state), tree, ctx);
   if (cond.any) return combine(cond.any, 'yes', tree, ctx);
   if (cond.all) return combine(cond.all, 'no', tree, ctx);
-  return 'no';
+  return { verdict: 'no' };
 }
 
-async function combine(arms: Condition[], decisive: 'yes' | 'no', tree: UiNode, ctx: ConditionContext): Promise<Verdict> {
+async function combine(arms: Condition[], decisive: 'yes' | 'no', tree: UiNode, ctx: ConditionContext): Promise<Judged> {
   let unknown = false;
+  let offScreen = false;
+  let unsized: ScreenSizeUnread | undefined;
   for (const arm of arms) {
-    const v = await evaluateCondition(arm, tree, ctx);
-    if (v === decisive) return decisive;
-    if (v === 'unknown') unknown = true;
+    const judged = await judge(arm, tree, ctx);
+    if (judged.verdict === decisive) return judged;
+    if (judged.verdict === 'unknown') unknown = true;
+    offScreen ||= judged.offScreen === true;
+    unsized ??= judged.unsized;
   }
-  return unknown ? 'unknown' : decisive === 'yes' ? 'no' : 'yes';
+  return { verdict: unknown ? 'unknown' : decisive === 'yes' ? 'no' : 'yes', offScreen, ...(unsized !== undefined && { unsized }) };
 }
 
 export function describeCondition(cond: Condition): string {

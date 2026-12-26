@@ -560,7 +560,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     'assert',
     {
       description:
-        'Run declarative checks against the current screen (forms: see asserts): element present (default) / absent / text exact / match regex; ' +
+        'Run declarative checks against the current screen (forms: see asserts): element present (default) / absent / text exact / match regex (one per assert); ' +
         'rect geometry vs Figma-frame values (deltas in % of screen width; y is measured but never fails); color fill vs an expected hex (CIEDE2000; hex only); ' +
         'ocr — the text the element RENDERS, read off the screenshot, which the tree often lacks: exact with whitespace runs folded and case kept; typographic punctuation and diacritics are folded (PASS with a note); heightPct = ink height in % of screen width, single-line only; macOS-only, fails closed elsewhere; ' +
         'screenshot pixel-diff vs a stored baseline (created on first use under .averi/baselines/; on iOS the status band (top safe area) is left out of a baseline diff). Prefer element asserts over screenshots. ' +

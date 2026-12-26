@@ -312,6 +312,22 @@ describe('compareColorParity — single-platform runs', () => {
     const r = compareColorParity(c, { android: capturePair(WHITE, WHITE).android });
     expect(r.rows[0].verdict).toBe('—');
     expect(r.notes.some((note) => note.includes('nothing to compare'))).toBe(true);
+    expect(r.pass).toBe(true);
+    expect(colorParityVerdict(r)).toBe('color parity: NOTHING COMPARED on any of 1 anchor(s).');
+  });
+
+  it('the verdict counts the anchors compared and names those not: a token name on a single-platform run has no color to compare', () => {
+    const card = capturePair(WHITE, WHITE).android;
+    const tree = root(200, 400, [...card.tree.children, leaf('header', 20, 100, 100, 60), leaf('footer', 20, 200, 100, 60)]);
+    const c = contract({
+      screen: 's',
+      anchors: [{ id: 'card', bg: WHITE }, { id: 'header', bg: 'base.color1' }, { id: 'footer', bg: 'base.color2' }],
+    });
+    const r = compareColorParity(c, { android: { ...card, tree } });
+    expect(r.rows.map((row) => row.verdict)).toEqual(['OK', '—', '—']);
+    expect(colorParityVerdict(r)).toBe(
+      'color parity: WITHIN TOLERANCE (dE 8.00 / contract 12.00) on 1 anchor(s) (2 not compared).',
+    );
   });
 });
 

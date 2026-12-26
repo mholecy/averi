@@ -2157,6 +2157,18 @@ describe('assertSpecSchema', () => {
     expect(() => assertSpecSchema.parse({ element: { id: 'x' }, absent: true, error: 'y' })).toThrow();
   });
 
+  it.each([
+    ['text and match', { text: '100', match: '^1' }],
+    ['text and error', { text: '100', error: 'Too high' }],
+    ['match and error', { match: '^1', error: 'Too high' }],
+    ['text, match and error', { text: '', match: '^1', error: '' }],
+  ])('rejects an element assert of %s: only one of them would be checked', (_, checks) => {
+    const result = assertSpecSchema.safeParse({ element: { id: 'amount' }, ...checks });
+    expect(result.error?.issues.map((i) => i.message)).toEqual([
+      'an element assert checks one of text, match, error — write a separate assert for each',
+    ]);
+  });
+
   it('accepts the documented shapes', () => {
     expect(assertSpecSchema.parse({ element: { id: 'x' } })).toBeDefined();
     expect(assertSpecSchema.parse({ element: { id: 'x' }, error: 'Required' })).toBeDefined();
@@ -2318,6 +2330,83 @@ describe('poll cadence and preconditions', () => {
       pass: true,
     });
     expect(reads).toBe(1);
+  });
+
+  describe('absent, a node off the screen size read earlier (an unfold, `wm size`)', () => {
+    const FOLDED = { width: 1080, height: 2092 };
+    const UNFOLDED = { width: 2208, height: 1840 };
+    const resizedFake = (size: { width: number; height: number }) => {
+      const fake = new FakeAdapter(
+        {
+          form: node({
+            role: 'container',
+            rect: { x: 0, y: 0, ...UNFOLDED },
+            children: [
+              node({ role: 'text', label: 'Transfer', rect: { x: 40, y: 100, width: 400, height: 60 } }),
+              node({ role: 'button', label: 'Pay', identifier: 'pay', rect: { x: 1300, y: 1500, width: 400, height: 120 } }),
+            ],
+          }),
+        },
+        'form',
+      );
+      const asked: boolean[] = [];
+      fake.viewport = async (opts?: { fresh?: boolean }) => {
+        asked.push(opts?.fresh === true);
+        return opts?.fresh === true ? size : FOLDED;
+      };
+      return { fake, asked };
+    };
+    const absentPay = { element: { id: 'pay' }, absent: true } as const;
+
+    it('fails when the size read again shows it on the screen', async () => {
+      const { fake, asked } = resizedFake(UNFOLDED);
+      expect(await new Verifier(fake, FAST).assert(absentPay)).toMatchObject({ pass: false, detail: expect.stringContaining('still visible') });
+      expect(asked.filter((fresh) => fresh)).toHaveLength(1);
+    });
+
+    it('passes when the size read again still leaves it off the screen', async () => {
+      const { fake, asked } = resizedFake(FOLDED);
+      expect(await new Verifier(fake, FAST).assert(absentPay)).toMatchObject({ pass: true, detail: '1 node(s) in tree but none is on the screen' });
+      expect(asked).toEqual([false, true]);
+    });
+
+    const failingAgain = (failures: number, error: Error) => {
+      const { fake } = resizedFake(FOLDED);
+      const viewport = fake.viewport.bind(fake) as (opts?: { fresh?: boolean }) => Promise<typeof FOLDED>;
+      let left = failures;
+      fake.viewport = async (opts?: { fresh?: boolean }) => {
+        if (opts?.fresh === true && left-- > 0) throw error;
+        return viewport(opts);
+      };
+      return fake;
+    };
+
+    it('one failure to read the size again costs a round, not the asserts before it nor the pass', async () => {
+      const verifier = new Verifier(failingAgain(1, new Error('adb: device offline')), { pollMs: 5, timeoutMs: 1000 });
+      expect(await verifier.assertAll([{ element: { text: 'Transfer' } }, absentPay])).toMatchObject([{ pass: true }, { pass: true }]);
+    });
+
+    it('a size that cannot be read again by the deadline is no pass and says so, with the advice of its error', async () => {
+      const fake = failingAgain(Infinity, new Error('adb: device offline\nrestart the emulator'));
+      expect(await new Verifier(fake, { pollMs: 5, timeoutMs: 50 }).assert(absentPay)).toEqual({
+        description: 'element id:"pay" is absent',
+        pass: false,
+        detail: 'could not verify within 0.05 s (the screen size could not be read again, so the absence is not verified: adb: device offline)',
+        readAdvice: 'restart the emulator',
+      });
+    });
+
+    it('a PersistentReadError of the size read again stops the poll at once', async () => {
+      const fake = failingAgain(Infinity, new PersistentReadError('the device is wedged'));
+      await expect(new Verifier(fake, { pollMs: 5, timeoutMs: 1000 }).assert(absentPay)).rejects.toThrow(PersistentReadError);
+      expect(await new Verifier(fake, { pollMs: 5, timeoutMs: 1000, persistentRead: 'fail' }).assert(absentPay)).toMatchObject({ pass: false, detail: 'the device is wedged' });
+    });
+
+    it('a pass on nothing found reads no size again', async () => {
+      const { fake, asked } = resizedFake(UNFOLDED);
+      expect(await new Verifier(fake, FAST).assert({ element: { id: 'gone' }, absent: true })).toMatchObject({ pass: true });
+      expect(asked).toEqual([false]);
+    });
   });
 
   it('absent reads the viewport once, and a viewport failure THROWS rather than passing', async () => {

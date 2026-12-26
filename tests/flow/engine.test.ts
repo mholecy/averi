@@ -3028,6 +3028,17 @@ states:
     const trace = await FlowEngine.run(cfg, fakeOn('cards_offscreen'), FAST, { state: 'transactions_only' });
     expect(trace).toEqual([{ action: 'state transactions_only', detail: 'already active' }]);
   });
+
+  it('a node off the screen size read earlier is absent only on the size read again', async () => {
+    const fake = fakeOn('cards_offscreen');
+    const asked: unknown[] = [];
+    fake.viewport = async (opts?: { fresh?: boolean }) => {
+      asked.push(opts);
+      return { width: 1000, height: 2000 };
+    };
+    await FlowEngine.run(cfg, fake, FAST, { state: 'transactions_only' });
+    expect(asked).toContainEqual({ fresh: true });
+  });
 });
 
 describe('failure modes', () => {

@@ -1,10 +1,10 @@
-import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { PersistentReadError, type DeviceAdapter, type DeviceScreen, type UiNode } from '../adapters/types.js';
 import { monotonicNow } from '../util/clock.js';
 import { UserRegexError } from '../util/user-regex.js';
 import { sleep } from '../util/sleep.js';
 import { CallCancelledError } from '../util/cancellation.js';
 import type { Verdict } from './verdict.js';
-import { READ_FAILED } from './miss.js';
+import { READ_FAILED, ScreenSizeUnread, SIZE_UNREAD } from './miss.js';
 
 export type TreeRead = { tree: UiNode; error?: undefined } | { tree?: undefined; error: Error };
 
@@ -27,6 +27,16 @@ export async function readTreeOrThrow(adapter: Pick<DeviceAdapter, 'uiTree'>, wr
   const read = await readTreeOrMiss(adapter);
   if (read.tree === undefined) throw wrap(read.error);
   return read.tree;
+}
+
+/** For an absence, which only a known size decides: `pollTree` takes the `ScreenSizeUnread` for a failed round. */
+export async function screenSizeFor(viewport: DeviceAdapter['viewport'], opts?: { fresh: true }): Promise<DeviceScreen> {
+  try {
+    return await viewport(opts);
+  } catch (e) {
+    if (e instanceof PersistentReadError) throw e;
+    throw new ScreenSizeUnread(e, opts?.fresh === true);
+  }
 }
 
 export const Undecided: unique symbol = Symbol('Undecided');
@@ -75,7 +85,7 @@ export type PollOutcome<T> =
   | {
       timedOut: true;
       readError?: Error;
-      /** 0: every read failed, so the timeout says nothing of the screen. `readError` tells of the last round only. */
+      /** 0: every round failed, so the timeout says nothing of the screen. `readError` tells of the last round only. */
       treesRead: number;
       /** A later failed read leaves it standing: it is still the last tree read. */
       undecidedTree?: UiNode;
@@ -85,7 +95,7 @@ export type PollOutcome<T> =
 /** `hints` are dropped when the last read failed: a hint on what the trees held would mislead. */
 export const pollTimeoutMessage = (what: string, timeoutMs: number, readError?: Error, hints: readonly string[] = []): string =>
   `Timed out after ${timeoutMs}ms waiting for ${what}` +
-  (readError === undefined ? '' : `\n${READ_ERROR_OPEN}${readError.message.replace(/\n/g, `\n${READ_ERROR_CONTINUATION}`)})`) +
+  (readError === undefined ? '' : `\n${readError instanceof ScreenSizeUnread ? '  (' : READ_ERROR_OPEN}${readError.message.replace(/\n/g, `\n${READ_ERROR_CONTINUATION}`)})`) +
   (readError !== undefined ? '' : hints.map((h) => `\n  (${h})`).join(''));
 
 const READ_ERROR_OPEN = `  (${READ_FAILED}: `;
@@ -94,7 +104,7 @@ const READ_ERROR_CONTINUATION = '   ';
 /** Looked for only directly beneath the headline: further down it belongs to a quoted message. */
 export function readErrorLine(message: string): string | undefined {
   const [, first, next] = message.split('\n');
-  if (first === undefined || !first.startsWith(READ_ERROR_OPEN)) return undefined;
+  if (first === undefined || !(first.startsWith(READ_ERROR_OPEN) || first.startsWith(`  (${SIZE_UNREAD}`))) return undefined;
   const continued = next !== undefined && next.startsWith(READ_ERROR_CONTINUATION);
   return continued ? `${first.trim()})` : first.trim();
 }
@@ -163,11 +173,16 @@ export async function pollTree<T>(
     readError = read.error;
     opts.observer?.read({ startedAt: readStart, endedAt: readEnd, ...(read.error !== undefined && { error: read.error }) });
     if (read.tree !== undefined) {
-      treesRead++;
-      lastTree = read.tree;
-      const verdict = await predicate(read.tree, { deadline });
-      undecidedTree = verdict === Undecided ? read.tree : undefined;
-      if (verdict !== undefined && verdict !== Undecided) return { timedOut: false, value: verdict };
+      try {
+        const verdict = await predicate(read.tree, { deadline });
+        treesRead++;
+        lastTree = read.tree;
+        undecidedTree = verdict === Undecided ? read.tree : undefined;
+        if (verdict !== undefined && verdict !== Undecided) return { timedOut: false, value: verdict };
+      } catch (e) {
+        if (!(e instanceof ScreenSizeUnread)) throw e;
+        readError = e;
+      }
     }
     if (monotonicNow() >= deadline) return { timedOut: true, readError, treesRead, undecidedTree, lastTree };
     await sleep(pauseAfterRead(opts.pollMs, readMs, floorAfter(read.tree)));

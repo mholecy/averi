@@ -12,6 +12,7 @@ Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Resi
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
 Amended 2026-12-25 (A249, withdrawn the same day by A255): a fill's and a scroll_until's last read offered to a settle — see "Amendment: A249".
 Amended 2026-12-25 (A250): pixel asserts share a settled frame — see "Amendment: A250" below.
+Amended 2026-12-26: an absence does not rest on a held screen size — see "Amendment: the screen size" below.
 
 ## Context
 
@@ -339,3 +340,20 @@ before, for A247's reason. A flow's `assert:` has no pixel asserts, so nothing e
   they agree; a later look of the card's own might have found it gone. For a toast of 2 s before two asserts in a row
   the arrival times that give a false pass are up to 250 ms wider on idb (fakes).
 - A change after the frame, for up to a second (R1).
+
+## Amendment: the screen size under an absence (2026-12-26)
+
+The adapter keeps the screen size it read first, and a fold or a `wm size` change leaves that size stale. A visible node
+outside the old size then passed as absent. So the size is read again before a pass that rests on nodes found off the
+screen: in an assert, before the round passes; in a flow's condition, once per evaluation, when the whole condition
+would hold through such an absence. An arm that does not carry the pass asks for nothing. Nothing found, or a fail by
+the held size, costs no extra call.
+
+A size that cannot be read again decides nothing. The round counts as a failed tree read does: the poll goes on, the
+timeout names the size, and `ensure_state` refuses a destructive rung if it learned nothing else. In a condition this
+holds for the plain read too, because the adapter drops its held size when a fresh read fails. An assert's first read,
+and a `PersistentReadError`, still stop at once.
+
+**Residual.** The opposite case is not re-read: after a change to a smaller screen, a node beyond the new edge but
+inside the old size still reads as visible, so an `absent` fails or waits until something reads the size again. This is
+a false fail, never a false pass.

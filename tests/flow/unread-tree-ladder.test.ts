@@ -118,6 +118,75 @@ function settlingAndroid(unreadable: number, start: 'pin' | 'home' = 'pin') {
 
 const always = () => true;
 
+describe('an absence off the screen whose size cannot be read again', () => {
+  const GONE = parseConfig(`
+app: { android: { package: com.example.app } }
+states:
+  pay_gone:
+    detect: { element: { id: pay }, absent: true }
+    reach: [wipe]
+  pay_gone_cheaply:
+    detect: { element: { id: pay }, absent: true }
+    reach: [open]
+flows:
+  wipe: { steps: [ { launch: { clearState: true } } ] }
+  open: { steps: [ { launch: { clearState: false } } ] }
+  wait_gone: { steps: [ { wait: { state: pay_gone, timeout: 60 } } ] }
+`);
+  const unsized = (failures: number) => {
+    const pay = el({ role: 'button', label: 'Pay', identifier: 'pay' });
+    pay.rect = { ...pay.rect, x: 1300 };
+    const fake = new FakeAdapter({ form: screen(el({ role: 'text', label: 'Transfer' }), pay) }, 'form');
+    let left = failures;
+    fake.viewport = async (opts?: { fresh?: boolean }) => {
+      if (opts?.fresh === true && left-- > 0) throw new Error('adb: device offline');
+      return { width: 1000, height: 2000 };
+    };
+    return fake;
+  };
+  const SAID = 'the screen size could not be read again, so the absence is not verified: adb: device offline';
+
+  it('one failure costs a wait one round', async () => {
+    const trace = await FlowEngine.run(GONE, unsized(1), { ...FAST, waitTimeoutMs: 1000 }, { flow: 'wait_gone' });
+    expect(trace).toContainEqual({ action: 'wait', detail: 'state pay_gone' });
+  });
+
+  it('a wait that ends on it says so, and not that a tree read failed', async () => {
+    const error = (await FlowEngine.run(GONE, unsized(Infinity), FAST, { flow: 'wait_gone' }).catch((e: unknown) => e)) as FlowError;
+    expect(error.message.split('\n').slice(0, 2)).toEqual(['Timed out after 60ms waiting for state pay_gone', `  (${SAID})`]);
+    expect(error.trace.at(-1)?.detail).toContain(`(${SAID})`);
+  });
+
+  it('ensure_state looks again after one failure, and wipes nothing', async () => {
+    const fake = unsized(1);
+    const trace = await FlowEngine.run(GONE, fake, FAST, { state: 'pay_gone' });
+    expect(fake.launches).toEqual([]);
+    expect(trace).toContainEqual({ action: 'state pay_gone', detail: 'already active' });
+    expect(trace[0]).toEqual({ action: '⚠ detect', detail: `element id:"pay" absent treated as not detected — ${SAID}` });
+  });
+
+  it('a round whose size cannot be read breaks the hold of the screen, as a failed read does', async () => {
+    const fake = unsized(Infinity);
+    const off = await fake.uiTree();
+    const shown = structuredClone(off);
+    for (const n of shown.children) n.rect.x = 0;
+    const bare = screen(el({ identifier: 'content' }));
+    let reads = 0;
+    fake.uiTree = async () => (reads++ === 0 ? bare : reads % 2 === 0 ? shown : off);
+    const error = (await FlowEngine.run(GONE, fake, { ...FAST, ensureTimeoutMs: 200 }, { state: 'pay_gone_cheaply' }).catch((e: unknown) => e)) as FlowError;
+    expect(fake.launches).toHaveLength(1);
+    expect(error.trace.map((t) => t.detail).join('\n')).not.toContain('held still');
+  });
+
+  it('ensure_state refuses the destructive rung while it cannot be read', async () => {
+    const fake = unsized(Infinity);
+    const error = (await FlowEngine.run(GONE, fake, FAST, { state: 'pay_gone' }).catch((e: unknown) => e)) as FlowError;
+    expect(fake.launches).toEqual([]);
+    expect(error.message).toContain('Refused to run reach flow "wipe" for state "pay_gone"');
+    expect(error.message).toContain(`never read the screen size, a second look included, so whether the app is in "pay_gone" is unknown — ${SAID}`);
+  });
+});
+
 const failure = async (run: Promise<unknown>): Promise<FlowError> => {
   const e = await run.then(
     () => expect.unreachable('expected the call to fail'),

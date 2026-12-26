@@ -482,7 +482,24 @@ describe('compareRectParity — single-platform mode', () => {
     expect(out).toContain('a-vs-c');
     expect(out).not.toContain('i-vs-c');
     expect(out).toContain('skipped — no contract fields');
-    expect(rectParityVerdict(r)).toBe('rect parity: WITHIN TOLERANCE (2.00%) on 2 anchor(s) (1 skipped).');
+    expect(rectParityVerdict(r)).toBe('rect parity: WITHIN TOLERANCE (2.00%) on 2 anchor(s) (1 not compared).');
+  });
+
+  it('an anchor whose only contract field is y is not compared: y is shown, never judged', () => {
+    const c: LayoutContract = { screen: 't', figma_frame_width: 393, anchors: [{ id: 'title', y: 60 }] };
+    const android = root(1080, 2400, [leaf('title', px(24), px(400), px(345), 120), leaf('card', px(24), px(500), px(345), 524)]);
+    const alone = compare(c, { android });
+    expect(alone.pass).toBe(true);
+    expect(rectParityVerdict(alone)).toBe('rect parity: NOTHING COMPARED on any of 1 anchor(s).');
+
+    const withCard = compare({ ...c, anchors: [...c.anchors, { id: 'card', x: 24 }] }, { android });
+    expect(rectParityVerdict(withCard)).toBe('rect parity: WITHIN TOLERANCE (2.00%) on 1 anchor(s) (1 not compared).');
+  });
+
+  it('an anchor whose y gives a gap to judge is compared', () => {
+    const c: LayoutContract = { screen: 't', figma_frame_width: 393, anchors: [{ id: 'title', y: 60, h: 40 }, { id: 'card', y: 110 }] };
+    const android = root(1080, 2400, [leaf('title', px(24), px(60), px(345), px(40)), leaf('card', px(24), px(110), px(345), 524)]);
+    expect(rectParityVerdict(compare(c, { android }))).toBe('rect parity: WITHIN TOLERANCE (2.00%) on all 2 anchor(s).');
   });
 
   it('single-platform findings never claim a cross-platform comparison', () => {

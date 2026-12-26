@@ -4,7 +4,7 @@ import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { describeElementSpec, elementSpecSchema, type ElementSpec } from '../ui-tree/element-spec.js';
-import { pollOnVerdict, Undecided, type HandedLook, type PollRound } from '../ui-tree/read-tree.js';
+import { pollOnVerdict, screenSizeFor, Undecided, type HandedLook, type PollRound } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { durationSchema, formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
@@ -430,11 +430,17 @@ export class Verifier {
     const description = `element ${describeElementSpec(element)} is absent`;
     const run = async (): Promise<PollVerdict> => {
       // Absence means nothing without the screen, so an unreadable viewport throws.
-      const viewport = await this.adapter.viewport();
+      let viewport = await this.adapter.viewport();
       return this.treePoll(
-        (tree) => {
+        async (tree) => {
           const found = findBySpec(tree, element);
-          return pollOnVerdict(absenceVerdict(found, viewport, tree), {
+          let verdict = absenceVerdict(found, viewport, tree);
+          if (verdict === 'yes' && found.length > 0) {
+            // The held size is stale after a fold or `wm size`.
+            viewport = await screenSizeFor((opts) => this.adapter.viewport(opts), { fresh: true });
+            verdict = absenceVerdict(found, viewport, tree);
+          }
+          return pollOnVerdict(verdict, {
             pass: true,
             detail:
               found.length > 0 ? `${found.length} node(s) in tree but none is on the screen` : undefined,
