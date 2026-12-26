@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type DeviceScreen, type UiNode } from '../../src/adapters/types.js';
+import { type DeviceScreen, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { ElementNotFoundError } from '../../src/interact/resolve.js';
 import { failureOf, play, resultOf } from '../helpers/rounds.js';
+import { byId } from '../helpers/covers.js';
 
 const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
 const raw = (cell: string): { type?: string; AXUniqueId?: string | null; AXLabel?: string | null }[] => JSON.parse(readFileSync(new URL(`${cell}.idb.json`, TRUTH), 'utf8'));
@@ -13,7 +14,6 @@ const parse = (elements: unknown[]): UiNode => parseIdbDescribeAll(JSON.stringif
 const sheet = (): UiNode => parse(raw('sheet-background'));
 /** Synthetic: no capture of the host after the dismissal is committed. */
 const host = (): UiNode => parse(raw('open').map((el) => (el.AXUniqueId ? { ...el, AXUniqueId: el.AXUniqueId.replace('lab.open.', 'lab.sheet-background.') } : el)));
-const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
 
 const IPHONE: DeviceScreen = { width: 402, height: 874, statusBand: 62 };
 const UP = { direction: 'up', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: IPHONE } as const;

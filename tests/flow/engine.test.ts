@@ -4,7 +4,7 @@ import { everyNode, PersistentReadError, type AppHolder, type UiNode } from '../
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
-import { el, FakeAdapter, hidesKeyboardOn, idbFloatingLabelFake, iosLoginFake, lateTyping, node, resetLayout, screen } from '../helpers/fake.js';
+import { el, FakeAdapter, hidesKeyboardOn, idbFloatingLabelFake, iosLoginFake, lateTyping, node, resetLayout, screen, failingTree, formFake, NULL_ROOT } from '../helpers/fake.js';
 import { DEFAULT_FOCUS_DELAY_MS } from '../../src/interact/fill.js';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -1485,17 +1485,6 @@ flows:
 });
 
 describe('transient UI-tree read failures', () => {
-  const NULL_ROOT = 'uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.';
-
-  const failingTree = (fake: FakeAdapter, failures: number) => {
-    const orig = fake.uiTree.bind(fake);
-    let remaining = failures;
-    fake.uiTree = async () => {
-      if (remaining-- > 0) throw new Error(NULL_ROOT);
-      return orig();
-    };
-  };
-
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1995,18 +1984,6 @@ flows:
 });
 
 describe('fill step', () => {
-  function formFake(amountValue: string | null = null) {
-    resetLayout();
-    return new FakeAdapter(
-      {
-        form: screen(
-          el({ role: 'textfield', identifier: 'amount_input', value: amountValue }),
-          el({ role: 'button', identifier: 'submit_button' }),
-        ),
-      },
-      'form',
-    );
-  }
   const cfg = (fill: string) =>
     parseConfig(`
 app: { android: { package: md.bank.app } }

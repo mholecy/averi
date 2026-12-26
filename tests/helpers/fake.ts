@@ -346,3 +346,27 @@ export function idbFloatingLabelFake(label: string, value: string | null): FakeA
   fake.keyboard = undefined;
   return fake;
 }
+
+export const NULL_ROOT = 'uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.';
+
+export const failingTree = (fake: FakeAdapter, failures: number) => {
+  const orig = fake.uiTree.bind(fake);
+  let remaining = failures;
+  fake.uiTree = async () => {
+    if (remaining-- > 0) throw new Error(NULL_ROOT);
+    return orig();
+  };
+};
+
+export function formFake(amountValue: string | null = null) {
+  resetLayout();
+  return new FakeAdapter(
+    {
+      form: screen(
+        el({ role: 'textfield', identifier: 'amount_input', value: amountValue }),
+        el({ role: 'button', identifier: 'submit_button' }),
+      ),
+    },
+    'form',
+  );
+}

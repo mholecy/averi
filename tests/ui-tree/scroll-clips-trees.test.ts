@@ -10,6 +10,7 @@ import { iosTrees } from '../helpers/ios-trees.js';
 import { dialectOf } from '../../src/ui-tree/dialect.js';
 import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node as fakeNode } from '../helpers/fake.js';
+import { byId } from '../helpers/covers.js';
 
 const NESTED = { ancestry: true } as const;
 
@@ -545,7 +546,6 @@ describe('clipsOf(tree).drawnIn — the frame a node is drawn in, cut by every a
 
   it("the lab's scroll-bounded (iOS 27): idb lists O flat at its laid-out frame below `lower` and no scroll view — untold; WDA's twin lists `lower` above it — drawn in `lower`'s frame, which O lies wholly past", async () => {
     const lab = async (name: string): Promise<string> => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
-    const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
     const idb = parseIdbDescribeAll(await lab('scroll-bounded.idb.json'));
     const wda = parseWdaSourceValue(JSON.parse(await lab('scroll-bounded.wda.json')));
     expect(clipsOf(idb, { ancestry: false }).drawnIn(byId(idb, 'lab.scroll-bounded.O'))).toEqual({ told: false });
@@ -618,7 +618,6 @@ describe('clipsOf(tree).drawnIn — the frame a node is drawn in, cut by every a
 
 describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the node in, nearest first, as each dialect tells them', () => {
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
-  const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
   const rects = (views: readonly UiNode[]) => views.map((v) => v.rect);
   const told = (answer: ScrollViewsOf): readonly UiNode[] => {
     if (!answer.told) throw new Error('untold');

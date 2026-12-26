@@ -8,7 +8,7 @@ import { screenOf } from '../../src/ui-tree/geometry.js';
 import { sceneOf, type PixelPurpose, type Standing, type PixelStanding } from '../../src/ui-tree/standing.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { colorSampleRect } from '../../src/verify/color-parity.js';
-import { coverNodes, tagged } from '../helpers/covers.js';
+import { coverNodes, tagged, byId } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { node } from '../helpers/fake.js';
 
@@ -19,7 +19,6 @@ const idb = async (name: string) => parseIdbDescribeAll(await truth(name));
 const wda = async (name: string) => parseWdaSource(await truth(name));
 const COLOUR: PixelPurpose = { of: 'pixel', reads: colorSampleRect, glyphs: false };
 const remedyOf = (s: Standing | PixelStanding): string | undefined => (s.kind === 'reachable' ? undefined : s.remedy.of);
-const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
 const STICKY = [
   ['idb', () => idb('scroll-sticky.idb.json')],
   ['WDA', () => wda('scroll-sticky.wda.json')],

@@ -10,6 +10,7 @@ import { judgedScreen, usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { overElement } from '../../src/verify/pixel-poll.js';
 import { colorSampleRect } from '../../src/verify/color-parity.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
+import { byId } from '../helpers/covers.js';
 
 const over = (adapter: Parameters<typeof overElement>[0] & Parameters<typeof lookOn>[0], tree: UiNode, element: UiNode, reads?: Reads, glyphs = false): Promise<string | undefined> =>
   overElement(adapter, lookOn(adapter, tree), element, { ...(reads !== undefined && { reads }), glyphs });
@@ -193,7 +194,6 @@ describe('the round-2 probes: chrome inside the element\'s rect still counts', (
   const n = (role: string, r: Rect, extra: Partial<UiNode> = {}): UiNode => ({ role, label: null, identifier: null, value: null, rect: r, children: [], ...extra });
   const idb = (rows: [string, string | null, string | null, number, number, number, number][]) =>
     parseIdbDescribeAll(JSON.stringify(rows.map(([type, label, id, x, y, width, height]) => ({ type, AXLabel: label, AXUniqueId: id, AXValue: null, frame: { x, y, width, height } }))));
-  const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((x) => x.identifier === id)!;
   const ANDROID_66: DeviceScreen = { ...PIXEL_3A, statusBand: 66 };
   const judge = (screen: DeviceScreen, tree: UiNode, element: UiNode, reads?: Reads) => over({ viewport: async () => screen }, tree, element, reads);
 

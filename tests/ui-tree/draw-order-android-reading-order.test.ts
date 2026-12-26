@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
-import { tagged } from '../helpers/covers.js';
+import { tagged, byId } from '../helpers/covers.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
 const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
@@ -90,7 +90,6 @@ describe('a later-listed control over the target\'s centre in a classic run: dra
 
 describe('rn-field under uiautomator: the mark reaches its run and changes nothing of its fields and labels', () => {
   const dump = async () => parseDump(await readFile(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-field.xml', import.meta.url), 'utf8'));
-  const byId = (t: UiNode, id: string): UiNode => [...everyNode(t)].find((n) => n.identifier === id)!;
   const named = (n: UiNode): string => `${n.role} ${n.identifier ?? n.label ?? ''} ${n.rect.x},${n.rect.y}`;
   const judged = (t: UiNode, id: string) => {
     const e = drawOrder(t).exposure(byId(t, id), PHONE);

@@ -21,6 +21,7 @@ import { coverOver, failureOf, play, type Row } from '../helpers/rounds.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
 import { node } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { byId } from '../helpers/covers.js';
 
 // idb's flat list never reads as presented over another screen, so `idbLine` stands in for its keyboard band.
 const { idbLine } = vi.hoisted(() => ({ idbLine: { value: undefined as { y: number; witnessed: boolean } | undefined } }));
@@ -665,7 +666,6 @@ describe('one remedy for a target under a cover a screenshot saw drawn over it â
     ['idb', parseIdbDescribeAll((await lab('blur-menu.idb.json')).toString('utf8'))],
     ['wda', parseWdaSource((await lab('blur-menu.wda.json')).toString('utf8'))],
   ];
-  const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
   const eyesOver = async () => {
     const png = PNG.sync.read(await lab('blur-menu.png'));
     const asked: PairQuestion[] = [];

@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder, drawnOverStrip } from '../../src/ui-tree/draw-order.js';
-import { coverNodes } from '../helpers/covers.js';
+import { coverNodes, byId } from '../helpers/covers.js';
 
 /** The shapes mirror tests/verify/pixel-chrome.test.ts: change both sets in step. */
 
@@ -12,7 +12,6 @@ const node = (role: string, frame: Rect, extra: Partial<UiNode> = {}): UiNode =>
 const FULL = rect(0, 0, 1080, 2220);
 const idb = (rows: [string, string | null, string | null, number, number, number, number][]) =>
   parseIdbDescribeAll(JSON.stringify(rows.map(([type, label, id, x, y, width, height]) => ({ type, AXLabel: label, AXUniqueId: id, AXValue: null, frame: { x, y, width, height } }))));
-const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((x) => x.identifier === id)!;
 
 describe('paintsOver — a clickable layer: unlabelled, unvalued, interactive, holding the node whole, on its own branch', () => {
   const row = (layer: UiNode) => {

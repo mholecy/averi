@@ -2,15 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ExecFn } from '../../src/adapters/exec.js';
 import { addRound, boundExec, disagreements, legTable, parseOptions, roundCalls, ROUND_COLUMNS, sampleLeg, summaryLines, withLeg, type Fixture, type Leg, type Round } from '../../scripts/perf/keyboard-rounds.js';
-import { INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
+import { INPUT_SHOWN_LINE, displaysLine } from '../helpers/android-dumps.js';
 
 const A215 = JSON.parse(readFileSync(new URL('../fixtures/touchable-witness-api33-docked-a215.json', import.meta.url), 'utf8')) as Fixture & { idle: Leg; live: Leg };
 const SERIAL = 'emulator-5554';
-
-const displaysLine = ([, state, band]: Round): string =>
-  state === 'shown' && band !== null
-    ? `        InsetsSource type=ITYPE_IME frame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visibleFrame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visible=true\n`
-    : '        InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false\n';
 
 describe('parseOptions: --serial, a bound, --out', () => {
   it('reads a leg bounded by seconds or rounds', () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Outcome } from '../../scripts/differential/differential.js';
 import { expectations, formExpectations, type Expectation, type FormExpectation } from '../../scripts/differential/golden-spec.js';
-import type { CellTruth, ControlTruth, FieldTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
+import type { CellTruth, ControlTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 import { ACTIVE_WINDOW_HINT } from '../../src/ui-tree/miss.js';
+import { field } from './field-truth.js';
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 type Case = readonly [reply: string, device: readonly string[], verdict: 'ok' | RegExp];
@@ -180,18 +181,6 @@ describe('a coloured target beneath a presented layer', () => {
   ])('%s', (verb, cases) => check(pick(rows, verb).judge, cases));
 });
 
-const field = (tag: string, y: number, over: Partial<FieldTruth> = {}): FieldTruth => ({
-  tag,
-  id: `lab.f.${tag}`,
-  kind: 'text',
-  title: tag,
-  titleId: `lab.f.${tag}.title`,
-  frame: rect(20, y, 362, 34),
-  value: '',
-  focused: false,
-  error: null,
-  ...over,
-});
 const control = (tag: string, over: Partial<ControlTruth>): ControlTruth => ({
   tag,
   id: `lab.f.${tag}`,

@@ -8,7 +8,7 @@ import { assertSpecSchema, resultText, Verifier } from '../../src/verify/assert.
 import { elementAssertSchema } from '../../src/verify/element-assert.js';
 import type { z } from 'zod';
 import { admitted } from '../helpers/android-dumps.js';
-import { el, FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
+import { el, FakeAdapter, node, resetLayout, screen, failingTree } from '../helpers/fake.js';
 import { KEYBOARD_ROLE, PersistentReadError, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { findBySpec } from '../../src/ui-tree/selectors.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
@@ -1286,17 +1286,6 @@ describe('color asserts (fill vs expected hex, CIEDE2000)', () => {
 });
 
 describe('transient UI-tree read failures', () => {
-  const NULL_ROOT = 'uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.';
-
-  const failingTree = (fake: FakeAdapter, failures: number) => {
-    const orig = fake.uiTree.bind(fake);
-    let remaining = failures;
-    fake.uiTree = async () => {
-      if (remaining-- > 0) throw new Error(NULL_ROOT);
-      return orig();
-    };
-  };
-
   it('an exists assert keeps polling through failed reads and passes once the tree is back', async () => {
     const fake = dashboardFake();
     failingTree(fake, 3);

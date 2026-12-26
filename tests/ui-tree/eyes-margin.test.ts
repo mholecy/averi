@@ -6,10 +6,10 @@ import { pairQuestion } from '../../src/ui-tree/eyes.js';
 import { isInteractive } from '../../src/ui-tree/selectors.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { byId } from '../helpers/covers.js';
 
 const fixtures = new URL('../fixtures/', import.meta.url);
 const read = (path: string): UiNode => parseDump(readFileSync(new URL(path, fixtures), 'utf8'));
-const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
 const BOX = { x: 0, y: 0, width: 1080, height: 2220 };
 const SCREEN = { box: BOX, boxes: [BOX], statusBand: 66, oriented: BOX, from: 'device' as const };
 const PHONE = 'lab.form-keyboard.phone';

@@ -14,6 +14,7 @@ import { Verifier } from '../../src/verify/assert.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { actions, clearStateLaunches, failure } from '../helpers/flow-ladder.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
@@ -154,18 +155,6 @@ function timeline(at: (ms: number, read: number) => UiNode | Error, platform: 'a
   };
   return { fake, state };
 }
-
-const failure = async (run: Promise<unknown>): Promise<FlowError> => {
-  const e = await run.then(
-    () => expect.unreachable('expected the call to fail'),
-    (err: unknown) => err,
-  );
-  expect(e).toBeInstanceOf(FlowError);
-  return e as FlowError;
-};
-
-const actions = (trace: TraceEntry[]) => trace.map((t) => t.action);
-const clearStateLaunches = (fake: FakeAdapter) => fake.launches.filter((l) => l.clearState === true);
 
 describe('the fixtures are the shapes the rule is about', () => {
   it('the decor and the WDA splash are bare; the login and home screens are not', () => {
