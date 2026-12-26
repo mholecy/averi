@@ -1,20 +1,10 @@
-import { execFile } from 'node:child_process';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { AndroidAdapter } from '../../src/adapters/android.js';
 import { drawnOverStrip } from '../../src/ui-tree/draw-order.js';
 import { median } from '../perf/stats.js';
-import { hostPaths } from '../release/clean-log.js';
-import { boundedExec, detachedExec } from './android-reader.js';
-import { STANDING_EXIT } from './batch/standing.js';
-import { firstLineOf, messageOf, SUMMARY_MARKER, verdictLine } from './batch/words.js';
-import { whyRefused } from './installed-apps.js';
-import { AndroidLab, LAB_AVDS, pause, type Exec } from './lab-device.js';
-import { exitOf, onInterrupt, serialOf, type Judged, type Reading } from './measure-reader.js';
-import { keepBetter } from './measure-records.js';
+import { refused, runAndroidLeg } from './android-leg.js';
+import { firstLineOf, messageOf } from './batch/words.js';
+import { pause, type AndroidLab } from './lab-device.js';
+import type { Judged, Reading } from './measure-reader.js';
 import { LAB_APPS, type LabApp } from './schema.js';
 
 /**
@@ -29,14 +19,13 @@ import { LAB_APPS, type LabApp } from './schema.js';
  * takes a character of it. The app's own state is the oracle, never a tree. About 14 minutes at 20 and bounded at 20,
  * both in proportion to REPEAT (60: about 42, at most 60); half of it is the typing.
  *
- * `answer.json` is left in `--out` and kept, scrubbed, in WIPE_RECORDS, a folder for each API level and REPEAT (recordOf).
+ * `answer.json` is left in `--out` and kept, scrubbed, in android-leg.ts#ANDROID_RECORDS, a folder for each API level and REPEAT (recordOf).
  *
  * It starts, restarts and wipes no device and installs no app; keys go to the lab apps' fields alone, by averi's
  * adapter and lab-device.ts#AndroidLab. On a Ctrl-C it stops the lab apps and exits 130.
  *
  * Exit 0: safe and worth it (GO); 1 a batched wipe lost a key; 2 refused; 3 it could not tell, or safe and not worth it.
  */
-export const WIPE_RECORDS = 'docs/truth/live-records/android-measure';
 export const WIPE_REPEAT = 20;
 /** The leg's bound at WIPE_REPEAT, in seconds. */
 const WIPE_SECS = 1200;
@@ -233,8 +222,8 @@ export function judgeWipe({ readings, missing }: Reading, repeat: number): Judge
   return { verdict: 'PASS', why: `CHANGE averi, no key lost in ${repeat} a field and way, the IBAN's wipe ${saved} ms shorter; ${said}` };
 }
 
-/** A run's folder in WIPE_RECORDS: one for each repeat count, so that keepBetter never sets a longer run against a shorter. */
-export const recordOf = (device: string, repeat: number): string => `a253-api${/API (\d+)/.exec(device)?.[1] ?? '-unknown'}-r${repeat}`;
+/** A run's folder in ANDROID_RECORDS: one for each repeat count, so that keepBetter never sets a longer run against a shorter. */
+export const recordOf = (api: string, repeat: number): string => `a253-api${api}-r${repeat}`;
 
 /** REPEAT as given: a whole number from 1, WIPE_REPEAT when unset; undefined for anything else. */
 export function repeatOf(given: string | undefined): number | undefined {
@@ -243,60 +232,21 @@ export function repeatOf(given: string | undefined): number | undefined {
 }
 
 export async function wipeMain(o: { serial?: string; out?: string; repeat?: string }): Promise<number> {
-  const refused = (said: string): number => {
-    console.error(`ERROR ${said} — nothing was done`);
-    return STANDING_EXIT.nothingDone;
-  };
-  if (o.out !== undefined && !isAbsolute(o.out)) return refused(`--out ${o.out} is not an absolute path`);
   const repeat = repeatOf(o.repeat);
   if (repeat === undefined) return refused(`REPEAT=${o.repeat} is no whole number from 1 to 999`);
-  let ending = false;
-  const [during, atEnd] = [boundedExec(promisify(execFile), 60_000), detachedExec(20_000)];
-  const exec: Exec = (file, args) => (ending ? atEnd : during)(file, args);
-  const taken = serialOf(o.serial, o.serial === undefined ? (await exec('adb', ['devices'])).stdout : '');
-  if ('why' in taken) return refused(taken.why);
-  const { serial } = taken;
-  const lab = (app: LabApp) => new AndroidLab(serial, { avds: LAB_AVDS, app, exec });
-  const labs = { native: lab('native'), 'react-native': lab('react-native') };
-  let device: string;
-  try {
-    device = await labs.native.describe();
-    await labs['react-native'].guard();
-  } catch (e) {
-    return refused(firstLineOf(messageOf(e)));
-  }
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const apps = await whyRefused(LAB_APPS, { serial });
-  if (apps !== undefined) return refused(apps);
-  // A folder of its own: all that is in it is kept as the record.
-  const out = join(o.out ?? join(tmpdir(), `averi-wipe-${process.pid}`), 'a253');
-  mkdirSync(out, { recursive: true });
-  const bound = (WIPE_SECS * repeat) / WIPE_REPEAT;
-  console.log(`${device}, ${serial}; ${out}; ${repeat} trials a field and way, at most ${Math.ceil(bound / 60)} minutes`);
-  const cleanUp = async () => {
-    ending = true;
-    for (const l of Object.values(labs)) await l.close().catch((e: unknown) => console.error(`WARN the lab app not stopped: ${firstLineOf(messageOf(e))}`));
-  };
-  onInterrupt(process, cleanUp, (code) => process.exit(code), (line) => console.error(line), 'stopping the lab apps');
-  const from = performance.now();
-  let line: string;
-  try {
-    const adapter = new AndroidAdapter({ serial, drawnOverStrip });
-    const reading = await wipe({ labs, adapter, repeat, over: () => ending || performance.now() - from > bound * 1000, pause, now: () => performance.now() });
-    // Cut short by an interrupt: no record, and the exit is the interrupt's.
-    if (ending) return await new Promise<never>(() => undefined);
-    const judged = judgeWipe(reading, repeat);
-    const answer = { leg: 'a253', device, repeat, secs: Math.round((performance.now() - from) / 1000), judged, ...reading };
-    writeFileSync(join(out, 'answer.json'), `${JSON.stringify(answer, null, 1)}\n`);
-    const subs = hostPaths({ repo, tmp: tmpdir(), home: homedir(), real: realpathSync }, [[out, '<out>']]);
-    const record = join(WIPE_RECORDS, recordOf(device, repeat));
-    const kept = keepBetter(out, join(repo, record), subs);
-    console.log(`a253: this run's answer is ${join(out, 'answer.json')}; ${'left' in kept ? `${kept.left} in ${record}` : `kept, not committed, as ${join(record, 'answer.json')}`}`);
-    line = verdictLine('a253 clearText', judged.verdict, judged.why);
-  } catch (e) {
-    line = verdictLine('a253 clearText', 'INCONCLUSIVE', `the leg broke off: ${firstLineOf(messageOf(e))}`);
-  }
-  await cleanUp();
-  console.log([SUMMARY_MARKER, device, line, `${SUMMARY_MARKER} end`].join('\n'));
-  return exitOf([line]);
+  return runAndroidLeg(
+    {
+      leg: 'a253',
+      label: 'a253 clearText',
+      apps: LAB_APPS,
+      secs: (WIPE_SECS * repeat) / WIPE_REPEAT,
+      size: `${repeat} trials a field and way`,
+      record: (api) => recordOf(api, repeat),
+      async run({ serial, labs, over }) {
+        const reading = await wipe({ labs, adapter: new AndroidAdapter({ serial, drawnOverStrip }), repeat, over, pause, now: () => performance.now() });
+        return { judged: judgeWipe(reading, repeat), answer: { repeat, ...reading } };
+      },
+    },
+    o,
+  );
 }
