@@ -303,6 +303,7 @@ export class IosAdapter implements DeviceAdapter {
   async openDeepLink(url: string, opts: DeepLinkOptions = {}): Promise<AppHolder> {
     this.warmIdb();
     const approval = await this.linkHandler(url, opts.appId);
+    throwIfCancelled();
     await this.prepareForOpen(`opening ${url}`, approval);
     await this.simctl(['openurl', this.udid, url]).catch((e: unknown) => {
       throw noLinkHandler(e, url) ?? e;

@@ -4,6 +4,9 @@ import { IosAdapter } from '../../src/adapters/ios.js';
 import { WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
 import { stoppable } from '../../src/mcp/stoppable.js';
 import { asUnit, CallCancelledError, cancelledBy } from '../../src/util/cancellation.js';
+import { fillField } from '../../src/interact/fill.js';
+import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
+import { FAST, FakeAdapter, node, screen } from '../helpers/fake.js';
 import { fakeExec, fakeFetch, fakeSpawn, opensSession, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
 
 const ONLY_WDA_TYPES = 'Žltý';
@@ -32,7 +35,7 @@ async function wdaStillStarting() {
     up = true;
     return typing;
   };
-  return { adapter, typed, cancelledMeanwhile };
+  return { adapter, typed, cancelledMeanwhile, comeUp: () => void (up = true) };
 }
 
 describe('a call cancelled while WebDriverAgent starts for its typing', () => {
@@ -46,5 +49,26 @@ describe('a call cancelled while WebDriverAgent starts for its typing', () => {
     const { adapter, typed, cancelledMeanwhile } = await wdaStillStarting();
     await cancelledMeanwhile(() => asUnit(() => adapter.typeText(ONLY_WDA_TYPES)));
     expect(typed).toEqual(['/wda/keys']);
+  });
+
+  it('fillField: cancelled once its field is cleared, it still types the value', async () => {
+    const { adapter, typed, comeUp } = await wdaStillStarting();
+    comeUp();
+    const form = screen(node({ role: 'textfield', identifier: 'name', value: 'old', rect: { x: 0, y: 600, width: 400, height: 100 } }));
+    const device = new FakeAdapter({ form }, 'form');
+    device.typeable = WDA_TYPEABLE;
+    const controller = new AbortController();
+    const { clearText, typeText } = device;
+    device.clearText = async (count) => {
+      await clearText.call(device, count);
+      controller.abort();
+    };
+    device.typeText = async (text) => {
+      await adapter.typeText(text);
+      await typeText.call(device, text);
+    };
+    await cancelledBy(controller.signal, () => fillField(stoppable(device), 'id:name', ONLY_WDA_TYPES, { ...FAST, clear: true }));
+    expect(typed).toEqual(['/wda/keys']);
+    expect(device.live().children[0]?.value).toBe(ONLY_WDA_TYPES);
   });
 });

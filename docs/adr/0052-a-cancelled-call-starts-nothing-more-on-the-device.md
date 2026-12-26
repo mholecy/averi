@@ -22,6 +22,7 @@ Status: accepted 2026-12-26 (finding R40 of docs/audits/2026-12-26-full-code-rev
     and only the read-back finds a dropped tail.
 - **A typing through WebDriverAgent** may wait for the same start, so it asks again before it sends the keys. Inside a
   fill it sends them all the same: the field may be cleared by then.
+- **An iOS deep link** asks again after its scheme lookup, before anything is written or opened.
 - **A cancelled `select_device`** keeps the old pin and adapter when its probe had not ended.
 - **Not units:** the digits of a `type_pin` (the last digit often submits, so finishing could confirm a payment nobody
   wants any more; a part of the PIN stays typed), the strokes of a `swipe` with `times`, a keyboard dismissal and the
@@ -51,9 +52,11 @@ wraps the registry's adapter in `mcp/stoppable.ts#stoppable` for the call.
 ## Residuals
 
 - A command under way is waited for: up to a tree read, the 3 s wait for a launched app, or a WebDriverAgent start.
-- An input through idb that waits while another call's recovery reconnects the companion (its own 30 s bound at most)
-  is still sent after a cancel; so is an iOS deep link after its scheme lookup and the settings written before it. No
-  other command waits for a start: the idb helper's falls to the CLI, Android's reader serves reads alone.
+- An input through idb is still sent after a cancel in two cases, both within its own 30 s bound: it waited while
+  another call's recovery reconnected the companion, or its own first try failed as `unlinked` and is sent again after
+  its own `idb disconnect` (`idb-recovery.ts#recover`). Refusing it there could cut a split typing in half.
+- An iOS deep link cancelled while the settings before it are written is still opened.
+- No other command waits for a start: the idb helper's falls to the CLI, Android's reader serves reads alone.
 - A cancelled fill goes on for its typing and at most its read-back's rounds, retyping a dropped tail if it finds one.
 - Synchronous facts, `viewport`, the keyboard's oracle, `isAppRunning` and `logs` are not refused: they change nothing
   on the device, and every loop that asks them also reads the tree or sleeps.

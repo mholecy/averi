@@ -466,6 +466,21 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     }
   });
 
+  it('a deep link cancelled during its scheme lookup is not opened', async () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const exec: ExecFn = async (cmd, args) => {
+      calls.push([cmd, ...args].join(' '));
+      if (args.includes('appinfo')) controller.abort();
+      return { stdout: Buffer.from(''), stderr: '' };
+    };
+    const adapter = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE });
+    const opening = cancelledBy(controller.signal, () => asCommand(() => adapter.openDeepLink('bank://home', { appId: 'com.app' })));
+    await expect(opening).rejects.toBeInstanceOf(CallCancelledError);
+    expect(calls.filter((c) => /appinfo/.test(c))).toHaveLength(1);
+    expect(calls.filter((c) => /openurl|defaults/.test(c))).toEqual([]);
+  });
+
   it('a call cancelled while the source starts wipes and launches nothing', async () => {
     const { fn, calls } = fakeExec({});
     const controller = new AbortController();
