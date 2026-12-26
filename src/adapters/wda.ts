@@ -387,6 +387,9 @@ export class WdaServer {
       // abandoned /source on WDA's main queue and a healthy server can miss one.
       const answersAsWda = async (): Promise<boolean> => (await this.runner.look(STATUS_PROBE_TIMEOUT_MS)).kind === 'wda';
       const alive = (await answersAsWda()) || (await answersAsWda());
+      // The probes then met another start or none, and stopping now would kill one that another read began. Nothing
+      // async between this and the stop below.
+      if (!restarted && this.ownStart() !== start) return this.sourceAttempt(true);
       if (alive) {
         throw new Error(
           `WDA on port ${this.port} (udid ${this.udid}) answered /status but GET /source did not complete ` +
