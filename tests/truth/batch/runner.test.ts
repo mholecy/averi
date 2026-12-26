@@ -609,6 +609,13 @@ describe('a need\'s end: once per need met, after the last block and before the 
     expect(summary().slice(slot, slot + 3)).toEqual(["ERROR android's key unread: its end threw: simctl gone", 'OK   the key unchanged', 'RESTORE: none — everything dirty was put back and verified']);
   });
 
+  it('a protected-key line holding a line break is refused as an end that threw: an ERROR line, the line not kept, the SUMMARY still written', async () => {
+    const n = { android: ending([], 'android', { end: async (c) => c.protectedLine('OK x\ny') }) };
+    expect(await go([plain('a', { needs: ['android'] })], { needs: n })).toBe(0);
+    expect(summary()).toContain('09:44:26 ERROR LAB android: its end threw: a protected-key line holds a line break: "OK x\\ny"');
+    expect(summary().some((l) => l.startsWith('OK x'))).toBe(false);
+  });
+
   it('an end past its bound (endSecs; NEED_END_SECS unless given): an ERROR line and its unread line; settled before the SUMMARY, its lines replace the unread one — a late FAIL exits 1 (T2c: on fake time)', () =>
     onFakeTime(async () => {
       expect(NEED_END_SECS).toBe(60);

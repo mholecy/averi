@@ -58,7 +58,9 @@ Amended 2026-12-26: the parts of the batch kit no batch script uses were removed
 were: records.ts and a block's asks and record, its own preconditions, complete() and details, restoreHand, `keepGroup`
 and stopKept(owner); ancestor, casesOnMain, cellsOnMain and loadTable; the text knobs and atMost; safeTap, tapSafely and
 treeOf; the role and clipboard reads (withReads, compareReads); sanitizeFixture, keepTree, probeRestore, chooserStretch,
-endStretch, requireBuild and rejudgeSecs. The baselines of the modules they left are from before the removal.
+endStretch, requireBuild and rejudgeSecs; the block's protectedLine (a need's end keeps its own), domainsWindow (its hand
+lines are domainsHand), `StateRestore.stateCommand` and the ios need's `reset: false`. The baselines of the modules they
+left are from before the removal.
 
 ## Context
 

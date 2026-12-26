@@ -220,6 +220,7 @@ Last and alone: 32 one-word edits over files every package touches.
 - **R69** (`drained` behaves as `none`): decided, ADR 0046 keeps them apart.
 - **R70** (PIN digits in keypad warning lines): real and already parked in the backlog, "Real but not filed (reopen on
   evidence)". It shows only when a cover lies over each key's centre.
-- **R20** (scripts/truth/a216-probe.ts can call a run whole that was not): a finished one-off probe. Owner: keep or delete.
-- **R22** (batch helpers only tests use): ADR 0038 keeps them as a kit for batches. Owner: does any batch outside the
-  repo use `withReads`, `keepTree`, `probeRestore` or `chooserStretch`? If not, delete them.
+- **R20** (a finished one-off probe could call a run whole that was not): the owner decided on 2026-12-26 to delete it.
+  Removed.
+- **R22** (batch helpers only tests use): the owner decided the same day to delete them, with the rest of the kit no batch
+  uses. ADR 0038 lists what went.
