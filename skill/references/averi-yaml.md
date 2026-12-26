@@ -30,7 +30,7 @@ states: { … }
 flows: { … }
 ```
 
-Values come from the environment or from the gitignored `.env.averi` beside the yaml; real environment variables win. In that file a `# comment` may follow a quoted value; an unquoted value is taken whole, `#` included. A flow refers to a credential as `$name`.
+Values come from the environment or from the gitignored `.env.averi` beside the yaml; real environment variables win. In that file a `# comment` may follow a quoted value; an unquoted value is taken whole, `#` included. A backslash is an ordinary character: `\"` is not an escape, so put a value that holds a `"` in single quotes or in none. A flow refers to a credential as `$name`.
 A step value that starts with `$` is always a credential name, so a literal `$100` is refused as an unknown credential; a `${` whose name is not letters, digits and `_` (no leading digit) is refused too, never typed as written.
 
 ## States

@@ -49,6 +49,8 @@ describe('envBeside — the environment a project runs in', () => {
     ['"secret" # prod', 'secret'],
     ["'secret'   # prod", 'secret'],
     ['"p" # say "hi"', 'p'],
+    ['"abc"# c', 'abc'],
+    ["'abc'#c", 'abc'],
     ['"ab#c"', 'ab#c'],
     ['"ab #c"', 'ab #c'],
     ['"p"#q"', 'p"#q'],
