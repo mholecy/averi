@@ -486,7 +486,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     };
     // Judged with no reading order of its own: that order is what is being asked.
     let found: FramesOver | undefined;
-    const framesOverTarget = (): FramesOver => (found ??= framesOver(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
+    const framesOverTarget = (): FramesOver => (found ??= framesOver(order, screen, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
     const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, framesOver: framesOverTarget };
     const drawn = (p: Placed): boolean => !ownLabelOf(p, target, overhang) && drawsAsPeer(p, unordered);
     return {

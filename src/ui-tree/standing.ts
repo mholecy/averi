@@ -415,7 +415,9 @@ export function farEdgeFrames(screen: UsableScreen, best: Standing | undefined, 
   return { frames: regionAtBottom ? uncutFrames.map((f) => aboveNavigationBand(f, screen, box)) : uncutFrames, uncutFrames };
 }
 
-const chosenBox = (centre: Point, screen: JudgedBoxes): Rect => screen.boxes.find((b) => containsPoint(b, centre)) ?? screen.box;
+/** The box `placeOf` calls the centre on the screen by comes first: another's status band would cut the covers away. */
+const chosenBox = (centre: Point, screen: JudgedBoxes): Rect =>
+  screen.boxes.find((b) => containsPoint(clearOfSystemBands(b, screen), centre)) ?? screen.boxes.find((b) => containsPoint(b, centre)) ?? screen.box;
 
 /** Cut before cover: docs/adr/0005-cut-before-cover.md */
 function ordered<S>(placed: S | undefined, cut: S | undefined, cover: () => S | undefined, underLine: S | undefined, reachable: S): S {
