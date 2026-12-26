@@ -5,6 +5,7 @@ import { measuredFrameFor, pngRegion, type MeasuredFrame, type RgbaImage } from 
 import { sizeOnlyPng } from '../helpers/fake.js';
 import { thrownBy } from '../helpers/thrown-by.js';
 import {
+  colorAnchorsCompared,
   colorSampleRect,
   compareColorParity,
   colorParityVerdict,
@@ -329,6 +330,17 @@ describe('compareColorParity — single-platform runs', () => {
     expect(colorParityVerdict(r)).toBe(
       'color parity: WITHIN TOLERANCE (dE 8.00 / contract 12.00) on 1 anchor(s) (2 not compared).',
     );
+  });
+});
+
+describe('colorAnchorsCompared', () => {
+  it('counts an anchor over its tolerance, not one that is missing or has nothing to be compared with', () => {
+    const { android } = capturePair(WHITE, WHITE);
+    const tree = root(200, 400, [...android.tree.children, leaf('header', 20, 100, 100, 60)]);
+    const anchors = [{ id: 'card', bg: '#003366' }, { id: 'header', bg: 'base.color1' }, { id: 'gone', bg: WHITE }];
+    const r = compareColorParity(contract({ screen: 's', anchors }), { android: { ...android, tree } });
+    expect(r.rows.map((row) => row.verdict)).toEqual(['FAIL', '—', 'MISSING']);
+    expect(colorAnchorsCompared(r)).toBe(1);
   });
 });
 

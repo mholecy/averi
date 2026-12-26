@@ -7,7 +7,7 @@ import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type Platform, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { EngineSession } from '../../src/flow/launch.js';
-import { contractProblems, paritySection, runVerification } from '../../src/run/verify.js';
+import { contractProblems, parityTable, runVerification } from '../../src/run/verify.js';
 import { Verifier } from '../../src/verify/assert.js';
 import type { LayoutContract } from '../../src/verify/layout-contract.js';
 import { ocrEngineFor, ocrUnavailableReason, type OcrEngine } from '../../src/verify/ocr.js';
@@ -350,6 +350,74 @@ describe('parity containment', () => {
     const rect = out.sections.find((s) => s.startsWith('## rect parity'));
     expect(rect).toContain('(android leg failed — compared without it)');
     expect(rect).not.toContain('SKIPPED');
+  });
+});
+
+describe('a run on both platforms whose parity compared nothing', () => {
+  const NOTHING =
+    "## parity\nFAILED: the contract's tables compared nothing — not one anchor was compared in any table, so this run says nothing about " +
+    "parity; the platforms' own results above stand. Each table names its cause: for MISSING anchors check the contract's ids " +
+    'with ui_snapshot and end the run on their screen (state, flow); for a SKIPPED or FAILED table fix the reason it gives; then re-run.';
+  const headsOf = (sections: string[]): string[] => sections.map((s) => s.split('\n')[0]);
+  const verify = (over: Parameters<typeof request>[0], adapters = { android: fake('android'), ios: fake('ios') }) =>
+    runVerification(request(over), async (p) => adapters[p]);
+
+  it('every anchor missing on the screen the legs ended on: FAILED after the tables, the legs and screenshots kept', async () => {
+    const out = await verify({
+      specs: [{ element: { id: 'card' } }],
+      contract: contract([{ id: 'transfer_amount', x: 24, w: 345, bg: '#FDFDFD', text: 'Amount' }]),
+    });
+    expect(headsOf(out.sections)).toEqual(['## android', '## ios', '## rect parity', '## color parity', '## text parity', '## parity']);
+    expect(out.sections.at(-1)).toBe(NOTHING);
+    for (const leg of out.sections.slice(0, 2)) expect(leg).toMatch(/\nAll 1 asserts passed\n[^]*\nappAlive: true$/);
+    expect(out.sections[2]).toContain('rect parity: 1 MISSING anchor(s)');
+    expect(out.screenshots).toHaveLength(2);
+  });
+
+  it('SKIPPED tables compared nothing', async () => {
+    const adapters = { android: fake('android'), ios: fake('ios') };
+    for (const adapter of Object.values(adapters)) {
+      adapter.uiTree = async () => {
+        throw new Error('null root node');
+      };
+    }
+    const out = await verify({ contract: contract([{ id: 'card', x: 10, w: 40 }]) }, adapters);
+    expect(out.sections[2]).toContain('SKIPPED: no leg produced a UI tree.');
+    expect(out.sections.at(-1)).toBe(NOTHING);
+  });
+
+  it('a FAILED table compared nothing: one leg could not start and the contract pins no value', async () => {
+    const ios = fake('ios');
+    const out = await runVerification(request({ contract: contract([{ id: 'card' }]) }), async (p) => {
+      if (p === 'android') throw new Error('No booted Android emulator/device found (adb devices)');
+      return ios;
+    });
+    expect(out.sections[2]).toContain('FAILED: rect parity: single-platform run');
+    expect(out.sections.at(-1)).toBe(NOTHING);
+  });
+
+  it('one empty table beside one that compared fails nothing', async () => {
+    const out = await verify({ contract: contract([{ id: 'card', text_dynamic: true }]) });
+    expect(headsOf(out.sections)).toEqual(['## android', '## ios', '## rect parity', '## text parity']);
+    expect(out.sections[3]).not.toContain('MATCHES');
+  });
+
+  it('an anchor over its tolerance was compared', async () => {
+    const out = await verify({ contract: { screen: 's', figma_frame_width: 100, anchors: [{ id: 'card', x: 60, w: 20 }] } });
+    expect(out.sections.at(-1)).toContain('DELTA(S) OVER');
+  });
+
+  it('a run asked for one platform keeps its result', async () => {
+    const out = await verify({ platforms: ['ios'], contract: { screen: 's', figma_frame_width: 100, anchors: [{ id: 'card' }] } });
+    expect(headsOf(out.sections)).toEqual(['## ios', '## rect parity']);
+    expect(out.sections[1]).toContain('NOTHING COMPARED on any of 1 anchor(s).');
+  });
+
+  it('the claim note stays the last line of the reply', async () => {
+    const ios = fake('ios');
+    Object.assign(ios, { fallback: { note: 'WebDriverAgent did not start; idb answers' } });
+    const out = await verify({ contract: contract([{ id: 'transfer_amount' }]) }, { android: fake('android'), ios });
+    expect(out.sections.at(-1)).toBe(`${NOTHING}\n⚠ WebDriverAgent did not start; idb answers`);
   });
 });
 
@@ -879,46 +947,48 @@ describe('text parity opt-in', () => {
   });
 });
 
-describe('paritySection — the containment every table shares', () => {
-  const leg = (platform: Platform): Parameters<typeof paritySection>[2][number] => ({
+describe('parityTable — the containment every table shares', () => {
+  const leg = (platform: Platform): Parameters<typeof parityTable>[2][number] => ({
     status: 'fulfilled',
     value: { trace: [], results: [], final: { frame: { shot: Shot.ofPng(whitePng()), stability: 'settled', settledOver: 'screen', captures: 2 } }, health: platform },
   });
 
   it('a collector that throws for one leg degrades that leg to a note and compares the other', async () => {
-    const section = await paritySection<string>('probe parity', ['android', 'ios'], [leg('android'), leg('ios')], {
+    const { section, anchorsCompared } = await parityTable<string>('probe parity', ['android', 'ios'], [leg('android'), leg('ios')], {
       collect: (_leg, p) => {
         if (p === 'android') throw new Error('adb: device offline');
         return { value: `${p} artifact` };
       },
       empty: 'SKIPPED: nothing measured.',
-      format: (c) => `compared ${Object.keys(c).join(',')}`,
+      compare: (c) => ({ body: `compared ${Object.keys(c).join(',')}`, anchorsCompared: 3 }),
     });
     expect(section).toBe(
       '## probe parity\n(android: probe parity could not be measured — adb: device offline — compared without it)\ncompared ios',
     );
+    expect(anchorsCompared).toBe(3);
   });
 
   it('a collector that rejects for every leg prints the empty message under the notes', async () => {
-    const section = await paritySection<string>('probe parity', ['android'], [leg('android')], {
+    const { section, anchorsCompared } = await parityTable<string>('probe parity', ['android'], [leg('android')], {
       collect: async () => {
         throw new Error('boom');
       },
       empty: 'SKIPPED: nothing measured.',
-      format: () => 'never',
+      compare: () => ({ body: 'never', anchorsCompared: 1 }),
     });
     expect(section).toBe('## probe parity\n(android: probe parity could not be measured — boom — compared without it)\nSKIPPED: nothing measured.');
+    expect(anchorsCompared).toBe(0);
   });
 
   it('the run-level notes come first, then each leg\'s in platform order — the one order, deterministic', async () => {
-    const section = await paritySection<string>('probe parity', ['android', 'ios'], [leg('android'), leg('ios')], {
+    const { section } = await parityTable<string>('probe parity', ['android', 'ios'], [leg('android'), leg('ios')], {
       collect: async (_leg, p) => {
         await new Promise((r) => setTimeout(r, p === 'android' ? 10 : 0));
         return { value: p, notes: [`(${p}: caveat)`] };
       },
       empty: 'SKIPPED',
       runNotes: ['(run-level)'],
-      format: () => 'body',
+      compare: () => ({ body: 'body', anchorsCompared: 1 }),
     });
     expect(section).toBe('## probe parity\n(run-level)\n(android: caveat)\n(ios: caveat)\nbody');
   });

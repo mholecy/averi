@@ -334,7 +334,8 @@ Decisions: ADR 0030, ADR 0033; §4's design points.
 Composes the two engines; its own layer because it needs BOTH and neither may depend on the other.
 
 - `verify.ts` — the `verify` tool: per-platform legs run concurrently, sections and images always android-then-ios
-  (`mcp/platforms.ts#normalizePlatforms`), error containment, the parity tables (`paritySection`); `runVerification`
+  (`mcp/platforms.ts#normalizePlatforms`), error containment, the parity tables (`parityTable`; a run on
+  both platforms whose tables compared no anchor fails, ADR 0053); `runVerification`
   reads and validates the contract before resolving any adapter.
 - `commands.ts` — the single-platform compositions: one `ensure_state`, `run_flow` or `assert` call, each taking a
   resolved adapter (or a resolver) and the config its handler read, never a path.

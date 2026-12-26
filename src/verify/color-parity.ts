@@ -408,9 +408,12 @@ export function compareColorParity(
   };
 }
 
+export const colorAnchorsCompared = (r: ColorParityResult): number =>
+  r.rows.filter((row) => row.verdict === 'OK' || row.verdict === 'FAIL').length;
+
 export function colorParityVerdict(r: ColorParityResult): string {
   if (r.pass) {
-    const compared = r.rows.filter((row) => row.verdict === 'OK').length;
+    const compared = colorAnchorsCompared(r);
     if (compared === 0) return `color parity: ${nothingCompared(r.anchorCount)}`;
     return `color parity: WITHIN TOLERANCE (dE ${r.toleranceDe.toFixed(2)} / contract ${r.contractToleranceDe.toFixed(2)}) ${comparedScope(compared, r.anchorCount)}.`;
   }

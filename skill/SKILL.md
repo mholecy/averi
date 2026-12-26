@@ -19,7 +19,7 @@ The averi MCP tools drive booted iOS Simulators and Android Emulators. The repo'
    - `rect` / `color` asserts for geometry and fills;
    - a `screenshot` for your own visual judgment;
    - a screenshot baseline for regressions.
-6. Close with `verify(state?, flow?, asserts)`. It runs on **both** platforms by default, so a cross-platform change is not done until it passes. Pass `platforms: ["android"]` or `["ios"]` only when the work is single-platform.
+6. Close with `verify(state?, flow?, asserts)`. It runs on **both** platforms by default, so a cross-platform change is not done until it passes. With a `contract`, a last section `## parity` that says `FAILED` means nothing was compared: not a pass. Pass `platforms: ["android"]` or `["ios"]` only when the work is single-platform.
 
 ## Rules
 

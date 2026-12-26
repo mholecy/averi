@@ -521,9 +521,12 @@ export function compareTextParity(
   };
 }
 
+export const textAnchorsCompared = (r: TextParityResult): number =>
+  r.rows.filter((row) => row.verdict === 'OK' || row.verdict === 'FAIL').length;
+
 export function textParityVerdict(r: TextParityResult): string {
   if (r.pass) {
-    const compared = r.rows.filter((row) => row.verdict === 'OK').length;
+    const compared = textAnchorsCompared(r);
     if (compared === 0) return `text parity: ${nothingCompared(r.anchorCount)}`;
     const uncompared = r.checkedCount - compared;
     return (

@@ -1892,6 +1892,17 @@ describe('verify', () => {
     expect(harness.bound().map((c) => c.platform).sort()).toEqual(['android', 'ios']);
   });
 
+  it('both platforms and a contract whose anchors are on neither screen: the last section says FAILED, with both images, as a failed leg does', async () => {
+    const harness = await connect();
+    harness.fakes.android!.nextScreenshot = frame('android');
+    harness.fakes.ios!.nextScreenshot = frame('ios');
+    const contract = await file('layout-contract.json', JSON.stringify({ screen: 'transfer', anchors: [{ id: 'transfer_amount', x: 24, w: 345 }] }));
+    const result = await harness.call('verify', { configPath: await validConfig(), contract });
+    expect(result.isError).toBe(false);
+    expect(result.text).toMatch(/\n\n## parity\nFAILED: the contract's tables compared nothing — .*$/);
+    expect(result.images).toEqual([frame('android'), frame('ios')]);
+  });
+
   it("control for the typo'd path: without the contract the same call reaches both devices", async () => {
     const harness = await connect();
     harness.fakes.android!.nextScreenshot = frame('android');

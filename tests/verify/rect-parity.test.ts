@@ -5,6 +5,7 @@ import {
   compareRectParity,
   evaluateRectAssert,
   formatRectParity,
+  rectAnchorsCompared,
   rectParityVerdict,
   validateRectContract,
 } from '../../src/verify/rect-parity.js';
@@ -495,6 +496,13 @@ describe('compareRectParity — single-platform mode', () => {
 
     const withCard = compare({ ...c, anchors: [...c.anchors, { id: 'card', x: 24 }] }, { android });
     expect(rectParityVerdict(withCard)).toBe('rect parity: WITHIN TOLERANCE (2.00%) on 1 anchor(s) (1 not compared).');
+  });
+
+  it('an anchor over its tolerance was compared, a missing one was not', () => {
+    const c: LayoutContract = { screen: 't', figma_frame_width: 393, anchors: [{ id: 'card', x: 124 }, { id: 'gone', x: 24 }] };
+    const r = compare(c, { android: root(1080, 2400, [leaf('card', px(24), px(500), px(345), 524)]) });
+    expect([r.findings.length, r.missing.length]).toEqual([1, 1]);
+    expect(rectAnchorsCompared(r)).toBe(1);
   });
 
   it('an anchor whose y gives a gap to judge is compared', () => {
