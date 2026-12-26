@@ -124,6 +124,11 @@ export interface FocusGround {
   adapter: Pick<DeviceAdapter, 'uiTree' | 'tap' | 'typeText'>;
   /** The keyboard's frame while it is on the screen. */
   keyboard(s: LabState): Promise<Rect | undefined>;
+  /**
+   * Android: `input text` ends the touch mode, and a window that opens out of it focuses its first field and raises the
+   * keyboard (measured on API 37, 2026-12-26). A touch before the launch keeps the keyboard down.
+   */
+  keysEndTouch?: boolean;
   over(): boolean;
   pause(ms: number): Promise<unknown>;
   now(): number;
@@ -204,8 +209,9 @@ export async function focus(g: FocusGround, kept: (r: FocusReading) => void = ()
   const failed = new Map<Group, { times: number; since: number }>();
   const proven = new Set<Group>();
   let live = groupsOf(g.fields);
-  /** The cell in front, when a trial left it so. */
+  /** The cell in front, when a trial left it so, and where that trial tapped. */
   let front: string | undefined;
+  let typedAt: Point | undefined;
 
   const screen = async (field: Field) => {
     const s = await g.lab(field.app).state();
@@ -215,9 +221,20 @@ export async function focus(g: FocusGround, kept: (r: FocusReading) => void = ()
   const stand = async (group: Group): Promise<LabState> => {
     const { field, situation } = group;
     if (situation === 'down' || front !== field.cell || unfit(group, await screen(field)) !== undefined) {
-      front = undefined;
-      const launched = await g.lab(field.app).launch(field.cell);
-      front = field.cell;
+      const launch = async () => {
+        front = undefined;
+        const s = await g.lab(field.app).launch(field.cell);
+        front = field.cell;
+        return s;
+      };
+      // In front still: a touch there does no harm, as the app is stopped next.
+      if (g.keysEndTouch === true && front !== undefined && typedAt !== undefined) await g.adapter.tap(typedAt.x, typedAt.y);
+      let launched = await launch();
+      if (g.keysEndTouch === true && situation === 'down' && (await screen(field)).keyboard !== undefined) {
+        const at = centreOf(launched, field.tag);
+        await g.adapter.tap(at.x, at.y);
+        launched = await launch();
+      }
       if (situation === 'up') {
         const from = centreOf(launched, field.from);
         await g.adapter.tap(from.x, from.y);
@@ -238,6 +255,7 @@ export async function focus(g: FocusGround, kept: (r: FocusReading) => void = ()
     const before = await stand(group);
     const at = centreOf(before, tag);
     await g.adapter.tap(at.x, at.y);
+    typedAt = at;
     const tapped = g.now();
     await g.pause(wait);
     const waited = Math.round(g.now() - tapped);
@@ -398,7 +416,7 @@ export const focusMain = (o: { serial?: string; out?: string }): Promise<number>
           return k.state === 'shown' ? k.frame : undefined;
         };
         try {
-          return await focusAnswer({ fields: ANDROID_FIELDS, lab: (app) => labs[app], adapter, keyboard, over, pause, now: () => performance.now() }, kept);
+          return await focusAnswer({ fields: ANDROID_FIELDS, lab: (app) => labs[app], adapter, keyboard, keysEndTouch: true, over, pause, now: () => performance.now() }, kept);
         } finally {
           await adapter.dispose?.();
         }
