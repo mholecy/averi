@@ -1069,5 +1069,5 @@ bringing up. Failing later still, it took the new start's `/status` answer for t
 
 So once its probes are done, a failed `/source` whose start is no longer the one up is sent once more, on the start that
 is, or that `ensureRunning` brings up. It stops and drains nothing. It counts as that read's one restart, so a read
-still asks at most twice. Held by tests on a fake WebDriverAgent ("two reads in flight on a start that wedges"); not
+still asks at most twice; when the second start was replaced too, the read fails saying so. Held by tests on a fake WebDriverAgent ("two reads in flight on a start that wedges"); not
 yet seen on a simulator.

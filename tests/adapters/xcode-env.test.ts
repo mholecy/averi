@@ -5,6 +5,9 @@ vi.mock('node:fs', async (importOriginal) => ({ ...(await importOriginal<typeof 
 import { ExecError, type ExecFn, type ExecOptions } from '../../src/adapters/exec.js';
 import { detectXcodeEnv, simctl } from '../../src/adapters/xcode-env.js';
 
+const FIND = 'xcrun --find simctl';
+const notFound = () => new ExecError({ command: FIND, exitCode: 72, stderr: 'xcrun: error: unable to find utility "simctl"' });
+
 describe('simctl', () => {
   beforeEach(() => vi.stubEnv('DEVELOPER_DIR', ''));
   afterEach(() => {
@@ -17,7 +20,7 @@ describe('simctl', () => {
     const fn: ExecFn = async (cmd, args, opts) => {
       calls.push({ cmd, args, opts });
       // As when xcode-select points at CommandLineTools.
-      if (args[0] === '--find') throw new Error('xcrun: error: unable to find utility "simctl"');
+      if (args[0] === '--find') throw notFound();
       return { stdout: Buffer.from('ok'), stderr: '' };
     };
     return { fn, calls };
@@ -54,12 +57,10 @@ describe('simctl', () => {
     };
     return { fn, probes: () => probes };
   }
-  const FIND = 'xcrun --find simctl';
-  const notFound = () => new ExecError({ command: FIND, exitCode: 72, stderr: 'xcrun: error: unable to find utility "simctl"' });
-
   it.each([
     ['timed out', new ExecError({ command: FIND, exitCode: null, stderr: '', timedOut: true })],
     ['was killed', new ExecError({ command: FIND, exitCode: null, stderr: '', signal: 'SIGKILL' })],
+    ['could not be spawned', new ExecError({ command: FIND, exitCode: null, stderr: 'spawn EAGAIN' })],
   ])('a probe that %s serves its own call only: the next one probes again', async (_, failure) => {
     const { fn, probes } = probing(failure);
     expect(await detectXcodeEnv(fn)).toEqual(XCODE_ENV);
@@ -76,6 +77,19 @@ describe('simctl', () => {
     expect(await detectXcodeEnv(fn)).toEqual(XCODE_ENV);
     expect(await detectXcodeEnv(fn)).toEqual(XCODE_ENV);
     expect(probes()).toBe(2);
+  });
+
+  it('a probe that did not answer, with no Xcode in /Applications, is said as that: not as a wrong xcode-select', async () => {
+    xcodeInApplications.there = false;
+    const hung = new ExecError({ command: FIND, exitCode: null, stderr: '', timedOut: true });
+    const failure = await detectXcodeEnv(probing(hung).fn).catch((e: unknown) => e as Error);
+    expect(failure).toBe(hung);
+  });
+
+  it('gives the probe a timeout of its own, so a hanging xcrun does not hold every call for exec\'s 30 s', async () => {
+    const { fn, calls } = fakeExec();
+    await detectXcodeEnv(fn);
+    expect(calls).toEqual([{ cmd: 'xcrun', args: ['--find', 'simctl'], opts: { timeoutMs: 10_000 } }]);
   });
 
   it('calls that overlap share one probe, a failing one too', async () => {

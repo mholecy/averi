@@ -39,7 +39,9 @@ ADR 0043's A109 amendment; the replies byte for byte).
 Amended 2026-12-22 (A229: runIdb reads a failure for what it says of the simulator's companion, and recovers from one
 kind — see the amendment below).
 Amended 2026-12-25 (A248: the helper is started at a launch, a link or a tree read, before its first call, and serves
-`describe --json` too — see the amendment at the end).
+`describe --json` too — see the amendment below).
+Amended 2026-12-26 (one budget over the helper and the CLI behind it; `longPress` deleted; one exit kill for both
+helpers — see the amendment below).
 
 ## Context
 
@@ -1039,7 +1041,7 @@ idb-companion.test.ts and, against the real fb-idb, in idb-helper-contract.test.
 ## Amendment: one budget over the helper and the CLI behind it (2026-12-26)
 
 - The CLI that runs after a helper which died, or never took the request, gets what is left of the caller's timeout, at
-  least 1 ms. Before, it got the whole timeout again. A call no helper took keeps its timeout as given.
+  least 1 ms. Before, it got the whole timeout again. A call never handed to a helper keeps its timeout as given.
 - `ui tap X Y --duration S` left `HID_ARGV`: `longPress`, its only caller, was used by no tool or step and is deleted.
 - The kill of children at the process's exit is one module for this helper and Android's reader
   (`adapters/exit-kill.ts`). A kill that throws spares no other child.

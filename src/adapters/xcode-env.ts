@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { exec as defaultExec, ExecError, type ExecFn } from './exec.js';
 
-/** xcode-select often points at CommandLineTools, which has no simctl; `DEVELOPER_DIR` avoids asking for sudo. */
 type XcodeEnv = Record<string, string> | undefined;
 
 const memo = new WeakMap<ExecFn, Promise<XcodeEnv>>();
@@ -24,14 +23,19 @@ export async function simctl(exec: ExecFn, args: readonly string[], timeoutMs?: 
   return exec('xcrun', ['simctl', ...args], { env, ...(timeoutMs ? { timeoutMs } : {}) });
 }
 
+/** About ten times what `xcrun` takes with its cache empty (0.9 s); with it filled, a few milliseconds. */
+const PROBE_TIMEOUT_MS = 10_000;
+
+/** xcode-select often points at CommandLineTools, which has no simctl; `DEVELOPER_DIR` avoids asking for sudo. */
 async function probe(exec: ExecFn): Promise<{ env: XcodeEnv; lasting: boolean }> {
   if (process.env.DEVELOPER_DIR) return { env: undefined, lasting: true };
   try {
-    await exec('xcrun', ['--find', 'simctl']);
+    await exec('xcrun', ['--find', 'simctl'], { timeoutMs: PROBE_TIMEOUT_MS });
     return { env: undefined, lasting: true };
   } catch (e) {
     const xcode = '/Applications/Xcode.app/Contents/Developer';
-    if (existsSync(xcode)) return { env: { DEVELOPER_DIR: xcode }, lasting: !(e instanceof ExecError && e.didNotAnswer) };
+    if (existsSync(xcode)) return { env: { DEVELOPER_DIR: xcode }, lasting: e instanceof ExecError && e.exitCode !== null };
+    if (e instanceof ExecError && e.didNotAnswer) throw e;
     throw new Error(
       'simctl not found: xcode-select points at CommandLineTools and no ' +
         '/Applications/Xcode.app — install Xcode or run ' +

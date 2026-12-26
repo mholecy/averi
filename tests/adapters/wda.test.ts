@@ -1850,6 +1850,38 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     errSpy.mockRestore();
   }, 5_000);
 
+  it('a read sent twice whose second start was replaced too says so: the newer start answering /status is no deep tree of its own', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let stopped = 0;
+    const fetcher = fakeFetch((url): Reply =>
+      spawner.spawns.length === stopped ? 'refused' : url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: APP });
+    const reads: (() => void)[] = [];
+    const fetchFn: FetchFn = async (url, init) => {
+      if (!url.includes('/source')) return fetcher.fn(url, init);
+      await new Promise<void>((fail) => reads.push(fail));
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    };
+    const { exec, killProcess } = seams(() => [], []);
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    const read = server.source();
+    read.catch(() => undefined);
+    for (const start of [0, 1]) {
+      while (reads.length <= start) await new Promise((r) => setTimeout(r, 1));
+      server.stop();
+      stopped = spawner.spawns.length;
+      await server.ensureRunning();
+      reads[start]();
+    }
+    const failure = await read.then(() => undefined, (e: Error) => e);
+    expect(failure?.message).toMatch(/^WDA GET \/source did not complete on port \d+ \(udid AAAA-1111\): The operation was aborted due to timeout — /);
+    expect(failure?.message).toContain('the start of WebDriverAgent it was sent on was replaced meanwhile, for the second time in this read');
+    expect(failure?.message).toContain('Read again');
+    expect(failure?.message).not.toMatch(/deep tree|pkill/);
+    expect(spawner.spawns).toHaveLength(3);
+    server.stop();
+  }, 5_000);
+
   describe('two reads in flight on a start that wedges', () => {
     /** The first start answers until its first /source; each /source there fails, and the next start comes up, when the test says so. */
     async function wedged() {
