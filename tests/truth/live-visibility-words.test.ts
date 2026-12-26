@@ -57,6 +57,19 @@ describe('judgeTap\'s verdicts, whole', () => {
     expect(judgeTap('T', true, tapped, state({ events: [tap('T'), tap('U')] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-claim', kind: 'Tapped', why: `averi says ${tapped} — the app fired tap U besides T` });
     expect(judgeTap('T', true, tapped, state({ events: [tap('T'), { kind: 'tab', tag: 'T', at }] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-claim', kind: 'Tapped', why: `averi says ${tapped} — the app fired tab T besides T` });
   });
+  it('tap-claim: the target fired more than once for one tap', () => {
+    expect(judgeTap('T', true, tapped, state({ events: [tap('T'), tap('T')] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-claim', kind: 'Tapped', why: `averi says ${tapped} — T fired 2×` });
+  });
+  it("counted from the state read before the tap: a press of the target before it is not the tap's, nor the tap's proof; another target's still counts", () => {
+    const pressed = state({ events: [tap('T'), tap('T')] });
+    const after = (...tags: string[]) => state({ events: [...pressed.events, ...tags.map(tap)] });
+    const judge = (s: LabState, before = pressed) => judgeTap('T', true, tapped, s, launched, before);
+    expect(judge(after('T'))).toEqual({ outcome: 'ok', kind: 'Tapped', why: tapped });
+    expect(judge(after())).toEqual({ outcome: 'MISMATCH', cls: 'tap-claim', kind: 'Tapped', why: `averi says ${tapped} — the app logged nothing` });
+    expect(judge(after('T', 'T'))).toMatchObject({ outcome: 'MISMATCH', why: `averi says ${tapped} — T fired 2×` });
+    const other = state({ events: [tap('U')] });
+    expect(judge(state({ events: [tap('U'), tap('T')] }), other)).toMatchObject({ outcome: 'MISMATCH', why: `averi says ${tapped} — the app fired tap U besides T` });
+  });
   it('a refusal: with something fired, tap-refused-fired; of a target a tap reaches, LOUD; else ok', () => {
     expect(judgeTap('T', false, 'ERROR covered; nothing was tapped', state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-refused-fired', kind: 'refused', why: 'averi refused (ERROR covered; nothing was tapped) — yet the app logged dismissed sheet' });
     expect(judgeTap('T', true, 'ERROR covered; nothing was tapped', state(), launched)).toEqual({ outcome: 'LOUD', cls: 'tap-refused', kind: 'refused', why: 'refused a target a tap reaches, nothing fired: ERROR covered; nothing was tapped' });
@@ -164,6 +177,13 @@ describe('judgeScroll\'s verdicts, whole', () => {
   it('ok: the stop and the tap after it, both quoted; a stop with no tap after it, the stop', () => {
     expect(judgeScroll(c, [STOP, 'Tapped id:"x"'], reached, launched)).toEqual({ outcome: 'ok', kind: 'visible', why: `${STOP}; then Tapped id:"x"`, app: app(reached) });
     expect(judgeScroll(c, [STOP], reached, launched)).toEqual({ outcome: 'ok', kind: 'visible', why: STOP, app: app(reached) });
+  });
+  it("a stroke's press of the target before the stop is not the tap's: one tap after the stop is ok, two or none are not", () => {
+    const atStop = { ...reached, events: [tap('T')] };
+    const judge = (...after: string[]) => judgeScroll(c, [STOP, 'Tapped id:"x"'], { ...reached, events: [...atStop.events, ...after.map(tap)] }, launched, atStop);
+    expect(judge('T')).toMatchObject({ outcome: 'ok' });
+    expect(judge('T', 'T')).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
+    expect(judge()).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
   });
   it('a stop that held, then a refusal of the target the stop showed: the tap\'s LOUD, after the stop', () => {
     const quiet = { ...reached, events: [] };

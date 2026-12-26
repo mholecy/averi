@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { SOURCE_ROUTE, wdaProjectPath } from '../../src/adapters/wda.js';
-import { ACTIONS_ROUTE, BLOCKS, copyWda, differing, IDLE_REPEAT, IDLES, judgeIdle, measureWda, MOMENTS, OFFSETS_MS, PAIRS, patchedSource, READS, REST, type Build, type WdaGround } from '../../scripts/truth/measure-wda.js';
+import { SOURCE_ROUTE, wdaProjectPath, WdaServer } from '../../src/adapters/wda.js';
+import { ACTIONS_ROUTE, BLOCKS, copyWda, differing, IDLE_REPEAT, IDLES, judgeActions, judgeIdle, measureWda, MOMENTS, OFFSETS_MS, PAIRS, patchedSource, READS, REST, wdaGround, type Build, type WdaGround } from '../../scripts/truth/measure-wda.js';
+import { IosLab } from '../../scripts/truth/lab-device.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
 const HELPERS = 'WebDriverAgentLib/Categories/XCUIApplication+FBHelpers.m';
@@ -138,6 +139,14 @@ describe('a252-actions', () => {
 
   it('another tree is wrong, whatever the gain', async () => {
     expect((await run({ ...cheaper, otherTree: true })).wrong).toBe("averi's tree is another one without customActions: scroll-bounded, sheet-long-list");
+  });
+
+  it('CHANGE is never said beside a tree that differs, nor beside something missing', async () => {
+    expect((await run({ ...cheaper, otherTree: true })).said).toMatch(/^LEAVE it/);
+    const blocks = (await run(cheaper)).readings;
+    const judged = (missing: string[]) => judgeActions({ leg: 'a252-actions', question: '', missing, readings: blocks }).said;
+    expect(judged([])).toMatch(/^CHANGE averi/);
+    expect(judged(['block 6 (patched): build failed'])).toMatch(/^CANNOT TELL/);
   });
 
   it('a patch that does not fit starts nothing; one that is not in the build tells nothing', async () => {
@@ -284,4 +293,31 @@ describe('judgeIdle', () => {
 it('differing: a node moved counts on both sides, one added once, none for the same tree', () => {
   const tree = (...ys: number[]) => parseWdaSourceValue({ value: { type: 'Application', rect: { x: 0, y: 0, width: 402, height: 874 }, children: ys.map((y) => ({ type: 'Button', name: 'a', label: 'a', rect: { x: 0, y, width: 9, height: 9 } })) } });
   expect([differing(tree(1, 2), tree(1, 2)), differing(tree(1), tree(2)), differing(tree(1, 1), tree(1))]).toEqual([0, 2, 1]);
+});
+
+it('an up whose first read fails ends the server it started, and says why the read failed', async () => {
+  const [started, ended]: [unknown[], unknown[]] = [[], []];
+  const source = vi.spyOn(WdaServer.prototype, 'source').mockImplementation(async function (this: WdaServer) {
+    started.push(this);
+    throw new Error('GET /source did not complete');
+  });
+  const shutdown = vi.spyOn(WdaServer.prototype, 'shutdown').mockImplementation(async function (this: WdaServer) {
+    ended.push(this);
+    throw new Error('the server did not end');
+  });
+  const work = mkdtempSync(join(tmpdir(), 'measure-wda-'));
+  try {
+    const g = wdaGround({ lab: new IosLab('U'), work, write: () => undefined, wait: async () => undefined });
+    for (let i = 1; i <= 2; i++) {
+      await expect(g.up('patched')).rejects.toThrow('GET /source did not complete');
+      expect(ended).toEqual(started);
+      expect(ended).toHaveLength(i);
+    }
+    await g.shutdown();
+    expect(ended).toHaveLength(2);
+  } finally {
+    source.mockRestore();
+    shutdown.mockRestore();
+    rmSync(work, { recursive: true, force: true });
+  }
 });

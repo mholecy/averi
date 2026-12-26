@@ -5,8 +5,9 @@ import { promisify } from 'node:util';
 import { shellQuote } from '../../src/adapters/adb-shell.js';
 import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import { monotonicNow } from '../../src/util/clock.js';
+import { errorMessage } from '../../src/util/error-message.js';
 import { isMain } from '../is-main.js';
-import { HOME_COMMAND, pause } from './lab-device.js';
+import { AndroidLab, HOME_COMMAND, LAB_AVDS, pause } from './lab-device.js';
 
 /**
  * The window manager's dumps on a device with a second display: an overlay set for the capture and put back after
@@ -80,6 +81,12 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (serial === undefined || out === undefined) {
     console.error('usage: capture-two-display.ts --serial <serial> --out <dir>');
     return 2;
+  }
+  try {
+    await new AndroidLab(serial, { avds: LAB_AVDS }).guard();
+  } catch (e) {
+    console.error(errorMessage(e));
+    return 1;
   }
   await mkdir(out, { recursive: true });
   const lines: string[] = [];

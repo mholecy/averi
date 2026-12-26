@@ -5,6 +5,8 @@ an overlay display for the capture only, from branch feat/a35-two-display at mai
 
     node --import tsx scripts/truth/capture-two-display.ts --serial emulator-5554 --out <dir>
 
+Since 2026-12-26 the script refuses an AVD that is not the lab's, this one too: a repeat takes a lab AVD.
+
 The script sets `overlay_display_devices` to `720x1280/320`, waits for the second display in `dumpsys window displays`,
 reads the adapter's own shell lines (src/adapters/android-wm.ts, word for word) in three states, then removes the root
 tasks it started, puts the setting back and checks it (capture.log.txt: the before and after lines).

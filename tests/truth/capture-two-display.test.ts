@@ -1,5 +1,8 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { waitFor } from '../../scripts/truth/capture-two-display.js';
+import { main, waitFor } from '../../scripts/truth/capture-two-display.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -38,4 +41,23 @@ describe('capture-two-display waitFor: a 15 s deadline on the elapsed clock', ()
     await vi.advanceTimersByTimeAsync(1_000);
     expect(outcome).toBe('timed out (15000 ms) waiting for one display again');
   });
+});
+
+it("an emulator that is not the lab's is refused by its AVD's name: no shell line reaches it, and no folder is made", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'two-display-'));
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const { PATH } = process.env;
+  try {
+    const log = join(dir, 'adb.log');
+    writeFileSync(join(dir, 'adb'), `#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in *'emu avd name') printf 'Personal_Phone\\nOK\\n';; esac\n`, { mode: 0o755 });
+    process.env.PATH = `${dir}${delimiter}${PATH}`;
+    expect(await main(['--serial', 'emulator-5554', '--out', join(dir, 'out')])).toBe(1);
+    expect(readFileSync(log, 'utf8')).toBe('-s emulator-5554 emu avd name\n');
+    expect(said.mock.calls.join()).toContain('AVD "Personal_Phone"');
+    expect(existsSync(join(dir, 'out'))).toBe(false);
+  } finally {
+    process.env.PATH = PATH;
+    said.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

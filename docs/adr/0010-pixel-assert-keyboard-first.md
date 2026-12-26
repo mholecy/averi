@@ -1872,8 +1872,10 @@ The upright values are the ones A201 tabled (the Air's was the default for an un
 **The drags.** 72 injected drags (idb and WebDriverAgent, both ways up, the first three simulators), starting above the
 zone, in its middle and 3 pt off the edge, upwards and sideways: none left the app, and the app saw each touch where it
 was sent. This says that injected input did not trigger the system's gesture on iOS 27.0. It says nothing of a finger or of
-another iOS version, both unmeasured. The band is for strokes: a planned stroke that went home would be a silent
-wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the app's, as before.
+another iOS version, both unmeasured. (Since 2026-12-26 the leg says a drag left the app only where the app also logs
+nothing of a tap sent after it: WebDriverAgent can name SpringBoard with the app up.) The band is for strokes: a planned
+stroke that went home would be a silent wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the
+app's, as before.
 
 **Decision.** `src/adapters/types.ts#DeviceScreen` carries `gestureBand` as two lines, `upright` (A201's) and `sideways`
 (`src/adapters/ios-screen-bands.ts#iosGestureBand`: the shorter side less 20; 382 on the iPhone 17), the latter for every

@@ -322,6 +322,20 @@ async function keepHeld(answer: Answer, leg: Leg, lab: MeasureLab, cell: string)
   await attempt(answer, `${cell} screenshot`, async () => leg.write(`${cell}.png`, await lab.screenshot()));
 }
 
+/** Far below any bar: a tap there tells idb's points, and that the app still takes taps. */
+const FAR_BELOW: XY = [100, 150];
+
+/**
+ * WebDriverAgent can name SpringBoard with the app up. The drag's own touch proves nothing: a drag that leaves may log
+ * its touch-down first.
+ */
+async function leftTheApp(leg: Leg, lab: MeasureLab, front: string, tapAt: XY | undefined): Promise<boolean> {
+  const next = tapAt && (await loggedOf(leg, lab, tapAt).catch(() => undefined));
+  if (next?.logged.length === 0) return true;
+  if (next !== undefined && pointsOf(next.logged, 'touch').some((p) => touchesAt(p, FAR_BELOW))) return false;
+  throw new Error(`WebDriverAgent names ${front} in front, and no tap tells whether the app was left`);
+}
+
 async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
   const answer: Answer = { leg: 'a219', question: "What is this device's bottom safe-area inset upright and on its side, and does an injected drag that starts in it leave the app?", missing: [], readings: [] };
   const lab = leg.lab('native');
@@ -340,12 +354,11 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       if (held !== (sideways ? 'sideways' : 'upright')) throw new Error(`the screen is held ${held}`);
       if (safeArea === undefined) throw new Error('the app reports no safe area');
       if (!withDrags) return;
-      const probe: XY = [100, 150];
-      const { logged, sends } = await loggedOf(leg, lab, probe).catch(() => ({ logged: [], sends: TAP_SENDS }));
+      const { logged, sends } = await loggedOf(leg, lab, FAR_BELOW).catch(() => ({ logged: [], sends: TAP_SENDS }));
       if (sends > 1) await relaunch();
       const seen = pointsOf(logged, 'touch').at(0);
-      const forIdb = seen === undefined ? undefined : idbPointOf(screen, probe, seen);
-      if (forIdb === undefined) answer.missing.push(`${cell}: idb's drags — its tap at ${probe.join(',')} was seen at ${seen?.join(',') ?? 'no point'}`);
+      const forIdb = seen === undefined ? undefined : idbPointOf(screen, FAR_BELOW, seen);
+      if (forIdb === undefined) answer.missing.push(`${cell}: idb's drags — its tap at ${FAR_BELOW.join(',')} was seen at ${seen?.join(',') ?? 'no point'}`);
       for (const driver of forIdb === undefined ? (['wda'] as const) : (['idb', 'wda'] as const)) {
         for (const d of dragsOver(screen, safeArea.bottom)) {
           await attempt(answer, `${cell} ${driver} ${d.name}`, async () => {
@@ -357,21 +370,24 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
             await leg.wait(DRAG_SETTLE_MS);
             const front = await leg.wda.front();
             const touches = touchesOf(await lab.state()).slice(had);
-            const leftApp = front !== bundle;
+            const elsewhere = front !== bundle;
             const at = touches[0] as XY | undefined;
-            const delivered = at !== undefined && touchesAt(at, d.from);
-            const outcome: DragOutcome = leftApp ? 'left the app' : at === undefined ? 'stayed, no touch' : delivered ? 'stayed, touch seen' : 'stayed, touch seen elsewhere';
-            reading.drags.push({ driver, ...d, outcome, front, leftApp, touches });
-            const control = d.name.endsWith('-above');
             const what = `${cell} ${driver} ${d.name}`;
-            // Without its control a drag from the inset says nothing: it may never have been injected.
-            if (at !== undefined && !delivered) answer.missing.push(`${what}: sent from ${d.from.join(',')}, seen at ${at.join(',')}`);
-            else if (control && at === undefined) answer.missing.push(`${what}: the app saw no touch of the control drag sent from ${d.from.join(',')}`);
             try {
-              if (leftApp || !control) leg.write(`${cell}.${driver}.${d.name}.png`, await lab.screenshot());
+              // Before the tap that tells whether the app was left: on the home screen that tap may open another app.
+              const early = elsewhere ? await lab.screenshot().catch(() => undefined) : undefined;
+              const leftApp = elsewhere && (await leftTheApp(leg, lab, front, forIdb?.(FAR_BELOW)));
+              const delivered = at !== undefined && touchesAt(at, d.from);
+              const outcome: DragOutcome = leftApp ? 'left the app' : at === undefined ? 'stayed, no touch' : delivered ? 'stayed, touch seen' : 'stayed, touch seen elsewhere';
+              reading.drags.push({ driver, ...d, outcome, front, leftApp, touches });
+              const control = d.name.endsWith('-above');
+              // Without its control a drag from the inset says nothing: it may never have been injected.
+              if (at !== undefined && !delivered) answer.missing.push(`${what}: sent from ${d.from.join(',')}, seen at ${at.join(',')}`);
+              else if (control && at === undefined) answer.missing.push(`${what}: the app saw no touch of the control drag sent from ${d.from.join(',')}`);
+              if (leftApp || !control) leg.write(`${cell}.${driver}.${d.name}.png`, early ?? (await lab.screenshot()));
             } finally {
               // What a drag left over the app (an iPad's Dock) must not meet the next one.
-              if (leftApp || at === undefined || d.name.startsWith('up-')) await relaunch();
+              if (elsewhere || at === undefined || d.name.startsWith('up-')) await relaunch();
             }
           });
         }
@@ -517,9 +533,6 @@ export function bandTaker(logged: readonly ProbeEvent[], at: XY, inFront: boolea
   if (bar) return 'the status bar';
   return inFront ? undefined : 'left the app';
 }
-
-/** Far below any bar: a tap there tells idb's points, and that the control still takes taps. */
-const FAR_BELOW: XY = [100, 150];
 
 async function a243(leg: Leg, upright: boolean): Promise<Answer> {
   const answer: Answer = { leg: 'a243', question: "Does a tap at the screen's top reach a control of the app lying there, or the status bar?", missing: [], readings: [] };

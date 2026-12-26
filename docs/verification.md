@@ -342,7 +342,8 @@ goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outsi
 (`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245, A252, A253's capture pair and A259). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
-`answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
+`answer.json` is read first, and a poorer run never replaces a richer record, unless it is a FAIL and the record is none
+(only the Android measurements write a verdict into their answer). A run that rewrites a committed record
 leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
@@ -429,7 +430,7 @@ the row says otherwise.
 | `scripts/truth/calibrate.ts` | `[--worktrees <dir>] [--note <n>,<n>] [--out <file>] [--remove] [--cache <dir>] [--no-cache]` | 0, or 1 on a verdict the table does not expect or an unrecorded regression |
 | `scripts/truth/catalog.ts` | none: rewrites `fixtures/apps/cells.json`; `--check` writes nothing | `--check`: 1 when the file is stale |
 | `scripts/truth/capture.ts`, `scripts/truth/capture-android.ts` | | 1 on a broken or failed cell, or a halted run |
-| `scripts/truth/capture-two-display.ts` | | 1 failed or refused; 2 usage |
+| `scripts/truth/capture-two-display.ts` | | 1 failed, or refused (no lab AVD, or a second display already there); 2 usage |
 | `scripts/truth/live.ts` | `--shots <dir>`, `--app native\|react-native` | 1 on a failure, as its summary lists them |
 | `scripts/truth/measure-ios.ts` | | 1 when a reading is missing or wrong |
 | `scripts/truth/a216-probe.ts` | | 1 not whole, or not put back; 2 refused; 130 interrupted |

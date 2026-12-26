@@ -1139,3 +1139,38 @@ describe('a broken averi where a forms case expects a refusal, the app left as t
     }
   });
 });
+
+describe('a tap fires its control once', () => {
+  const caseOf = async (app: 'native' | 'react-native', id: string) => (await selectCases({ platform: 'android', app, groups: ['forms'], only: [id] }))[0];
+
+  it('k4: one submit is ok, two are a MISMATCH though averi says Tapped', async () => {
+    const { state, launched } = k('k4');
+    const judge = async (submits: number) => (await caseOf('native', 'k4')).judge({ ...state, submits: Array.from({ length: submits }, () => ({ at: 1 })) } as LabState, ['Tapped id:"lab.form-keyboard.submit"'], 'uiautomator', launched, []);
+    expect(await judge(1)).toMatchObject({ outcome: 'ok' });
+    expect(await judge(2)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringContaining('submits: 2') });
+  });
+
+  it('rn6: the icon pressed twice is a MISMATCH', async () => {
+    const { state, launched, replies } = recordedCase(readLiveRecord('android-rn-r7final-1.json'), 'uiautomator', 'rn6');
+    const press = state.events.find((e) => e.kind === 'tap' && e.tag === 'I')!;
+    const rn6 = await caseOf('react-native', 'rn6');
+    expect(rn6.judge(state, replies, 'uiautomator', launched, [])).toMatchObject({ outcome: 'ok' });
+    expect(rn6.judge({ ...state, events: [...state.events, press] }, replies, 'uiautomator', launched, [])).toMatchObject({ outcome: 'MISMATCH', why: expect.stringContaining('pressed 2×') });
+  });
+});
+
+describe('a clear is proven only over a fill that landed', () => {
+  const FAILED_FILL = 'ERROR fill: typed 3 characters but the field shows 0';
+  it.each([
+    ['rn6', 'react-native', 'android-rn-r7final-1.json'],
+    ['os2', 'native', 'd72-outer-spaces/android-forms-d72-fix.json'],
+    ['f7', 'native', 'android-forms-d61-whole.json'],
+  ] as const)('%s: ok as recorded, LOUD where the first fill failed, a harness fault where it threw', async (id, app, file) => {
+    const r = recordedCase(readLiveRecord(file), 'uiautomator', id);
+    const [c] = await selectCases({ platform: 'android', app, groups: ['forms'], only: [id] });
+    const judge = (first: string) => c.judge(r.state, [first, ...r.replies.slice(1)], 'uiautomator', r.launched, []);
+    expect(judge(r.replies[0])).toMatchObject({ outcome: 'ok' });
+    expect(judge(FAILED_FILL)).toMatchObject({ outcome: 'LOUD', why: expect.stringContaining(FAILED_FILL) });
+    expect(judge('ERROR (thrown) MCP error -32001: Request timed out')).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
+  });
+});

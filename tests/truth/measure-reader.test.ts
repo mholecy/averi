@@ -224,7 +224,7 @@ it('the watch on the device ends by itself, and says when it met no reader', () 
   expect(watchCommand(41)).toContain('-gt 250');
 });
 
-function treesOn(o: { stale?: boolean; drops?: boolean; ticks?: number; phases?: boolean } = {}) {
+function treesOn(o: { unprimed?: 'throws' | 'no tree'; stale?: boolean; drops?: boolean; ticks?: number; phases?: boolean } = {}) {
   const { ground } = groundOf((n) => n);
   let [cell, connection, dumps, launches, polls] = ['', 0, 0, 0, 0];
   let held = false;
@@ -262,6 +262,8 @@ function treesOn(o: { stale?: boolean; drops?: boolean; ticks?: number; phases?:
     read: async () => {
       connect();
       log.push('read');
+      if (log.at(-2) !== 'launch' && o.unprimed === 'throws') throw new ReaderFailure('null-root', 'null root node');
+      if (log.at(-2) !== 'launch' && o.unprimed === 'no tree') return { xml: 'null root node', connection, connect: 0, quiet: 0, walk: 0, during: 0, hostMs: 0 };
       const xml = o.stale === true ? (cached ??= shown()) : shown();
       return { xml, connection, connect: 0, quiet: 0, walk: 0, during: 0, hostMs: 0 };
     },
@@ -281,6 +283,15 @@ describe('trees on a fake phone', () => {
 
   it('a held reader that keeps the tree of before the launch FAILS: a new connection is never asked instead', async () => {
     expect(await ranOn('trees', treesOn({ stale: true }).ground)).toMatchObject({ verdict: 'FAIL', why: expect.stringContaining('0 of 3 cells') });
+  });
+
+  it.each(['throws', 'no tree'] as const)('no whole tree read before the launch (%s): an equal tree proves nothing and is missing; one that differs still FAILS', async (unprimed) => {
+    const r = await LEG_RUNS.trees.run(treesOn({ unprimed }).ground);
+    expect(r).toEqual({ readings: [], missing: ['open', 'fab', 'rn-field'].map((cell) => `${cell}: no whole tree was read before the launch, so a stale one could not have shown`) });
+    expect(LEG_RUNS.trees.judge(r).verdict).toBe('INCONCLUSIVE');
+    const { ground } = treesOn({ unprimed });
+    const lab: LegLab = { ...ground.labs.native, adb: async () => (await ground.labs.native.adb(), { stdout: '<hierarchy rotation="0"><node text="other" bounds="[0,0][9,9]" /></hierarchy>' }) };
+    expect(await ranOn('trees', { ...ground, labs: { native: lab, 'react-native': lab } })).toMatchObject({ verdict: 'FAIL', why: expect.stringContaining('0 of 3 cells') });
   });
 
   it('a mismatch is excused only where two dumps differ too, and then a held read across another launch decides', async () => {
