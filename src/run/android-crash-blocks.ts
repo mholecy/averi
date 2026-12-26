@@ -1,7 +1,9 @@
 import { mentionOf, SIGNATURE_CONTEXT_LINES, type CrashBlock, type Whose } from './crash-block.js';
 
 const FORCE_FINISHING = /Force finishing activity/;
-const SIGNATURES = [/FATAL EXCEPTION/, /ANR in /, FORCE_FINISHING, /native crash/i, /SIGSEGV|SIGABRT/, /\bsignal \d+ \(SIG/];
+const ANR = /ANR in /;
+const SIGNATURES = [/FATAL EXCEPTION/, ANR, FORCE_FINISHING, /native crash/i, /SIGSEGV|SIGABRT/, /\bsignal \d+ \(SIG/];
+const ANR_PID = /: PID: (\d+)\s*$/;
 const CRASH_REPORT = /(?:\bProcess: |\bCmdline: |>>> )([\w-]+(?:\.[\w-]+)+)/;
 const SYSTEM_REPORT = /(?:\bANR in |\bForce finishing activity (?:\d+ )?(?:ActivityRecord\{\S+ \S+ )?)([\w-]+(?:\.[\w-]+)+)/;
 const LOGCAT_PID = /^\S+ \S+\s+(\d+)\s+\d+ [VDIWEF] /;
@@ -82,33 +84,49 @@ function tellingLines(tombstone: TombstoneLine[]): number[] {
   return [...head, ...backtrace].slice(0, TOMBSTONE_LINES).map(({ at }) => at);
 }
 
+/** An ANR and a finished activity are written by system_server, so their writer is not who crashed. */
+function crashedPidAt(i: number, lines: string[]): string | undefined {
+  const writer = logcatPid(lines[i]);
+  if (FORCE_FINISHING.test(lines[i])) return undefined;
+  if (!ANR.test(lines[i])) return FATAL_SIGNAL_PROCESS.exec(lines[i])?.[1] ?? writer;
+  const report = lines.slice(i + 1, i + SIGNATURE_CONTEXT_LINES).filter((line) => logcatPid(line) === writer);
+  return report.flatMap((line) => ANR_PID.exec(line)?.[1] ?? [])[0];
+}
+
 export function androidCrashBlocks(lines: string[], appId: string): CrashBlock[] {
   const byPid = reportedProcesses(lines);
-  const blockOf = (at: number[], crashedPid: string | undefined): CrashBlock => ({
-    at,
-    whose: whoseCrash(at.map((i) => lines[i]), appId, byPid),
+  const blockOf = (lineIndices: number[], crashedPid: string | undefined): CrashBlock => ({
+    lineIndices,
+    whose: whoseCrash(lineIndices.map((i) => lines[i]), appId, byPid),
     crashedPid,
-    isAftermath: FORCE_FINISHING.test(lines[at[0]]),
+    isAftermath: FORCE_FINISHING.test(lines[lineIndices[0]]),
   });
   const blocks: CrashBlock[] = [];
   const inTombstone = new Set<number>();
   for (const [dumper, tombstone] of tombstonesByDumper(lines)) {
-    const at = tellingLines(tombstone);
-    if (at.length === 0) continue;
+    const telling = tellingLines(tombstone);
+    if (telling.length === 0) continue;
     for (const line of tombstone) inTombstone.add(line.at);
     const crashedPid = tombstone.flatMap(({ text }) => TOMBSTONE_PID.exec(text)?.[1] ?? [])[0];
-    blocks.push(blockOf(at, crashedPid ?? dumper));
+    blocks.push(blockOf(telling, crashedPid ?? dumper));
   }
-  for (let i = 0; i < lines.length; i++) {
-    if (inTombstone.has(i) || !SIGNATURES.some((p) => p.test(lines[i]))) continue;
-    const window = lines.slice(i, i + SIGNATURE_CONTEXT_LINES).map((_, offset) => i + offset);
-    blocks.push(
-      blockOf(
-        window.filter((at) => !inTombstone.has(at)),
-        FATAL_SIGNAL_PROCESS.exec(lines[i])?.[1] ?? logcatPid(lines[i]),
-      ),
-    );
-    i += SIGNATURE_CONTEXT_LINES - 1;
+  const isSignature = (i: number): boolean => !inTombstone.has(i) && SIGNATURES.some((p) => p.test(lines[i]));
+  let i = 0;
+  while (i < lines.length) {
+    if (!isSignature(i)) {
+      i++;
+      continue;
+    }
+    const crashedPid = crashedPidAt(i, lines);
+    const startsAnotherCrash = (at: number): boolean => {
+      const pid = isSignature(at) ? crashedPidAt(at, lines) : undefined;
+      return pid !== undefined && pid !== crashedPid;
+    };
+    let end = i + 1;
+    while (end < lines.length && end < i + SIGNATURE_CONTEXT_LINES && !startsAnotherCrash(end)) end++;
+    const window = Array.from({ length: end - i }, (_, offset) => i + offset);
+    blocks.push(blockOf(window.filter((at) => !inTombstone.has(at)), crashedPid));
+    i = end;
   }
-  return blocks.sort((a, b) => a.at[0] - b.at[0]);
+  return blocks.sort((a, b) => a.lineIndices[0] - b.lineIndices[0]);
 }

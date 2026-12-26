@@ -1,4 +1,4 @@
-import { EXCERPT_LINES, mentionOf, SIGNATURE_CONTEXT_LINES, type CrashBlock } from './crash-block.js';
+import { EXCERPT_LINES, mentionOf, SIGNATURE_CONTEXT_LINES, type CrashBlock, type Whose } from './crash-block.js';
 
 const CRASH_MESSAGES = [
   /Terminating app due to uncaught exception/,
@@ -8,72 +8,70 @@ const CRASH_MESSAGES = [
   /Fatal error:/,
 ];
 const LOG_HEADER = /^\d{4}-\d\d-\d\d [\d:.]+ \w+\s+\S.*?\[(\d+):[\da-f]+\] /;
-const LAUNCHD_JOB = /\blaunchd_sim\[\d+:[\da-f]+\] \[\S+\/(?:UIKitApplication:)?([^\s/[]+)\S* \[(\d+)\]:\] (.*)/;
-const PROCESS_HANDLE = /\b(?:app|osservice)<([\w.-]+)(?:\([^\s>]*\))?>:(\d+)/g;
+const LAUNCHD_JOB = /\blaunchd_sim\[\d+:[\da-f]+\] \[(\S{1,512}) \[(\d{1,10})\]:\] (.*)/;
+const PROCESS_HANDLE = /\b(?:app|osservice)<([\w.-]{1,255})(?:\([^\s>]{0,64}\))?>:(\d{1,10})/g;
 /** Without SIGKILL and SIGTERM: averi and simctl end an app by them. */
 const CRASH_EXIT = /^exited due to SIG(?:SEGV|ABRT|TRAP|BUS|ILL|FPE|SYS)\b/;
 
-interface LogReading {
-  /** By line: the index of the header line of its entry. */
-  readonly entry: number[];
-  /** By line: the pid that wrote its entry. */
-  readonly writer: (string | undefined)[];
-  readonly idByPid: Map<string, string>;
-  /** By line: the pid of the app whose crash launchd reports there. */
-  readonly crashExit: Map<number, string>;
+interface LogLine {
+  readonly entryStart: number;
+  readonly writerPid: string | undefined;
+  readonly exitedAppPid: string | undefined;
 }
+
+interface LogReading {
+  readonly read: LogLine[];
+  readonly idByPid: Map<string, string>;
+}
+
+const idOfJob = (label: string): string =>
+  label.slice(label.lastIndexOf('/') + 1).replace(/^UIKitApplication:/, '').split('[')[0];
 
 function readLog(lines: string[], appId: string): LogReading {
-  const reading: LogReading = { entry: [], writer: [], idByPid: new Map(), crashExit: new Map() };
-  let entry = -1;
-  let writer: string | undefined;
-  lines.forEach((line, i) => {
+  const idByPid = new Map<string, string>();
+  let entryStart = -1;
+  let writerPid: string | undefined;
+  const read = lines.map((line, i): LogLine => {
     const pid = LOG_HEADER.exec(line)?.[1];
-    if (pid !== undefined) [entry, writer] = [i, pid];
-    reading.entry.push(entry);
-    reading.writer.push(writer);
-    for (const [, id, handled] of line.matchAll(PROCESS_HANDLE)) reading.idByPid.set(handled, id);
-    const job = LAUNCHD_JOB.exec(line);
-    if (job === null) return;
-    const [, id, jobPid, event] = job;
-    reading.idByPid.set(jobPid, id);
-    if (id === appId && CRASH_EXIT.test(event)) reading.crashExit.set(i, jobPid);
+    if (pid !== undefined) [entryStart, writerPid] = [i, pid];
+    for (const [, id, handled] of line.matchAll(PROCESS_HANDLE)) idByPid.set(handled, id);
+    const [, label, jobPid, event] = LAUNCHD_JOB.exec(line) ?? [];
+    if (label !== undefined) idByPid.set(jobPid, idOfJob(label));
+    const isAppCrash = label !== undefined && idOfJob(label) === appId && CRASH_EXIT.test(event);
+    return { entryStart, writerPid, exitedAppPid: isAppCrash ? jobPid : undefined };
   });
-  return reading;
+  return { read, idByPid };
 }
 
-function linesOfWriter(from: number, { entry, writer }: LogReading): number[] {
-  const at: number[] = [];
-  for (let i = from; i < entry.length && i < from + EXCERPT_LINES; i++) {
-    if (i >= from + SIGNATURE_CONTEXT_LINES && entry[i] !== entry[from]) break;
-    if (writer[i] === writer[from]) at.push(i);
+function linesOfWriter(from: number, read: LogLine[]): number[] {
+  const { entryStart, writerPid } = read[from];
+  const indices: number[] = [];
+  for (let i = from; i < read.length && i < from + EXCERPT_LINES; i++) {
+    if (i >= from + SIGNATURE_CONTEXT_LINES && read[i].entryStart !== entryStart) break;
+    if (read[i].writerPid === writerPid) indices.push(i);
   }
-  return at;
+  return indices;
 }
 
 export function iosCrashBlocks(lines: string[], appId: string): CrashBlock[] {
-  const reading = readLog(lines, appId);
+  const { read, idByPid } = readLog(lines, appId);
   const mention = mentionOf(appId, '\\.\\w');
+  const whoseMessage = (writerPid: string | undefined, block: number[]): Whose => {
+    const id = writerPid === undefined ? undefined : idByPid.get(writerPid);
+    if (id !== undefined) return id === appId ? 'app' : 'another';
+    return block.some((i) => mention.test(lines[i])) ? 'app' : 'unnamed';
+  };
   const taken = new Set<number>();
   const blocks: CrashBlock[] = [];
-  lines.forEach((line, i) => {
-    const exited = reading.crashExit.get(i);
-    if (exited !== undefined) {
-      blocks.push({ at: [i], whose: 'app', crashedPid: exited, isAftermath: false });
+  read.forEach(({ writerPid, exitedAppPid }, i) => {
+    if (exitedAppPid !== undefined) {
+      blocks.push({ lineIndices: [i], whose: 'app', crashedPid: exitedAppPid, isLaunchdsReport: true });
       return;
     }
-    if (taken.has(i) || !CRASH_MESSAGES.some((p) => p.test(line))) return;
-    const at = linesOfWriter(i, reading);
-    for (const index of at) taken.add(index);
-    const writer = reading.writer[i];
-    const id = writer === undefined ? undefined : reading.idByPid.get(writer);
-    const named = id === undefined ? at.some((index) => mention.test(lines[index])) : id === appId;
-    blocks.push({
-      at,
-      whose: named ? 'app' : id === undefined ? 'unnamed' : 'another',
-      crashedPid: writer,
-      isAftermath: false,
-    });
+    if (taken.has(i) || !CRASH_MESSAGES.some((p) => p.test(lines[i]))) return;
+    const lineIndices = linesOfWriter(i, read);
+    for (const index of lineIndices) taken.add(index);
+    blocks.push({ lineIndices, whose: whoseMessage(writerPid, lineIndices), crashedPid: writerPid });
   });
   return blocks;
 }

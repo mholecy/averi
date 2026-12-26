@@ -731,9 +731,10 @@ only what the tool descriptions do not already say:
 - **Crash detection.** A successful `ensure_state` or `run_flow`, every returning `assert` and each completed `verify`
   leg ends with `appAlive: true | false | unknown` (`run/app-health.ts#appHealth`) when averi.yaml names the app:
   `false` with a crash excerpt from the last 60 s of logs (when a block is the app's, by process name or pid, its
-  last crash, then what fits of the ones before it and of the blocks that may be the app's, which the heading says; else
-  every crash, headed as maybe another process's), or the reason those logs could not be read, `unknown` when the
-  device could not be asked — deliberately not `false`. iOS asks the host's process list (ADR 0039).
+  last crash (on iOS the last one launchd reports, if any), then what fits of its others and of the blocks that may be
+  the app's, which the heading says; else every crash, headed as maybe another process's), or the reason those logs
+  could not be read, `unknown` when the device could not be asked — deliberately not `false`. iOS asks the host's
+  process list (ADR 0039).
 - **A failed host command's words have one seam** (ADR 0043, §3).
 - **Login edge cases** — NOT IMPLEMENTED, design intent only: wrong-PIN lockout protection (one retry, then stop — never
   brute-force a real backend) and an OTP source; the strict schema refuses both keys. Today's only re-run is §4's
