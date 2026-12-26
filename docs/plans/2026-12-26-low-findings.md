@@ -4,6 +4,10 @@ Source: docs/audits/2026-12-26-full-code-review.md (R ids). Every low finding wa
 tried to refute it at 7e8b56e0. None was refuted: 4 are cured with the medium ones (R30, R59, R61, R104), 76 are to be
 fixed here, 6 are left, with the reason.
 
+Status: all 76 done the same day (backlog A261–A267). Three differ from the text below: R43 follows a symlink when this user
+owns both it and its target; R82 also shows blocks that may be the app's, under a heading that says so; R35 lets a PASS
+replace a FAIL too.
+
 Each package is one loop: own worktree, failing test first where behaviour changes, independent review, golden, merge. Packages
 1, 2, 4 and 6 can run side by side; 3 and 5 may join when a slot is free; 7 runs alone at the end. At most three
 implementers at once, no Stryker while they run, one `npm run mutate -- --force` after the last merge.

@@ -4,8 +4,8 @@ Read at 4fd6be54: `src/` and `scripts/` line by line; `tests/` by scans, the hel
 24 reviewers; then others, who had not seen the code before, tried to refute every finding rated high or medium. Nothing was run on a device. The comments were
 cut in the same pass (ADR 0051): 53,777 comment lines to about 5,250, `src/` 30,339 to 3,175.
 
-The medium findings, and R30, R59, R61 and R104 of the low ones, were fixed the same day (backlog A260); the other low ones
-are checked again and planned in docs/plans/2026-12-26-low-findings.md (A261–A267). "Checked" means a second reader reproduced it or decided it from the records; the low ones
+The medium findings, and R30, R59, R61 and R104 of the low ones, were fixed the same day (backlog A260); the other low ones were
+checked again and fixed by docs/plans/2026-12-26-low-findings.md (A261–A267), but for the six it leaves. "Checked" means a second reader reproduced it or decided it from the records; the low ones
 marked "one reader" have the first reviewer's evidence only. Paths and symbols are those of 4fd6be54.
 
 ## Medium, checked
