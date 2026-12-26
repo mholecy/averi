@@ -152,6 +152,26 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     runner.stop();
   });
 
+  it('binds WebDriverAgent to the loopback address it is asked on, whatever the caller\'s environment says', async () => {
+    vi.stubEnv('TEST_RUNNER_USE_IP', '0.0.0.0');
+    try {
+      const { runner, spawner, fetcher } = scripted(() => 'refused');
+      await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+      expect(spawner.spawns[0].env.TEST_RUNNER_USE_IP).toBe('127.0.0.1');
+      expect(fetcher.urls).toEqual(['http://127.0.0.1:8100/status']);
+      runner.stop();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('shrinks the MJPEG stream, which WebDriverAgent serves on every interface, to 1 %', async () => {
+    const { runner, spawner } = scripted(() => 'refused');
+    await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    expect(spawner.spawns[0].env.TEST_RUNNER_MJPEG_SCALING_FACTOR).toBe('1');
+    runner.stop();
+  });
+
   it('the checkpoint runs after the claim\'s look, and one that throws spawns nothing', async () => {
     const { runner, spawner, fetcher } = scripted(() => 'refused');
     const looksAtCheckpoint: number[] = [];

@@ -22,7 +22,7 @@ Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, noth
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
 its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
 section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads; a start is looked at every
-100 ms) — its section.
+100 ms) — its section. Amended 2026-12-26 (WebDriverAgent listens on loopback alone) — its section.
 
 ## Context
 
@@ -1030,3 +1030,32 @@ Its record of 2026-12-12 was made at 500 ms for both.
 
 Tests: tests/adapters/wda-clock.test.ts (ready 120 ms after the spawn is up at 200; one that never answers has its whole
 60 s).
+
+## Amendment: WebDriverAgent listens on loopback alone (2026-12-26)
+
+WebDriverAgent's HTTP server has no authentication, and without `USE_IP` it listens on every interface of the Mac: a
+host on the same network could read the screen's tree and send taps and keys. Every start now passes
+`TEST_RUNNER_USE_IP=127.0.0.1` (`wda-runner.ts#WDA_HOST`, the address averi itself asks). Read in 16.1.7: `USE_IP` is
+`FBConfiguration.bindingIPAddress`, which `FBWebServer.startHTTPServer` hands to the socket, and the built xctestrun
+holds the same empty placeholder for it as for `USE_PORT`. Not yet seen on a simulator.
+
+What stays open:
+
+- **The MJPEG screen stream, port 9100, on every interface.** `FBTCPSocket` always binds the wildcard address, and
+  nothing turns the stream off. `MJPEG_SERVER_PORT` only moves it: 0 takes a random port, and WebDriverAgent's own port
+  is bound a second time, since the socket sets `SO_REUSEADDR`. So averi passes `MJPEG_SCALING_FACTOR=1`: frames of 1 %
+  of each side, too small to read. The port itself still answers, whoever reaches port 8100 can set the scale back
+  (`mjpegScalingFactor`, a session setting), and a frame whose thumbnail fails is sent full size.
+- **CORS.** WebDriverAgent sends `Access-Control-Allow-Origin: *` with no switch, so a web page open in a browser on
+  this Mac may still reach port 8100.
+
+To prove it, with WebDriverAgent up (after any iOS tree read, the MCP session still open), outside the sandbox:
+
+```
+lsof -nP -iTCP:8100 -sTCP:LISTEN
+curl -s http://127.0.0.1:8100/status
+curl -s -m 3 http://127.0.0.1:9100/ | grep -a -m1 Content-Length
+```
+
+The first must list `127.0.0.1:8100` and no `*:8100`, the second must answer, and the third must name a few kilobytes at
+most; a full frame is far larger. A second simulator has port 8101.
