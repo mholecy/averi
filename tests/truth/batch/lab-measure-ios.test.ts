@@ -26,7 +26,7 @@ class MeasureSeam extends FakeSeam {
   tree = (cell: string) => `[{"AXUniqueId":"lab.${cell}.P"}]`;
   /** What a fake measure-records.ts prints. */
   recorded = 'a188: 3 files\n';
-  /** What a leg of A252 or A253 leaves as its answer.json. */
+  /** What a leg of A252, A253 or A259 leaves as its answer.json. */
   answered: Record<string, unknown> = { missing: [], said: 'LEAVE it: x' };
   /** How many times port 8130 still answers once a leg has failed. */
   held = 0;
@@ -40,7 +40,7 @@ class MeasureSeam extends FakeSeam {
       writeFileSync(join(app, 'cells.json'), readFileSync(join(repo, 'fixtures/apps/cells.json')));
       expect(options.cwd).toContain('fixtures/apps');
     }
-    if (/--leg a25[23]/.test(said)) {
+    if (/--leg a25[239]/.test(said)) {
       const out = args[args.indexOf('--out') + 1];
       mkdirSync(out, { recursive: true });
       writeFileSync(join(out, 'answer.json'), JSON.stringify(this.answered));
@@ -97,7 +97,7 @@ const summary = () => readFileSync(join(root, 'out/meta/run-20261223-100000-4242
 const A219 = MEASURED_DEVICES.map((d) => d.leg);
 const A243 = TOP_DEVICES.map((d) => d.leg);
 const A252 = ['a252-actions', 'a252-idle'];
-const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'a245', ...A243, ...A252, 'a253-pair', 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
+const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'a245', ...A243, ...A252, 'a253-pair', 'a259', 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
 const verdicts = () => summary().filter((l) => / verdict: /.test(l)).map((l) => l.replace(/ — .*/, ''));
 const calls = (text: string) => seam.words.filter((w) => w.includes(text));
 
@@ -191,18 +191,18 @@ describe('lab-measure-ios.ts', () => {
     expect(summary().find((l) => l.startsWith('a252-actions'))).toContain('INCONCLUSIVE — missing 1, first: the patch does not fit');
   });
 
-  it('ONLY=a253-pair: one simulator, the native app, the answer in the verdict and its record; not whole, INCONCLUSIVE with what it read', async () => {
+  it.each(['a253-pair', 'a259'])('ONLY=%s: one simulator, the native app, the answer in the verdict and its record; not whole, INCONCLUSIVE with what it read', async (leg) => {
     seam.answered = { missing: [], said: 'the pause can be 100 ms: x' };
-    expect(await go({ ONLY: 'a253-pair' })).toBe(0);
-    expect(verdicts()).toEqual(['a253-pair verdict: PASS', 'records verdict: PASS']);
-    expect(summary().find((l) => l.startsWith('a253-pair'))).toContain('PASS — the pause can be 100 ms: x (');
+    expect(await go({ ONLY: leg })).toBe(0);
+    expect(verdicts()).toEqual([`${leg} verdict: PASS`, 'records verdict: PASS']);
+    expect(summary().find((l) => l.startsWith(leg))).toContain('PASS — the pause can be 100 ms: x (');
     expect(calls('simctl create')).toHaveLength(1);
     expect(calls('AveriLabRN')).toEqual([]);
-    expect(calls('measure-records.ts')).toEqual([expect.stringMatching(/a253-pair=[^ ]+$/)]);
+    expect(calls('measure-records.ts')).toEqual([expect.stringMatching(new RegExp(`${leg}=[^ ]+$`))]);
     rmSync(join(root, 'out'), { recursive: true });
     seam.answered = { missing: ['0 informative trials'], said: '40 trials' };
-    expect(await go({ ONLY: 'a253-pair' })).toBe(3);
-    expect(summary().find((l) => l.startsWith('a253-pair'))).toMatch(/INCONCLUSIVE — missing 1, first: 0 informative trials; .*as far as read: 40 trials/);
+    expect(await go({ ONLY: leg })).toBe(3);
+    expect(summary().find((l) => l.startsWith(leg))).toMatch(/INCONCLUSIVE — missing 1, first: 0 informative trials; .*as far as read: 40 trials/);
   });
 
   it('interrupted in a leg of A252: its simulator and its copies of WebDriverAgent gone, exit 130', async () => {

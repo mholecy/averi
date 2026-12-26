@@ -72,7 +72,8 @@ export interface WipeTrial {
   eaten: number;
 }
 
-const compact = (s: string): string => s.replace(/[\s\u00A0\u202F]/g, '');
+/** The text without the separators a field puts in. */
+export const compact = (s: string): string => s.replace(/[\s\u00A0\u202F]/g, '');
 /** What a wipe left of the text, and took of what was typed after it. */
 export function toldBy(held: string, typed: boolean): { left: number; eaten: number } {
   const all = [...compact(held)];

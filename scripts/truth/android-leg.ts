@@ -15,7 +15,7 @@ import { keepBetter } from './measure-records.js';
 import type { LabApp } from './schema.js';
 
 /**
- * What measure-android.ts's legs that keep a record of their own share (measure-wipe.ts, measure-pair.ts): the lab
+ * What measure-android.ts's legs that keep a record of their own share (measure-wipe.ts, measure-pair.ts, measure-focus.ts): the lab
  * emulator taken by its serial and guarded, its lab apps held against this checkout's, the leg run under its bound, its
  * answer.json left in `--out` and kept, scrubbed, in ANDROID_RECORDS, and the lab apps stopped, on a Ctrl-C too. It
  * starts, restarts and wipes no device and installs no app.
