@@ -39,8 +39,8 @@ describe('what a verdict prints of the app (appText): the target, its scroll vie
     expect(strokesSince(state({ strokes: [stroke(0, 400)] }), state({ strokes: undefined }))).toEqual([stroke(0, 400)]);
   });
   it('a reply is quoted by its first line, at most 260 characters', () => {
-    const long = `ERROR ${'x'.repeat(300)}\nsecond line`;
-    expect(judgeTap('T', false, long, state(), state())).toEqual({ outcome: 'ok', kind: 'refused', why: `refused, nothing fired: ERROR ${'x'.repeat(254)}` });
+    const long = `ERROR nothing was tapped: ${'x'.repeat(300)}\nsecond line`;
+    expect(judgeTap('T', false, long, state(), state())).toEqual({ outcome: 'ok', kind: 'refused', why: `refused, nothing fired: ERROR nothing was tapped: ${'x'.repeat(234)}` });
   });
 });
 
@@ -58,9 +58,9 @@ describe('judgeTap\'s verdicts, whole', () => {
     expect(judgeTap('T', true, tapped, state({ events: [tap('T'), { kind: 'tab', tag: 'T', at }] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-claim', kind: 'Tapped', why: `averi says ${tapped} — the app fired tab T besides T` });
   });
   it('a refusal: with something fired, tap-refused-fired; of a target a tap reaches, LOUD; else ok', () => {
-    expect(judgeTap('T', false, 'ERROR covered', state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-refused-fired', kind: 'refused', why: 'averi refused (ERROR covered) — yet the app logged dismissed sheet' });
-    expect(judgeTap('T', true, 'ERROR covered', state(), launched)).toEqual({ outcome: 'LOUD', cls: 'tap-refused', kind: 'refused', why: 'refused a target a tap reaches, nothing fired: ERROR covered' });
-    expect(judgeTap('T', false, 'ERROR covered', state(), launched)).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused, nothing fired: ERROR covered' });
+    expect(judgeTap('T', false, 'ERROR covered; nothing was tapped', state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'tap-refused-fired', kind: 'refused', why: 'averi refused (ERROR covered; nothing was tapped) — yet the app logged dismissed sheet' });
+    expect(judgeTap('T', true, 'ERROR covered; nothing was tapped', state(), launched)).toEqual({ outcome: 'LOUD', cls: 'tap-refused', kind: 'refused', why: 'refused a target a tap reaches, nothing fired: ERROR covered; nothing was tapped' });
+    expect(judgeTap('T', false, 'ERROR covered; nothing was tapped', state(), launched)).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused, nothing fired: ERROR covered; nothing was tapped' });
   });
 });
 
@@ -70,12 +70,12 @@ describe('judgeDismissal\'s verdicts, whole', () => {
   const after = 'ERROR id:"x" was not tapped: after id:"t" was tapped at (201,84) to hide the soft keyboard, it is outside its scroll view';
   it('typed into: every field changed, with its value — a field the launch did not report among them', () => {
     const s = state({ focus: 'postcode', fields: { postcode: field('811 012', true), vs: field('x'), note: field('n') }, submits: [] });
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', s, launched)).toEqual({ outcome: 'MISMATCH', cls: 'dismissal', kind: 'refused', why: 'typed into postcode ("811 012"), vs ("x"), note ("n"): ERROR covered' });
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', state({ fields: { vs: field('x') } }), state())).toMatchObject({ why: 'typed into vs ("x"): ERROR covered' });
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', s, launched)).toEqual({ outcome: 'MISMATCH', cls: 'dismissal', kind: 'refused', why: 'typed into postcode ("811 012"), vs ("x"), note ("n"): ERROR covered; nothing was tapped' });
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', state({ fields: { vs: field('x') } }), state())).toMatchObject({ why: 'typed into vs ("x"): ERROR covered; nothing was tapped' });
   });
   it('submitted; no submit log is no submit', () => {
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', { ...launched, submits: [{ at, valid: false, values: {} }] }, launched)).toEqual({ outcome: 'MISMATCH', cls: 'dismissal', kind: 'refused', why: 'the form was submitted: ERROR covered' });
-    expect(judgeDismissal('vs', 'ERROR covered', 'idb', { ...launched, submits: undefined }, launched)).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused (idb: the dismissal inert), focus on postcode: ERROR covered' });
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', { ...launched, submits: [{ at, valid: false, values: {} }] }, launched)).toEqual({ outcome: 'MISMATCH', cls: 'dismissal', kind: 'refused', why: 'the form was submitted: ERROR covered; nothing was tapped' });
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'idb', { ...launched, submits: undefined }, launched)).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused (idb: the dismissal inert), focus on postcode: ERROR covered; nothing was tapped' });
   });
   it('a refusal after the dismissal ended the editing: ok only where a field held the focus at the launch', () => {
     const none = { ...launched, focus: null };
@@ -167,7 +167,7 @@ describe('judgeScroll\'s verdicts, whole', () => {
   });
   it('a stop that held, then a refusal of the target the stop showed: the tap\'s LOUD, after the stop', () => {
     const quiet = { ...reached, events: [] };
-    expect(judgeScroll(c, [STOP, 'ERROR covered'], quiet, launched)).toEqual({ outcome: 'LOUD', cls: 'tap-refused', kind: 'refused', why: `stopped (${STOP}), then the tap: refused a target a tap reaches, nothing fired: ERROR covered`, app: app(quiet) });
+    expect(judgeScroll(c, [STOP, 'ERROR covered; nothing was tapped'], quiet, launched)).toEqual({ outcome: 'LOUD', cls: 'tap-refused', kind: 'refused', why: `stopped (${STOP}), then the tap: refused a target a tap reaches, nothing fired: ERROR covered; nothing was tapped`, app: app(quiet) });
   });
   it('a stop that held, then a Tapped that fired nothing: the tap\'s claim, after the stop', () => {
     const quiet = { ...reached, events: [] };
@@ -248,7 +248,7 @@ describe('the presented layer\'s judges, whole', () => {
   const app = (s: LabState) => appText(s, 'ios', 'E', 'host', state());
   it('ok: strokes that moved nothing (still, or by the slack) are no stroke beneath', () => {
     const s = state({ strokes: [stroke(200, 200, 'host'), stroke(200, 201, 'host')] });
-    expect(judgePresentedScroll(p, ['ERROR close it first'], s, state())).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused, nothing moved or fired: ERROR close it first', app: app(s) });
+    expect(judgePresentedScroll(p, ['ERROR scroll_until id:"x" stopped before any swipe — close it first'], s, state())).toEqual({ outcome: 'ok', kind: 'refused', why: 'refused, nothing moved or fired: ERROR scroll_until id:"x" stopped before any swipe — close it first', app: app(s) });
   });
   it('each rule\'s words', () => {
     expect(judgePresentedScroll(p, ['Element id:"x" visible after 2 swipes'], state(), state())).toEqual({ outcome: 'MISMATCH', cls: 'presented-stop', kind: 'visible', why: 'averi says Element id:"x" visible after 2 swipes — the target lies beneath the presented layer', app: app(state()) });
@@ -584,12 +584,12 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
     });
     it('the scroll beneath a presented layer, with its target in no scroll view', () => {
       const s = state({ ...ANDROID, events: [touch('540,1776')] });
-      const refused = ['ERROR close it first'];
+      const refused = ['ERROR scroll_until id:"x" stopped before any swipe — close it first'];
       expect(judged('android', 'dialog-fullscreen', 'scroll:dialog-fullscreen.A').judge(s, refused, state(), 'uiautomator', [])).toEqual(judgePresentedScroll({ tag: 'A', view: undefined, platform: 'android' }, refused, s, state()));
     });
     it('a tap on a target a source does not list: a refusal ok under that source, LOUD under one that lists it', () => {
       const tapR = judged('ios', 'sheet-long-list', 'tap:sheet-long-list.R');
-      expect(tapR.judge(state(), ['ERROR not found'], state(), 'idb', [])).toMatchObject({ outcome: 'ok' });
+      expect(tapR.judge(state(), ['ERROR id:"x" not found; nothing was tapped'], state(), 'idb', [])).toMatchObject({ outcome: 'ok' });
       expect(tapR.judge(state(), ['ERROR not found'], state(), 'wda', [])).toMatchObject({ outcome: 'LOUD', cls: 'tap-refused' });
     });
     it('the Android turn-back cases: judgeAndroidTurn, fully where the case is, unlisted where its source does not list it', () => {

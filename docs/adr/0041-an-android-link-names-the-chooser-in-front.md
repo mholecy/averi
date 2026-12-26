@@ -22,6 +22,7 @@ Amended 2026-11-11 (A34: each live block of the standing lab batch a bound that 
 Amended 2026-11-13 (A35: this ADR's display rule, display 0's block, becomes every `dumpsys window` read's, proven on a
 real two-display capture; a dump with no display 0 now reads nothing; implemented on `feat/a35-two-display`).
 Amended 2026-12-23 (A234: Gate B's last block drives the React Native lab app, and a LOUD not filed fails it).
+Amended 2026-12-26 (the standing lab runs hold the checkout to the commit they started on).
 
 ## Context
 
@@ -1022,3 +1023,15 @@ so a LOUD that is accepted is filed by name: today `tap:rn-wrapper.O` (ADR 0015 
 **Proven on the device by hand, not yet in the gate.** On averi_lab its 53 cases took 7 min 24 s, `tap:rn-wrapper.O` the
 only LOUD, and the record judged by the rule above passes (docs/truth/live-records/a234-react-native/). The need's own
 build, install and byte comparison have run over fakes only.
+
+## Amendment: a standing run holds its checkout (2026-12-26)
+
+**Context.** The batch runner read the checkout once, at the start. A commit on `main` or an edit during the hour the
+run takes left the later blocks judging, and the live runs executing, other code than the SUMMARY's `checkout:` line
+named.
+
+**Decision.** `truth:lab` and `truth:lab:ios` turn on the runner's `holdCheckout`
+(`scripts/truth/batch/preconditions.ts#heldCheckout`): the checkout is read again before each block and after the last
+step. Once it is lost, the blocks not yet run are INCONCLUSIVE, the `checkout:` line is too, and the run exits 3; putting
+the commit back does not clear it. Verdicts already given stay in the SUMMARY. The other batches leave it off, for a
+measurement may rewrite its committed records. A change made and undone within one block is not seen.

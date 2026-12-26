@@ -154,7 +154,7 @@ const needs = {
   ios: async () => ({ ok: true as const, how: 'averi-lab iPhone 17' }),
 };
 
-function result(blocks: Block[], over: Partial<Pick<RunBatchOptions<KnobSpec>, 'knobs' | 'needs' | 'batchReasons' | 'lastly'>> & { env?: Record<string, string>; argv?: string[]; io?: Partial<RunIo> } = {}): Promise<BatchResult> {
+function result(blocks: Block[], over: Partial<Pick<RunBatchOptions<KnobSpec>, 'knobs' | 'needs' | 'batchReasons' | 'lastly' | 'holdCheckout'>> & { env?: Record<string, string>; argv?: string[]; io?: Partial<RunIo> } = {}): Promise<BatchResult> {
   const { env = {}, argv = ['--out', out, '--repo', repo, '--serial', 'emulator-5554', '--udid', 'U-1'], io, ...rest } = over;
   return runBatch({
     name: 'batch-t',
@@ -1500,5 +1500,80 @@ describe('the run\'s last steps (lastly): each after the kept groups, on both en
     expect(await done).toBe(130);
     expect(seam.words()).toContain('probe pkill-wda');
     expect(text(join(out, 'steps.log'))).toContain("NOTE the lab's WebDriverAgent: probe exit 0");
+  });
+});
+
+describe('holdCheckout: the checkout held to the commit the run started on', () => {
+  let head = HEAD;
+  let porcelain = '';
+  const moving: Rule = (cmd, args) => {
+    if (cmd !== 'git') return undefined;
+    const said = args.slice(2).join(' ');
+    if (said.startsWith('rev-parse --verify')) return ok(`${head}\n`);
+    return said.includes('status') ? ok(porcelain) : undefined;
+  };
+  beforeEach(() => {
+    head = HEAD;
+    porcelain = '';
+    seam.rules.unshift(moving);
+  });
+  const block = (id: string, during: () => void = () => {}): Block => ({ id, label: `${id} verdict`, needs: [], noRecords: true, run: async (ctx) => (during(), ctx.verdict('PASS', 'ran')) });
+  const commit = (): void => {
+    head = OTHER;
+  };
+  const MOVED = "the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun";
+  const EDITED = 'the checkout has 1 modified tracked file(s) (src/a.ts) — the batch runs main as committed';
+  const NOT_HELD = (why: string) => `checkout: INCONCLUSIVE — main's HEAD aaaaaaaa, clean, at the start; then: ${why}`;
+
+  const edit = (): void => {
+    porcelain = ' M src/a.ts\0';
+  };
+  const CHANGES: [string, () => void, string][] = [
+    ['a commit on main', commit, MOVED],
+    ['an edit of a tracked file', edit, EDITED],
+  ];
+  it.each(CHANGES)('%s during a block: the next blocks not run, the checkout line no longer clean', async (_what, during, why) => {
+    await result([block('one', during), block('two'), block('three')], { holdCheckout: true });
+    expect(summary()).toContain('one verdict: PASS — ran');
+    for (const id of ['two', 'three']) expect(summary()).toContain(`${id} verdict: INCONCLUSIVE — ${why}`);
+    expect(summary()).toContain(NOT_HELD(why));
+    expect(summary().some((l) => l.startsWith('OK checkout'))).toBe(false);
+  });
+
+  it('a change during the last block: every verdict kept, the checkout line INCONCLUSIVE', async () => {
+    await result([block('one', commit)], { holdCheckout: true });
+    expect(summary()).toContain('one verdict: PASS — ran');
+    expect(summary()).toContain(NOT_HELD(MOVED));
+  });
+
+  it('put back after one read saw it: still not held, and no later block run', async () => {
+    let reads = 0;
+    seam.rules.unshift((cmd, args) => {
+      if (cmd === 'git' && args.includes('--show-toplevel') && ++reads === 4) head = HEAD;
+      return undefined;
+    });
+    await result([block('one', commit), block('two'), block('three')], { holdCheckout: true });
+    expect(summary()).toContain(`three verdict: INCONCLUSIVE — ${MOVED}`);
+    expect(summary()).toContain(NOT_HELD(MOVED));
+  });
+
+  it('a checkout that never moved: every block run, the line as at the start', async () => {
+    await result([block('one'), block('two')], { holdCheckout: true });
+    expect(summary()).toContain("OK checkout: main's HEAD aaaaaaaa, clean");
+  });
+
+  it('without the option a run may change the checkout: a measurement rewrites its committed records', async () => {
+    await result([block('one', commit), block('two')]);
+    expect(summary()).toContain('two verdict: PASS — ran');
+    expect(summary()).toContain("OK checkout: main's HEAD aaaaaaaa, clean");
+  });
+
+  it('interrupted during the check: git\'s answer to a stopped call is no change', async () => {
+    seam.rules.unshift((cmd, args) => (head === OTHER && cmd === 'git' && args.includes('--show-toplevel') ? { hang: true } : undefined));
+    void result([block('one', commit), block('two')], { holdCheckout: true });
+    await until(() => seam.words().filter((w) => w.includes('--show-toplevel')).length === 3);
+    seam.handlers!.signal('SIGINT');
+    await until(() => seam.exits.length > 0);
+    expect(summary()).toContain("OK checkout: main's HEAD aaaaaaaa, clean");
   });
 });

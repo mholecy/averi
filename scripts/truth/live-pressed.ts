@@ -1,7 +1,7 @@
 import type { Platform } from '../differential/corpus.js';
 import type { SwipeEntry } from './live-carousel.js';
 import type { Case, CaseReads, DeviceLog } from './live-cases.js';
-import { firedSince, short, touchesSince, touchPointsText, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
+import { firedSince, refusedOk, short, touchesSince, touchPointsText, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
 import { replyKind, swipesOf } from './replies.js';
 import { labSelector, type LabState } from './schema.js';
 import type { Direction } from './truth.js';
@@ -44,7 +44,8 @@ export function judgeStrokePressed(ask: Pick<PressedAsk, 'path' | 'fully'>, [scr
     return { outcome: 'MISMATCH', cls: 'stroke-pressed', kind, why: `${ask.path}: the strokes pressed ${pressed.map((e) => `${e.kind} ${e.tag}`).join(', ')} — ${sent} — averi: ${short(scroll)}` };
   }
   if (kind === 'visible' && ask.fully === undefined) return { outcome: 'MISMATCH', cls: 'stop-claim', kind, why: `averi says ${short(scroll)} — the row does not exist` };
-  return { outcome: 'ok', kind, why: `${ask.path}: nothing pressed — ${sent} — averi: ${short(scroll)}` };
+  const ok: LiveVerdict = { outcome: 'ok', kind, why: `${ask.path}: nothing pressed — ${sent} — averi: ${short(scroll)}` };
+  return kind === 'visible' ? ok : refusedOk(scroll, ok);
 }
 
 export const PRESSED_READS = { ...VISIBILITY_READS, swipes: {} } as const satisfies CaseReads;

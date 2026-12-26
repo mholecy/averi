@@ -298,7 +298,9 @@ this block is INCONCLUSIVE, and the run exits 3. A LOUD that live-known.ts does 
 native one it is only counted (`scripts/truth/live-cases.ts#summarize`). The command refuses to start with no serial,
 and the lab guard refuses any emulator that is not the lab AVD before anything is built. It also refuses a checkout
 whose HEAD is not `main`'s, or that has modified tracked files (`scripts/truth/batch/preconditions.ts#checkout`, which
-every batch shares), because every verdict it gives is main's. A branch that adds a live case measures its group's time
+every batch shares), because every verdict it gives is main's, and reads it again before each block and at the end (as
+`truth:lab:ios` does): a HEAD that moved or a tracked file modified since the start stops the blocks not yet run and
+makes the run unproven, exit 3. A branch that adds a live case measures its group's time
 with that group's own command, `node --import tsx scripts/truth/live.ts --serial emulator-5554 --groups <group>` (`--app
 react-native --groups forms,visibility,ensure,carousel` for that block), the branch's lab app built and installed first
 as scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug` under JDK 17, then `adb

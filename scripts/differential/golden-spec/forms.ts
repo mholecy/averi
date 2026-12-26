@@ -207,8 +207,18 @@ function controlRows(platform: Platform, c: ControlTruth, truth: CellTruth, unli
   const sheet = truth.form?.sheet;
   switch (c.situation) {
     case 'open': {
+      const { frame } = c;
       const rows: FormExpectation[] = [
-        { target, verb: 'tap', says: 'Tapped', call: tap, judge: (o) => (claimsTap(o.reply) ? undefined : `not tapped: ${first(o)}`) },
+        {
+          target,
+          verb: 'tap',
+          says: 'Tapped',
+          call: tap,
+          judge: (o) => {
+            if (!claimsTap(o.reply)) return `not tapped: ${first(o)}`;
+            return frame === undefined ? undefined : tappedInside(o, frame, 'its frame');
+          },
+        },
       ];
       if (c.kind === 'button' && keyboard !== null && keyboard !== undefined) {
         rows.push({

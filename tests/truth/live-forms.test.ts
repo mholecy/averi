@@ -169,6 +169,18 @@ describe('kf1–kf2: the submit between a floating panel and its strip — the p
     }
   });
 
+  it('kf2: the reply and the submit log must agree — a submit after a reply that says none was sent, or none after Tapped, is a MISMATCH; neither is LOUD', () => {
+    const { replies, launched, state } = kf('kf2');
+    const verdict = (tap: string, submits: number) =>
+      judgeFloatingGap('kf2')({ ...state, submits: state.submits?.slice(0, submits) }, [...replies.slice(0, -1), tap], 'uiautomator', launched);
+    const refused = 'ERROR id:"lab.form-keyboard-floating.submit" is under the keyboard; nothing was tapped';
+    for (const denied of [refused, 'ERROR (thrown) MCP error -32001: Request timed out']) {
+      expect(verdict(denied, 1), denied).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^1 submit\(s\); averi: ERROR/) });
+      expect(verdict(denied, 0), denied).toMatchObject({ outcome: 'LOUD', why: expect.stringMatching(/^not tapped, no submit: ERROR/) });
+    }
+    expect(verdict(replies.at(-1)!, 0)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^0 submit\(s\); averi: Tapped/) });
+  });
+
   it('a submit the case never asked for is a MISMATCH before any evidence: kf1 with one, kf2 with two, panel quoted or not, measured or not', () => {
     for (const [id, n] of [['kf1', 1], ['kf2', 2]] as const) {
       const { replies, launched, state } = kf(id);
@@ -1081,5 +1093,41 @@ describe('A226: Gboard\'s keyboard_mode, read before the launch', () => {
   it('the kf cases declare it; no other case does', async () => {
     const cases = await selectCases({ platform: 'android', app: 'native', groups: ['forms'] });
     expect(cases.filter((c) => c.floatingGboard === true).map((c) => c.id)).toEqual(['kf1', 'kf2', 'kf3']);
+  });
+});
+
+describe('a broken averi where a forms case expects a refusal, the app left as the refusal would leave it', () => {
+  const FAULT = 'ERROR (thrown) MCP error -32001: Request timed out';
+  const FAILED = 'ERROR Command failed (exit 1): adb shell input tap 540 1700';
+  const iosForms = readLiveRecord('ios-forms-d40-1.json');
+  const f1 = recordedCase(iosForms, 'wda', 'f1');
+  const e1 = recordedCase(iosForms, 'wda', 'e1');
+  const p1 = recordedCase(readLiveRecord('android-forms-d40-1.json'), 'uiautomator', 'p1');
+  const k3 = k('k3').launched;
+  const belowScreen: LabState = { ...k3, keyboard: { ...k3.keyboard!, visible: false }, frames: { ...k3.frames, phone: { ...k3.frames.phone!, y: k3.screen.height } } };
+  const dateKept = withFieldValue(f1, 'date', '31.12.2021').state;
+  const FIRST = 'Filled id:"lab.form-format.date" (7 characters)';
+  const ASSERTED = '1/1 asserts FAILED\nFAIL  element id:"lab.form-errors.name" error "…" — not found';
+  const PASSED = 'All 1 asserts passed\nPASS  element id:"lab.form-errors.email" error "…"';
+  const ROWS: [id: string, platform: 'ios' | 'android', state: LabState, launched: LabState, replies: (broken: string) => string[], refusal: string][] = [
+    ['k5', 'android', k3, k3, (r) => [r], 'ERROR id:"lab.x" is under id:"lab.submit"; nothing was tapped'],
+    ['k7f', 'android', belowScreen, k3, (r) => ['Pressed back', r], 'ERROR scroll_until id:"lab.x" failed after 2 swipes — element never fully visible'],
+    ['f16', 'ios', dateKept, f1.launched, (r) => [FIRST, r], 'ERROR fill: typed 2 characters but the field shows 10'],
+    ['e1', 'ios', e1.state, e1.launched, (r) => ['Filled', r, PASSED], ASSERTED],
+  ];
+  it.each(ROWS)('%s (%s): ok for the refusal, a harness fault for a thrown call, LOUD no-refusal for a failed command', async (id, platform, state, launched, replies, refusal) => {
+    const [c] = await selectCases({ platform, app: 'native', groups: ['forms'], only: [id] });
+    const judge = (reply: string) => c.judge(state, replies(reply), platform === 'ios' ? 'wda' : 'uiautomator', launched, []);
+    expect(judge(refusal)).toMatchObject({ outcome: 'ok' });
+    expect(judge(FAULT)).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
+    expect(judge(FAILED)).toMatchObject({ outcome: 'LOUD', cls: 'no-refusal' });
+  });
+
+  it('a refusal the case expects by its own words: a thrown call there is a harness fault, not LOUD', () => {
+    const fault = { outcome: 'MISMATCH', cls: 'harness-fault' };
+    expect(refusedKept('name')(p1.launched, [FAULT], 'uiautomator', p1.launched)).toMatchObject(fault);
+    expect(refusedHolding('date', '31.12.2021', 'did not change')(dateKept, [FIRST, FAULT], 'wda', f1.launched)).toMatchObject(fault);
+    const { launched } = k('c1');
+    expect(judgeUnderSheet('name')(launched, [FAULT], 'uiautomator', launched)).toMatchObject(fault);
   });
 });

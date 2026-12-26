@@ -101,6 +101,13 @@ export async function checkout(g: Git): Promise<CheckoutPrecondition> {
   return whys.length === 0 ? { ok: true, head: headSha } : { ok: false, why: whys.join('; ') };
 }
 
+/** A clean checkout of main is not enough: HEAD and main may have moved together. */
+export async function heldCheckout(g: Git & { head: string }): Promise<Precondition> {
+  const now = await checkout(g);
+  if (!now.ok) return now;
+  return now.head === g.head ? { ok: true } : { ok: false, why: `the checkout's HEAD (${shortSha(now.head)}) is not the commit the run started on (${shortSha(g.head)}) — rerun` };
+}
+
 export async function ancestor(g: Git & { sha: string; what?: string }): Promise<Precondition> {
   const { sha, what } = g;
   const as = (value: string): string => (what === undefined ? value : `${nameInLine(what)}=${value}`);

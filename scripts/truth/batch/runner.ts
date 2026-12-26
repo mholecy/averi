@@ -4,13 +4,14 @@ import type { Call, Run } from './bounded.js';
 import { completeness, incompleteLine, runFiles, runsIn, selectorOf, stepOutcome, writeCases, type Asked } from './cases.js';
 import { nodeFs, type BatchFs } from './io.js';
 import { liveTableOf, type LiveSelection, type LiveTable } from './live-table.js';
-import { ancestor, casesOnMain, cellsOnMain, checkout, preconditionLine, type Git, type Precondition } from './preconditions.js';
+import { ancestor, casesOnMain, cellsOnMain, checkout, heldCheckout, preconditionLine, type Git, type Precondition } from './preconditions.js';
 import { nodeProcess, type ProcessSeam } from './proc.js';
 import { recordGapIn, recordsIn, writeAsked, writeDone, type BlockRecord } from './records.js';
 import { blockName, layoutOf, META, newRunId, openRun, plainSegment, refusalLines, refusals, type Stateful } from './run-dir.js';
 import {
   backstopLine,
   checkoutLine,
+  checkoutLostLine,
   detailLines,
   detailsLines,
   deviceArgs,
@@ -173,6 +174,11 @@ export interface RunBatchOptions<S extends KnobSpec> {
   batchReasons?: readonly string[];
   /** Run on both ends, the normal one and the abort. */
   lastly?: readonly LastStep[];
+  /**
+   * For a gate: the checkout is read again before each block and at the end, and a change makes the run unproven.
+   * Off by default, for a measurement may rewrite its committed records.
+   */
+  holdCheckout?: boolean;
   io?: Partial<RunIo>;
 }
 
@@ -231,7 +237,7 @@ async function runOn<S extends KnobSpec>(o: RunBatchOptions<S>, needs: Readonly<
   const opened = openRun(io.fs, { out: config.out, runId, blocks: all, wanted });
   if (!opened.ok) return refused([opened.error]);
   const blocks = o.blocks.filter((b) => selection.wanted.includes(b.id));
-  const run = new BatchRun(o.name, runId, config, knobs.values, blocks, needs, opened.dirs, io, o.lastly ?? []);
+  const run = new BatchRun(o.name, runId, config, knobs.values, blocks, needs, opened.dirs, io, o.lastly ?? [], o.holdCheckout === true);
   for (const w of selection.warnings) run.log.note(w);
   return run.go();
 }
@@ -252,6 +258,7 @@ class BatchRun<K> {
   private readonly finished = new Set<string>();
   private checkout: string | undefined;
   private startedOn = '';
+  private checkoutLost: string | undefined;
   private readonly restoreFile: string;
   private readonly stepsFile: string;
 
@@ -265,6 +272,7 @@ class BatchRun<K> {
     private readonly dirs: Readonly<Record<string, string>>,
     private readonly io: RunIo,
     lastly: readonly LastStep[],
+    private readonly holdCheckout: boolean,
   ) {
     const layout = layoutOf(config.out, name, dirs[META]);
     this.restoreFile = layout.restoreFile;
@@ -315,6 +323,7 @@ class BatchRun<K> {
         if (this.guard.interrupted) return interrupted;
         const restore = await this.guard.finish();
         for (const b of this.blocks) await this.settle(b);
+        await this.readCheckoutAgain();
         if (this.guard.interrupted) return interrupted;
         return this.end(restore);
       });
@@ -358,8 +367,22 @@ class BatchRun<K> {
     };
   }
 
+  /** A change once seen stands, though it is put back: a block may have run on it. */
+  private async readCheckoutAgain(): Promise<string | undefined> {
+    if (!this.holdCheckout || this.startedOn === '' || this.checkoutLost !== undefined) return this.checkoutLost;
+    const held = await heldCheckout({ ...this.git, head: this.startedOn });
+    if (held.ok || this.guard.interrupted) return undefined;
+    this.checkoutLost = held.why;
+    this.checkout = checkoutLostLine(this.startedOn, held.why);
+    this.log.note(this.checkout);
+    return held.why;
+  }
+
   private async runBlock(b: Block<K>, precondition: string | undefined): Promise<void> {
     if (precondition !== undefined) return this.notRun(b, precondition);
+    const lost = await this.readCheckoutAgain();
+    if (this.guard.interrupted) return;
+    if (lost !== undefined) return this.notRun(b, verdictLine(b.label, 'INCONCLUSIVE', lost));
     const failed: { need: string; why: string }[] = [];
     for (const need of b.needs) {
       if (this.guard.interrupted) break;

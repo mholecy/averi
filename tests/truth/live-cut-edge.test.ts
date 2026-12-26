@@ -106,11 +106,15 @@ describe('judgeCutEdge — K, under a real cover', () => {
     expect(judgeK(K_REFUSED, 'Tapped id:"lab.rn-wrapper.K"', fired('K'))).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
   });
 
-  it('a refusal that names no cover, or no verdict at all, from either call: LOUD not-reached', () => {
-    for (const nothing of [THROWN, 'ERROR scroll_until id:"lab.rn-wrapper.K" failed after 30 swipes (maxSwipes) — the element never appeared in the tree.']) {
-      expect(judgeK(nothing, K_TAP_REFUSED)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
-      expect(judgeK(K_REFUSED, nothing)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
-    }
+  it('a refusal that names no cover, from either call: LOUD not-reached', () => {
+    const nothing = 'ERROR scroll_until id:"lab.rn-wrapper.K" failed after 30 swipes (maxSwipes) — the element never appeared in the tree.';
+    expect(judgeK(nothing, K_TAP_REFUSED)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+    expect(judgeK(K_REFUSED, nothing)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+  });
+
+  it('a thrown reply where the refusal is expected, from either call: MISMATCH harness-fault', () => {
+    expect(judgeK(THROWN, K_TAP_REFUSED)).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
+    expect(judgeK(K_REFUSED, THROWN)).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
   });
 });
 

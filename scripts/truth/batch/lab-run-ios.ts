@@ -105,6 +105,7 @@ export async function labRunIos(o: StandingOptions): Promise<StandingExit> {
     needs: { ...build.needs, ios: ios.need },
     lastly: [ios.lastly, build.lastly],
     config,
+    holdCheckout: true,
   });
 }
 

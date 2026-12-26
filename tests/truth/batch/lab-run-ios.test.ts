@@ -153,9 +153,20 @@ describe('lab-run-ios.ts: a clean run — the lab, every idb run, then every Web
       expect(JSON.parse(readFileSync(join(dirOf(`wda-${g}`), 'state.json'), 'utf8')).dirty).toBe(false);
       previous = restored;
     }
-    expect(seam.words.slice(-2)).toEqual([`pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
+    expect(seam.words.filter((w) => !w.startsWith('git ')).slice(-2)).toEqual([`pkill -f idb_companion --udid ${LAB_UDID}`, `idb disconnect ${LAB_UDID}`]);
     expect(seam.exits).toEqual([]);
     expect(outText()).not.toMatch(/WARN ios-/);
+  });
+
+  it('HEAD and main both moved during the idb forms run: no later run, exit 3', async () => {
+    const answer = seam.start.bind(seam);
+    seam.start = (cmd, args, options) => {
+      if (args.includes('--record')) seam.head = 'b'.repeat(40);
+      return answer(cmd, args, options);
+    };
+    expect(await go()).toBe(LAB_RUN_EXIT.unproven);
+    expect(liveRuns()).toEqual(['ios-idb-forms']);
+    expect(summary().filter((l) => l.startsWith('checkout: INCONCLUSIVE — '))).toHaveLength(1);
   });
 
   it('--groups forms: the idb forms run, then the wda forms run in its window; nothing else', async () => {

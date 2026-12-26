@@ -15,13 +15,19 @@ import { escapeRegExp } from '../../src/util/regex.js';
 
 /** A judge reads averi's wording through this module, so that a rewording in src is fixed in one place. */
 
+const THROWN = 'ERROR (thrown) ';
+
+export const HARNESS_ERROR = /^THROW |\bis not a (?:function|constructor)\b|\bCannot read properties of\b|\bis not defined\b|\bdifferential: /;
+
+export const harnessFaultSaid = (reply: string): boolean => reply.startsWith(THROWN) || reply.split('\n').some((line) => HARNESS_ERROR.test(line));
+
 export async function callReply(client: Client, name: string, args: Record<string, unknown>, timeoutMs = 300_000): Promise<string> {
   try {
     const r = await client.callTool({ name, arguments: args }, undefined, { timeout: timeoutMs });
     const text = (r.content as { type: string; text?: string }[]).map((c) => (c.type === 'text' ? c.text ?? '' : `[${c.type}]`)).join('\n');
     return `${r.isError === true ? 'ERROR ' : ''}${text}`;
   } catch (e) {
-    return `ERROR (thrown) ${(e as Error).message}`;
+    return `${THROWN}${(e as Error).message}`;
   }
 }
 
@@ -288,6 +294,19 @@ export const bandSaid = (reply: string) => BAND_SAID.test(reply);
 export const directionNamed = (reply: string, direction: Direction) => reply.includes(`${DIRECTION}${direction}"`);
 
 export const scrollVerdictSaid = (reply: string): boolean => /^ERROR scroll_until [^\s:]/.test(reply) && !reply.includes(READ_FAILED);
+
+/** The refusals of a tap, a wait and a fill as src words them; scrollVerdictSaid reads scroll_until's. */
+const REFUSED = [
+  /\bnothing was tapped\b/i,
+  /\bwas not tapped\b/,
+  /\bNeither back nor the tap was sent\b/,
+  /\bto hide the soft keyboard covering .*, but it is still up\b/,
+  /^ERROR Timed out after \d+ms(?::| waiting for element) /,
+  /^ERROR fill: typed .* but the field shows /,
+] as const;
+
+export const refusalSaid = (reply: string): boolean =>
+  ASSERTS_FAILED.test(reply) || scrollVerdictSaid(reply) || (isError(reply) && (refusedUnsentSaid(reply) || REFUSED.some((words) => words.test(reply))));
 
 const UNTRIED_SIDES = EDGES.map(untriedSideText);
 export const untriedSideSaid = (reply: string) => UNTRIED_SIDES.some((words) => reply.includes(words));

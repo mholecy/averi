@@ -8,7 +8,7 @@ import type { Recording } from './corpus.js';
 import { connect, replayConfigs, type Call, type Outcome } from './differential.js';
 import type { DeviceProfile } from './fake-device.js';
 import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type SecureMark, type Verb } from './golden-spec.js';
-import { replyKind, type ReplyKind } from '../truth/replies.js';
+import { HARNESS_ERROR, replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
 import { pct, type CellTruth, type ImeCapture } from '../truth/schema.js';
 import { consistency, controlConsistency, outOfProcessKeyboard } from '../truth/truth.js';
@@ -30,8 +30,6 @@ export interface GoldenCheck {
   faults?: string[];
   skipped?: string;
 }
-
-export const HARNESS_ERROR = /^THROW |\bis not a (?:function|constructor)\b|\bCannot read properties of\b|\bis not defined\b|\bdifferential: /;
 
 export function faultsOf(o: { reply: string; device: readonly string[] }): string[] {
   const line = o.reply.split('\n').find((l) => HARNESS_ERROR.test(l));

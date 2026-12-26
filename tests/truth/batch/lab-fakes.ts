@@ -354,6 +354,7 @@ export abstract class FakeSeam implements ProcessSeam {
   readonly exits: number[] = [];
   handlers: Handlers | undefined;
   hang: string | undefined;
+  porcelain = '';
   private nextPid = 100;
   private readonly ends = new Map<number, (e: Ended) => void>();
   private readonly ended = new Set<number>();
@@ -366,7 +367,7 @@ export abstract class FakeSeam implements ProcessSeam {
     const said = args.slice(2).join(' ');
     if (said === 'rev-parse --show-toplevel') return { code: 0, out: `${nodeFs.real(args[1])}\n`, err: '' };
     if (said.startsWith('rev-parse --verify')) return { code: 0, out: `${this.head}\n`, err: '' };
-    return { code: 0, out: '', err: '' };
+    return { code: 0, out: said.includes('status') ? this.porcelain : '', err: '' };
   }
   start(cmd: string, args: readonly string[], options: StartOptions): Started {
     const said = `${cmd === process.execPath ? 'node' : cmd} ${args.join(' ')}`;

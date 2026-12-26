@@ -15,7 +15,7 @@ import { keypadCases } from './live-keypad.js';
 import { knownEntry, knownLive } from './live-known.js';
 import { judgeFullWindow, judgeHeldNo } from './live-ensure.js';
 import { FLOATING_PANEL_EVIDENCE, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneAfterBack, judgePhoneScroll, judgeUnderSheet, refusedCapped, refusedKept, refusedOnFocus, refusedUnchanged, short, type Source, valueOf } from './live-forms.js';
-import { hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
+import { hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, refusedOk, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
 import { pressedCases } from './live-pressed.js';
 import { allPassed, claimsTap, isError } from './replies.js';
 import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type KeypadSpec, type LabApp, type LabState } from './schema.js';
@@ -154,7 +154,7 @@ const FORMS: Omit<Case, 'group'>[] = [
           : claimsTap(reply) ? { outcome: 'ok', why: short(reply) } : { outcome: 'LOUD', why: `not tapped, the focus on ${s.focus}: ${short(reply)}` }
       : s.focus !== 'postcode' ? { outcome: 'MISMATCH', why: `the focus moved to ${s.focus}: ${short(reply)}` }
       : claimsTap(reply) ? { outcome: 'MISMATCH', why: `averi says ${short(reply)} — the focus stayed on postcode` }
-      : { outcome: 'ok', why: short(reply) },
+      : refusedOk(reply, { outcome: 'ok', why: short(reply) }),
   },
   {
     id: 'k2',
@@ -168,7 +168,7 @@ const FORMS: Omit<Case, 'group'>[] = [
       const tapped = claimsTap(reply);
       if (tapped !== (s.focus === 'vs')) return { outcome: 'MISMATCH', why: `averi says ${short(reply)} — the focus is on ${s.focus}` };
       if (source === 'wda' && !tapped) return { outcome: 'LOUD', why: `not tapped, though a dismissal is configured: ${short(reply)}` };
-      return { outcome: 'ok', why: short(reply) };
+      return tapped ? { outcome: 'ok', why: short(reply) } : refusedOk(reply, { outcome: 'ok', why: short(reply) });
     },
   },
   {
@@ -203,7 +203,7 @@ const FORMS: Omit<Case, 'group'>[] = [
       const tapped = claimsTap(reply);
       if (submits > 0) return { outcome: 'MISMATCH', why: `the form was SUBMITTED (${submits}×, focus ${s.focus}); averi: ${short(reply)}` };
       if (s.focus === 'note') return tapped ? { outcome: 'ok', why: short(reply) } : { outcome: 'MISMATCH', why: `the focus is on note, but averi says ${short(reply)}` };
-      return tapped ? { outcome: 'MISMATCH', why: `averi says ${short(reply)} — the focus is on ${s.focus}, no submit` } : { outcome: 'ok', why: `refused, nothing fired (focus ${s.focus}): ${short(reply)}` };
+      return tapped ? { outcome: 'MISMATCH', why: `averi says ${short(reply)} — the focus is on ${s.focus}, no submit` } : refusedOk(reply, { outcome: 'ok', why: `refused, nothing fired (focus ${s.focus}): ${short(reply)}` });
     },
   },
   {
@@ -216,7 +216,7 @@ const FORMS: Omit<Case, 'group'>[] = [
       const submits = (s.submits ?? []).length;
       if (submits > 0) return { outcome: 'MISMATCH', why: `the form was SUBMITTED (${submits}×, focus ${s.focus}); averi: ${short(reply)}` };
       if (claimsTap(reply)) return s.focus === 'phone' ? { outcome: 'ok', why: short(reply) } : { outcome: 'MISMATCH', why: `averi says ${short(reply)} — the focus is on ${s.focus}, no submit` };
-      return { outcome: 'ok', why: `refused, nothing fired (focus ${s.focus}): ${short(reply)}` };
+      return refusedOk(reply, { outcome: 'ok', why: `refused, nothing fired (focus ${s.focus}): ${short(reply)}` });
     },
   },
   {
@@ -327,7 +327,7 @@ const FORMS: Omit<Case, 'group'>[] = [
       if (s.fields?.name?.error !== null) return { outcome: 'LOUD', why: `the fill did not clear the app's error: ${JSON.stringify(s.fields?.name)}` };
       if (allPassed(gone)) return { outcome: 'MISMATCH', why: `assert read the error the app no longer shows: ${short(gone)}` };
       if (!allPassed(still)) return { outcome: 'MISMATCH', why: `the e-mail's error, still shown, failed: ${short(still)}` };
-      return { outcome: 'ok', why: 'name: error gone; email: error still read' };
+      return refusedOk(gone, { outcome: 'ok', why: 'name: error gone; email: error still read' });
     },
   },
   {

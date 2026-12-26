@@ -377,10 +377,17 @@ describe('the React Native block: last, its app built, installed and proven for 
     expect(lineOf('lab check')).toMatch(/: PASS — /);
   });
 
+  it('a tracked file edited during the last block: every verdict kept, the checkout INCONCLUSIVE, exit 3', async () => {
+    seam.live[RN] = { during: () => void (seam.porcelain = ' M src/a.ts\0') };
+    expect(await go()).toBe(LAB_RUN_EXIT.unproven);
+    expect(lineOf('react-native verdict')).toMatch(/: PASS — /);
+    expect(lineOf('checkout')).toMatch(/^checkout: INCONCLUSIVE — main's HEAD aaaaaaaa, clean, at the start; then: the checkout has 1 modified tracked file/);
+  });
+
   it('HEAD and main both moved during the native blocks: no app of another commit built; that block alone INCONCLUSIVE, exit 3', async () => {
     seam.live.carousel = { during: () => void (seam.head = 'b'.repeat(40)) };
     expect(await go()).toBe(LAB_RUN_EXIT.unproven);
-    expect(lineOf('react-native verdict')).toBe("react-native verdict: INCONCLUSIVE — android-rn: the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun");
+    expect(lineOf('react-native verdict')).toBe("react-native verdict: INCONCLUSIVE — the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun");
     expect(seam.words.some((w) => w.startsWith('npm ') || w.includes('assembleRelease'))).toBe(false);
     expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
     for (const g of ['chooser', ...OUTSIDE]) expect(lineOf(`${g} verdict`)).toMatch(/: PASS — /);

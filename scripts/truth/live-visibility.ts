@@ -2,7 +2,7 @@ import { countOf } from '../../src/util/count.js';
 import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 import type { Platform } from '../differential/corpus.js';
 import type { Case, CaseReads } from './live-cases.js';
-import { flushProbesSaid, refusedAfterDismissal, replyKind, screenChangedSaid, screenUnchangedFor, swipesOf, turnsSaid, type ReplyKind, hedgedLead, hedgesCut, untriedSideSaid, directionNamed, HEDGE_WHYS, hedgeWhy, type HedgeWhy } from './replies.js';
+import { flushProbesSaid, harnessFaultSaid, refusalSaid, refusedAfterDismissal, replyKind, screenChangedSaid, screenUnchangedFor, swipesOf, turnsSaid, type ReplyKind, hedgedLead, hedgesCut, untriedSideSaid, directionNamed, HEDGE_WHYS, hedgeWhy, type HedgeWhy } from './replies.js';
 import type { CellTruth, Geometry, LabState, ProbeEvent, Rect, Stroke, TargetTruth } from './schema.js';
 import { HEDGED_LEAD } from '../../src/interact/scroll-text.js';
 import { askedUnlistedBy, contractOf, CUT_GEOMETRIES, judgedContext, stopHolds, type StopAsk, type TapAsk } from './target-contract.js';
@@ -53,6 +53,8 @@ export type VerdictClass =
   | 'cut-cover-unsaid'
   | 'cut-refused'
   | 'stroke-pressed'
+  | 'harness-fault'
+  | 'no-refusal'
   | 'no-state';
 
 export interface LiveVerdict {
@@ -107,6 +109,17 @@ export function appText(state: LabState, platform: Platform, tag: string, view: 
   ].join('; ');
 }
 
+export const harnessFaultOn = (reply: string): LiveVerdict | undefined =>
+  harnessFaultSaid(reply) ? { outcome: 'MISMATCH', cls: 'harness-fault', kind: replyKind(reply), why: `a harness fault, not averi's refusal: ${short(reply)}` } : undefined;
+
+/** `v` where averi's reply is a refusal, for a case that expects one: a broken averi leaves the app as it was too. */
+export function refusedOk(reply: string, v: LiveVerdict): LiveVerdict {
+  const fault = harnessFaultOn(reply);
+  if (fault !== undefined) return { ...v, ...fault };
+  if (!refusalSaid(reply)) return { ...v, outcome: 'LOUD', cls: 'no-refusal', kind: replyKind(reply), why: `nothing fired, but no refusal averi words: ${short(reply)}` };
+  return v;
+}
+
 /**
  * A `Tapped` that fired it is ok whatever `fires` says: the probe at the centre is not the only tap that reaches it.
  */
@@ -121,7 +134,7 @@ export function judgeTap(tag: string, fires: boolean, reply: string, state: LabS
     return { outcome: 'ok', kind, why: `${short(reply)}${fires ? '' : ' (fired, where the probe at its centre did not reach it)'}` };
   }
   if (fired.length > 0) return { outcome: 'MISMATCH', cls: 'tap-refused-fired', kind, why: `averi refused (${short(reply)}) — yet the app logged ${eventsText(fired)}` };
-  return fires ? { outcome: 'LOUD', cls: 'tap-refused', kind, why: `refused a target a tap reaches, nothing fired: ${short(reply)}` } : { outcome: 'ok', kind, why: `refused, nothing fired: ${short(reply)}` };
+  return fires ? { outcome: 'LOUD', cls: 'tap-refused', kind, why: `refused a target a tap reaches, nothing fired: ${short(reply)}` } : refusedOk(reply, { outcome: 'ok', kind, why: `refused, nothing fired: ${short(reply)}` });
 }
 
 /** Under idb the dismissal is inert, so a refusal is the documented answer. */
@@ -134,7 +147,7 @@ export function judgeDismissal(tag: string, reply: string, source: string, s: La
   const focus = s.focus ?? 'none';
   if (tapped !== (s.focus === tag)) return { outcome: 'MISMATCH', cls: 'dismissal', kind, why: `averi says ${short(reply)} — the focus is on ${focus}` };
   if (tapped) return { outcome: 'ok', kind, why: short(reply) };
-  if (source === 'idb') return { outcome: 'ok', kind, why: `refused (idb: the dismissal inert), focus on ${focus}: ${short(reply)}` };
+  if (source === 'idb') return refusedOk(reply, { outcome: 'ok', kind, why: `refused (idb: the dismissal inert), focus on ${focus}: ${short(reply)}` });
   if (s.focus == null && launched.focus != null && refusedAfterDismissal(reply)) {
     return { outcome: 'ok', kind, why: `the keyboard dismissed (no field focused), then ${tag} refused: ${short(reply)}` };
   }
@@ -241,18 +254,19 @@ export function judgeScroll(
   const breaks = directionBreaks(strokesSince(state, launched), classed, c.view, swipesOf(scroll), end);
   const stop = c.fully ? 'fully visible' : 'visible';
   const tapped = tap === undefined ? undefined : judgeTap(c.tag, holds, tap, final, launched);
+  const tapBroke = tapped?.outcome === 'MISMATCH' && tapped.cls !== 'harness-fault' ? tapped : undefined;
   const unchanged = unchangedClaimBroken(scroll, strokesSince(state, launched));
   const kind = replyKind(scroll);
   const visible = kind === 'visible';
   // A hedge that the target may be cut claims nothing whole: honest where the app shows it cut (docs/adr/0013).
   const lead = hedgedLead(scroll);
-  if (visible && c.fully && g !== undefined && CUT_GEOMETRIES.includes(g) && tapped?.outcome !== 'MISMATCH' && hedgesCut(lead)) {
+  if (visible && c.fully && g !== undefined && CUT_GEOMETRIES.includes(g) && tapBroke === undefined && hedgesCut(lead)) {
     const old = lead.preT17;
     const opening = old ? 'hedged in its body, but its opening claimed "fully visible" (before T17), and' : `hedged (${HEDGED_LEAD} ${lead.what}), and`;
     return { outcome: 'LOUD', cls: HEDGED_CUT[old ? 'preT17' : 'lead'], kind, why: `${opening} the app lays it out ${g}: ${short(scroll)}`, app };
   }
-  if (visible && !holds) return { outcome: 'MISMATCH', cls: 'stop-claim', kind, why: `averi says ${short(scroll)} — the app lays it out ${g ?? 'nowhere'}, not ${stop}${tapped?.outcome === 'MISMATCH' ? `; then the tap: ${tapped.why}` : ''}`, app };
-  if (tapped?.outcome === 'MISMATCH') return { ...tapped, why: `after ${short(scroll)}, the tap: ${tapped.why}`, app };
+  if (visible && !holds) return { outcome: 'MISMATCH', cls: 'stop-claim', kind, why: `averi says ${short(scroll)} — the app lays it out ${g ?? 'nowhere'}, not ${stop}${tapBroke === undefined ? '' : `; then the tap: ${tapBroke.why}`}`, app };
+  if (tapBroke !== undefined) return { ...tapBroke, why: `after ${short(scroll)}, the tap: ${tapBroke.why}`, app };
   if (unchanged !== undefined) return { outcome: 'MISMATCH', cls: 'unchanged-claim', kind, why: `${unchanged}: ${short(scroll)}`, app };
   // A target the tree does not list cannot be located, so its strokes are reported, not judged.
   if (breaks.length > 0 && c.unlisted !== true) return { outcome: 'MISMATCH', cls: 'R-direction', kind, why: `R-direction: ${breaks.join('; ')} — averi: ${short(scroll)}`, app };
@@ -361,7 +375,7 @@ export function judgePresentedScroll(c: { tag: string; view: string | undefined;
   if (fired.length > 0) return { outcome: 'MISMATCH', cls: 'presented-fired', kind, why: `the app logged ${eventsText(fired)} — averi: ${short(scroll)}`, app };
   if (moved.length > 0) return { outcome: 'MISMATCH', cls: 'presented-stroke', kind, why: `stroked beneath the presented layer: ${moved.map((s) => `${s.view} ${round(s.from)}→${round(s.to)}`).join(', ')} — averi: ${short(scroll)}`, app };
   if (touched.length > 0) return { outcome: 'MISMATCH', cls: 'presented-stroke', kind, why: `stroked the presented layer over a target in no scroll view: ${touched.length} touch(es) at ${touchPointsText(touched)} — averi: ${short(scroll)}`, app };
-  return { outcome: 'ok', kind, why: `refused, nothing moved or fired: ${short(scroll)}`, app };
+  return refusedOk(scroll, { outcome: 'ok', kind, why: `refused, nothing moved or fired: ${short(scroll)}`, app });
 }
 
 export function judgePresentedAssert([assert]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
@@ -369,7 +383,7 @@ export function judgePresentedAssert([assert]: readonly string[], state: LabStat
   const kind = replyKind(assert);
   if (kind === 'PASS') return { outcome: 'MISMATCH', cls: 'presented-pass', kind, why: `averi says ${short(assert)} — the target lies beneath the presented layer` };
   if (fired.length > 0) return { outcome: 'MISMATCH', cls: 'presented-fired', kind, why: `the app logged ${eventsText(fired)} — averi: ${short(assert)}` };
-  return { outcome: 'ok', kind, why: `failed, nothing fired: ${short(assert)}` };
+  return refusedOk(assert, { outcome: 'ok', kind, why: `failed, nothing fired: ${short(assert)}` });
 }
 
 export function presentedAssertCase(cell: string, t: TargetTruth): VisibilityCase {

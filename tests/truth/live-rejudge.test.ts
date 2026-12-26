@@ -1112,3 +1112,32 @@ describe('a record with no launch state (A226: a kf case SKIPped before its laun
     ]);
   });
 });
+
+describe('a broken averi replayed over committed records, the app left as launched: no case that expects a refusal calls it one', () => {
+  const RECORDS = [
+    ['ios-forms-d40-1.json', 'forms'],
+    ['ios-idb-dismissal-r7final.json', 'dismissal'],
+    ['ios-idb-pressed-d89-1.json', 'pressed'],
+    ['android-pressed-d91-1.json', 'pressed'],
+    ['android-vis-r7final.json', 'forms,visibility'],
+  ] as const;
+  const broken = async (record: string, groups: string, reply: string) => {
+    const recorded = JSON.parse(readFileSync(resolve(ROOT, pathOf(record)), 'utf8')) as RunRecord;
+    const results = recorded.results.map((r) => ({ ...r, replies: r.replies.map(() => reply), after: r.after.map(() => r.launched), state: r.launched, late: undefined }));
+    return rejudgeRecord({ ...recorded, results }, record, { groups: groups.split(',') });
+  };
+  it.each(RECORDS.flatMap(([record, groups]) => [
+    [record, groups, 'ERROR (thrown) MCP error -32001: Request timed out'],
+    [record, groups, "ERROR Cannot read properties of undefined (reading 'rect')"],
+  ] as const))('%s (--groups %s), every reply %s: none ok, the run fails', { timeout: 60_000 }, async (record, groups, reply) => {
+    const { lines, exitCode } = await broken(record, groups, reply);
+    expect(lines.filter((l) => l.startsWith('- ok'))).toEqual([]);
+    expect(lines.some((l) => l.startsWith('- MISMATCH (harness-fault) '))).toBe(true);
+    expect(exitCode).toBe(1);
+  });
+  it.each(RECORDS)('%s (--groups %s), every reply a failed host command: none ok, no refusal averi words', { timeout: 60_000 }, async (record, groups) => {
+    const { lines } = await broken(record, groups, 'ERROR Command failed (exit 1): idb ui tap 201 700');
+    expect(lines.filter((l) => l.startsWith('- ok') || l.includes('(harness-fault)'))).toEqual([]);
+    expect(lines.some((l) => l.startsWith('- LOUD (no-refusal) '))).toBe(true);
+  });
+});
