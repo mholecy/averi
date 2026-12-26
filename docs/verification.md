@@ -429,7 +429,7 @@ the row says otherwise.
 | `scripts/truth/calibrate.ts` | `[--worktrees <dir>] [--note <n>,<n>] [--out <file>] [--remove] [--cache <dir>] [--no-cache]` | 0, or 1 on a verdict the table does not expect or an unrecorded regression |
 | `scripts/truth/catalog.ts` | none: rewrites `fixtures/apps/cells.json`; `--check` writes nothing | `--check`: 1 when the file is stale |
 | `scripts/truth/capture.ts`, `scripts/truth/capture-android.ts` | | 1 on a broken or failed cell, or a halted run |
-| `scripts/truth/capture-two-display.ts` | | 1 failed or refused; 2 usage |
+| `scripts/truth/capture-two-display.ts` | | 1 failed, or refused (no lab AVD, or a second display already there); 2 usage |
 | `scripts/truth/live.ts` | `--shots <dir>`, `--app native\|react-native` | 1 on a failure, as its summary lists them |
 | `scripts/truth/measure-ios.ts` | | 1 when a reading is missing or wrong |
 | `scripts/truth/a216-probe.ts` | | 1 not whole, or not put back; 2 refused; 130 interrupted |
