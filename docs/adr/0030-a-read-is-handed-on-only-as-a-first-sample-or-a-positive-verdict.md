@@ -109,7 +109,8 @@ Each use is one of two things.
   read taken before that tap. This is the race every read-then-act already has between two concurrent calls (the
   run's own fresh read could have been taken just before the other call's tap), widened by at most the 1 s bound plus
   the handed snapshot's age within its read. Calls on one device are not meant to overlap; nothing here serializes
-  them.
+  them. (2026-12-26, ADR 0052: a call the client cancelled no longer runs on beside the next one, but for the command
+  or fill under way.)
 
 - (R3) The settle's own blind band. `interact/resolve.ts#resolveSettled` proves the target at one rect on two
   consecutive reads, and the tap follows the second snapshot: a change that lands between that snapshot and the tap

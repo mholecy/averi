@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { exec as defaultExec, ExecError, type ExecFn } from './exec.js';
 import { detectXcodeEnv } from './xcode-env.js';
 import { formatSeconds } from '../util/duration.js';
+import { throwIfCancelled } from '../util/cancellation.js';
 import { errorMessage } from '../util/error-message.js';
 import { WDA_READY_TIMEOUT_MS } from './types.js';
 import {
@@ -226,6 +227,7 @@ export class WdaServer {
    */
   async keys(text: string): Promise<void> {
     await this.ensureRunning();
+    throwIfCancelled();
     // Nothing async between this and the POST: a stop or an exit may land after `ensureRunning`.
     const start = this.ownStart();
     if (start === undefined) throw this.notUp('/wda/keys was not sent — nothing was typed');

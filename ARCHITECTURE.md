@@ -360,6 +360,8 @@ Thin: tool schemas, descriptions and one-line delegations. No logic.
 - `config-policy.ts` — `TOOL_CONFIG`, which tool reads what of averi.yaml (§5).
 - `registry.ts` — the composition root: one adapter per device, chosen by platform and tree source, with device
   discovery injected beside the factory (`RegistryDeps`, both or neither).
+- `stoppable.ts` — `stoppable`: the adapter as one call sees it, each command refused once the call is cancelled
+  (ADR 0052).
 - `server.ts` — the stdio entry only; `lifecycle.ts` — shutdown within a budget (§3); `platforms.ts` — leg order.
 
 A number a description quotes as a default is built from the constant that owns it, never restated as a literal;
@@ -374,7 +376,8 @@ one cached adapter per device; **`configPath`** — where the call's averi.yaml 
 
 #### util (`util/`)
 
-Leaves every layer may reach: `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
+Leaves every layer may reach: `cancellation.ts` (whether the MCP call the code runs in was cancelled, and the units
+that finish all the same, ADR 0052), `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
 `count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once),
 `read-failure.ts` (`readFailure`: why a file read failed, one wording for the contract and the project files),
 `regex.ts` (a regex field validated where it is parsed), `user-regex.ts` (`userRegex`: every pattern a user writes
@@ -704,6 +707,8 @@ only what the tool descriptions do not already say:
   (`verify/capture.ts`). The one exception by design: `scroll_until`'s eyes measure one capture taken after the stop's
   settled tree reads (ADR 0013); a bar still animating then is the stated residual. A read failure no wait cures is
   thrown at once (ADR 0036); a timeout counts the rounds that read a tree, so "never matched" and "never read" differ.
+- **A cancelled call stops.** Once the client cancels or times out, no further device command starts and every pause
+  ends; the command under way, a wipe with its launch, and a fill from its focus tap on are finished (ADR 0052).
 - **A tap on a resolved node is guarded against the soft keyboard** (`interact/keyboard.ts#resolveClearOfKeyboard`).
   On Android the keyboard is a window absent from the tree, so a node under it would take a key press. The adapter's
   oracle reads the window; a covering keyboard is hidden with `back`, the target resolved again and checked once more,

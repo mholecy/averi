@@ -7,6 +7,7 @@ import { IdbHelper } from '../adapters/idb-helper.js';
 import { androidUnusable, defaultDiscovery, type DeviceDiscovery, type ListOpts } from '../adapters/discovery.js';
 import type { Device, DeviceAdapter, Platform } from '../adapters/types.js';
 import { drawnOverStrip } from '../ui-tree/draw-order.js';
+import { throwIfCancelled, uncut } from '../util/cancellation.js';
 
 function unusableNamed(device: Device | undefined): string | undefined {
   const why = device === undefined ? undefined : androidUnusable(device);
@@ -56,9 +57,12 @@ export const defaultRegistryDeps: Readonly<RegistryDeps> = {
   discovery: defaultDiscovery,
 };
 
-/** The async wrapper turns a synchronous throw into a rejection. */
+/**
+ * The async wrapper turns a synchronous throw into a rejection. Uncut: a cancelled select_device must still stop a
+ * WebDriverAgent.
+ */
 const disposeQuietly = (adapter: DeviceAdapter): Promise<void> =>
-  (async () => adapter.dispose?.())().catch(() => undefined);
+  uncut(async () => adapter.dispose?.()).catch(() => undefined);
 
 /**
  * Adapters are cached per platform, device and tree-source kind, not reconfigured, so concurrent calls with different
@@ -110,6 +114,7 @@ export class AdapterRegistry {
       throw new Error(unusable === undefined ? `Device "${deviceId}" is ${device.state} — boot it first` : `Android device ${unusable}`);
     }
     this.assertOpen(); // Again after the await: a shutdown during the probe must not leave a binding behind.
+    throwIfCancelled();
     const previous = this.bindings.get(platform);
     if (previous && previous.deviceId !== deviceId) this.evict(platform, previous.deviceId);
     else this.evict(platform, deviceId, (adapter) => adapter.fallback !== undefined);

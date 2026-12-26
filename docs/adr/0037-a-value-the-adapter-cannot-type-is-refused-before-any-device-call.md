@@ -291,7 +291,8 @@ See the batch-11 paragraph below.
 3. The session: one per WDA start, the one averi holds (making it ends any other session on that WDA, whose port is
    averi's own). A `/wda/keys` past its budget is never retried, so a very slow runner may leave part of a text, said
    so in the error. An MCP call cancelled while it types does not stop it: the request runs on until it answers or
-   `keysTimeoutMs` runs out, as an `idb ui text` runs on to its end. The retry on a plain 404 rests on WDA's routing,
+   `keysTimeoutMs` runs out, as an `idb ui text` runs on to its end
+   (kept by ADR 0052; nothing new is sent after it). The retry on a plain 404 rests on WDA's routing,
    not on a measurement beyond G4's.
 4. React Native: `rn-field` 10/10 with no tail dropped, so no D24 split on the WDA path; other RN versions and fields
    are unmeasured.

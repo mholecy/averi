@@ -10,6 +10,10 @@ message, [troubleshooting.md](troubleshooting.md) is organised by symptom. `tree
 - `configPath`: Path to averi.yaml (default ./averi.yaml in the server's working directory; paths inside it resolve against it). Those paths (the build paths, .env.averi, .averi/baselines/) follow the file, so a config in a subdirectory needs nothing else. Read only when this call uses a value from it; a call that reads it fails on an invalid file (naming it) rather than ignoring it, and a missing file fails only the tools that cannot work without one (ensure_state, run_flow, verify, install_app without a path). On iOS every tool that touches the device reads it for app.ios.treeSource, so all the tools of one project drive the same adapter, and launch_app's wait for the launched app asks that project's tree source.
 - `environment`: Credential environment from averi.yaml `environments:`, for a build that points at another backend. Default $AVERI_ENV, then `defaultEnvironment:` — $AVERI_ENV may be set in .env.averi. An environment is named as averi.yaml names it (e.g. "starterkit").
 
+## A cancelled call
+
+When the client cancels a call or its request timeout passes, averi starts no further device command: no flow step, reach flow, tap, swipe or launch. What was under way is finished — one device command, a `clearState` launch (the wipe and the start), or a fill from its focus tap to its read-back. A `type_pin` stops between two digits, so part of the PIN may stay typed: look at the screen (`screenshot`) before going on.
+
 ## `select_device`
 
 - Pin which booted device subsequent tools target for a platform.
