@@ -15,7 +15,9 @@ import { errorMessage } from '../../src/util/error-message.js';
 import { eyesOn } from '../../src/verify/eyes.js';
 import { isMain } from '../is-main.js';
 import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, pause, runtimeName, simulatorsOf, type RawTree } from './lab-device.js';
+import { FOCUS_LEG, iosFocus } from './measure-focus.js';
 import { iosPair, PAIR_LEG } from './measure-pair.js';
+import { writeAnswer } from './measure-records.js';
 import { isWdaLeg, measureWda, wdaGround } from './measure-wda.js';
 import { labId, type Insets, type LabApp, type LabState, type ProbeEvent, type Rect } from './schema.js';
 import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
@@ -41,6 +43,7 @@ import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
  * - `a252-actions`, `a252-idle`: measure-wda.ts's, what a WebDriverAgent read costs; `--work` is the folder the first
  *   copies and builds WebDriverAgent in, removed at the end.
  * - `a253-pair`: measure-pair.ts's, how short the pause between averi's two captures may be; no WebDriverAgent.
+ * - `a259`: measure-focus.ts's, how short a fill's wait between its focus tap and its first key may be; none either.
  *
  * In `a245` and `a243` what nothing logged is missing: it is never read as the other one's. The first UNTOLD_SHOTS of them in
  * a cell are shown, `<cell>.untold.<which>.png`.
@@ -48,7 +51,7 @@ import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
  * A tree counts only when it shows the cell: one of another screen is missing, never a reading. `treesOf` reads both
  * together and asks again; `keepHeld` reads each by itself and asks again, so that one failing leaves the other.
  *
- *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219|a245|a243|a252-actions|a252-idle|a253-pair
+ *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219|a245|a243|a252-actions|a252-idle|a253-pair|a259
  *        --udid <scratch simulator> --out <dir> [--apps native,react-native] [--unbuilt react-native] [--no-drags] [--no-upright]
  *        [--work <dir>]
  *
@@ -722,16 +725,16 @@ function realWda(udid: string): MeasureWda & { shutdown(): Promise<void> } {
 async function main(): Promise<number> {
   const { values } = parseArgs({ options: { leg: { type: 'string' }, udid: { type: 'string' }, out: { type: 'string' }, apps: { type: 'string', default: 'native' }, unbuilt: { type: 'string' }, work: { type: 'string' }, 'no-drags': { type: 'boolean', default: false }, 'no-upright': { type: 'boolean', default: false } } });
   const { leg, udid, out } = values;
-  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg drivers|a188|a192|a219|a245|a243|a252-actions|a252-idle|a253-pair --udid <scratch simulator> --out <dir> [--apps native,react-native] [--unbuilt react-native] [--no-drags] [--no-upright] [--work <dir>]');
+  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg drivers|a188|a192|a219|a245|a243|a252-actions|a252-idle|a253-pair|a259 --udid <scratch simulator> --out <dir> [--apps native,react-native] [--unbuilt react-native] [--no-drags] [--no-upright] [--work <dir>]');
   const sim = simulatorsOf((await promisify(execFile)('xcrun', ['simctl', 'list', 'devices', '-j'], { maxBuffer: 64 << 20 })).stdout).find((d) => d.udid === udid);
   const refused = notScratch(udid, sim?.name);
   if (refused !== undefined || sim === undefined) throw new Error(`refused: ${refused}`);
   const device = { model: sim.deviceTypeIdentifier?.split('.').at(-1) ?? sim.name, runtime: runtimeName(sim.runtime) };
   mkdirSync(out, { recursive: true });
   const write = (file: string, data: string | Buffer) => writeFileSync(join(out, file), data);
-  if (leg === PAIR_LEG) {
-    const answer = { device, ...(await iosPair(new IosLab(udid))) };
-    write('answer.json', json(answer));
+  if (leg === PAIR_LEG || leg === FOCUS_LEG) {
+    const answer = { device, ...(await (leg === PAIR_LEG ? iosPair(new IosLab(udid)) : iosFocus(udid, (so) => writeAnswer(out, { device, ...so })))) };
+    writeAnswer(out, answer);
     for (const m of answer.missing) console.error(`missing: ${m}`);
     return answer.missing.length === 0 ? 0 : 1;
   }

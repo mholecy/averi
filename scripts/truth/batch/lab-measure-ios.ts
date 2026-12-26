@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { LAB_APP } from '../lab-device.js';
 import { LEFT, MEASURE_RECORDS } from '../measure-records.js';
+import { FOCUS_LEG, FOCUS_SECS } from '../measure-focus.js';
 import { PAIR_LEG, PAIR_SECS } from '../measure-pair.js';
 import { WDA_LEGS, type WdaLeg } from '../measure-wda.js';
 import { endWda, MEASURE_WDA_PORT, registryUdids, ScratchSims, SCRATCH_PREFIX, listedSims } from '../scratch-sims.js';
@@ -30,6 +31,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * - `a252-actions`, `a252-idle`: scripts/truth/measure-wda.ts's, on that iPhone 17 and the native app: about 5 and 7
  *   minutes, the second up to 14 when many places seem to wait; bounded at 8 and 15, the builds before them aside;
  * - `a253-pair`: scripts/truth/measure-pair.ts's, on that iPhone 17 and the native app: about 13 minutes, bounded at 20;
+ * - `a259`: scripts/truth/measure-focus.ts's, on that iPhone 17 and the native app: about 21 minutes, bounded at 30;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
@@ -47,7 +49,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * `ONLY=a252` both of A252's;
  * `ONLY=builds` leaves all built for a later run, its one simulator deleted. On main as committed (the checkout
  * precondition). Exit 0: every block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven (`a243`,
- * `a245`, A252's and A253's when they cannot tell); 130 interrupted.
+ * `a245`, A252's, A253's and A259's when they cannot tell); 130 interrupted.
  */
 
 /**
@@ -76,16 +78,16 @@ const typeId = (type: string): string => `com.apple.CoreSimulator.SimDeviceType.
 
 export const RN_CELLS = ['rn-wrapper', 'rn-row'] as const;
 export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release-iphonesimulator/AveriLabRN.app';
-export const LEGS: readonly string[] = ['a188', 'a192', ...ROWS.a219, 'a230', 'a245', ...ROWS.a243, ...ROWS.a252, PAIR_LEG];
+export const LEGS: readonly string[] = ['a188', 'a192', ...ROWS.a219, 'a230', 'a245', ...ROWS.a243, ...ROWS.a252, PAIR_LEG, FOCUS_LEG];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
 /**
  * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too
  * (src/adapters/wda.ts gives it 10 minutes), and `a243` every point asked twice with the cell launched again each time:
- * a leg cut short leaves no answer. A252's and A253's end themselves at their own bound
- * (measure-wda.ts#WDA_LEGS, measure-pair.ts#PAIR_SECS): A252's here is past it by one build and one start, A253's, which
- * builds nothing, by one start.
+ * a leg cut short leaves no answer, but for A259's, which leaves what its last trial made it. A252's, A253's and A259's end themselves at their own bound
+ * (measure-wda.ts#WDA_LEGS, measure-pair.ts#PAIR_SECS, measure-focus.ts#FOCUS_SECS): A252's here is past it by one build
+ * and one start, the others', which build nothing, by one start.
  */
-const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800, 'a252-actions': WDA_LEGS['a252-actions'].secs + 240, 'a252-idle': WDA_LEGS['a252-idle'].secs + 120, [PAIR_LEG]: PAIR_SECS + 120 } as const;
+const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800, 'a252-actions': WDA_LEGS['a252-actions'].secs + 240, 'a252-idle': WDA_LEGS['a252-idle'].secs + 120, [PAIR_LEG]: PAIR_SECS + 120, [FOCUS_LEG]: FOCUS_SECS + 120 } as const;
 const NODE_MAJOR = 22;
 
 const IPHONE = 'iphone';
@@ -295,18 +297,19 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   }));
 
-  const a253Pair: Block = {
-    id: PAIR_LEG,
-    label: `${PAIR_LEG} verdict`,
+  /** A leg on the native app that says its answer, whichever it is: PASS when it is whole. */
+  const saidLeg = (leg: typeof PAIR_LEG | typeof FOCUS_LEG): Block => ({
+    id: leg,
+    label: `${leg} verdict`,
     needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
-      const why = (await install(ctx, iphone!, 'native')) ?? (await probe(ctx, ctx.dir, PAIR_LEG, iphone!));
+      const why = (await install(ctx, iphone!, 'native')) ?? (await probe(ctx, ctx.dir, leg, iphone!));
       const { said } = answerIn(ctx, ctx.dir);
       const at = `${said ?? 'nothing was told'} (${join(legDir(ctx.dir), 'answer.json')})`;
       ctx.verdict(why === undefined ? 'PASS' : 'INCONCLUSIVE', why === undefined ? at : `${why}${said === undefined ? '' : `; as far as read: ${said}`}`);
     },
-  };
+  });
 
   const a230: Block = {
     id: 'a230',
@@ -358,7 +361,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
-  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, a245, ...a243, ...a252, a253Pair, records];
+  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, a245, ...a243, ...a252, saidLeg(PAIR_LEG), saidLeg(FOCUS_LEG), records];
   const r = await runBatch({
     name: 'lab-measure-ios',
     blocks,

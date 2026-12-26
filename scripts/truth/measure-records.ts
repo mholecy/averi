@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,13 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
     else writeFileSync(join(to, e.name.replace(/\.log$/, '.log.txt')), scrub(readFileSync(at, 'utf8'), subs));
   }
   return kept;
+}
+
+/** `answer` as `dir`'s answer.json, renamed into place: killed while it writes, a leg leaves the answer before. */
+export function writeAnswer(dir: string, answer: object): void {
+  const file = join(dir, 'answer.json');
+  writeFileSync(`${file}.part`, `${JSON.stringify(answer, null, 1)}\n`);
+  renameSync(`${file}.part`, file);
 }
 
 /**

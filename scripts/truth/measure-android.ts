@@ -17,9 +17,10 @@ import { labId, type LabState } from './schema.js';
  *
  * - `a253`: averi's `clearText` against the same keys in two calls (measure-wipe.ts, which says its bound, exits and go).
  * - `a253-pair`: how short the pause between averi's two captures may be (measure-pair.ts).
+ * - `a259`: how short a fill's wait between its focus tap and its first key may be (measure-focus.ts).
  *
  *   npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>
- *   npm run truth:measure:android -- --serial <lab emulator> --leg a253|a253-pair [--out <dir>]
+ *   npm run truth:measure:android -- --serial <lab emulator> --leg a253|a253-pair|a259 [--out <dir>]
  */
 
 const TYPED = '7391';
@@ -103,10 +104,11 @@ async function main(): Promise<number> {
   const { values } = parseArgs({ options: { serial: { type: 'string' }, leg: { type: 'string' }, out: { type: 'string' } } });
   if (values.leg === 'a253') return (await import('./measure-wipe.js')).wipeMain({ serial: values.serial, out: values.out, repeat: process.env.REPEAT });
   if (values.leg === 'a253-pair') return (await import('./measure-pair.js')).pairMain({ serial: values.serial, out: values.out });
+  if (values.leg === 'a259') return (await import('./measure-focus.js')).focusMain({ serial: values.serial, out: values.out });
   const legs = { a192, a241 } as const;
   const { serial, out } = values;
   const leg = values.leg as keyof typeof legs | undefined;
-  if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>, or --leg a253|a253-pair [--serial <lab emulator>] [--out <dir>]');
+  if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>, or --leg a253|a253-pair|a259 [--serial <lab emulator>] [--out <dir>]');
   const lab = new AndroidLab(serial, { avds: LAB_AVDS });
   const device = await lab.describe();
   await refuseStaleApps(['native'], { serial });
@@ -118,5 +120,5 @@ async function main(): Promise<number> {
   return 0;
 }
 
-// Not awaited: the imports of measure-wipe.ts and measure-pair.ts read this file, which must have ended its evaluation by then.
+// Not awaited: the imports of measure-wipe.ts, measure-pair.ts and measure-focus.ts read this file, which must have ended its evaluation by then.
 if (isMain(import.meta.url)) void main().then((code) => process.exit(code));

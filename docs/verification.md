@@ -328,17 +328,17 @@ D43 settings window, with the same exit codes.
 
 A question that needs iOS trees the agent's sandbox cannot read (it refuses the unix sockets of idb and WebDriverAgent)
 goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outside the checkout>`
-(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245, A252 and A253's capture pair). It is a measurement and
+(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245, A252, A253's capture pair and A259). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
 `answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
 leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
-`a219-iphone-air`; `a252`, or one leg of it; `a253-pair`); A243's, A245's, A252's and A253's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+`a219-iphone-air`; `a252`, or one leg of it; `a253-pair`; `a259`); A243's, A245's, A252's, A253's and A259's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
 
 Its Android counterpart is `npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>`, or
-`--leg a253|a253-pair [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
+`--leg a253|a253-pair|a259 [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
 that is up with this checkout's lab apps installed; it starts no emulator and installs nothing. A lab app that is not
 the one built in the checkout is refused with the `adb install -r` line that puts it right. Where the checkout has no
 build, or an old one, the native app is compared by its cell catalog (other cells are refused too), and the React Native app
@@ -360,6 +360,32 @@ every pause's wrong stills and real gaps, the motions it could not meet, and how
 informative trials: a motion that misleads the 300 ms in every trial is compared and not counted. On Android exit 0:
 shorter; 2: refused; 3: leave it, or it cannot tell
 (`android-measure/a253-pair-api<level>`). On iOS both answers are a PASS: read its line.
+
+`a259`, a leg of both commands (`scripts/truth/measure-focus.ts`), asks whether the 350 ms a fill waits between its
+focus tap and its first key may be shorter. The adapter averi itself builds reads the tree, taps an empty field, waits
+100, 200 or 350 ms in turn and types; what the field holds once settled is read from the lab app's own state, never from
+a tree. Five fields on each platform, with the keyboard down and with it up for another field: plain, secure and
+self-formatting ones in Compose, SwiftUI and UIKit, and Android's React Native. It wants 100 trials at 100 and at 200 ms
+and 40 at 350: about 22 minutes on Android, about 21 on iOS after its builds, both estimated and not yet measured. Past
+30 minutes no trial begins; what was read answers, said to be PARTIAL, from 60 trials at 100 and at 200 ms on.
+
+200 ms is recommended only when no trial at 100 or 200 went wrong, in any field and situation: no key lost, doubled,
+reordered or put into another field, and the field left with its focus and value. One that did says to leave it. What
+goes wrong at 350 is named beside that field's other waits and excuses nothing. A field and situation is first proven to
+take the focus at 350. After a failed trial the leg rests 5 seconds, so that a short outage passes; a field and situation
+that fails three times in a row or more, over at least a minute, is given up, and the verdict then opens with those it is
+for. With no plain, no secure or no self-formatting field left in a situation the leg stops there. A yes needs 15 trials at each shorter wait with the keyboard down and
+15 with it up, and in each of the two a plain, a secure and a self-formatting field. Trials that began from another state,
+or waited over 30 ms too long, do not count and are named by field. Nor do those whose tap never reached the app (it
+logs each touch), whose typing failed, or whose state stayed unread after it, unless keys went into another field: they
+are named with their reason by wait, since a cluster at a short wait would be the wait's doing. `answer.json` holds each,
+with whether the touch arrived (`touched`) and the field took it (`took`). No loss in 100 trials still allows about 3 % over
+all, and about 30 % for one field in one situation.
+
+On Android exit 0: 200 ms; 2: refused; 3: leave it, or it cannot tell (`android-measure/a259-api<level>`). On iOS both
+answers are a PASS (`ios-measure/a259`): read its line. On both `answer.json` is written after every trial. Not measured:
+iOS's second fill in a row (another field has the focus and the keyboard is down, as idb's typing lowers it), a fill that
+clears first (its first keys are deletes), and iOS's React Native field.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
