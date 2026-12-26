@@ -174,7 +174,7 @@ export function ocrRegionsFor(
   return { regions, note: scaled.note };
 }
 
-export function ocrRegionForRect(
+function ocrRegionForRect(
   id: string,
   rect: Rect,
   frame: MeasuredFrame,

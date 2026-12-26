@@ -115,7 +115,7 @@ export const SETTLE_FLOOR_MS = 150;
  * `readMs` is the read alone, never the predicate's time, which would shrink the gap between two compared snapshots.
  * docs/adr/0029-poll-cadence-counts-the-read.md
  */
-export const pauseAfterRead = (pollMs: number, readMs: number, floorMs: number): number =>
+const pauseAfterRead = (pollMs: number, readMs: number, floorMs: number): number =>
   Math.min(pollMs, Math.max(floorMs, pollMs - readMs));
 
 export interface PollRound {

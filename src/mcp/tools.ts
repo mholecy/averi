@@ -129,7 +129,7 @@ function stripChildren(node: UiNode): Omit<UiNode, 'children'> {
   return rest;
 }
 
-export const serverInstructions = (version: string): string => [
+const serverInstructions = (version: string): string => [
   'averi drives booted iOS Simulators and Android Emulators. A device tool takes platform ("android" or "ios") and acts on that platform\'s first booted device, or the one select_device pinned.',
   'Selectors (tap, type_text, scroll_until, ui_snapshot\'s filter): whitespace-separated conditions that must all match, over the fields id, text (label or value), role, label and value; ":" is exact and case-sensitive, "~" an unanchored JavaScript regex (no inline flags such as (?i)). ' +
     'Double-quote a value with spaces: text:"Sign in" (text:Sign in fails at "in"). Prefer stable id:s.',

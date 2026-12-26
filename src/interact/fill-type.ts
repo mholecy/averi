@@ -31,7 +31,7 @@ export const retypesTail = (delivery: TypingDelivery): boolean => delivery === '
  * How far apart, in ms, two reads START while input may still arrive (Android's IME queue): a faster tree read must not
  * shorten the wait.
  */
-export const LATE_INPUT_MS = 3_000;
+const LATE_INPUT_MS = 3_000;
 
 export const lateInputPause = (delivery: TypingDelivery, pollMs: number, readMs: number): number =>
   delivery === 'may-arrive-late' ? Math.max(pollMs, LATE_INPUT_MS - readMs) : pollMs;
