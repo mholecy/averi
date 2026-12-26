@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_IOS_TREE_SOURCE, IOS_TREE_SOURCE_SETTINGS, type IosTreeSourceSetting } from '../../src/adapters/ios-node.js';
 import type { Platform } from '../../src/adapters/types.js';
 import { errorMessage } from '../../src/util/error-message.js';
+import { refuseStaleApps } from '../truth/installed-apps.js';
 import { AndroidLab, IosLab, LAB_APP, LAB_AVDS, LAB_WDA_PORT } from '../truth/lab-device.js';
 import { firstLine, isError } from '../truth/replies.js';
 import { parseLabApp, type LabApp } from '../truth/schema.js';
@@ -41,8 +42,10 @@ import {
  *
  * `adb` (and on iOS `idb`, `xcrun`) must be on PATH, as for averi itself. The device must be the lab's — the
  * `averi_lab` or `averi_lab37` AVD, a simulator named `averi-lab …` — or the run refuses before touching it
- * (scripts/truth/lab-device.ts guards); the lab app must be installed. iOS's tree source is the product's own default, `auto`
- * (src/adapters/ios-node.ts#DEFAULT_IOS_TREE_SOURCE), unless `--tree-source` says; WDA runs on `--wda-port` (8120,
+ * (scripts/truth/lab-device.ts guards); the lab app must be installed. On Android one that is not there is
+ * refused, and one that is not proven to be this checkout's build gets one warning line and is measured, since a before
+ * and after from two checkouts shares one installed app (scripts/truth/installed-apps.ts). iOS's tree source is the
+ * product's own default, `auto` (src/adapters/ios-node.ts#DEFAULT_IOS_TREE_SOURCE), unless `--tree-source` says; WDA runs on `--wda-port` (8120,
  * never device-check's 8100/8101) and builds into the lab's derived data, as scripts/truth/live.ts does.
  *
  * Under iOS `auto` one assert on a launched cell runs first, outside every measured window (scenarios.ts#autoFellBack):
@@ -121,6 +124,8 @@ const MEASURED_ENV = ['AVERI_ANDROID_READER', 'AVERI_IDB_HELPER', 'AVERI_IOS_SCR
 const lab = platform === 'android' ? new AndroidLab(device, { app, avds: LAB_AVDS }) : new IosLab(device, { app, wdaPort });
 const described = await lab.describe();
 console.error(`lab: ${described}`);
+// Before the recorder and any window: none of its device calls is measured.
+if (platform === 'android') await refuseStaleApps([app], { serial: device, onlyMissingRefuses: true });
 
 const configDir = join(tmpdir(), `averi-perf-${process.pid}`);
 await mkdir(configDir, { recursive: true });

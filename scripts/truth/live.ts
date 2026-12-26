@@ -11,6 +11,7 @@ import type { Platform } from '../differential/corpus.js';
 import { liveIosLine, loadSide } from '../differential/side.js';
 import { readPremiseInto } from './chooser-premise.js';
 import { deviceLabelling, type DeviceReadMode } from './device-state.js';
+import { installedApps } from './installed-apps.js';
 import { AndroidLab, IosLab, LAB_AVD, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT } from './lab-device.js';
 import { SwipeHook } from './live-carousel.js';
 import { liveFactory } from './live-factory.js';
@@ -48,8 +49,9 @@ import { parseLabApp, type LabApp } from './schema.js';
  * Android (phase 2b, `--serial`): the same cases against the Compose app on the `averi_lab` AVD (Forms.kt; the guard
  * refuses any other device), one tree source (uiautomator), the server's adapter the registry's own (defaultFactory),
  * discovery listing that emulator alone — no adb call reaches another attached device. Its typing is one `input text`
- * per character (src/adapters/android.ts#typeText). A case may judge per platform: Android hides the keyboard with
- * `back` and taps (k1, k3), sets no `error` on a field (e1 asserts the message's text), and has no keyboardDismiss
+ * per character (src/adapters/android.ts#typeText). A lab app that is not the one built in this checkout is a warning
+ * before the first case (installed-apps.ts): stop the run there if you like. A case may judge per platform: Android
+ * hides the keyboard with `back` and taps (k1, k3), sets no `error` on a field (e1 asserts the message's text), and has no keyboardDismiss
  * (k2 is iOS only).
  *
  * The server is built as tests/mcp/tools.test.ts builds one (createAveriServer over the SDK's in-memory transport and
@@ -191,6 +193,11 @@ const android = rejudging === undefined && platform === 'android' ? new AndroidL
 // The lab simulator or the lab AVD, or nothing (lab-device.ts#IosLab.guard, #AndroidLab.guard): refused before any
 // tool binds it.
 if (rejudging === undefined) console.error(`lab: ${ios !== undefined ? await ios.guard() : (await android!.guard(), `${device}, AVD ${LAB_AVD}`)}`);
+// Said, never refused: the standing batch runs this file over an app already installed when its build failed.
+if (android !== undefined) {
+  const { refusals, warnings } = await installedApps([app], { serial: device });
+  for (const line of [...refusals, ...warnings]) console.error(`warning: ${line}`);
+}
 
 // --- the server: a real registry, the lab simulator only, WDA on a port of its own ---
 
