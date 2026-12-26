@@ -63,16 +63,19 @@ export const selectorString = ({ orEmpty = false } = {}): z.ZodEffects<z.ZodStri
     }
   });
 
+/** A field name before the `:` or `~`: a time (10:30) or a URL is a word of the value. */
+const UNKNOWN_CONDITION = /^[A-Za-z][\w-]*[:~](?!\/\/)/;
+
 /** Only when spaces are the defect: for `bogus:x` a hint on quoting would steer past the field list. */
 function unquotedSpaceHint(parsed: Condition[], gap: string, rest: string): string {
   const last = parsed.at(-1);
-  if (!last || /^\S+[:~]/.test(rest)) return '';
+  if (!last || UNKNOWN_CONDITION.test(rest)) return '';
   if (gap === '') return '';
   const rule = '. A value containing spaces must be double-quoted: text:"Sign in" (exact) or text~"Sign in" (regex)';
   const op = last.op === 're' ? '~' : ':';
   const tokens = rest.split(/(\s+)/); // words at even indexes, the whitespace before each at the odd one below
   let whole = last.value;
-  for (let i = 0; i < tokens.length && !/^\S+[:~]/.test(tokens[i]); i += 2) whole += (i === 0 ? gap : tokens[i - 1]) + tokens[i];
+  for (let i = 0; i < tokens.length && !UNKNOWN_CONDITION.test(tokens[i]); i += 2) whole += (i === 0 ? gap : tokens[i - 1]) + tokens[i];
   // The grammar has no escape inside quotes, so such a value cannot be written at all.
   if (whole.includes('"')) {
     return `${rule} — the value contains a double quote, which this grammar cannot express; match a distinctive part of it with ${last.field}~"…" instead`;

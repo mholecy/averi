@@ -79,7 +79,9 @@ sends every pattern to the worker.
 - A pattern that gives no verdict throws a UserRegexError: RegexTimeoutError, stopped at the budget; RegexWorkerError,
   the worker did not start; RegexEngineError, the engine refused to run it (a pattern too large overflows its stack).
   The timeout names the pattern, the reading (truncated past 80 characters; of a batch, how many inputs and the
-  longest) and the likely cause, and says that there is no verdict either way. It is never read as no match, so no
+  longest) and the likely cause, and says that there is no verdict either way; on a budget earlier
+  matches had drawn on it says so, and a pattern a spent budget left unrun is told as not run, with no advice to
+  rewrite it (2026-12-26). It is never read as no match, so no
   absence is claimed from it. Asked again on the same reading within 5 s (a poll's next round), a single match that
   timed out throws at once, with no second budget; a batch's timeout is not kept, since which input ran long is not
   known, and `some` does not try a kept input, so another that matches still decides. A worker that fails or exits is

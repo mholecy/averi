@@ -16,17 +16,22 @@ export function setWorkerStartMsForTests(ms: number = WORKER_START_MS): void {
 
 const TIMED_OUT_KEPT_MS = 5_000;
 
+type BudgetAtStart = 'whole' | 'shared' | 'spent';
+
 /** No verdict: never to be read as a no-match. */
 export class UserRegexError extends Error {}
 
 export class RegexTimeoutError extends UserRegexError {
-  constructor(source: string, flags: string, input: string, inputs = 1) {
+  constructor(source: string, flags: string, input: string, inputs = 1, budget: BudgetAtStart = 'whole') {
     const on = inputs === 1 ? preview(input) : `one of ${inputs} inputs (the longest: ${preview(input)})`;
+    const bound = budget === 'whole' ? `${MATCH_BUDGET_MS} ms` : `what earlier matches had left of the ${MATCH_BUDGET_MS} ms they share`;
     super(
-      `the pattern /${source}/${flags} ran past ${MATCH_BUDGET_MS} ms on ${on} and was stopped, so there is no ` +
-        'verdict either way. A lookahead, a backreference, a long counted repeat or the i flag keeps a pattern off ' +
-        "V8's linear engine, where a repeat inside a repeat such as (\\w+\\s?)+ can take exponential time: write it " +
-        'without one of them',
+      budget === 'spent'
+        ? `the pattern /${source}/${flags} was not run on ${on}: earlier matches had spent the ${MATCH_BUDGET_MS} ms they share, so there is no verdict either way`
+        : `the pattern /${source}/${flags} ran past ${bound} on ${on} and was stopped, so there is no ` +
+          'verdict either way. A lookahead, a backreference, a long counted repeat or the i flag keeps a pattern off ' +
+          "V8's linear engine, where a repeat inside a repeat such as (\\w+\\s?)+ can take exponential time: write it " +
+          'without one of them',
     );
     this.name = 'RegexTimeoutError';
   }
@@ -143,14 +148,14 @@ function compile(source: string, flags: string): UserRegex {
   const run = <T>(request: Request, inputs: readonly string[], budget: MatchBudget): T[] => {
     const stopped = stoppedBefore(inputs);
     if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
-    const whole = budget.remainingMs >= MATCH_BUDGET_MS;
-    const answer = budget.remainingMs > 0 ? inWorker(request, source, flags, budget) : TIMED_OUT;
+    const atStart: BudgetAtStart = budget.remainingMs >= MATCH_BUDGET_MS ? 'whole' : budget.remainingMs > 0 ? 'shared' : 'spent';
+    const answer = atStart === 'spent' ? TIMED_OUT : inWorker(request, source, flags, budget);
     if (answer !== TIMED_OUT) return answer as T[];
-    if (inputs.length === 1 && whole) {
+    if (inputs.length === 1 && atStart === 'whole') {
       if (timedOut.size >= TIMED_OUT_KEPT) timedOut.clear();
       timedOut.set(inputs[0], monotonicNow() + TIMED_OUT_KEPT_MS);
     }
-    throw new RegexTimeoutError(source, flags, longest(inputs), inputs.length);
+    throw new RegexTimeoutError(source, flags, longest(inputs), inputs.length, atStart);
   };
   const matchMap = (inputs: Iterable<string>, budget = matchBudget()): Map<string, boolean> => {
     const distinct = [...new Set(inputs)];
