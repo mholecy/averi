@@ -245,6 +245,18 @@ the standing one, `unprovenOf` over every leg-(b), foreground and cadence outcom
 both unproven); tests/truth/batch/lab-a41-ios.test.ts (the new order, a cadence exit 3, the report block on unproven
 alone and with missing). Hand mutants, each killed.
 
+**Amended 2026-12-26: a part that measured nothing is unproven too.** Four holes let the report block say PASS:
+
+- **The A41b table**: a scenario with no warm repeat on a source whose file was read.
+- **The A41c hit test**: no target, or every target unproven. Some unproven targets beside read ones stay no fault:
+  the committed probes have 3 of 15 false-Tapped targets unproven in every run.
+- **The cadence**: a motion the trace names in `motions` with no trial counts as moving 0 times. A trace without
+  `motions` is judged by its trials, as before.
+- **The foreground leg**: only a launch that was read counts to the 5 and to the `clearState` one: no error, and either
+  the lab's label and bundle both read or one of them read as another app's. The others are said as `not read`.
+
+None of the four holds in the committed reports of probes 3, 4 and 5 (tests/perf/a41.test.ts).
+
 ## Amendment: residual 4 is kept; idb gets no non-ASCII path (2026-11-13, A40)
 
 Gate C on main 8e60cb2b read form-basic's b1d (a name with diacritics) and b7 (’ “ ” – …) LOUD on the idb block,

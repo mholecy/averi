@@ -168,9 +168,11 @@ export function legTable(leg: Leg): TableRow[] {
     };
     return { rows, rounds: rounds.length, panels: spread(4), witness: spread(7) };
   };
-  const up = leg.rounds.filter((r) => r[1] === 'shown');
-  const down = leg.rounds.filter((r) => r[1] !== 'shown');
-  return [...(up.length > 0 ? [row('band up (state shown)', up)] : []), ...(down.length > 0 ? [row('keyboard down', down)] : [])];
+  const names: [State, string][] = [['shown', 'band up (state shown)'], ['hidden', 'keyboard down'], ['unknown', 'state not read']];
+  return names.flatMap(([state, name]) => {
+    const rounds = leg.rounds.filter((r) => r[1] === state);
+    return rounds.length > 0 ? [row(name, rounds)] : [];
+  });
 }
 
 export const disagreements = (leg: Leg): number[] => leg.rounds.flatMap((r, i) => (r[5] === r[8] ? [] : [i]));

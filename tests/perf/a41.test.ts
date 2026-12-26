@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STANDING_EXIT } from '../../scripts/truth/batch/standing.js';
 import {
   A41_CHILD_NAMES,
   A41_CHILDREN,
+  A41B_SCENARIOS,
   baselineCell,
   CADENCES,
   coverIdsOf,
@@ -36,6 +38,7 @@ import {
   type CadenceJudgement,
   type CadencePass,
   type ChildSpec,
+  type ForegroundRun,
   type GoldenResultLike,
   type HitResult,
   type HitTarget,
@@ -355,6 +358,7 @@ describe('summaryLines — the short summary', () => {
     );
     expect(front({ ok: 5, n: 5, clearState: 0, seen: [] })).toMatch(/\(0 clearState; n ≥ 5 with one: no\)$/);
     expect(front({ ok: 4, n: 4, clearState: 1, seen: [] })).toMatch(/: no\)$/);
+    expect(front({ ok: 4, n: 4, clearState: 1, unread: 1, seen: ['x'] })).toBe('foreground after launch ok 4/4 (1 clearState, 1 not read; n ≥ 5 with one: no) — read instead: x');
     expect(front({ ok: 0, n: 0, clearState: 0, seen: [] })).toMatch(/: not measured\)$/);
   });
   it('an unproven required part is said beside MISSING (A44); none, no line', () => {
@@ -518,6 +522,78 @@ describe('reportOf — the probe\'s files summed', () => {
       'cadence (u)',
       'first tap (b) (not measured)',
     ]);
+  });
+});
+
+describe('reportOf — a part whose file was read but which measured nothing is unproven', () => {
+  const runs = (statuses: string[]) => statuses.map((status, i) => ({ repeat: i + 1, status, wallMs: 400 }));
+  const baseline = (o: Partial<Record<(typeof A41B_SCENARIOS)[number], string[]>> = {}) => ({
+    scenarios: A41B_SCENARIOS.map((id) => ({ id, runs: runs(o[id] ?? ['ok', 'ok', 'ok']) })),
+  });
+
+  it('the table: a scenario with no warm repeat on a source whose file was read; one warm repeat is enough', () => {
+    expect(reportOf({ baselineIdb: baseline(), baselineWda: baseline({ tap: ['ok', 'ok', 'failed'] }) }, [], 'g').unproven).toEqual([]);
+    const short = { scenarios: baseline().scenarios.filter((s) => s.id !== 'ensure-warm') };
+    expect(reportOf({ baselineIdb: baseline({ tap: ['ok', 'failed', 'failed'] }), baselineWda: short }, [], 'g').unproven).toEqual([
+      'table (no warm repeat: tap on idb, ensure-warm on wda)',
+    ]);
+  });
+
+  it('the table: a file not read is missing, not unproven too', () => {
+    expect(reportOf({ baselineIdb: baseline() }, ['baseline-wda.json'], 'g').unproven).toEqual([]);
+  });
+
+  const target = (id: string): HitTarget => ({ kind: 'false-tapped', app: 'native', run: 'ios-x', cell: 'c', target: id, id, point: { x: 1, y: 2 }, says: '' });
+  const read = (id: string): HitResult => ({ target: target(id), cli: [{ ms: 200, named: 'other' }], helper: [] });
+  const skipped = (id: string): HitResult => ({ target: target(id), cli: [], helper: [], skipped: 'unproven (cover not up): x' });
+  const hits = (results: HitResult[]) => reportOf({ hitTest: { helperReady: true, results } }, [], 'g').unproven;
+  it('the hit test: no target, or none read; some unproven beside a read one is its known result (scroll-bounded S and O)', () => {
+    expect(hits([])).toEqual(['hit test (no target probed)']);
+    expect(hits([skipped('S'), skipped('O')])).toEqual(['hit test (none of its 2 targets read)']);
+    expect(hits([skipped('S'), skipped('O'), read('A')])).toEqual([]);
+  });
+
+  it.each([
+    ['a41-probe-3', ['first tap (a) (not measured)']],
+    ['a41-probe-4', ['first tap (a) (not measured)']],
+    ['a41-probe-5', []],
+  ])('the committed good report %s: nothing unproven but leg (a), which the first two were taken before', (probe, unproven) => {
+    const report = JSON.parse(readFileSync(new URL(`../../docs/truth/live-records/${probe}/a41.json.log.txt`, import.meta.url), 'utf8')) as A41Report;
+    expect(report.hitTest!.counts.unprovenFalse).toBe(3);
+    expect(unprovenOf(report, ['idb', 'wda'])).toEqual(unproven);
+  });
+
+  it('the cadence: a motion of the file with no trial at all counts as moving 0 times', () => {
+    const trials = Array.from({ length: 20 }, (_, i): Trial => ({ motion: 'M2', cell: 'c', trial: i, trigger: [0, 1], appMoved: null, reads: [[1, 2], [2, 3]], rects: { a: '++' } }));
+    const passes: CadencePass[] = [{ pollMs: 300, settles: { M2: 90 }, wrong: [], moving: 70, censored: 0, judged: 70, wrongJudged: 0 }];
+    const over = (motions?: { motion: string }[]) => reportOf({ cadence: { trials, passes, ...(motions !== undefined && { motions }) } }, [], 'g');
+    const r = over([{ motion: 'M1a' }, { motion: 'M2' }]);
+    expect(r.cadence!.moving).toEqual({ M1a: 0, M2: 20 });
+    expect(r.unproven).toEqual(['cadence (a motion seen moving fewer than 15 times: M1a 0, M2 20)']);
+    expect(over([{ motion: 'M2' }]).cadence!.judgement.verdict).toBe('shorten');
+    expect(over().cadence!.judgement.verdict).toBe('shorten');
+  });
+
+  it('the foreground leg: a launch after which nothing told which app was in front does not count; a wrong app is a proven no', () => {
+    const expected = { label: 'AveriLab', bundle: 'dev.averi.lab' };
+    const leg = (runs: Partial<ForegroundRun>[]) => {
+      const r = reportOf({ autoTap: { runs: runs.map((f, i) => ({ repeat: i + 1, warm: [], foreground: { clearState: i === runs.length - 1, expected, ...f } })) } }, [], 'g');
+      return { ...r.autoTap!.foreground, unproven: r.unproven.filter((u) => u.startsWith('foreground')) };
+    };
+    const good = { label: 'AveriLab', bundle: 'dev.averi.lab' };
+    const threw = { error: 'select_device failed' };
+    const times = (n: number, f: Partial<ForegroundRun>) => Array.from({ length: n }, () => f);
+    expect(leg(times(5, good))).toEqual({ ok: 5, n: 5, clearState: 1, seen: [], unproven: [] });
+    expect(leg(times(5, threw))).toEqual({
+      ok: 0, n: 0, clearState: 0, unread: 5, seen: times(5, threw).map((t) => t.error),
+      unproven: ['foreground (0 launches, 0 clearState, 5 not read: n ≥ 5 with one needed)'],
+    });
+    expect(leg([threw, ...times(4, good)])).toMatchObject({ ok: 4, n: 4, clearState: 1, unread: 1, unproven: ['foreground (4 launches, 1 clearState, 1 not read: n ≥ 5 with one needed)'] });
+    expect(leg(times(5, { ...good, bundle: 'com.apple.springboard' }))).toMatchObject({ ok: 0, n: 5, clearState: 1, unproven: [] });
+    expect(leg(times(5, { bundle: 'com.apple.springboard' }))).toMatchObject({ ok: 0, n: 5, unproven: [] });
+    expect(leg(times(5, { label: 'Contacts' }))).toMatchObject({ ok: 0, n: 5, unproven: [] });
+    expect(leg(times(5, { label: 'AveriLab' }))).toMatchObject({ ok: 0, n: 0, unread: 5, seen: times(5, {}).map(() => 'AveriLab / no bundle') });
+    expect(leg(times(5, {}))).toMatchObject({ ok: 0, n: 0, unread: 5 });
   });
 });
 

@@ -17,7 +17,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-async function reportOver(trace: { trials: Trial[]; errors: string[] }): Promise<{ unproven: string[]; summary: string }> {
+async function reportOver(trace: { trials: Trial[]; errors: string[]; motions?: { motion: string }[] }): Promise<{ unproven: string[]; summary: string }> {
   const [idb, wda, out] = ['idb', 'wda', 'out'].map((d) => join(root, d));
   for (const d of [idb, wda]) mkdirSync(d);
   writeFileSync(join(wda, 'cadence-trace.json'), JSON.stringify({ meta: {}, windowMs: 3000, motions: [], ...trace }));
@@ -35,6 +35,12 @@ describe('a41-report.ts: a cadence part read but not proven is `unproven`, never
     expect(r.unproven).toHaveLength(1);
     expect(r.unproven[0]).toMatch(/^cadence \(a motion seen moving fewer than 15 times: /);
     expect(r.summary).toContain(`UNPROVEN: ${r.unproven[0]}`);
+  });
+
+  it('a motion the trace names with no trial is judged as moving 0 times', async () => {
+    const r = await reportOver({ trials: FIXTURE.trials, errors: ['M9#0: x'], motions: [{ motion: 'M9' }] });
+    expect(r.unproven).toHaveLength(1);
+    expect(r.unproven[0]).toMatch(/^cadence \(a motion seen moving fewer than 15 times: M9 0, /);
   });
 
   it('no trial (a run that exited 3): unproven, no trial recorded', async () => {

@@ -41,7 +41,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     if (log !== undefined) wdaBuilt = wdaBuilt === true || WDA_BUILD_LINE.test(log);
   }
   let trials: Trial[] | undefined;
-  const trace = parts.cadence as { meta?: unknown; trials?: Trial[] } | undefined;
+  const trace = parts.cadence as { meta?: unknown; motions?: unknown; trials?: Trial[] } | undefined;
   if (trace !== undefined) {
     trials = trace.trials ?? [];
     const passes: CadencePass[] = [];
@@ -51,7 +51,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     } finally {
       clock.uninstall();
     }
-    parts.cadence = { meta: trace.meta, trials, passes };
+    parts.cadence = { meta: trace.meta, motions: trace.motions, trials, passes };
   }
   const report = reportOf(parts as A41Parts, missing, new Date().toISOString(), wdaBuilt);
   const lines = summaryLines(report);

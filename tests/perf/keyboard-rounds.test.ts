@@ -142,6 +142,15 @@ describe('legTable: ADR 0027\'s A215 table, computed back from its fixture', () 
     ]);
   });
 
+  it('a round whose state was not read is a row of its own, its timed-out calls not in the keyboard-down figures', () => {
+    const unread: Round = [80, 'unknown', null, 2000, 3000, 'unknown', null, 3000, 'unknown'];
+    const leg: Leg = { panelsOutputs: ['x'], rounds: [[0, 'hidden', null, 20, 20, 'hidden', 0, 20, 'hidden'], unread, unread] };
+    expect(legTable(leg)).toEqual([
+      { rows: 'keyboard down', rounds: 1, panels: { median: 20, p90: 20 }, witness: { median: 20, p90: 20 } },
+      { rows: 'state not read', rounds: 2, panels: { median: 3000, p90: 3000 }, witness: { median: 3000, p90: 3000 } },
+    ]);
+  });
+
   it('band up, keyboard down (live) and idle: rounds, medians and p90s as the amendment prints them', () => {
     expect(legTable(A215.live)).toEqual([
       { rows: 'band up (state shown)', rounds: 1377, panels: { median: 25.7, p90: 32.2 }, witness: { median: 19.3, p90: 24.2 } },
