@@ -55,8 +55,11 @@ interface AppInfo extends AppBinary {
   names: readonly string[];
 }
 
-/** ESRCH, as simctl's own first line; the same code also stands beneath other errors, as `Underlying error`. */
-const NO_SUCH_PROCESS = /^An error was encountered processing the command \(domain=NSPOSIXErrorDomain, code=3\):$/m;
+/**
+ * ESRCH in simctl's own line, or its words: measured on iOS 27.0 alone, where both come. The same code or words also
+ * stand indented beneath other errors, as `Underlying error`.
+ */
+const NO_SUCH_PROCESS = /^(?:An error was encountered processing the command \(domain=NSPOSIXErrorDomain, code=3\):|found nothing to terminate)$/m;
 
 const nothingRan = (e: unknown): boolean => e instanceof ExecError && !e.didNotAnswer && NO_SUCH_PROCESS.test(e.stderr);
 

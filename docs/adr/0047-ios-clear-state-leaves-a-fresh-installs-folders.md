@@ -113,8 +113,9 @@ write its old state back, and `terminate_app` said "Terminated" when nothing was
 Measured on an iOS 27.0 simulator: `simctl terminate` exits 0 in silence for a running app. For an installed app that is
 not running and for a bundle id that is not installed it gives one answer: exit 3, `NSPOSIXErrorDomain, code=3` (ESRCH).
 
-- That code on simctl's own first line means nothing was running (`types.ts#Termination`, `nothing-running`): the wipe
-  goes on, and `terminate_app` says so. An app that is not installed then fails at the container lookup, as before.
+- That code on simctl's own first line, or its words "found nothing to terminate", means nothing was running
+  (`types.ts#Termination`, `nothing-running`): the wipe goes on, and `terminate_app` says so. An app that is not
+  installed then fails at the container lookup, as before.
 - Any other failure is thrown as it is: nothing is wiped or launched, and the app in front stays remembered.
 
 Tests: tests/adapters/ios.test.ts ("IosAdapter.terminate", "a clearState launch whose terminate fails").

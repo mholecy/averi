@@ -1079,7 +1079,8 @@ most; a full frame is far larger. A second simulator has port 8101.
 With two reads in flight on a start that wedges, the later failure stopped the start the earlier one's restart was
 bringing up. Failing later still, it took the new start's `/status` answer for the old one's and reported a deep tree.
 
-So once its probes are done, a failed `/source` whose start is no longer the one up is sent once more, on the start that
-is, or that `ensureRunning` brings up. It stops and drains nothing. It counts as that read's one restart, so a read
-still asks at most twice; when the second start was replaced too, the read fails saying so. Held by tests on a fake WebDriverAgent ("two reads in flight on a start that wedges"); not
-yet seen on a simulator.
+So once its probes are done, a failed `/source` whose start is no longer the one up is sent once more, on the start
+that is, or that `ensureRunning` brings up. It stops and drains nothing. It counts as that read's one restart, so a
+read still asks at most twice; when the second start was replaced too and a newer one answers, the read fails saying
+so. Held by tests on a fake WebDriverAgent ("two reads in flight on a start that wedges"); not yet seen on a
+simulator.

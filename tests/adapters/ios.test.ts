@@ -427,13 +427,14 @@ describe('IosAdapter.terminate', () => {
     expect(await terminate(NOTHING)).toBe('nothing-running');
   });
 
-  it('knows nothing to stop by the error code, not by its words', async () => {
+  it("knows nothing to stop by the error code or by simctl's words, whichever a runtime keeps", async () => {
     expect(await terminate(failed(3, `${header('NSPOSIXErrorDomain', 3)}No such process\n`))).toBe('nothing-running');
+    expect(await terminate(failed(4, `${header('com.apple.other', 4)}found nothing to terminate\n`))).toBe('nothing-running');
   });
 
   it.each([
     ['a simulator that is shut down', failed(149, `${header('com.apple.CoreSimulator.SimError', 405)}Unable to lookup in current state: Shutdown\n`)],
-    ['another POSIX code', failed(35, `${header('NSPOSIXErrorDomain', 35)}found nothing to terminate\n`)],
+    ['another POSIX code', failed(35, `${header('NSPOSIXErrorDomain', 35)}Resource temporarily unavailable\n`)],
     ['that code only beneath another error', failed(4, `${header('com.apple.CoreSimulator.SimError', 4)}Underlying error (domain=NSPOSIXErrorDomain, code=3):\n\tfound nothing to terminate\n`)],
     ['a timeout, whatever it had printed', failed(null, NOTHING.stderr, { timedOut: true })],
     ['a cancelled call', new CallCancelledError()],
