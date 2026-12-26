@@ -53,6 +53,7 @@ flows:
   undecided, never satisfied: the assert fails `could not verify …`, `wait:`/`branch:` keep
   polling, and a state `detect:` reads it as unknown. Before a node found off the screen passes as
   absent, the screen size is read again, so a fold or a `wm size` change does not hide a visible one.
+  A size that cannot be read again decides nothing: the poll goes on, and at its end the failure says so.
 - **One check per element assert**: `text`, `match` or `error`. A spec that names more than one is
   refused; write a separate assert for each.
 - **`fill`** clears opt-in only: typing APPENDS on both platforms, but dev flavors may pre-fill
@@ -158,8 +159,8 @@ contract that names one id on two anchors is refused when it is read, since ever
 rows by id. Omitted fields are compared platform-to-platform only, never against the contract.
 
 The last line of each table (rect, color, text) counts only the anchors it compared, and names how
-many it did not: on a single-platform run an anchor with a token `bg`, or with `y` alone; a
-`text_dynamic` anchor on any run. A table that compared none says `NOTHING COMPARED` and does not
+many it did not: an anchor whose fields give nothing to judge, e.g. a token `bg` on a single-platform
+run, a `y` there without a previous anchor that has `y` and `h`, or `text_dynamic` on any run. A table that compared none says `NOTHING COMPARED` and does not
 fail the run: read it as no evidence.
 
 ## Color parity

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { UiNode } from '../../src/adapters/types.js';
+import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import type { Condition } from '../../src/flow/config.js';
 import { conditionStateRefs, describeCondition, evaluateCondition, type ConditionContext } from '../../src/flow/condition.js';
 import { isBareTree } from '../../src/ui-tree/bare-tree.js';
@@ -98,10 +98,46 @@ describe('a leaf: present and absent, on a rendered and on a bare tree', () => {
       ['nothing found', absent('modal'), 'yes'],
       ['a condition another arm fails', { all: [absent('pay'), present('modal')] }, 'no'],
       ['a visible node', absent('title'), 'no'],
+      ['an any that holds through another arm', { any: [{ all: [absent('pay'), present('modal')] }, present('title')] }, 'yes'],
     ])('%s reads no size again', async (_, cond, verdict) => {
       const { c, asked } = resized(UNFOLDED);
       expect(await evaluate(cond, tree(), c)).toBe(verdict);
       expect(asked).not.toContain(true);
+    });
+  });
+
+  describe('a screen size that cannot be read', () => {
+    const offline = new Error('adb: device offline');
+    const failing = (which: 'fresh' | 'every', error: Error = offline): ConditionContext => ({
+      ...ctx(),
+      viewport: async (opts) => {
+        if (which === 'every' || opts?.fresh === true) throw error;
+        return VIEWPORT;
+      },
+    });
+    const tree = (): UiNode => {
+      const t = RENDERED();
+      t.children.push(node({ identifier: 'card', rect: { x: 0, y: -300, width: 100, height: 100 } }));
+      return t;
+    };
+
+    it.each([
+      ['fresh', 'the screen size could not be read again, so the absence is not verified: adb: device offline'],
+      ['every', 'the screen size could not be read, so the absence is not verified: adb: device offline'],
+    ] as const)('decides no absence (%s read fails)', async (which, message) => {
+      const unread = { name: 'ScreenSizeUnread', message };
+      await expect(evaluate(absent('card'), tree(), failing(which))).rejects.toMatchObject(unread);
+      await expect(evaluate({ all: [absent('card'), present('title')] }, tree(), failing(which))).rejects.toMatchObject(unread);
+    });
+
+    it('leaves a condition that another arm decides', async () => {
+      expect(await evaluate({ any: [absent('card'), present('title')] }, tree(), failing('fresh'))).toBe('yes');
+      expect(await evaluate({ all: [absent('card'), present('modal')] }, tree(), failing('every'))).toBe('no');
+    });
+
+    it('a PersistentReadError passes through', async () => {
+      const wedged = new PersistentReadError('the device is wedged');
+      for (const which of ['fresh', 'every'] as const) await expect(evaluate(absent('card'), tree(), failing(which, wedged))).rejects.toBe(wedged);
     });
   });
 

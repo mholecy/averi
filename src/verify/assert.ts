@@ -4,7 +4,7 @@ import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { describeElementSpec, elementSpecSchema, type ElementSpec } from '../ui-tree/element-spec.js';
-import { pollOnVerdict, Undecided, type HandedLook, type PollRound } from '../ui-tree/read-tree.js';
+import { pollOnVerdict, screenSizeFor, Undecided, type HandedLook, type PollRound } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { durationSchema, formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
@@ -437,7 +437,7 @@ export class Verifier {
           let verdict = absenceVerdict(found, viewport, tree);
           if (verdict === 'yes' && found.length > 0) {
             // The held size is stale after a fold or `wm size`.
-            viewport = await this.adapter.viewport({ fresh: true });
+            viewport = await screenSizeFor((opts) => this.adapter.viewport(opts), { fresh: true });
             verdict = absenceVerdict(found, viewport, tree);
           }
           return pollOnVerdict(verdict, {

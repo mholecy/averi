@@ -23,7 +23,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, readAdviceCarried, timeoutError, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
+import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, readAdviceCarried, ScreenSizeUnread, timeoutError, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -108,7 +108,7 @@ export class UnreadTreeRefusal extends Error {
     const reason =
       cause.answer === 'unknown' ?
         lead +
-        `never read a UI tree, a second look included, ${unknownState} — ${describeUnreadCause(cause)}. ${retry('the tree reads')}`
+        `never read ${cause.readError instanceof ScreenSizeUnread ? 'the screen size' : 'a UI tree'}, a second look included, ${unknownState} — ${describeUnreadCause(cause)}. ${retry(cause.readError instanceof ScreenSizeUnread ? 'the size reads' : 'the tree reads')}`
       : lead +
         `never read ${presentedCause(cause) ? "a UI tree that lists the app's content" : 'a RENDERED UI tree'}, a second look included — ` +
         `${describeUnreadCause(cause)} — ${unknownState}. ` +
@@ -540,7 +540,11 @@ export class FlowEngine {
       pollTree(
         this.adapter,
         async (tree, { handedOn }) => {
-          if ((await this.evaluate(cond, tree)) === 'yes') return 'yes' as const;
+          const verdict = await this.evaluate(cond, tree).catch((e: unknown) => {
+            if (e instanceof ScreenSizeUnread) hold?.observe(undefined, monotonicNow());
+            throw e;
+          });
+          if (verdict === 'yes') return 'yes' as const;
           if (handedOn) return undefined;
           if (isBareTreeMemo(tree)) lastBareTree = tree;
           else rendered++;

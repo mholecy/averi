@@ -2370,6 +2370,38 @@ describe('poll cadence and preconditions', () => {
       expect(asked).toEqual([false, true]);
     });
 
+    const failingAgain = (failures: number, error: Error) => {
+      const { fake } = resizedFake(FOLDED);
+      const viewport = fake.viewport.bind(fake) as (opts?: { fresh?: boolean }) => Promise<typeof FOLDED>;
+      let left = failures;
+      fake.viewport = async (opts?: { fresh?: boolean }) => {
+        if (opts?.fresh === true && left-- > 0) throw error;
+        return viewport(opts);
+      };
+      return fake;
+    };
+
+    it('one failure to read the size again costs a round, not the asserts before it nor the pass', async () => {
+      const verifier = new Verifier(failingAgain(1, new Error('adb: device offline')), { pollMs: 5, timeoutMs: 1000 });
+      expect(await verifier.assertAll([{ element: { text: 'Transfer' } }, absentPay])).toMatchObject([{ pass: true }, { pass: true }]);
+    });
+
+    it('a size that cannot be read again by the deadline is no pass and says so, with the advice of its error', async () => {
+      const fake = failingAgain(Infinity, new Error('adb: device offline\nrestart the emulator'));
+      expect(await new Verifier(fake, { pollMs: 5, timeoutMs: 50 }).assert(absentPay)).toEqual({
+        description: 'element id:"pay" is absent',
+        pass: false,
+        detail: 'could not verify within 0.05 s (the screen size could not be read again, so the absence is not verified: adb: device offline)',
+        readAdvice: 'restart the emulator',
+      });
+    });
+
+    it('a PersistentReadError of the size read again stops the poll at once', async () => {
+      const fake = failingAgain(Infinity, new PersistentReadError('the device is wedged'));
+      await expect(new Verifier(fake, { pollMs: 5, timeoutMs: 1000 }).assert(absentPay)).rejects.toThrow(PersistentReadError);
+      expect(await new Verifier(fake, { pollMs: 5, timeoutMs: 1000, persistentRead: 'fail' }).assert(absentPay)).toMatchObject({ pass: false, detail: 'the device is wedged' });
+    });
+
     it('a pass on nothing found reads no size again', async () => {
       const { fake, asked } = resizedFake(UNFOLDED);
       expect(await new Verifier(fake, FAST).assert({ element: { id: 'gone' }, absent: true })).toMatchObject({ pass: true });
