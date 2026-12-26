@@ -149,25 +149,27 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     }
   });
 
-  it('logs that cannot be read cost the excerpt, never the verdict', async () => {
+  it('logs that cannot be read cost the excerpt, never the verdict, and are said unread', async () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logs = async () => {
       throw new Error('adb: device offline');
     };
     expect((await appHealth(dead, CFG)).line).toBe(
-      'appAlive: false — com.example.app is not running!\n(no crash signature in the last 60s of logs)',
+      'appAlive: false — com.example.app is not running!\n' +
+        '(could not read the last 60s of logs: adb: device offline; whether it crashed is unknown)',
     );
   });
 
-  it('a log read that throws synchronously costs the excerpt too', async () => {
+  it('a log read that throws synchronously is said unread too', async () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logs = () => {
       throw new Error('adb: device offline');
     };
     expect((await appHealth(dead, CFG)).line).toBe(
-      'appAlive: false — com.example.app is not running!\n(no crash signature in the last 60s of logs)',
+      'appAlive: false — com.example.app is not running!\n' +
+        '(could not read the last 60s of logs: adb: device offline; whether it crashed is unknown)',
     );
   });
 

@@ -56,15 +56,21 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
     };
   }
   if (running) return { state: 'running', line: 'appAlive: true' };
-  // Inside a promise, so a synchronous throw costs only the excerpt, as a rejection does.
-  const lines = await Promise.resolve()
-    .then(() => adapter.logs(60))
-    .catch(() => [] as string[]);
+  const gone = `appAlive: false — ${appId} is not running!`;
+  let lines: string[];
+  try {
+    lines = await adapter.logs(60);
+  } catch (e) {
+    return {
+      state: 'gone',
+      line: `${gone}\n(could not read the last 60s of logs: ${errorHeadline(e)}; whether it crashed is unknown)`,
+    };
+  }
   const crashes = scanForCrashes(lines, adapter.platform).slice(0, 24);
   return {
     state: 'gone',
     line:
-      `appAlive: false — ${appId} is not running!` +
+      gone +
       (crashes.length > 0 ? `\nCrash excerpt:\n${crashes.join('\n')}` : '\n(no crash signature in the last 60s of logs)'),
   };
 }

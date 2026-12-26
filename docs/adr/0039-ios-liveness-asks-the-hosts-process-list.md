@@ -5,7 +5,8 @@ contract, `appHealth` (in `run/verify.ts` then, `run/app-health.ts#appHealth` si
 unchanged. One verdict changes on purpose: launchctl's match is now exact (below). Amended 2026-11-02 (batch-4's device
 check: the A/B shown, the agreement before a reinstall — the batch-4 amendment). Amended 2026-11-02 (batch-5: the
 agreement after a reinstall measured, PASS — the batch-5 amendment). Amended 2026-11-11 (A29: app health in one module,
-one failure policy — the last section).
+one failure policy — its section). Amended 2026-12-26
+(a failed log read is said, never read as no crash — the last section).
 
 ## Context
 
@@ -159,3 +160,10 @@ exec's `timedOut` is its own timeout alone now (ADR 0043's A93 amendment), and a
 a crash) has no exit code. Read as a spawn failure, it would turn the host list unreadable for the adapter's life.
 `pgrepVerdict`'s `timeout` is `no-answer`: a timeout or a kill, launchctl for this check only, as a timeout was
 before.
+
+## Amendment: a failed log read is said, never read as no crash (2026-12-26)
+
+The A29 amendment let a log read that rejects or throws cost the excerpt, and the line then said `(no crash signature in
+the last 60s of logs)` about logs nobody had read. An agent concludes from it that there was no crash. Now that line is
+only for a read that succeeded. A failed read says `(could not read the last 60s of logs: <reason>; whether it crashed is
+unknown)`. The verdict stays `appAlive: false`, and `appHealth` still catches nothing else.
