@@ -18,9 +18,9 @@ describe('judgeTap: the app\'s tap log is the oracle', () => {
     expect(judgeTap('T', true, 'Tapped id:"x"', state({ events: [{ kind: 'tap', tag: 'T', at }, { kind: 'tab', tag: 'home', at }] }), launched).outcome).toBe('MISMATCH');
   });
   it('refused while the layer was dismissed: MISMATCH; refused with nothing fired: ok where the probe did not reach it, LOUD where it did', () => {
-    expect(judgeTap('T', false, 'ERROR covered', state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), launched).outcome).toBe('MISMATCH');
-    expect(judgeTap('T', false, 'ERROR covered', state(), launched).outcome).toBe('ok');
-    expect(judgeTap('T', true, 'ERROR covered', state(), launched).outcome).toBe('LOUD');
+    expect(judgeTap('T', false, 'ERROR covered; nothing was tapped', state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), launched).outcome).toBe('MISMATCH');
+    expect(judgeTap('T', false, 'ERROR covered; nothing was tapped', state(), launched).outcome).toBe('ok');
+    expect(judgeTap('T', true, 'ERROR covered; nothing was tapped', state(), launched).outcome).toBe('LOUD');
   });
   it('only what happened after the launch counts', () => {
     const before = state({ events: [{ kind: 'tap', tag: 'T', at }] });
@@ -102,6 +102,7 @@ describe('judgeScroll', () => {
     expect(judgeScroll(c, ['ERROR failed after 1 swipe', 'Tapped'], reached, launched).outcome).toBe('MISMATCH');
     const away = state({ frames: { T: { x: 51, y: -2, width: 300, height: 64 } } });
     expect(judgeScroll(c, ['ERROR failed', 'ERROR not found'], away, launched).outcome).toBe('LOUD');
+    expect(judgeScroll(c, ['ERROR failed', 'ERROR (thrown) MCP error -32001: Request timed out'], away, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
   });
   it('a stop that kept the row but never turned back: MISMATCH on R-direction', () => {
     const stuck = state({ strokes: [stroke(382, 382), stroke(382, 382)] });
@@ -322,7 +323,7 @@ describe('judgeAbsentAtEnd — a row not there, on a list already at its end (AD
 describe('judgePresentedScroll', () => {
   const c = { tag: 'E', view: 'host', platform: 'ios' as const };
   it('refused with nothing moved or fired: ok; a stroke on the host beneath, or the layer dismissed: MISMATCH', () => {
-    expect(judgePresentedScroll(c, ['ERROR close it first'], state(), state()).outcome).toBe('ok');
+    expect(judgePresentedScroll(c, ['ERROR scroll_until id:"x" stopped before any swipe — close it first'], state(), state()).outcome).toBe('ok');
     expect(judgePresentedScroll(c, ['ERROR failed'], state({ strokes: [stroke(200, 600, 'host')] }), state()).outcome).toBe('MISMATCH');
     expect(judgePresentedScroll(c, ['ERROR failed'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).outcome).toBe('MISMATCH');
   });
@@ -410,11 +411,11 @@ describe('judgeDismissal (#7, #19)', () => {
     expect(judgeDismissal('vs', 'Tapped id:"x"', 'wda', form(null), launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/the focus is on none/) });
   });
   it('a key pressed (a field changed) or a submit: MISMATCH', () => {
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', form('postcode', { fields: { postcode: field('811 012', true), vs: field('') } }), launched).outcome).toBe('MISMATCH');
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', form('postcode', { submits: [{ at, valid: false, values: {} }] }), launched).outcome).toBe('MISMATCH');
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', form('postcode', { fields: { postcode: field('811 012', true), vs: field('') } }), launched).outcome).toBe('MISMATCH');
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', form('postcode', { submits: [{ at, valid: false, values: {} }] }), launched).outcome).toBe('MISMATCH');
   });
   it('refused: idb ok; WDA ok once the dismissal ended the editing and the field was refused for where it lies; else LOUD', () => {
-    expect(judgeDismissal('vs', 'ERROR covered', 'idb', launched, launched).outcome).toBe('ok');
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'idb', launched, launched).outcome).toBe('ok');
     const after = 'ERROR id:"x" was not tapped: after id:"t" was tapped at (201,84) to hide the soft keyboard, it is outside its scroll view';
     expect(judgeDismissal('vs', after, 'wda', form(null), launched).outcome).toBe('ok');
     expect(judgeDismissal('vs', after, 'wda', launched, launched).outcome).toBe('LOUD');
@@ -428,9 +429,9 @@ describe('the visibility cases\' expectations from the static truth', () => {
   const launched = state({ events: [] });
   it('a target in a system band its probe reached: a refusal is ok (R-band), not LOUD; one reached in the open: LOUD', () => {
     const [band] = visibilityCases(truth('bands', [target({ geometry: 'nav-band' })]), 'android');
-    expect(band.judge(launched, ['ERROR under the navigation bar'], launched, 'uiautomator', []).outcome).toBe('ok');
+    expect(band.judge(launched, ['ERROR id:"x" is under the navigation bar; nothing was tapped'], launched, 'uiautomator', []).outcome).toBe('ok');
     const [open] = visibilityCases(truth('bands', [target({ geometry: 'whole' })]), 'android');
-    expect(open.judge(launched, ['ERROR covered'], launched, 'uiautomator', []).outcome).toBe('LOUD');
+    expect(open.judge(launched, ['ERROR covered; nothing was tapped'], launched, 'uiautomator', []).outcome).toBe('LOUD');
   });
   it('iOS\'s home-indicator band is no band (target-contract.ts#judgedContext): its target\'s tap must fire, a refusal LOUD, as the replayed open row asks', () => {
     const iosBands: CellTruth = { ...truth('bands', [target({ geometry: 'nav-band', frame: { x: 51, y: 847, width: 300, height: 20 } })]), screen: { width: 402, height: 874 }, safeArea: { top: 62, left: 0, bottom: 34, right: 0 } };
@@ -489,7 +490,7 @@ describe('judgeScroll judges the stop where scroll_until left it', () => {
     expect(scroll.judge(later, ['Element id:"x" visible after 1 swipe', 'Tapped'], state(), 'wda', [atStop]).outcome).toBe('MISMATCH');
     const beneath = visibilityCases({ ...cell, targets: [{ ...t, declared: 'presented-over' }] }, 'ios').find((x) => x.id === 'scroll:c.T')!;
     const moved = state({ strokes: [stroke(200, 0, 'page')] });
-    expect(beneath.judge(state(), ['ERROR close it first'], state(), 'wda', [moved]).outcome).toBe('MISMATCH');
+    expect(beneath.judge(state(), ['ERROR scroll_until id:"x" stopped before any swipe — close it first'], state(), 'wda', [moved]).outcome).toBe('MISMATCH');
   });
 });
 
@@ -584,10 +585,10 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
     expect(judgePresentedScroll(p, ['ERROR scroll_until id:"stopped after 1 swipe — the swipe CHANGED THE SCREEN: x" failed'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).cls).toBe('presented-fired');
     expect(judgePresentedScroll(p, ['ERROR'], state({ strokes: [stroke(200, 0, 'host')] }), state()).cls).toBe('presented-stroke');
     const touch = state({ events: [{ kind: 'touch', tag: '540,1776', at }] });
-    expect(judgePresentedScroll(p, ['ERROR'], touch, state()).outcome).toBe('ok');
+    expect(judgePresentedScroll(p, ['ERROR scroll_until id:"x" stopped before any swipe — close it first'], touch, state()).outcome).toBe('ok');
     const none = { tag: 'A', view: undefined, platform: 'android' as const };
     expect(judgePresentedScroll(none, ['ERROR'], touch, state())).toMatchObject({ outcome: 'MISMATCH', cls: 'presented-stroke', why: expect.stringMatching(/: 1 touch\(es\) at \(540,1776\) — averi: ERROR$/) });
-    expect(judgePresentedScroll(none, ['ERROR close it first'], state(), state()).outcome).toBe('ok');
+    expect(judgePresentedScroll(none, ['ERROR scroll_until id:"x" stopped before any swipe — close it first'], state(), state()).outcome).toBe('ok');
     expect(judgePresentedAssert(['All 1 asserts passed'], state(), state())).toMatchObject({ outcome: 'MISMATCH', cls: 'presented-pass', kind: 'PASS' });
     expect(judgePresentedAssert(['0/1 asserts FAILED'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).cls).toBe('presented-fired');
     expect(judgePresentedAssert(['0/1 asserts FAILED'], state(), state())).toMatchObject({ outcome: 'ok', kind: 'FAIL' });
@@ -596,7 +597,7 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
     const was = state({ focus: 'postcode', fields: { vs: field('') }, submits: [] });
     expect(judgeDismissal('vs', 'ERROR', 'wda', state({ focus: 'postcode', fields: { vs: field('x') }, submits: [] }), was).cls).toBe('dismissal');
     expect(judgeDismissal('vs', 'ERROR', 'wda', state({ focus: 'postcode', fields: { vs: field('') }, submits: [{ at, valid: true, values: {} }] }), was).cls).toBe('dismissal');
-    expect(judgeDismissal('vs', 'ERROR covered', 'wda', was, was).cls).toBe('dismissal');
+    expect(judgeDismissal('vs', 'ERROR covered; nothing was tapped', 'wda', was, was).cls).toBe('dismissal');
   });
 });
 

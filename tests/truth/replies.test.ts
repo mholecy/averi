@@ -14,7 +14,7 @@ import {
   warnedSaid, allPassed, ASSERT_SUMMARY, ASSERTS_FAILED, bareEntry, callReply, claimsDone, claimsVisible, flowDone,
   dismissalCover, failedClosedUnchecked, firstLine, focusTextNotReadSaid, hedgesCut, keyboardUnlistedSaid,
   missedTarget, movedTap, namesKeyboard, notInTree, ownWords, readingOf, readSomething, screenChangedSaid,
-  screenUnchangedFor, UNCHANGED_PATTERNS, patternOf, scrollAdvice, ownWrapperSaid, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
+  screenUnchangedFor, UNCHANGED_PATTERNS, patternOf, scrollAdvice, ownWrapperSaid, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal, harnessFaultSaid, refusalSaid,
 } from '../../scripts/truth/replies.js';
 import { refusalOf, type Typeable } from '../../src/adapters/typeable.js';
 import { ownContentText } from '../../src/ui-tree/listed-beside.js';
@@ -350,6 +350,43 @@ describe('LIVE_REPLY_WORDS: the words the live forms and turn judges key on, eac
     const typeable = { refuses: /Š/u, says: 'it types ASCII only', otherPath: 'Type it another way.' } as Typeable;
     expect(refusedUnsentSaid(`ERROR ${refusalOf('Šx', typeable)}`)).toBe(true);
     expect(refusedUnsentSaid('ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear')).toBe(false);
+  });
+
+  it('refusalSaid: each refusal of a tap, a wait and a fill as src words it', () => {
+    const WORDS = {
+      'src/interact/tap-judgement.ts': ['; nothing was tapped`', ' was not tapped: '],
+      'src/interact/keyboard-in-tree.ts': ['Nothing was tapped: ', ' to hide the soft keyboard covering ${what}, but it is still up'],
+      'src/interact/keyboard-window.ts': ['Neither back nor the tap was sent: ', '`After ${did}: ${headline}. '],
+      'src/ui-tree/read-tree.ts': ['`Timed out after ${timeoutMs}ms waiting for ${what}`'],
+      'src/interact/resolve.ts': ['`Timed out after ${timeoutMs}ms: ${presentedAloneHeadline(`element '],
+      'src/interact/fill-text.ts': ['`fill: typed ', ' but the field shows '],
+    };
+    for (const [file, words] of Object.entries(WORDS)) for (const w of words) expect(src(file)).toContain(w);
+    for (const reply of [
+      'ERROR id:"a" is under id:"b"; nothing was tapped',
+      'ERROR id:"a" was not tapped: after id:"t" was tapped at (201,84) to hide the soft keyboard, it is outside its scroll view',
+      'ERROR … contains the tap point (1,2) — but the IME is floating. Neither back nor the tap was sent: move it',
+      'ERROR id:"t" was tapped to hide the soft keyboard covering id:"a", but it is still up: the band',
+      'ERROR Timed out after 5000ms waiting for element id:"a" to appear',
+      'ERROR Timed out after 5000ms: element id:"a" is not listed',
+      'ERROR After pressing back to hide the soft keyboard that covered id:"a" at (1,2): Timed out after 5000ms waiting for element id:"a" to appear. If no keyboard was really up at that moment, back may have navigated away',
+      'ERROR fill: typed 3 characters but the field shows 2',
+      'ERROR scroll_until id:"a" stopped before any swipe — close it first',
+      '0/1 asserts FAILED',
+    ]) {
+      expect(refusalSaid(reply), reply).toBe(true);
+    }
+  });
+
+  it('refusalSaid: no failed command, thrown reply, internal error or claim is one', () => {
+    for (const reply of ['ERROR', 'ERROR Command failed (exit 1): idb ui tap 201 700', 'ERROR (thrown) MCP error -32001: Request timed out', "ERROR Cannot read properties of undefined (reading 'rect')", 'Tapped id:"nothing was tapped"', 'ERROR id:"a" was not tapped: x\n  (last UI tree read failed: y)', '0/1 asserts FAILED\nFAIL  … (last UI tree read failed: y)', '1/1 asserts PASSED']) {
+      expect(refusalSaid(reply), reply).toBe(false);
+    }
+  });
+
+  it('harnessFaultSaid: a thrown call or an internal error, on any line; not a failed host command', () => {
+    for (const reply of ['ERROR (thrown) x', 'ERROR a.b is not a function', 'ERROR first line\nfoo is not defined']) expect(harnessFaultSaid(reply), reply).toBe(true);
+    for (const reply of ['ERROR Command failed (exit 1): idb', 'ERROR id:"a" is under id:"b"; nothing was tapped']) expect(harnessFaultSaid(reply), reply).toBe(false);
   });
 
   it('underBarRemedySaid: either remedy for a field under the bar, and no other refusal', () => {

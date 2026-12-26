@@ -202,6 +202,7 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
     needs: { ...build.needs, android: android.need, [HANDLERS_NEED]: android.handlersNeed(EXPECTED_HANDLERS), [ANDROID_RN_NEED]: rn.need },
     lastly: [build.lastly, rn.lastly],
     config,
+    holdCheckout: true,
   });
 }
 

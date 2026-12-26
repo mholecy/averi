@@ -4,7 +4,6 @@ import { LAB_EMULATOR, type AndroidLab } from './android-lab.js';
 import { freshIn } from './io.js';
 import { failedText, gradleProject, staleCatalog } from './lab-build.js';
 import { labInstalled } from './lab-emu.js';
-import { checkout, shortSha } from './preconditions.js';
 import type { LastStep, NeedCtx, NeedSpec } from './runner.js';
 import type { NeedResult } from './runner-lines.js';
 import { exitText, failedCall, nameInLine } from './words.js';
@@ -55,10 +54,6 @@ export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: rea
     const opened = await o.open(c);
     if (!opened.ok) return opened;
     const emu = opened.value;
-    // Asked again: the blocks before this one take most of an hour, and HEAD and main may have moved together.
-    const main = await checkout({ repo: c.config.repo, run: c.bounded, fs: c.fs });
-    if (!main.ok) return no(main.why);
-    if (main.head !== c.head) return no(`the checkout's HEAD (${shortSha(main.head)}) is not the commit the run started on (${shortSha(c.head)}) — rerun`);
     const stale = await staleCatalog(c);
     if (stale !== undefined) return no(stale);
     // This node first: React Native's build finds its own on PATH.

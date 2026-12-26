@@ -34,6 +34,19 @@ describe('liveVerdictLine: a live block\'s verdict from its run, its summary and
     expect(liveVerdictLine('x verdict', 'r', { live: ok, rejudge: ok }, undefined, [])).toBe("x verdict: PASS — r: main's rejudge exit 0");
   });
 
+  it('exit 0 with no case ok, whether loud, skipped or never asked: INCONCLUSIVE, for it proves nothing', () => {
+    const verdict = (h: string) => liveVerdictLine('x verdict', 'r', { live: ok, rejudge: ok }, h, []);
+    const louds = liveSummary('android', [
+      liveResult('a1', 'uiautomator', { outcome: 'LOUD', cls: 'no-refusal', why: 'x' }),
+      liveResult('a2', 'uiautomator', { outcome: 'SKIP', why: 'y' }),
+    ]);
+    expect(louds.exitCode).toBe(0);
+    expect(verdict(louds.lines.join('\n'))).toMatch(/^x verdict: INCONCLUSIVE — r: main's rejudge exit 0, but no case of it is ok \(# Live golden: 2 cases, 0 ok, /);
+    expect(verdict('# Live golden: 3 cases, 0 ok, 0 loud, 0 mismatches (0 not known), 3 skipped')).toMatch(/: INCONCLUSIVE — /);
+    expect(verdict('# Live golden: 0 cases, 0 ok, 0 loud, 0 mismatches (0 not known), 0 skipped')).toMatch(/: INCONCLUSIVE — /);
+    expect(verdict('# Live golden: 20 cases, 10 ok, 10 loud, 0 mismatches (0 not known), 0 skipped')).toMatch(/: PASS — /);
+  });
+
   it('exit 1 and its reasons: FAIL naming each, `; `-joined, in the rejudge\'s order', () => {
     const s = liveSummary('android', [
       liveResult('a1', 'uiautomator', { outcome: 'MISMATCH', cls: 'tap-claim', why: 'x' }),

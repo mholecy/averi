@@ -1,5 +1,5 @@
 import type { Case } from './live-cases.js';
-import { judgeTap, short, touchesSince, touchPointsText, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
+import { harnessFaultOn, judgeTap, short, touchesSince, touchPointsText, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
 import { claimsTap, claimsVisible, isError, ownWrapperSaid, replyKind, snapshotNodes } from './replies.js';
 import { labId, labSelector, type LabState } from './schema.js';
 
@@ -56,6 +56,8 @@ function wrongReply(tag: Tag, reply: string, claims: boolean): LiveVerdict | und
     if (covered) return { outcome: 'MISMATCH', cls: 'cut-cover-unsaid', kind, why: `averi says ${short(reply)} — ${on} is drawn over it` };
     return ownWrapperSaid(reply, on) ? undefined : { outcome: 'MISMATCH', cls: 'cut-cover-unsaid', kind, why: `averi says ${short(reply)} — ${on} lies on it, unnamed` };
   }
+  const fault = covered ? harnessFaultOn(reply) : undefined;
+  if (fault !== undefined) return fault;
   if (!isError(reply) || !reply.includes(`id:${on} `)) return { outcome: 'LOUD', cls: 'not-reached', kind, why: `averi gave no verdict on what lies on ${tag}: ${short(reply)}` };
   return covered ? undefined : { outcome: 'MISMATCH', cls: 'cut-refused', kind, why: `refused for its own wrapper: ${short(reply)}` };
 }

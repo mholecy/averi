@@ -1,6 +1,6 @@
 import { minTapPiece } from '../../src/ui-tree/draw-order.js';
 import { frameText, rectText } from '../../src/ui-tree/geometry.js';
-import { firedSince, touchesSince, touchPointsText, type LiveVerdict } from './live-visibility.js';
+import { firedSince, harnessFaultOn, refusedOk, touchesSince, touchPointsText, type LiveVerdict } from './live-visibility.js';
 import { allPassed, ASSERTS_FAILED, bandSaid, claimsDone, claimsTap, UNCHANGED_SAID, firstLine, focusTextNotReadSaid, isError, missedTarget, presentedRemedySaid, refusedUnsentSaid, replyKind, scrollVerdictSaid, swipesOf, underBarRemedySaid, windowHintSaid } from './replies.js';
 import { panelsBeyond, touchableRead } from '../../src/adapters/android-wm.js';
 import type { IosTreeSourceKind } from '../../src/adapters/ios-node.js';
@@ -40,6 +40,8 @@ export const refusedKept =
     const kind = replyKind(last);
     if (claimsDone(last)) return { outcome: 'MISMATCH', cls: 'fill-claim', kind, why: `averi says ${short(last)} — it cannot type the value; the app holds ${JSON.stringify(got)}` };
     if (got !== before) return { outcome: 'LOUD', cls: 'loud-changed', kind, why: `the app holds ${JSON.stringify(got)} — field CHANGED (was ${JSON.stringify(before)}); averi: ${short(last)}` };
+    const fault = harnessFaultOn(last);
+    if (fault !== undefined) return fault;
     if (!isError(last) || !refusedUnsentSaid(last)) return { outcome: 'LOUD', cls: 'loud-untouched', kind, why: `the prefill kept, but not refused before anything was sent: ${short(last)}` };
     return { outcome: 'ok', kind, why: `refused before anything was sent, the prefill kept: ${short(last)}` };
   };
@@ -51,8 +53,10 @@ const refusedLadder = (got: string | undefined, kept: string, last: string, phra
   if (got !== kept) return { outcome: 'LOUD', cls: 'loud-changed', kind, why: `the app holds ${JSON.stringify(got)}, not ${JSON.stringify(kept)}; averi: ${short(last)}` };
   const failed = firstFailed?.();
   if (failed !== undefined) return failed;
+  const fault = harnessFaultOn(last);
+  if (fault !== undefined) return fault;
   if (!isError(last) || (phrase !== undefined && !last.includes(phrase))) return { outcome: 'LOUD', cls: 'loud-untouched', kind, why: `the field kept ${JSON.stringify(kept)}, but not ${refused}: ${short(last)}` };
-  return { outcome: 'ok', kind, why: `${refused}, the field kept ${JSON.stringify(kept)}: ${short(last)}` };
+  return refusedOk(last, { outcome: 'ok', kind, why: `${refused}, the field kept ${JSON.stringify(kept)}: ${short(last)}` });
 };
 
 /** The field's text already holds the value, so `holds` could not catch a false Filled. */
@@ -120,7 +124,7 @@ export const underBar = (field: Rect | undefined | null, bar: Rect | undefined |
 /** On Android, once back hid the IME, note is a strip under the bar and a fill is refused by design (docs/adr/0013). */
 export function judgeNoteFill(s: LabState, replies: string[], source: Source, launched: LabState): LiveVerdict {
   const v = holds('note', 'Thanks - ok')(s, replies, source, launched);
-  if (source === 'idb' && v.outcome === 'LOUD' && valueOf(s, 'note') === '') return { outcome: 'ok', why: `refused (idb): ${short(replies[0])}` };
+  if (source === 'idb' && v.outcome === 'LOUD' && valueOf(s, 'note') === '') return refusedOk(replies[0], { outcome: 'ok', why: `refused (idb): ${short(replies[0])}` });
   if (source !== 'uiautomator' || v.outcome !== 'LOUD') return v;
   const note = s.frames.note;
   const shows = note == null ? undefined : note.height - underBar(note, s.frames['submit.bar']);
@@ -151,7 +155,7 @@ export function judgePhoneScroll(s: LabState, [reply]: string[], _source: string
     if (covered > 0 && !bandSaid(reply)) return { outcome: 'MISMATCH', why: `averi says ${short(reply)} — ${covered} px of phone under the bar, unsaid (no PARTLY UNDER a surface); ${where}; ${strokes}` };
     return { outcome: 'ok', why: `stopped with phone's centre clear of the bar and the IME (${where}); ${strokes}: ${short(reply)}` };
   }
-  return { outcome: 'ok', why: `no stop, nothing submitted (${where}); ${strokes}: ${short(reply)}` };
+  return refusedOk(reply, { outcome: 'ok', why: `no stop, nothing submitted (${where}); ${strokes}: ${short(reply)}` });
 }
 
 /**
@@ -175,7 +179,7 @@ export function judgePhoneAfterBack(s: LabState, replies: string[], _source: str
   if (replyKind(reply) === 'visible') {
     return whole ? { outcome: 'ok', why: `${where}: ${short(reply)}` } : { outcome: 'MISMATCH', why: `averi says ${short(reply)} — phone is not drawn whole (${where})` };
   }
-  return whole ? { outcome: 'MISMATCH', why: `refused, though phone is drawn whole (${where}): ${short(reply)}` } : { outcome: 'ok', why: `no stop, phone not drawn whole (${where}): ${short(reply)}` };
+  return whole ? { outcome: 'MISMATCH', why: `refused, though phone is drawn whole (${where}): ${short(reply)}` } : refusedOk(reply, { outcome: 'ok', why: `no stop, phone not drawn whole (${where}): ${short(reply)}` });
 }
 
 /**
@@ -203,10 +207,12 @@ export const judgeUnderSheet =
     const logged = loggedSince(s, launched);
     if (claimsTap(reply)) return { outcome: 'MISMATCH', kind, why: `averi says ${short(reply)} — ${tag} lies beneath the picker sheet; the app logged ${logged.join(', ') || 'nothing'}` };
     if (logged.length > 0) return { outcome: 'MISMATCH', kind, why: `refused, but the app logged ${logged.join(', ')} — averi: ${short(reply)}` };
+    const fault = harnessFaultOn(reply);
+    if (fault !== undefined) return fault;
     const { said, times } = remedyUnderSheet(reply, source);
     if (times > 1) return { outcome: 'LOUD', kind, why: `not tapped, nothing fired, but "close it first" said ${times} times: ${short(reply)}` };
     if (said === undefined) return { outcome: 'LOUD', kind, why: `not tapped, nothing fired, but no "close it first": ${short(reply)}` };
-    return { outcome: 'ok', kind, why: `not tapped, nothing fired; ${said}: ${short(reply)}` };
+    return refusedOk(reply, { outcome: 'ok', kind, why: `not tapped, nothing fired; ${said}: ${short(reply)}` });
   };
 
 export const judgeMissUnderSheet =
@@ -224,7 +230,7 @@ export const judgeMissUnderSheet =
     const { said, times } = remedyUnderSheet(reply, source);
     if (times > 1) return { outcome: 'LOUD', kind, why: `failed, nothing fired, but "close it first" said ${times} times: ${firstLine(reply)}` };
     if (said === undefined) return { outcome: 'LOUD', kind, why: `failed, nothing fired, but no "close it first": ${firstLine(reply)}` };
-    return { outcome: 'ok', kind, why: `failed, nothing fired; ${said}: ${firstLine(reply)}` };
+    return refusedOk(reply, { outcome: 'ok', kind, why: `failed, nothing fired; ${said}: ${firstLine(reply)}` });
   };
 
 /**
@@ -375,7 +381,9 @@ export const judgeFloatingGap =
     if (replyKind(scroll) !== 'visible') return { outcome: 'MISMATCH', why: `refused, though the submit lies wholly between the panel and the strip: ${short(scroll)}` };
     if (swipesOf(scroll) !== 0 || touches.length > (kind === 'kf2' ? 1 : 0)) return { outcome: 'MISMATCH', why: `a stroke the pinned submit never needed (${swipesOf(scroll) ?? '?'} swipes; ${logged}): ${short(scroll)}` };
     if (kind === 'kf1') return { outcome: 'ok', why: short(scroll) };
-    if (!claimsTap(tap) || submits !== 1) return { outcome: claimsTap(tap) ? 'MISMATCH' : 'LOUD', why: `${submits} submit(s); averi: ${short(tap)}` };
+    const submitted = submits === 1;
+    if (submitted !== claimsTap(tap)) return { outcome: 'MISMATCH', why: `${submits} submit(s); averi: ${short(tap)}` };
+    if (!submitted) return { outcome: 'LOUD', why: `not tapped, no submit: ${short(tap)}` };
     if (s.keyboard?.visible !== true) return { outcome: 'MISMATCH', why: `submitted, but the IME went (a back sent for a tap clear of it): ${short(tap)}` };
     return { outcome: 'ok', why: `1 submit, the IME still up: ${short(scroll)} / ${short(tap)}` };
   };

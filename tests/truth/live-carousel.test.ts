@@ -286,6 +286,9 @@ describe('lv-d62-drop-two: two reveals dropped, the hedge with C cut, then "call
   it('the second call reading `checked` with C still cut: MISMATCH (T12\'s shape, a first probe not taken)', () => {
     expect(run({ replies: [HEDGE, D62_FALSE_PASS], second: { from: 572, to: 572 } })).toMatchObject({ outcome: 'MISMATCH', cls: 'fully-cut' });
   });
+  it('the second call thrown, though its stroke moved C: a harness fault, never ok', () => {
+    expect(run({ replies: [HEDGE, 'ERROR (thrown) MCP error -32001: Request timed out'] })).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
+  });
   it('the second call\'s stroke did not move C, or none was logged, with no claim: LOUD, the promise not shown', () => {
     expect(run({ second: { from: 572, to: 573 } })).toMatchObject({ outcome: 'LOUD', cls: 'carousel-kind' });
     expect(run({ second: null })).toMatchObject({ outcome: 'LOUD', cls: 'carousel-kind' });

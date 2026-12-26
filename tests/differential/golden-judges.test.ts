@@ -254,6 +254,24 @@ describe('the form rows', () => {
     ]);
   });
 
+  it('an open control\'s tap: Tapped with a tap sent inside its frame, never beside it or with none sent', () => {
+    const inside = 'idb ui tap 201 177';
+    check(pick(rows, 'tap', 'name').judge, [
+      ['Tapped id:"lab.f.name"', [inside], 'ok'],
+      ['Tapped id:"lab.f.name"', [], /^Tapped with no tap sent/],
+      ['Tapped id:"lab.f.name"', ['idb ui tap 201 240'], /^Tapped outside its frame at \(201,240\)/],
+      ['Tapped id:"lab.f.name"', [inside, 'idb ui tap 201 240'], /^Tapped outside its frame at \(201,240\)/],
+      [TIMED_OUT, [], /^not tapped: /],
+    ]);
+  });
+  it('an open control whose frame the capture did not record: Tapped alone is judged', () => {
+    const frameless = formExpectations('ios', { ...form, form: { ...form.form!, controls: [control('name', { frame: undefined })] } }, 'wda');
+    check(pick(frameless, 'tap', 'name').judge, [
+      ['Tapped id:"lab.f.name"', [], 'ok'],
+      [TIMED_OUT, [], /^not tapped: /],
+    ]);
+  });
+
   it('every kind of row is asked', () => {
     expect(rows.map((r) => `${r.target} ${r.verb}`)).toEqual([
       'name error',

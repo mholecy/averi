@@ -127,11 +127,10 @@ Last comes the `react-native` block: one live run of the React Native lab app ov
 out (53 cases today: 14 forms, 39 visibility). It builds that app only then: `npm ci` in fixtures/apps/rn, the release
 APK under JDK 17 with the JS bundled again, `adb install -r`, and the APK pulled back and compared byte for byte with
 the one built. It needs Node 22.13 or newer first on PATH (the whole run is refused at its start under an older one,
-exit 2, when this block is asked for) and, for a package npm has not cached, the network. The checkout must still be at
-the commit the run started on: do not move `main` while the gate runs. An app already installed is never used instead:
-whatever of this fails, the block is INCONCLUSIVE and the run exits 3, with every native block's verdict kept. `--groups
-react-native` runs that block alone, which leaves the native app as it is. A release needs the whole command at exit 0,
-not the two halves of it.
+exit 2, when this block is asked for) and, for a package npm has not cached, the network. An app already installed is
+never used instead: whatever of this fails, the block is INCONCLUSIVE and the run exits 3, with every native block's
+verdict kept. `--groups react-native` runs that block alone, which leaves the native app as it is. A release needs the
+whole command at exit 0, not the two halves of it.
 
 The command bounds itself: each live run 1800 s (`B_LIVE`'s default, standing.ts's KNOBS), the visibility group 3000 s
 of its own (lab-run.ts's LIVE_SECS, backlog A34), each app's build 2400 s, `npm ci` 600 s, each `adb install` 600 s.
@@ -155,6 +154,10 @@ load stayed under 15 and about 28 s at 50–65, which would take the group about
 emulator's framework restarted under it both times. Run Gate B when the machine is not loaded. Setting `B_LIVE`
 (seconds, up to 7200) is the way to give a slow run more time: every live run gets at least that much.
 
+**Do not move `main` or edit a tracked file while the gate runs.** The checkout is read again before each block and at
+the end. Once HEAD is not the commit the run started on, or a tracked file is modified, no further block runs, the
+SUMMARY's `checkout:` line is INCONCLUSIVE, and the run exits 3 even if every block passed: rerun it.
+
 It passes only on **exit 0**: every block PASS, and no INCONCLUSIVE or ERROR line. Exit 1 is a FAIL or a `RESTORE.txt`
 to act on by hand, and it goes to the owner. Exit 2 means refused, and 3 means unproven. Neither is a pass. Any line in
 the SUMMARY's ERROR section makes the run unproven (exit 3), an unread log's NOTE included. The record keeps the
@@ -163,17 +166,20 @@ SUMMARY (`$OUT/truth-lab/meta/run-<id>/summary.txt`), cleaned.
 Each live block's verdict is main's rejudge of its run (`scripts/truth/live-cases.ts#summarize`), and its FAIL names the
 failure reasons the rejudge wrote beside its summary (`<block>/run-<id>/android-<group>.rejudge.json`): a case marked
 `[NOT known: …]` (every mismatch must be one live-known.ts lists), `FIXED, not intermittent — strike off live-known.ts`,
-`SKIPPED where a skip proves nothing`, `NO FIRST STATE`, `MISMATCH (hedged ceiling)`, a stale chooser premise. The
-block's line quotes the summary's header, `# Live golden: N cases, … M mismatches (0 not known), …`, and its rejudge
-summary (`android-<group>.rejudge.txt`) holds the rest. The carousel group reads the device's state before and after
-its cases (about 55 s each) into the `Device:` line of its rejudge summary,
-`carousel/run-<id>/android-carousel.rejudge.txt`. That line is a label, not a gate: record it.
+`MISMATCH (harness-fault)` (a thrown call or an internal error where the case expects a refusal), `SKIPPED where a skip
+proves nothing`, `NO FIRST STATE`, `MISMATCH (hedged ceiling)`, a stale chooser premise. The block's line quotes the
+summary's header, `# Live golden: N cases, … M mismatches (0 not known), …`, and its rejudge summary
+(`android-<group>.rejudge.txt`) holds the rest. The carousel group reads the device's state before and after its cases
+(about 55 s each) into the `Device:` line of its rejudge summary, `carousel/run-<id>/android-carousel.rejudge.txt`. That
+line is a label, not a gate: record it.
 
 **A `loud` count above 0 does not fail a native block.** A LOUD case is one where the app's model does not hold what the
 case asked and averi said so (an error, or `NOT verified`): honest, not a pass of that case, and not counted against the
-run by `summarize`. Two LOUD kinds do fail it there: a case whose app wrote no state (class `no-state`, the `NO FIRST
-STATE` line) and the carousel's hedged ceiling when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): … fewer
-than … judged`) is a LOUD, said in the record.
+run by `summarize`. `LOUD (no-refusal)` is an error that is no refusal averi words, where the case expects one: read its
+reply. A block with no case ok, its cases LOUD or skipped, is INCONCLUSIVE, so the run exits 3. Two LOUD kinds do fail
+it there: a case whose app wrote no state (class `no-state`, the `NO FIRST STATE` line) and the carousel's hedged
+ceiling when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): … fewer than … judged`) is a LOUD, said in the
+record.
 
 **In the `react-native` block a LOUD fails the gate** unless live-known.ts lists it, as `tap:rn-wrapper.O` is (ADR 0015
 residual 6). A false refusal of a tap is a LOUD, and it is how that app's cases read when averi mistakes a View's own
@@ -204,11 +210,12 @@ settings backed up, the run, WebDriverAgent ended, the settings put back key by 
 read at the start and at the end, and a change fails the run. A signal puts an open window back and exits 130. Each
 live run is bounded (`B_LIVE`, 1800 s by default).
 
-It passes only on **exit 0**, the same codes as `truth:lab`; each live block's verdict is its run's rejudge exit
-code, so the live golden's rules above hold, LOUD cases included. Exit 1 is a FAIL or a `RESTORE.txt`, exit 2 means
-refused or nothing ran (no udid, the simulator not the lab's or not booting), 3 means unproven, 130 means interrupted.
-If no lab simulator is available, only the owner may waive Gate C, never the agent. Gate C is not skipped silently: a
-release without it says so, with the owner's waiver, in the record and in the release commit's message.
+It passes only on **exit 0**, the same codes as `truth:lab`; each live block's verdict is its run's rejudge exit code,
+so the live golden's rules above hold, LOUD cases included, and the checkout is held as in Gate B. Exit 1 is a FAIL or a
+`RESTORE.txt`, exit 2 means refused or nothing ran (no udid, the simulator not the lab's or not booting), 3 means
+unproven, 130 means interrupted. If no lab simulator is available, only the owner may waive Gate C, never the agent.
+Gate C is not skipped silently: a release without it says so, with the owner's waiver, in the record and in the release
+commit's message.
 
 The owner hands back the SUMMARY (`<out>/meta/run-<id>/summary.txt`) for the record, cleaned with clean-log.ts.
 

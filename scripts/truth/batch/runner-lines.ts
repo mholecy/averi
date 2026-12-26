@@ -61,6 +61,8 @@ export function checkoutLine(r: CheckoutPrecondition): string {
   return r.ok ? `OK checkout: main's HEAD ${shortSha(r.head)}, clean` : `ERROR checkout: ${r.why} — every block INCONCLUSIVE, none run`;
 }
 
+export const checkoutLostLine = (head: string, why: string): string => verdictLine('checkout', 'INCONCLUSIVE', `main's HEAD ${shortSha(head)}, clean, at the start; then: ${firstLineOf(why)}`);
+
 export const NOT_READ_CHECKOUT = 'NOTE checkout: not read before the interrupt';
 
 export type NeedResult = { ok: true; how: string; warning?: string } | { ok: false; why: string };

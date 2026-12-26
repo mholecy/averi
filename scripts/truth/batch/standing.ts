@@ -146,6 +146,8 @@ export function standingSelection<G extends string>(o: Pick<StandingOptions, 'ar
 /** cases.ts#stepOutcome's word for a rejudge that exited 1 having judged. */
 const REJUDGE_FAILED = 'DONE';
 
+const NONE_OK = /^# Live golden: \d+ cases, 0 ok\b/;
+
 /** The reasons file and the exit code must agree: one missing or at odds is INCONCLUSIVE, never a PASS. */
 export function liveVerdictLine(
   label: string,
@@ -164,6 +166,7 @@ export function liveVerdictLine(
   if (word !== 'OK' && word !== REJUDGE_FAILED) return line('INCONCLUSIVE', `main's rejudge ${o.rejudge.why}`);
   const code = word === 'OK' ? 0 : 1;
   if (failures === undefined) return line('INCONCLUSIVE', `main's rejudge exit ${code}, its failure reasons unread (${name}.rejudge.json): read ${name}.rejudge.txt`);
+  if (word === 'OK' && failures.length === 0 && NONE_OK.test(header ?? '')) return line('INCONCLUSIVE', `main's rejudge exit 0, but no case of it is ok${said}`);
   if (word === 'OK' && failures.length === 0) return line('PASS', `main's rejudge exit 0${said}`);
   if (word === REJUDGE_FAILED && failures.length > 0) return line('FAIL', `main's rejudge exit 1 — ${failures.join('; ')}${said}`);
   const named = failures.length === 0 ? 'none' : failures.join('; ');
@@ -197,11 +200,11 @@ export function liveJudge(label: string, name: string): (j: BlockFiles) => Promi
 export async function standingRun<G extends string>(
   o: Pick<StandingOptions, 'io'>,
   st: Standing<G>,
-  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[]; reasons?: readonly string[] },
+  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config' | 'holdCheckout'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[]; reasons?: readonly string[] },
 ): Promise<StandingExit> {
   const given = b.config.ok && b.config.config[st.device] !== undefined;
   const batchReasons = [...(b.config.ok && !given ? [noDeviceReason(st)] : []), ...(b.reasons ?? [])];
-  const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, knobs: KNOBS, io: o.io });
+  const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, knobs: KNOBS, holdCheckout: b.holdCheckout, io: o.io });
   if (!('summary' in r)) return r.exit;
   const exit = standingExitOf(r.summary, b.blocks.filter((x) => b.wanted.includes(x.id)).map((x) => x.label));
   // Over the code runBatch set: the runner's 0 does not mean proven.

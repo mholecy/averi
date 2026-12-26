@@ -1,7 +1,7 @@
 import type { Point } from '../../src/adapters/types.js';
 import { pause } from './lab-device.js';
 import { short } from './live-forms.js';
-import { isJudged, strokesSince, type LiveVerdict } from './live-visibility.js';
+import { harnessFaultOn, isJudged, strokesSince, type LiveVerdict } from './live-visibility.js';
 import { carouselReply, heldCutHedged, inferredAxisSaid, isError, replyKind, snapshotNodes, swipesOf, type CarouselReply } from './replies.js';
 import type { Case, CaseReads } from './live-cases.js';
 import { labId, labSelector, type LabState, type Rect } from './schema.js';
@@ -256,6 +256,8 @@ export const judgeDropTwo: CarouselJudge = (state, [first, second], _source, lau
   if (!heldCutHedged(first)) return { ...base, outcome: 'LOUD', cls: 'carousel-kind', why: `no hedge on the first call, ${cutText(afterFirst)}: ${short(first)}` };
   const next = carouselStrokes(state, afterFirst)[0];
   if (next === undefined || Math.abs(next.to - next.from) <= CUT_TOLERANCE_PX) return { ...base, outcome: 'LOUD', cls: 'carousel-kind', why: `the second call's first stroke ${next === undefined ? 'was not logged' : 'did not move C'}: ${short(second)}` };
+  const fault = harnessFaultOn(second);
+  if (fault !== undefined) return { ...base, ...fault };
   return { ...base, outcome: 'ok', why: `hedged with ${cutText(afterFirst)}; the second call moved C ${next.from}→${next.to}: ${short(second)}` };
 };
 
