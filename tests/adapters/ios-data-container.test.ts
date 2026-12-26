@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as fsp from 'node:fs/promises';
@@ -84,6 +84,30 @@ describe('resetDataContainer — clearState leaves the data container as a fresh
   it('an empty container gets the fresh layout', async () => {
     await resetDataContainer(container);
     expect(await tree(container)).toEqual(FRESH);
+  });
+});
+
+describe('resetDataContainer — a wipe that fails', () => {
+  let container: string;
+  beforeEach(async () => {
+    container = await mkdtemp(join(tmpdir(), 'averi-test-container-'));
+  });
+  afterEach(async () => {
+    await chmod(join(container, 'Documents'), 0o700).catch(() => undefined);
+    await rm(container, { recursive: true, force: true });
+  });
+
+  it('half-way: the error says first that the data may be partly deleted, then why', async () => {
+    await mkdir(join(container, 'Documents'));
+    await writeFile(join(container, 'Documents', 'x'), 'state');
+    await chmod(join(container, 'Documents'), 0o500);
+    const failure = (await resetDataContainer(container).catch((e: unknown) => e)) as Error;
+    expect(failure.message).toMatch(/^the wipe failed half-way, so the app's data may be partly deleted: EACCES: /);
+    expect((failure.cause as NodeJS.ErrnoException).code).toBe('EACCES');
+  });
+
+  it('before anything was deleted: the error is left as it is', async () => {
+    await expect(resetDataContainer(join(container, 'gone'))).rejects.toThrow(/^ENOENT/);
   });
 });
 

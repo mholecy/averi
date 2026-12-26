@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { elementAssertSchema } from '../../src/verify/element-assert.js';
 import { snapshotNote } from '../../src/mcp/tool-text.js';
 import { wholeThinWayPast } from '../../src/interact/target-text.js';
 import { boundText } from '../../src/interact/scroll-text.js';
@@ -149,6 +150,14 @@ describe('tool descriptions quote each operation default from its owner', () => 
   it('assert: the tree and the pixel assert budgets (ASSERT_TIMEOUT_MS, PIXEL_ASSERT_TIMEOUT_MS)', () => {
     expect(description('assert')).toContain('waits up to 3.25 s (tree asserts) or 12.25 s (color/ocr');
     expect(description('assert')).not.toMatch(/(?<![\d.])(3|12) s\b/);
+  });
+
+  it('assert: timeout stands beside element, where the schema takes it, not inside the element spec', () => {
+    const said = 'Each element assert takes "timeout" (non-negative ms, or "10s") beside "element".';
+    expect(property('assert', 'asserts').description).toContain(said);
+    expect(full('assert')).toContain(said);
+    expect(elementAssertSchema.safeParse({ element: { id: 'form' }, timeout: '10s' }).success).toBe(true);
+    expect(elementAssertSchema.safeParse({ element: { id: 'form', timeout: '10s' } }).success).toBe(false);
   });
 
   it('ensure_state: the second look (flow/engine.ts DEFAULT_ENSURE_TIMEOUT_MS)', () => {

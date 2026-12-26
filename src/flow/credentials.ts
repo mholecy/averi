@@ -149,13 +149,16 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
   });
 }
 
+/** Averi quotes what a node holds with JSON.stringify, which escapes a quote, a backslash and a control character. */
+const asJsonQuotes = (text: string): string => JSON.stringify(text).slice(1, -1);
+
 /**
  * One pass over the union of all matches: replacing secret after secret breaks a later overlapping match and shows its
  * rest.
  */
 export function redactSecrets(text: string, secrets: Iterable<string>): string {
   const spans: [number, number][] = [];
-  for (const secret of secrets) {
+  for (const secret of new Set([...secrets].flatMap((s) => [s, asJsonQuotes(s)]))) {
     if (secret.length === 0) continue;
     for (let at = text.indexOf(secret); at !== -1; at = text.indexOf(secret, at + 1)) spans.push([at, at + secret.length]);
   }

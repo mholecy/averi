@@ -203,6 +203,31 @@ flows:
     expect(trace).toContainEqual({ action: 'type_pin', detail: '9 digits' });
   });
 
+  it('type_pin with a formatted secret: the digits as typed are redacted too, those of a literal are not', async () => {
+    const failing = async (value: string) => {
+      const cfg = parseConfig(`
+app: { android: { package: md.bank.app } }
+credentials: { sms: "\${TEST_SMS}" }
+flows:
+  f:
+    steps:
+      - type_pin: { value: ${value} }
+      - tap: { id: next }
+`);
+      const fake = new FakeAdapter({ otp: screen(el({ identifier: 'otp_screen' })) }, 'otp');
+      fake.uiTree = async () => {
+        throw new Error('the code 482913 (482-913) was refused');
+      };
+      const error = await FlowEngine.run(cfg, fake, { ...FAST, env: { TEST_SMS: '482-913' } }, { flow: 'f' }).catch((e: unknown) => e);
+      expect(fake.typed.join('')).toBe('482913');
+      return error as FlowError;
+    };
+    const secret = await failing('$sms');
+    expect(secret.message).toContain('the code *** (***) was refused');
+    expect(JSON.stringify([secret.message, secret.trace])).not.toMatch(/482-?913/);
+    expect((await failing('"482-913"')).message).toContain('the code 482913 (482-913) was refused');
+  });
+
   it('type_pin types only ASCII digits: a non-ASCII digit is stripped, a value of only those is refused', async () => {
     const cfg = (value: string) => parseConfig(`
 app: { android: { package: md.bank.app } }
@@ -1342,6 +1367,39 @@ flows:
 });
 
 describe('launch step', () => {
+  describe('a launch that wiped and then failed', () => {
+    const failing = (steps: string) => {
+      const cfg = parseConfig(`app: { android: { package: md.bank.app } }\nflows:\n  f:\n    steps:\n${steps}`);
+      const fake = new FakeAdapter(buildScreens(), 'dashboard');
+      const launch = fake.launch.bind(fake);
+      fake.launch = async (appId, opts) => {
+        await launch(appId, opts);
+        throw new Error('monkey started nothing\nits line says which');
+      };
+      const session = new EngineSession();
+      return { session, run: () => FlowEngine.run(cfg, fake, { ...FAST, session }, { flow: 'f' }) };
+    };
+    const WIPED = {
+      action: '⚠ clearState',
+      detail: 'app state wiped (data container deleted) — anything the app persisted, a device registration included, is gone (1 this session)',
+    };
+
+    it('is counted, and said once, on a trace line before the step\'s ✗', async () => {
+      const { session, run } = failing('      - launch: { clearState: true }\n');
+      const error = (await run().catch((e: unknown) => e)) as FlowError;
+      expect(error.trace).toEqual([{ action: 'flow f', detail: 'start' }, WIPED, { action: '✗ launch', detail: 'failed — monkey started nothing' }]);
+      expect(error.message).toMatch(/^monkey started nothing\nits line says which\n\nSteps/);
+      expect(error.message.split('app state wiped')).toHaveLength(2);
+      expect(session.clearStateCount).toBe(1);
+    });
+
+    it('is said though an optional: skips the failure', async () => {
+      const { session, run } = failing('      - optional: [ { launch: { clearState: true } } ]\n');
+      expect(await run()).toContainEqual(WIPED);
+      expect(session.clearStateCount).toBe(1);
+    });
+  });
+
   it('defaults to app.android.activity; a step-level activity + intent wins', async () => {
     const cfg = parseConfig(`
 app:

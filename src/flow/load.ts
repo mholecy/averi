@@ -126,7 +126,7 @@ function parseEnvFile(raw: string): Record<string, string> {
     const m = line.match(ENV_LINE);
     if (!m || line.trimStart().startsWith('#')) continue;
     const [, name, rawValue] = m;
-    out[name] = rawValue.replace(/^(['"])(.*)\1$/, '$2');
+    out[name] = rawValue.replace(/^(['"])(.*?)\1(?:\s+#.*|#.*(?<!\1))?$/, '$2');
   }
   return out;
 }

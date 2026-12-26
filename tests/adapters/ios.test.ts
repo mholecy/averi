@@ -1,5 +1,5 @@
 import { asCommand, CallCancelledError, cancelledBy } from '../../src/util/cancellation.js';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -635,14 +635,39 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     }
   });
 
+  it('a clearState launch tells of the wipe once the data is gone, though the start then fails', async () => {
+    const devices = await mkdtemp(join(tmpdir(), 'averi-test-devices-'));
+    const container = join(devices, 'AAAA-1111', 'data', 'Containers', 'Data', 'Application', '95E78B94-6D6B-4B15-8D47-45D88DDC2ABD');
+    try {
+      await mkdir(join(container, 'Documents'), { recursive: true });
+      await writeFile(join(container, 'Documents', 'x'), '');
+      const { fn } = fakeExec({ 'xcrun simctl get_app_container AAAA-1111 com.app data': `${container}\n` });
+      const exec: ExecFn = async (cmd, args, opts) => {
+        if (args[1] === 'launch') throw new Error('the launch was refused');
+        return fn(cmd, args, opts);
+      };
+      const left: string[][] = [];
+      const adapter = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE });
+      const onWiped = () => void left.push(readdirSync(join(container, 'Documents')));
+      await expect(adapter.launch('com.app', { clearState: true, onWiped })).rejects.toThrow('the launch was refused');
+      expect(left).toEqual([[]]);
+      await expect(adapter.launch('com.app', { onWiped })).rejects.toThrow('the launch was refused');
+      expect(left).toHaveLength(1);
+    } finally {
+      await rm(devices, { recursive: true, force: true });
+    }
+  });
+
   it('a clearState launch whose container is not an app data container of this simulator: refused, nothing deleted, no launch', async () => {
     const elsewhere = await mkdtemp(join(tmpdir(), 'averi-test-odd-container-'));
     try {
       await writeFile(join(elsewhere, 'precious'), 'keep');
       const { fn, calls } = fakeExec({ 'xcrun simctl get_app_container AAAA-1111 com.app data': `${elsewhere}\n` });
-      await expect(new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).launch('com.app', { clearState: true })).rejects.toThrow(
+      const onWiped = vi.fn();
+      await expect(new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).launch('com.app', { clearState: true, onWiped })).rejects.toThrow(
         `Unexpected app container path: ${elsewhere}`,
       );
+      expect(onWiped).not.toHaveBeenCalled();
       expect(await readdir(elsewhere)).toEqual(['precious']);
       expect(simctlCalls(calls)).not.toContain('xcrun simctl launch AAAA-1111 com.app');
     } finally {

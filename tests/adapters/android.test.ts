@@ -400,6 +400,31 @@ describe('AndroidAdapter interactions', () => {
     expect(calls[1]).toContain('monkey -p md.bank.app');
   });
 
+  it('launch with clearState tells of the wipe once it is done, before a start that may fail', async () => {
+    const wipedAfter: string[][] = [];
+    const calls: string[] = [];
+    const exec: ExecFn = async (cmd, args) => {
+      calls.push([cmd, ...args].join(' '));
+      if (args.includes('monkey')) throw execErrorLikeExec('adb shell monkey', 1, 'device offline');
+      return { stdout: Buffer.from(''), stderr: '' };
+    };
+    const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'e', exec });
+    const onWiped = () => void wipedAfter.push([...calls]);
+    await expect(adapter.launch('md.bank.app', { clearState: true, onWiped })).rejects.toThrow('device offline');
+    expect(wipedAfter).toEqual([['adb -s e shell pm clear md.bank.app']]);
+    await expect(adapter.launch('md.bank.app', { onWiped })).rejects.toThrow('device offline');
+    expect(wipedAfter).toHaveLength(1);
+  });
+
+  it('a pm clear that fails tells of no wipe', async () => {
+    const onWiped = vi.fn();
+    const exec: ExecFn = async () => {
+      throw execErrorLikeExec('adb shell pm clear', 1, 'Failed');
+    };
+    await expect(new AndroidAdapter({ drawnOverStrip, serial: 'e', exec }).launch('md.bank.app', { clearState: true, onWiped })).rejects.toThrow('Failed');
+    expect(onWiped).not.toHaveBeenCalled();
+  });
+
   it('launch with an activity uses am start -n, not monkey (monkey may pick LeakCanary)', async () => {
     const { fn, calls } = fakeExec({});
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn })

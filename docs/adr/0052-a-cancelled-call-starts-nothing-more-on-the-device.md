@@ -30,8 +30,8 @@ Status: accepted 2026-12-26 (finding R40 of docs/audits/2026-12-26-full-code-rev
 - **A cancellation is no failure of the app.** The flow engine asks the call, not the error's class
   (`util/cancellation.ts#callCancelled`), because a command under way may fail with the device's own error: no
   `optional:` skips it, no rung, salvage or recovery follows it. The read seam throws it (ADR 0036's rule).
-- **The wipe count stays right:** a launch counts once it has returned, whether or not the call was cancelled
-  meanwhile. A refused one is not counted, nor one that wiped and then failed (as before this ADR).
+- **The wipe count stays right:** a wipe counts once the data is gone, whether or not the call was cancelled meanwhile.
+  A refused one is not counted. (Amended below: at first a launch that wiped and then failed was not counted.)
 
 ## How the signal gets there
 
@@ -61,3 +61,11 @@ wraps the registry's adapter in `mcp/stoppable.ts#stoppable` for the call.
 - Synchronous facts, `viewport`, the keyboard's oracle, `isAppRunning` and `logs` are not refused: they change nothing
   on the device, and every loop that asks them also reads the tree or sleeps.
 - Nothing serializes calls: the next call may still meet the end of a unit of the cancelled one.
+
+## Amendment 2026-12-26: a launch that wiped and then failed is counted
+
+The adapter tells of the wipe as soon as it is done (`adapters/types.ts#LaunchOptions`, `onWiped`), so
+`flow/launch.ts#launchApp` counts it though the start then fails or the call is cancelled. The error keeps its class and
+its first line; the wipe is said beneath it (`launch_app`) or on the flow's `⚠ clearState` trace line, also when an
+`optional:` or a later rung goes past the failure. An iOS wipe that itself fails half-way is not counted, but its
+error says first that the app's data may be partly deleted (`adapters/ios-data-container.ts#resetDataContainer`).

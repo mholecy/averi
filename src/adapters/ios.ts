@@ -195,7 +195,7 @@ export class IosAdapter implements DeviceAdapter {
     throwIfCancelled();
     // Both must have ended before anything is thrown or launched (ADR 0047, amendment A248).
     const before = await Promise.allSettled([
-      opts.clearState ? this.clearAppData(bundleId) : undefined,
+      opts.clearState ? this.clearAppData(bundleId).then(opts.onWiped) : undefined,
       this.prepareForOpen(`launching ${bundleId}`),
     ]);
     for (const step of before) if (step.status === 'rejected') throw step.reason;

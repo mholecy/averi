@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   childSteps,
   flowIsDestructive,
@@ -86,7 +86,7 @@ flows:
       .toThrow(/Invalid averi\.yaml/);
   });
 
-  it('a YAML syntax error is `Invalid <source>: …`, naming the file, with the line and column kept and the parser error as cause', () => {
+  it('a YAML syntax error is `Invalid <source>: …`, naming the file, with the line and column kept', () => {
     const broken = 'app: {}\nflows: { f:\n  steps:\n    - tap: x\n}\n';
     let thrown: unknown;
     try {
@@ -97,7 +97,68 @@ flows:
     expect(thrown).toBeInstanceOf(Error);
     const err = thrown as Error;
     expect(err.message).toMatch(/^Invalid \/proj\/averi\.yaml: .*at line \d+, column \d+/);
-    expect((err.cause as Error).name).toBe('YAMLParseError');
+    expect(err.cause).toBeUndefined();
+  });
+
+  describe('a YAML error never quotes the file: a literal credential may stand on the line', () => {
+    const withPassword = (value: string) => `app:\n  ios: { bundleId: md.bank.app }\ncredentials:\n  password: ${value}\n`;
+    const thrownBy = (value: string): Error => {
+      try {
+        parseConfig(withPassword(value));
+      } catch (e) {
+        return e as Error;
+      }
+      throw new Error(`${value} was accepted`);
+    };
+
+    it.each([
+      ['S3cr3t: pw', 'YAML BLOCK_AS_IMPLICIT_KEY at line 4, column 13: a second "key: value" on one line; a value that holds ": " must be quoted'],
+      ['@S3cr3t', 'YAML BAD_SCALAR_START at line 4, column 13: a value that starts with a reserved character must be quoted'],
+      ['|S3cr3t', 'YAML UNEXPECTED_TOKEN at line 4, column 14: text where none may stand; a value that starts with |, > or - or holds a quote must be quoted whole'],
+      ['*S3cr3t', 'YAML alias (*name) at line 4, column 13 names no anchor before it; a value that starts with * must be quoted'],
+      ['!a!S3cr3t', 'YAML TAG_RESOLVE_FAILED at line 4, column 13: an unknown !tag; a value that starts with ! must be quoted'],
+    ])('%s', (value, said) => {
+      const err = thrownBy(value);
+      expect(err.message).toBe(`Invalid averi.yaml: ${said}`);
+      expect(err.stack).not.toContain('S3cr3t');
+      expect(err.cause).toBeUndefined();
+    });
+
+    it('an alias after its anchor is fine, and the unresolved one is the one named', () => {
+      expect(thrownBy('&pw x\n  again: *pw\n  other: *S3cr3t').message).toContain('at line 6, column 10');
+    });
+
+    it.each(['{{ Zq7hunter }}', '{[Zq7hunter]: 1}'])('a key that is itself a collection is not quoted on stderr: %s', (value) => {
+      const said = [vi.spyOn(process, 'emitWarning'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')].map((s) => s.mockImplementation(() => undefined));
+      try {
+        expect(thrownBy(value).message).toBe('Invalid averi.yaml:\n  credentials.password: Expected string, received object');
+        for (const s of said) expect(s).not.toHaveBeenCalled();
+      } finally {
+        for (const s of said) s.mockRestore();
+      }
+    });
+
+    it.each([
+      ['credentials', 'credentials: { user: me, password: ab,Zq7hunter,x9 }'],
+      ['environments.dev.credentials', 'environments: { dev: { credentials: { password: ab,Zq7hunter,x9 } } }'],
+    ])('%s: the rest of a password cut at its comma is not named, it reads as a name with no value', (path, yaml) => {
+      expect(() => parseConfig(`app: {}\n${yaml}\n`)).toThrow(
+        new Error(`Invalid averi.yaml:\n  ${path}: a name here has no value (not shown: it may be part of a password) — quote a value that holds a comma, or give the name its value`),
+      );
+    });
+
+    it('a tag the parser only warns of is said on stderr without its name', () => {
+      const stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+      try {
+        expect(parseConfig(withPassword('!S3cr3t pw')).credentials?.password).toBe('pw');
+        expect(stderr.mock.calls).toEqual([['averi: averi.yaml: YAML TAG_RESOLVE_FAILED at line 4, column 13: an unknown !tag; a value that starts with ! must be quoted']]);
+        expect(warned).not.toHaveBeenCalled();
+      } finally {
+        stderr.mockRestore();
+        warned.mockRestore();
+      }
+    });
   });
 
   it('a credential keyed __proto__ is kept as written, under credentials: and an environment alike', () => {
@@ -164,6 +225,7 @@ environments:
     expect(() => parseConfig('app: {}\ncredentials:\n  __proto__: 5\n')).toThrow(
       'Invalid averi.yaml:\n  credentials.__proto__: Expected string, received number',
     );
+    expect(() => parseConfig('app: {}\ncredentials:\n')).toThrow('Invalid averi.yaml:\n  credentials: Expected object, received null');
     expect(() => parseConfig('app: {}\ncredentials: [a]\n')).toThrow(
       'Invalid averi.yaml:\n  credentials: Expected object, received array',
     );

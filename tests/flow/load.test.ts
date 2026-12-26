@@ -45,6 +45,23 @@ describe('envBeside — the environment a project runs in', () => {
     expect(env.HOME).toBe('/home/x');
   });
 
+  it.each([
+    ['"secret" # prod', 'secret'],
+    ["'secret'   # prod", 'secret'],
+    ['"p" # say "hi"', 'p'],
+    ['"abc"# c', 'abc'],
+    ["'abc'#c", 'abc'],
+    ['"ab#c"', 'ab#c'],
+    ['"ab #c"', 'ab #c'],
+    ['"p"#q"', 'p"#q'],
+    ['pa#ss', 'pa#ss'],
+    ['secret # prod', 'secret # prod'],
+    ['"secret\' # prod', '"secret\' # prod'],
+  ])('a comment after a closing quote is no part of the value, an unquoted value is kept whole: %s', async (written, value) => {
+    const { env } = await envBeside(await project(`AVERI_T_COMMENTED=${written}\n`), {});
+    expect(env.AVERI_T_COMMENTED).toBe(value);
+  });
+
   it('is a value, not a write: the environment handed in is untouched and the result is frozen', async () => {
     const path = await project('AVERI_T_X=1\n');
     const given: Record<string, string | undefined> = { KEEP: 'k' };

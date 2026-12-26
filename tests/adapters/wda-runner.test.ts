@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,9 +31,9 @@ function seams(listeners: () => number[], events: string[]) {
 /** Each spawn adds a process exit hook that only stop() removes. */
 const made: WdaRunner[] = [];
 
-function runnerWith(o: { fetchFn: FetchFn; spawnFn?: ReturnType<typeof fakeSpawn>['fn']; exec?: ExecFn; killProcess?: (pid: number, signal: NodeJS.Signals) => void; readyTimeoutMs?: number }) {
+function runnerWith(o: { fetchFn: FetchFn; spawnFn?: ReturnType<typeof fakeSpawn>['fn']; exec?: ExecFn; killProcess?: (pid: number, signal: NodeJS.Signals) => void; readyTimeoutMs?: number; logPath?: string }) {
   return track(new WdaRunner({
-    udid: 'AAAA-1111', port: 8100, logPath: LOG,
+    udid: 'AAAA-1111', port: 8100, logPath: o.logPath ?? LOG,
     exec: o.exec ?? fakeExec().fn, fetchFn: o.fetchFn, spawnFn: o.spawnFn ?? fakeSpawn().fn,
     killProcess: o.killProcess ?? (() => undefined),
     readyTimeoutMs: o.readyTimeoutMs ?? 5_000, pollIntervalMs: 100,
@@ -212,6 +213,28 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     expect(runner.upGeneration()).toBeUndefined();
     expect(runner.state.kind).toBe('exited');
     expect(runner.claim()).toBe('spawned');
+  });
+
+  it('a log path that is a link is not written through: nothing is spawned, the file it leads to stays', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'averi-test-wda-log-'));
+    try {
+      const precious = join(dir, 'precious');
+      const logPath = join(dir, 'wda.log');
+      writeFileSync(precious, 'keep');
+      symlinkSync(precious, logPath);
+      const spawner = fakeSpawn();
+      const linked = runnerWith({ fetchFn: fakeFetch(() => 'refused').fn, spawnFn: spawner.fn, logPath });
+      await expect(linked.spawnOntoFreePort('x.xctestrun', undefined, go)).rejects.toThrow(/^ELOOP: .*wda\.log'$/);
+      expect(spawner.spawns).toEqual([]);
+      expect(readFileSync(precious, 'utf8')).toBe('keep');
+
+      rmSync(logPath);
+      writeFileSync(logPath, 'an earlier start');
+      await runnerWith({ fetchFn: fakeFetch(() => 'refused').fn, spawnFn: spawner.fn, logPath }).spawnOntoFreePort('x.xctestrun', undefined, go);
+      expect(readFileSync(logPath, 'utf8')).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('a WebDriverAgent answering /status is up, under start number 1; a later start under 2', async () => {

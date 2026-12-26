@@ -1,6 +1,7 @@
 import type { DeviceAdapter, Platform } from '../adapters/types.js';
 import { appIdOf, type AveriConfig } from '../flow/config.js';
 import { errorHeadline } from '../util/error-message.js';
+import { escapeRegExp } from '../util/regex.js';
 
 const CRASH_PATTERNS: Record<Platform, RegExp[]> = {
   android: [/FATAL EXCEPTION/, /ANR in /, /Force finishing activity/, /native crash/i, /SIGSEGV|SIGABRT/],
@@ -13,16 +14,85 @@ const CRASH_PATTERNS: Record<Platform, RegExp[]> = {
   ],
 };
 
-function scanForCrashes(lines: string[], platform: Platform): string[] {
+function crashBlocks(lines: string[], platform: Platform): string[][] {
   const patterns = CRASH_PATTERNS[platform];
-  const excerpt: string[] = [];
+  const blocks: string[][] = [];
   for (let i = 0; i < lines.length; i++) {
     if (patterns.some((p) => p.test(lines[i]))) {
-      excerpt.push(...lines.slice(i, i + 8));
+      blocks.push(lines.slice(i, i + 8));
       i += 7;
     }
   }
-  return excerpt;
+  return blocks;
+}
+
+const CRASH_REPORT = /(?:\bProcess: |\bCmdline: |>>> )([\w-]+(?:\.[\w-]+)+)/;
+const SYSTEM_REPORT = /(?:\bANR in |\bForce finishing activity (?:\d+ )?(?:ActivityRecord\{\S+ \S+ )?)([\w-]+(?:\.[\w-]+)+)/;
+const LOGCAT_PID = /^\S+ \S+\s+(\d+)\s+\d+ [VDIWEF] /;
+const TOMBSTONE_PID = /\bpid: (\d+), tid: /;
+const FATAL_SIGNAL_PROCESS = /\bFatal signal .*, pid (\d+) \((.+)\)/;
+/** Of a longer process name libc's `Fatal signal` line shows the end alone. */
+const LIBC_NAME_CHARS = 15;
+const CODE_PATH_SUFFIX = /(\/data\/app\/(?:~~[^/]+\/)?[\w.]+)-[^/\s]*/g;
+
+const processIn = (line: string): string | undefined => (CRASH_REPORT.exec(line) ?? SYSTEM_REPORT.exec(line))?.[1];
+
+const logcatPid = (line: string): string | undefined => LOGCAT_PID.exec(line)?.[1];
+
+/** Who crashed, by the pid that wrote the report (a tombstone's is its dumper's) and by the crashed pid it names. */
+function reportedProcesses(lines: string[]): Map<string, string> {
+  const byPid = new Map<string, string>();
+  for (const line of lines) {
+    const process = CRASH_REPORT.exec(line)?.[1];
+    if (process === undefined) continue;
+    for (const pid of [logcatPid(line), TOMBSTONE_PID.exec(line)?.[1]]) if (pid !== undefined) byPid.set(pid, process);
+  }
+  return byPid;
+}
+
+type Whose = 'app' | 'unnamed' | 'another';
+
+function whoseCrash(block: string[], appId: string, byPid: ReadonlyMap<string, string>): Whose {
+  const writer = logcatPid(block[0]);
+  const signal = FATAL_SIGNAL_PROCESS.exec(block[0]);
+  const reported = [writer, signal?.[1]].flatMap((pid) => (pid === undefined ? [] : (byPid.get(pid) ?? [])));
+  const named = block.flatMap((line) => processIn(line) ?? []);
+  if ([...named, ...reported].includes(appId)) return 'app';
+  const ofThisWriter = block.filter((line) => logcatPid(line) === writer).flatMap((line) => processIn(line) ?? []);
+  // The stack of a variant (`….dev`) holds the app's own classes, so a named process goes before a mention.
+  if (ofThisWriter.length > 0 || reported.length > 0) return 'another';
+  if (signal?.[2] === appId.slice(-LIBC_NAME_CHARS)) return 'app';
+  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-]|(?:\\.\\w+)+/)`);
+  return block.some((line) => mention.test(line.replace(CODE_PATH_SUFFIX, '$1'))) ? 'app' : 'unnamed';
+}
+
+const EXCERPT_LINES = 24;
+
+/** Whole blocks in the order given while there is room, the last one cut; then in the order of the log. */
+function fitted(blocks: string[][], preferred: string[][]): string[] {
+  let room = EXCERPT_LINES;
+  const taken = new Map<string[], string[]>();
+  for (const block of preferred) {
+    taken.set(block, block.slice(0, room));
+    room -= taken.get(block)!.length;
+  }
+  return blocks.flatMap((block) => taken.get(block) ?? []);
+}
+
+function crashExcerpt(lines: string[], platform: Platform, appId: string): string {
+  const blocks = crashBlocks(lines, platform);
+  if (blocks.length === 0) return '(no crash signature in the last 60s of logs)';
+  const byPid = reportedProcesses(lines);
+  const whose = new Map(blocks.map((block) => [block, whoseCrash(block, appId, byPid)]));
+  const of = (wanted: Whose): string[][] => blocks.filter((block) => whose.get(block) === wanted);
+  const own = of('app');
+  // An unnamed block may be the app's too: iOS names the executable alone.
+  return own.length > 0
+    ? ['Crash excerpt:', ...fitted(blocks, [...own, ...of('unnamed')])].join('\n')
+    : [
+        `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
+        ...fitted(blocks, [...of('unnamed'), ...of('another')]),
+      ].join('\n');
 }
 
 export interface AppHealth {
@@ -66,11 +136,5 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
       line: `${gone}\n(could not read the last 60s of logs: ${errorHeadline(e)}; whether it crashed is unknown)`,
     };
   }
-  const crashes = scanForCrashes(lines, adapter.platform).slice(0, 24);
-  return {
-    state: 'gone',
-    line:
-      gone +
-      (crashes.length > 0 ? `\nCrash excerpt:\n${crashes.join('\n')}` : '\n(no crash signature in the last 60s of logs)'),
-  };
+  return { state: 'gone', line: `${gone}\n${crashExcerpt(lines, adapter.platform, appId)}` };
 }

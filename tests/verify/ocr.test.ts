@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
-import { describe, expect, it, vi } from 'vitest';
+import { existsSync, lstatSync } from 'node:fs';
+import { chmod, lstat, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { ocrEngineFor, OcrUnavailableError, ocrUnavailableReason, VisionOcr, type OcrEngine } from '../../src/verify/ocr.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
-  return { ...real, existsSync: vi.fn(real.existsSync) };
+  return { ...real, lstatSync: vi.fn(real.lstatSync) };
 });
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...real, writeFile: vi.fn(real.writeFile) };
+  return { ...real, writeFile: vi.fn(real.writeFile), lstat: vi.fn(real.lstat), stat: vi.fn(real.stat) };
 });
 
 const onHost = async (platform: string, body: () => void | Promise<void>) => {
@@ -257,11 +259,11 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
     for (;;) {
       if (compiles.length > 0) {
         const binary = binaryOf(compiles[0].staging);
-        const looks = vi.mocked(existsSync).mock.calls.flatMap((c, i) =>
-          c[0] === binary ? [vi.mocked(existsSync).mock.results[i]] : [],
+        const looks = vi.mocked(lstatSync).mock.calls.flatMap((c, i) =>
+          c[0] === binary ? [vi.mocked(lstatSync).mock.results[i]] : [],
         );
         if (looks.length >= 2) {
-          expect(looks.map((r) => r.value)).toEqual([false, false]);
+          expect(looks.map((r) => r.value)).toEqual([undefined, undefined]);
           return;
         }
       }
@@ -361,5 +363,127 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
       expect(await read(ocr)).toBeInstanceOf(OcrUnavailableError);
       expect(calls).toEqual(['version', 'compile']);
       expect(compiles[0].source).not.toBe(source);
+    }));
+});
+
+describe('VisionOcr — runs only a recognizer this user compiled, from a folder of this user', () => {
+  const REGION = [{ id: 'element', x: 0, y: 0, w: 10, h: 10 }];
+  const me = process.geteuid!();
+  let tmp: string;
+  let folder: string;
+  let hostTmp: string | undefined;
+
+  beforeEach(async () => {
+    tmp = await mkdtemp(join(tmpdir(), 'averi-test-ocr-'));
+    folder = join(tmp, 'averi-ocr-bin');
+    hostTmp = process.env.TMPDIR;
+    process.env.TMPDIR = tmp;
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    process.env.TMPDIR = hostTmp;
+    await rm(tmp, { recursive: true, force: true });
+  });
+
+  const compiler = () => {
+    const calls: string[] = [];
+    let binary = '';
+    const toolchain = `swift-driver test ${randomUUID()}`;
+    const exec: ExecFn = async (cmd, args) => {
+      const kind = callKind(cmd, args);
+      calls.push(kind);
+      if (kind === 'compile') {
+        binary = binaryOf(args[2]);
+        await writeFile(args[2], '');
+      }
+      return { stdout: Buffer.from(kind === 'version' ? toolchain : kind === 'run' ? '{"results":[]}' : ''), stderr: '' };
+    };
+    return { calls, exec, binary: () => binary, read: () => new VisionOcr(exec).recognize(Buffer.from('png'), REGION).catch((e: unknown) => e) };
+  };
+  const refused = (why: string) => `${folder} ${why}, so averi neither runs a recognizer from it nor compiles one into it: remove it and retry`;
+
+  it('makes the folder for this user alone, and closes one it finds open', () =>
+    onHost('darwin', async () => {
+      const { calls, read } = compiler();
+      expect(await read()).toEqual([]);
+      expect((await stat(folder)).mode & 0o777).toBe(0o700);
+      await chmod(folder, 0o755);
+      expect(await read()).toEqual([]);
+      expect((await stat(folder)).mode & 0o777).toBe(0o700);
+      expect(calls).toEqual(['version', 'compile', 'run', 'run']);
+    }));
+
+  it('a folder of another user is refused, nothing compiled or run; removed, the same engine reads', () =>
+    onHost('darwin', async () => {
+      const { calls, exec } = compiler();
+      const ocr = new VisionOcr(exec);
+      await mkdir(folder);
+      const uid = vi.spyOn(process as { geteuid: () => number }, 'geteuid').mockReturnValue(me + 1);
+      const refusal = await ocr.recognize(Buffer.from('png'), REGION).catch((e: unknown) => e);
+      expect((refusal as Error).message).toBe(refused('belongs to another user'));
+      expect(refusal).not.toBeInstanceOf(OcrUnavailableError);
+      expect(calls).toEqual(['version']);
+      uid.mockRestore();
+      expect(await ocr.recognize(Buffer.from('png'), REGION)).toEqual([]);
+    }));
+
+  it.each([
+    ['link', lstat],
+    ['folder behind it', stat],
+  ] as const)('another user\'s %s is refused, whoever owns the other', (_, asked) =>
+    onHost('darwin', async () => {
+      const { calls, read } = compiler();
+      await mkdir(join(tmp, 'cache'));
+      await symlink(join(tmp, 'cache'), folder);
+      const theirs = await asked(folder);
+      theirs.uid = me + 1;
+      vi.mocked(asked).mockResolvedValueOnce(theirs);
+      expect(((await read()) as Error).message).toBe(refused('belongs to another user'));
+      expect(calls).toEqual(['version']);
+    }));
+
+  it('another user\'s file where the recognizer should be is not run: compiled again in its place', () =>
+    onHost('darwin', async () => {
+      const { calls, read, binary } = compiler();
+      await read();
+      const theirs = lstatSync(binary());
+      theirs.uid = me + 1;
+      vi.mocked(lstatSync).mockReturnValueOnce(theirs);
+      expect(await read()).toEqual([]);
+      expect(calls).toEqual(['version', 'compile', 'run', 'compile', 'run']);
+    }));
+
+  it('a file, or a link that leads to no folder, in its place is refused', () =>
+    onHost('darwin', async () => {
+      const { calls, read } = compiler();
+      await writeFile(folder, '');
+      expect(((await read()) as Error).message).toBe(refused('is no folder'));
+      await rm(folder);
+      await symlink(join(tmp, 'gone'), folder);
+      expect(((await read()) as Error).message).toBe(refused('is no folder'));
+      expect(await readdir(tmp)).not.toContain('gone');
+      expect(calls).toEqual(['version']);
+    }));
+
+  it('a link of this user to a folder of this user is followed (the test run links the host\'s cache)', () =>
+    onHost('darwin', async () => {
+      const { calls, read } = compiler();
+      await mkdir(join(tmp, 'cache'));
+      await symlink(join(tmp, 'cache'), folder);
+      expect(await read()).toEqual([]);
+      expect((await stat(join(tmp, 'cache'))).mode & 0o777).toBe(0o700);
+      expect(calls).toEqual(['version', 'compile', 'run']);
+    }));
+
+  it('a link where the recognizer should be is not run: compiled again in its place', () =>
+    onHost('darwin', async () => {
+      const { calls, read, binary } = compiler();
+      await read();
+      await rm(binary());
+      await writeFile(join(tmp, 'planted'), '');
+      await symlink(join(tmp, 'planted'), binary());
+      expect(await read()).toEqual([]);
+      expect(calls).toEqual(['version', 'compile', 'run', 'compile', 'run']);
+      expect(dirname(binary())).toBe(folder);
     }));
 });

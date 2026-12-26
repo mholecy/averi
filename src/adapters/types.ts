@@ -325,6 +325,8 @@ export interface LaunchIntent {
 
 export interface LaunchOptions {
   clearState?: boolean;
+  /** Called once the data is gone, so a launch that fails after it is still known to have wiped. */
+  onWiped?: () => void;
   /** Android: without it `monkey -c LAUNCHER` picks arbitrarily among launcher activities, and LeakCanary adds one. */
   activity?: string;
   intent?: LaunchIntent;

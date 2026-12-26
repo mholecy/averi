@@ -110,7 +110,7 @@ The schema covers the real world: per-platform steps, PIN keypads without resour
 
 ### One habit that pays off immediately: stable ids
 
-averi can only select what the accessibility tree exposes. Give new screens test identifiers — `Modifier.testTag("login_submit")` on Android Compose (with `testTagsAsResourceId = true` at the semantics root), `.accessibilityIdentifier("login_submit")` on iOS — and flows become locale-proof and asserts component-precise. Make it part of the definition of done; it also improves real accessibility tooling. (React Native on iOS needs one extra yaml line — see [SETUP.md](SETUP.md#step-4--author-averiyaml-by-driving-the-app).)
+averi can only select what the accessibility tree exposes. Give new screens test identifiers — `Modifier.testTag("login_submit")` on Android Compose (with `testTagsAsResourceId = true` at the semantics root), `.accessibilityIdentifier("login_submit")` on iOS — and flows become locale-proof and asserts component-precise. Make it part of the definition of done; it also improves real accessibility tooling.
 
 ## Requirements
 

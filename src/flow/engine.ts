@@ -224,8 +224,6 @@ export interface EngineOptions {
 
 export type EngineContext = Pick<EngineOptions, 'environment' | 'session'>;
 
-class WaitMissedError extends MissedError {}
-
 /** Not an ElementNotFoundError: the element WAS there, so the skip must not say "(not present)". */
 class LostAfterSighting extends MissedError {
   constructor(lost: ElementNotFoundError) {
@@ -652,9 +650,9 @@ export class FlowEngine {
   private async runLaunch(spec: StepPayload<'launch'>): Promise<void> {
     const appId = appIdOf(this.cfg, this.adapter.platform);
     if (appId === undefined) throw new SetupError(`averi.yaml has no app.${this.adapter.platform} section`);
-    const launched = await launchApp(this.adapter, this.cfg, this.session, {
-      ...spec,
-      appId,
+    const launched = await launchApp(this.adapter, this.cfg, this.session, { ...spec, appId }, (failure, wiped) => {
+      this.log(WIPE_LABEL, wiped);
+      return failure;
     });
     this.log('launch', launchedLine(launched));
     if (launched.note !== undefined) this.log('⚠ launch', launched.note);
@@ -669,7 +667,7 @@ export class FlowEngine {
   }
 
   private async runTypePin(spec: StepPayload<'type_pin'>): Promise<void> {
-    const { value: raw } = this.resolveValue(spec.value);
+    const { value: raw, secret } = this.resolveValue(spec.value);
     // Formatting in the credential ("111-111-111") is display, not keystrokes.
     const pin = raw.replace(/\D/g, '');
     // With no digits it would type nothing and pass. The value is not quoted: it may be a secret.
@@ -679,6 +677,7 @@ export class FlowEngine {
           'else is dropped as formatting, so nothing would be typed; give it a value with digits, and retry',
       );
     }
+    if (secret) this.secrets.add(pin);
     const rounds = spec.twice ? 2 : 1;
     for (let round = 0; round < rounds; round++) {
       if (spec.keypad) {
@@ -1039,7 +1038,7 @@ export function waitTimeoutError(
 ): Error {
   const { hint, miss } = waitTimeoutHint(cond, last);
   const message = pollTimeoutMessage(what, timeoutMs, last.readError, hint === undefined ? [] : [hint]);
-  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : timeoutError(message, last.readError);
+  return miss !== undefined && carriable(miss) && hint !== undefined ? new MissedError(message, miss) : timeoutError(message, last.readError);
 }
 
 function splitTapSpec(tap: TapSpec): { spec: ElementSpec; timeoutMs: number | undefined } {

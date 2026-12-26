@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   resetWdaPortAllocatorForTests,
@@ -261,6 +261,28 @@ describe('WdaServer.ensureRunning', () => {
     expect(errSpy).not.toHaveBeenCalledWith(expect.stringContaining('first WDA build'));
     expect(exec.calls.filter((c) => c.startsWith('xcodebuild'))).toEqual([]);
     errSpy.mockRestore();
+  });
+
+  it('a build log whose path is a link is not written through, and the failure is still the build\'s', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData();
+    const exec: ExecFn = async (cmd, args) => {
+      const full = [cmd, ...args].join(' ');
+      if (full.startsWith('xcodebuild build-for-testing')) throw new ExecError({ command: full, exitCode: 65, stderr: '** BUILD FAILED **' });
+      return { stdout: Buffer.alloc(0), stderr: '' };
+    };
+    const server = new WdaServer({ udid: 'BUILD-LINK-1', exec, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd });
+    const precious = join(dd, 'precious');
+    await writeFile(precious, 'keep');
+    await rm(server.logPath, { force: true });
+    await symlink(precious, server.logPath);
+    try {
+      await expect(server.ensureRunning()).rejects.toThrow(/^WDA build failed/);
+      expect(await readFile(precious, 'utf8')).toBe('keep');
+    } finally {
+      await rm(server.logPath, { force: true });
+      vi.restoreAllMocks();
+    }
   });
 
   it('a failed build writes stdout AND stderr to logPath — xcodebuild diagnostics live on stdout', async () => {

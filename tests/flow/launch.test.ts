@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
+import { ExecError } from '../../src/adapters/exec.js';
+import { CallCancelledError } from '../../src/util/cancellation.js';
 import { EngineSession, launchApp, launchConsultsConfigActivity, launchedLine, resolveLaunchActivity } from '../../src/flow/launch.js';
 import { el, FakeAdapter, screen } from '../helpers/fake.js';
 
@@ -52,13 +54,34 @@ describe('launchApp', () => {
     expect(session.clearStateCount).toBe(2);
   });
 
-  it('a launch that throws counts nothing — the wipe is counted once the adapter returned', async () => {
+  it.each([
+    ['its own error', new Error('monkey started nothing\nits line says which')],
+    ['a cancelled call', new CallCancelledError()],
+    ['a failed command', new ExecError({ command: 'xcrun simctl launch', exitCode: 1, stderr: 'no such app' })],
+  ])('a launch that wiped and then threw is counted, and the same error names the wipe after its own words: %s', async (_, failure) => {
+    const session = new EngineSession();
+    const fake = device();
+    const { message, constructor: kind } = failure;
+    fake.launch = async (_appId, opts) => {
+      opts?.onWiped?.();
+      throw failure;
+    };
+    const thrown = await launchApp(fake, CFG, session, { appId: 'md.bank.app', clearState: true }).catch((e: unknown) => e);
+    expect(thrown).toBe(failure);
+    expect(thrown).toBeInstanceOf(kind);
+    expect(failure.message).toBe(
+      `${message}\n⚠ clearState: app state wiped (data container deleted) — anything the app persisted, a device registration included, is gone (1 this session)`,
+    );
+    expect(session.clearStateCount).toBe(1);
+  });
+
+  it('a launch that throws before its wipe counts nothing and its error is left as it is', async () => {
     const session = new EngineSession();
     const fake = device();
     fake.launch = async () => {
       throw new Error('adb: device offline');
     };
-    await expect(launchApp(fake, CFG, session, { appId: 'md.bank.app', clearState: true })).rejects.toThrow('device offline');
+    await expect(launchApp(fake, CFG, session, { appId: 'md.bank.app', clearState: true })).rejects.toThrow(/^adb: device offline$/);
     expect(session.clearStateCount).toBe(0);
   });
 });

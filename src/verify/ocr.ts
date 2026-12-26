@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { chmod, lstat, mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exec as defaultExec, ExecError, type ExecFn } from '../adapters/exec.js';
@@ -164,11 +164,35 @@ async function probeSwiftToolchain(exec: ExecFn): Promise<string> {
   }
 }
 
+/**
+ * What lies in it is executed, and without $TMPDIR its parent is the world-writable /tmp. The link's owner is asked
+ * too: another user could turn their link elsewhere after the check.
+ */
+async function ownFolder(dir: string): Promise<void> {
+  await mkdir(dir, { mode: 0o700 }).catch((e: unknown) => {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+  });
+  const refuse = (why: string): never => {
+    throw new Error(`${dir} ${why}, so averi neither runs a recognizer from it nor compiles one into it: remove it and retry`);
+  };
+  const there = await lstat(dir);
+  const folder = await stat(dir).catch(() => undefined);
+  if (folder?.isDirectory() !== true) return refuse('is no folder');
+  if (![there, folder].every(isOwn)) return refuse('belongs to another user');
+  await chmod(dir, 0o700);
+}
+
+const isOwn = ({ uid }: { uid: number }): boolean => uid === process.geteuid?.();
+
+function isOwnFile(path: string): boolean {
+  const there = lstatSync(path, { throwIfNoEntry: false });
+  return there !== undefined && there.isFile() && isOwn(there);
+}
+
 /** In flight only: the cache is the binary on disk. */
 const compilesInFlight = new Map<string, Promise<string>>();
 
-async function compileRecognizer(exec: ExecFn, dir: string, binary: string): Promise<string> {
-  await mkdir(dir, { recursive: true });
+async function compileRecognizer(exec: ExecFn, binary: string): Promise<string> {
   // Source and binary are staged per build: another averi process rewriting a shared source mid-compile breaks this
   // one's, and a pid is reused across containers sharing a temp dir.
   const staging = `${binary}.${process.pid}.${randomUUID()}`;
@@ -242,11 +266,12 @@ export class VisionOcr implements OcrEngine {
     const key = createHash('sha256').update(RECOGNIZER_SWIFT).update(toolchain).digest('hex').slice(0, 16);
     const dir = join(tmpdir(), 'averi-ocr-bin');
     const binary = join(dir, `recognizer-${key}`);
-    if (existsSync(binary)) return binary;
+    await ownFolder(dir);
+    if (isOwnFile(binary)) return binary;
 
     let build = compilesInFlight.get(binary);
     if (build === undefined) {
-      build = compileRecognizer(this.exec, dir, binary).finally(() => compilesInFlight.delete(binary));
+      build = compileRecognizer(this.exec, binary).finally(() => compilesInFlight.delete(binary));
       compilesInFlight.set(binary, build);
     }
     return build;

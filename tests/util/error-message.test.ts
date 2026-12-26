@@ -49,4 +49,10 @@ describe('endingWith', () => {
   it('a thrown value that is no Error, as it is', () => {
     expect(endingWith('plain', 'line')).toBe('plain');
   });
+
+  it('an error that cannot be changed is returned as it is, not replaced by a TypeError', () => {
+    const e = Object.freeze(new Error('cause'));
+    expect(endingWith(e, 'line')).toBe(e);
+    expect(e.message).toBe('cause');
+  });
 });

@@ -1,4 +1,4 @@
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, constants, openSync } from 'node:fs';
 import { ExecError, type ExecFn } from './exec.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
 import { monotonicNow } from '../util/clock.js';
@@ -95,6 +95,10 @@ export interface WdaRunnerOptions {
 function heldSpawn(state: RunnerState): Spawn | undefined {
   return state.kind === 'spawned' || state.kind === 'up' ? state.spawn : undefined;
 }
+
+/** Emptied as 'w' does, but never through a link: the path is predictable, and without $TMPDIR in a world-writable /tmp. */
+export const openLog = (path: string): number =>
+  openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
 
 export class WdaRunner {
   private current: RunnerState = { kind: 'none' };
@@ -210,7 +214,7 @@ export class WdaRunner {
     };
     // Detached so the kill can signal xcodebuild's group. The runner in the simulator is launchd_sim's child and is not
     // in it.
-    const fd = openSync(logPath, 'w');
+    const fd = openLog(logPath);
     let child: WdaChild;
     try {
       child = this.opts.spawnFn(

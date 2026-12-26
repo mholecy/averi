@@ -609,6 +609,7 @@ describe('every user pattern compiles in util/user-regex.ts (A195)', () => {
     'adapters/typeable.ts': 1,
     'flow/credentials.ts': 4,
     'flow/load.ts': 1,
+    'run/app-health.ts': 1,
     'ui-tree/masked-value.ts': 3,
   };
   const src = join(import.meta.dirname, '../../src');

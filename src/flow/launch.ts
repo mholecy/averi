@@ -1,5 +1,6 @@
 import type { DeviceAdapter, LaunchIntent, Platform } from '../adapters/types.js';
 import { appHolderText, heldReadAdvice } from '../interact/app-holder-text.js';
+import { endingWith } from '../util/error-message.js';
 import type { AveriConfig } from './config.js';
 
 /** Owned by the caller, not the module: module state would be shared by every server in the process. */
@@ -52,20 +53,28 @@ const wipeSentence = (count: number): string =>
 
 export const WIPE_LABEL = '⚠ clearState';
 
-/** A wipe is counted only once the launch returned: one that wiped and then threw is not counted. */
+const endingWithWipe = (failure: unknown, wiped: string): unknown => endingWith(failure, `${WIPE_LABEL}: ${wiped}`);
+
 export async function launchApp(
   adapter: DeviceAdapter,
   cfg: AveriConfig | undefined,
   session: EngineSession,
   { appId, activity: named, intent, clearState }: LaunchRequest,
+  wipedThenFailed = endingWithWipe,
 ): Promise<Launched> {
   const activity = resolveLaunchActivity(cfg, { platform: adapter.platform, appId, activity: named, intent });
-  const answer = await adapter.launch(appId, { clearState, activity, intent });
+  let wiped: string | undefined;
+  const onWiped = (): void => {
+    wiped = wipeSentence(session.recordClearState());
+  };
+  const answer = await adapter.launch(appId, { clearState, activity, intent, onWiped }).catch((e: unknown) => {
+    throw wiped === undefined ? e : wipedThenFailed(e, wiped);
+  });
   return {
     app: appId + (activity === undefined ? '' : `/${activity.split('/').pop()}`),
     note: appHolderText({ app: appId }, answer),
     readAdvice: heldReadAdvice(answer),
-    wiped: clearState ? wipeSentence(session.recordClearState()) : undefined,
+    wiped,
   };
 }
 

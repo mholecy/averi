@@ -308,7 +308,8 @@ line excepted: `interact/fill-text.ts`).
   with one trace, one environment line, one `FlowError` guard and one recovery budget. The constructor is private, so
   the rule is the shape. A failing run carries its trace (`FlowError`); `formatTrace` is the one rendering.
 - `config.ts` — the schema, its types and the pure walks (references, `detect` cycles, the container and destructive
-  rules, `stepsAreDestructive`, `appIdOf`); no I/O. `load.ts` — everything that touches the file system;
+  rules, `stepsAreDestructive`, `appIdOf`); no I/O. `yaml-text.ts` — the YAML parse, whose errors give a code, a line
+  and a column and never quote the file, which may hold a credential. `load.ts` — everything that touches the file system;
   `loadProjectConfig` is the one place `flow/` reads `process.env`, and nothing in `src/` writes it.
   `credentials.ts` — `$name`/`${VAR}` expansion, frozen per run; a secret is never empty, and text shows it as `***`
   (`redactSecrets`, behind `FlowEngine#redact`).
@@ -722,8 +723,10 @@ only what the tool descriptions do not already say:
   denies, and taps no point both sources place under a keyboard (ADR 0017, ADR 0022, ADR 0027).
 - **Crash detection.** A successful `ensure_state` or `run_flow`, every returning `assert` and each completed `verify`
   leg ends with `appAlive: true | false | unknown` (`run/app-health.ts#appHealth`) when averi.yaml names the app:
-  `false` with a crash excerpt from the last 60 s of logs, or the reason those logs could not be read, `unknown` when
-  the device could not be asked — deliberately not `false`. iOS asks the host's process list (ADR 0039).
+  `false` with a crash excerpt from the last 60 s of logs (when a block is the app's, by process name or pid, that and
+  the blocks no process is named for; else every crash, headed as maybe another process's), or the reason those logs
+  could not be read, `unknown` when the device could not be asked — deliberately not `false`. iOS asks the host's
+  process list (ADR 0039).
 - **A failed host command's words have one seam** (ADR 0043, §3).
 - **Login edge cases** — NOT IMPLEMENTED, design intent only: wrong-PIN lockout protection (one retry, then stop — never
   brute-force a real backend) and an OTP source; the strict schema refuses both keys. Today's only re-run is §4's

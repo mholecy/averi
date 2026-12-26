@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
 import { SetupError } from '../../src/flow/config.js';
-import { resolveCredentials } from '../../src/flow/credentials.js';
+import { redactSecrets, resolveCredentials } from '../../src/flow/credentials.js';
 
 const MULTI_ENV = `
 app:
@@ -228,5 +228,11 @@ credentials:
     const creds = resolveCredentials(cfg, { AVERI_BANK_USERNAME: 'bank.user' });
     expect(creds.resolve('$username').value).toBe('bank.user');
     expect(() => creds.resolve('$pin')).toThrow(/AVERI_BANK_PIN is not set/);
+  });
+});
+
+describe('redactSecrets', () => {
+  it.each(['CORP\\bob', 'pa"ss', 'tab\there', 'plain'])('masks %j as it is and as JSON quotes it', (secret) => {
+    expect(redactSecrets(`typed ${secret}, the field holds ${JSON.stringify(secret)}`, [secret])).toBe('typed ***, the field holds "***"');
   });
 });

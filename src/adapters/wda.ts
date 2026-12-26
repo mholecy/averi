@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { closeSync, writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -12,6 +12,7 @@ import { errorMessage } from '../util/error-message.js';
 import { WDA_READY_TIMEOUT_MS } from './types.js';
 import {
   FIRST_BUILD_NOTE,
+  openLog,
   refusedConnection,
   STATUS_PROBE_TIMEOUT_MS,
   WdaRunner,
@@ -555,7 +556,12 @@ export class WdaServer {
   private writeBuildLog(stdout: string, stderr: string): void {
     const body = stderr.trim() === '' ? stdout : `${stdout}\n--- stderr ---\n${stderr}`;
     try {
-      writeFileSync(this.logPath, body);
+      const log = openLog(this.logPath);
+      try {
+        writeFileSync(log, body);
+      } finally {
+        closeSync(log);
+      }
     } catch {
       /* the failure message still carries the path it would have been */
     }
