@@ -2989,6 +2989,19 @@ describe('round — a read that lists none of the stroked scroll view\'s content
       expect(failed(paged(rows))).toBe(failed(bare(rows)));
     });
 
+    it('a carousel nested in the list: the strokes go over the list, not the carousel, to the same end', () => {
+      const played = (outer: string, nestedIn: string | undefined) => {
+        const tree = tabDump(outer, nestedIn, [[220, 420, 'A'], [1100, 1300, 'B']]);
+        const list = nestedIn === undefined ? tree.children[0]! : tree.children[0]!.children[0]!;
+        const at: Rect = { x: 0, y: 600, width: 1080, height: 400 };
+        list.children.push({ ...node({ role: 'scrollable', rect: at, children: [node({ role: 'image', label: 'card', rect: { ...at, width: 500 } })] }), clipsDescendants: true });
+        return play(DEFAULTS, [tabRead(tree), tabRead(tree), tabRead(tree)]);
+      };
+      const paged = played('androidx.viewpager.widget.ViewPager', inner);
+      expect(touchDowns(paged)).toEqual(touchDowns(played(inner, undefined)));
+      expect(paged.steps).toEqual(played(inner, undefined).steps);
+    });
+
     it('fully: true, a row flush with the list\'s bottom: probed as in the list alone', () => {
       const flush = paged([[300, 500, 'A'], [1800, 2000, 'F']]);
       const alone = bare([[300, 500, 'A'], [1800, 2000, 'F']]);

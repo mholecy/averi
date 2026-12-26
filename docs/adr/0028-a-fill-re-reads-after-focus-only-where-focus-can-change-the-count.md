@@ -440,7 +440,9 @@ said done, and a value that had landed was failed, with `clear` after typing it 
 drops a match before the ambiguity rule unless its role is the chosen node's, an input's (a search button that becomes
 a field on focus), or both are `container` or `other`. With none left, the twin or its why answers as before. A secure
 or plain toggle keeps the role `textfield` on every source, and the iOS source is chosen once a session, so neither
-loses the field. Residual: a field first read as plain text is still taken from a heading of the same role.
+loses the field. Residuals: a field first read as plain text is still taken from a heading of the same role; and the
+role check applies to a match by `id` too, so a non-input that on focus becomes another role that is no input (a
+`button` turned `container`) is now lost, where it was found.
 
 ## Residuals accepted
 
