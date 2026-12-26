@@ -1044,7 +1044,8 @@ What stays open:
 - **The MJPEG screen stream, port 9100, on every interface.** `FBTCPSocket` always binds the wildcard address, and
   nothing turns the stream off. `MJPEG_SERVER_PORT` only moves it: 0 takes a random port, and WebDriverAgent's own port
   is bound a second time, since the socket sets `SO_REUSEADDR`. So averi passes `MJPEG_SCALING_FACTOR=1`: frames of 1 %
-  of each side, too small to read. The port itself still answers.
+  of each side, too small to read. The port itself still answers, whoever reaches port 8100 can set the scale back
+  (`mjpegScalingFactor`, a session setting), and a frame whose thumbnail fails is sent full size.
 - **CORS.** WebDriverAgent sends `Access-Control-Allow-Origin: *` with no switch, so a web page open in a browser on
   this Mac may still reach port 8100.
 
@@ -1056,5 +1057,5 @@ curl -s http://127.0.0.1:8100/status
 curl -s -m 3 http://127.0.0.1:9100/ | grep -a -m1 Content-Length
 ```
 
-The first must list `127.0.0.1:8100` and no `*:8100`, the second must answer, and the third must name about a kilobyte
-or less (one frame). A second simulator has port 8101.
+The first must list `127.0.0.1:8100` and no `*:8100`, the second must answer, and the third must name a few kilobytes at
+most; a full frame is far larger. A second simulator has port 8101.

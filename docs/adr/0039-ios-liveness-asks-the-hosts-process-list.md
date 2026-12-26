@@ -5,8 +5,8 @@ contract, `appHealth` (in `run/verify.ts` then, `run/app-health.ts#appHealth` si
 unchanged. One verdict changes on purpose: launchctl's match is now exact (below). Amended 2026-11-02 (batch-4's device
 check: the A/B shown, the agreement before a reinstall — the batch-4 amendment). Amended 2026-11-02 (batch-5: the
 agreement after a reinstall measured, PASS — the batch-5 amendment). Amended 2026-11-11 (A29: app health in one module,
-one failure policy — its section). Amended 2026-12-26
-(a failed log read is said, never read as no crash — the last section).
+one failure policy — its section). Amended 2026-12-26 (a failed log read is said, never read as no crash — the last
+section).
 
 ## Context
 

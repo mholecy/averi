@@ -440,7 +440,7 @@ one happens by itself.
   process's WDA is refused loudly. Recovery: `pkill -f WebDriverAgentRunner` or reboot the simulator.
 - **What WebDriverAgent leaves open while it runs** — its control port (8100 and up) listens on 127.0.0.1 only, but it
   has no authentication and answers any web page open on this Mac. Its screen stream (port 9100) has no off switch and
-  listens on every interface: averi shrinks it to 1 %, too small to read. The macOS firewall can block it.
+  listens on every interface: averi shrinks it to 1 %, too small to read.
 - **Right after an upgrade or an `/mcp` reconnect: `A WebDriverAgent answers /status on port 8100, but this
   session did not start it`** — the previous server was still busy (a tool call in flight) when the host closed
   it, so it missed the stdin close and took the host's SIGTERM, and before 0.8.1 nothing then stopped its
