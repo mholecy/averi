@@ -399,7 +399,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     readonly platform: 'android' | 'ios'
     install(appPath)
     launch(bundleId, opts?: {clearState?, activity?, intent?}): AppHolder   // activity/intent: Android only
-    terminate(bundleId)
+    terminate(bundleId): Termination  // iOS: did it stop one, or was nothing running
     openDeepLink(url): AppHolder
     screenshot(): Png
     capture?(): ScreenCapture         // Android's raw pixels (ADR 0035)
@@ -636,7 +636,7 @@ Small and high-level — agents do better with fewer, smarter tools. Each tool's
 | `list_devices()` / `select_device(platform, device)` | Devices with boot state; pin the platform's target. A pinned device going offline is an error, never a silent fallback |
 | `install_app(platform, path?)` | Install, `averi.yaml`'s build by default |
 | `launch_app(platform, appId, clearState?, activity?, intent?)` | Launch; `clearState` wipes first (iOS: to a fresh install's empty folders, ADR 0047) and counts in the session's wipe count. `activity`/`intent` Android only |
-| `terminate_app(platform, appId)` / `open_deep_link(platform, url)` | Force-stop; open a link, saying what holds the app when it is not in front (`AppHolder`) |
+| `terminate_app(platform, appId)` / `open_deep_link(platform, url)` | Force-stop, on iOS saying when nothing was running; open a link, saying what holds the app when it is not in front (`AppHolder`) |
 | `ensure_state(state, platform, environment?)` | The killer tool: detect → reach ladder → confirm. Trace and final screenshot |
 | `run_flow(flow, platform, environment?)` | A named flow, honouring its `requires:`. Trace |
 | `screenshot(platform)` | A settled PNG as MCP image content |

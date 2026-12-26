@@ -415,11 +415,17 @@ export interface LastPress {
   readonly on?: UiNode | undefined;
 }
 
+/**
+ * `nothing-running`: the app was not running or is not installed; simctl does not tell which. Android always says
+ * `sent`: `am force-stop` does not tell.
+ */
+export type Termination = 'sent' | 'nothing-running';
+
 export interface DeviceAdapter {
   readonly platform: Platform;
   install(appPath: string): Promise<void>;
   launch(bundleId: string, opts?: LaunchOptions): Promise<AppHolder>;
-  terminate(bundleId: string): Promise<void>;
+  terminate(bundleId: string): Promise<Termination>;
   /** Throws only when the platform says nothing was opened. */
   openDeepLink(url: string, opts?: DeepLinkOptions): Promise<AppHolder>;
 

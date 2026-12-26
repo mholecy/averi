@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
@@ -25,7 +25,7 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { fillField } from '../../src/interact/fill.js';
 import { typeIntoFocused } from '../../src/interact/type-text.js';
 import { el, FAST, resetLayout, screen } from '../helpers/fake.js';
-import { execErrorLikeExec, typingExecError } from '../helpers/exec-error.js';
+import { execErrorLikeExec, nothingToTerminate, typingExecError } from '../helpers/exec-error.js';
 import { appinfo } from '../helpers/simctl-appinfo.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
@@ -407,6 +407,41 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
 
 });
 
+describe('IosAdapter.terminate', () => {
+  const terminate = (failure?: Error) =>
+    new IosAdapter({
+      udid: 'AAAA-1111',
+      exec: async (_, args) => {
+        if (failure !== undefined && args.includes('terminate')) throw failure;
+        return { stdout: Buffer.alloc(0), stderr: '' };
+      },
+      treeSource: NO_TREE,
+    }).terminate('com.app');
+  const header = (domain: string, code: number) => `An error was encountered processing the command (domain=${domain}, code=${code}):\n`;
+  const failed = (exitCode: number | null, stderr: string, opts?: Parameters<typeof execErrorLikeExec>[3]) =>
+    execErrorLikeExec('xcrun simctl terminate AAAA-1111 com.app', exitCode, stderr, opts);
+  const NOTHING = nothingToTerminate('AAAA-1111', 'com.app');
+
+  it('tells an app it stopped from nothing to stop', async () => {
+    expect(await terminate()).toBe('sent');
+    expect(await terminate(NOTHING)).toBe('nothing-running');
+  });
+
+  it('knows nothing to stop by the error code, not by its words', async () => {
+    expect(await terminate(failed(3, `${header('NSPOSIXErrorDomain', 3)}No such process\n`))).toBe('nothing-running');
+  });
+
+  it.each([
+    ['a simulator that is shut down', failed(149, `${header('com.apple.CoreSimulator.SimError', 405)}Unable to lookup in current state: Shutdown\n`)],
+    ['another POSIX code', failed(35, `${header('NSPOSIXErrorDomain', 35)}found nothing to terminate\n`)],
+    ['that code only beneath another error', failed(4, `${header('com.apple.CoreSimulator.SimError', 4)}Underlying error (domain=NSPOSIXErrorDomain, code=3):\n\tfound nothing to terminate\n`)],
+    ['a timeout, whatever it had printed', failed(null, NOTHING.stderr, { timedOut: true })],
+    ['a cancelled call', new CallCancelledError()],
+  ])('throws every other failure as it is: %s', async (_, failure) => {
+    await expect(terminate(failure)).rejects.toBe(failure);
+  });
+});
+
 // After a WebDriverAgent session the automation keys stay 0, and every later launch starts with an empty idb tree until
 // a reboot.
 describe('IosAdapter re-enables accessibility automation before every launch and deep link', () => {
@@ -612,6 +647,39 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     } finally {
       await rm(elsewhere, { recursive: true, force: true });
     }
+  });
+
+  describe('a clearState launch whose terminate fails', () => {
+    async function launchWith(terminateFails: Error) {
+      const devices = await mkdtemp(join(tmpdir(), 'averi-test-devices-'));
+      onTestFinished(() => rm(devices, { recursive: true, force: true }));
+      const container = join(devices, 'AAAA-1111', 'data', 'Containers', 'Data', 'Application', '95E78B94-6D6B-4B15-8D47-45D88DDC2ABD');
+      await mkdir(join(container, 'Documents'), { recursive: true });
+      await writeFile(join(container, 'Documents', 'x'), '');
+      const { fn, calls } = fakeExec({ 'xcrun simctl get_app_container': `${container}\n` });
+      const exec: ExecFn = async (cmd, args, opts) => {
+        const answer = await fn(cmd, args, opts);
+        if (args.includes('terminate')) throw terminateFails;
+        return answer;
+      };
+      const failure = await new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).launch('com.app', { clearState: true }).then(() => undefined, (e: unknown) => e);
+      return { failure, left: await readdir(join(container, 'Documents')), made: simctlCalls(calls) };
+    }
+
+    it('because nothing was running: wiped and launched', async () => {
+      const { failure, left, made } = await launchWith(nothingToTerminate('AAAA-1111', 'com.app'));
+      expect(failure).toBeUndefined();
+      expect(left).toEqual([]);
+      expectWipeAndWritesThenLaunch(made);
+    });
+
+    it('for another reason: that failure, nothing wiped under an app that may still run, no launch', async () => {
+      const broken = execErrorLikeExec('xcrun simctl terminate AAAA-1111 com.app', null, '', { timedOut: true });
+      const { failure, left, made } = await launchWith(broken);
+      expect(failure).toBe(broken);
+      expect(left).toEqual(['x']);
+      expect(made.filter((c) => /get_app_container|launch/.test(c))).toEqual([]);
+    });
   });
 
   describe('a clearState launch runs the wipe beside the writes (A248)', () => {
@@ -987,6 +1055,21 @@ describe('IosAdapter.typeText — the first key alone, on an app seen dropping a
     resetSleeps();
     await adapter.typeText('Jan');
     expect(log()).toEqual(['idb ui text --udid AAAA-1111 -- J', 50, 'idb ui text --udid AAAA-1111 -- an']);
+  });
+
+  it.each([
+    ['nothing was running: the app is gone, so it is forgotten', nothingToTerminate('AAAA-1111', 'com.lab.rn'), ['idb ui text --udid AAAA-1111 -- Jan']],
+    ['simctl failed: the app may still be in front, so it is kept', new Error('simctl broke'), ['idb ui text --udid AAAA-1111 -- J', 50, 'idb ui text --udid AAAA-1111 -- an']],
+  ])('a terminate where %s', async (_, failure, typing) => {
+    const { fn, log } = typingLog();
+    const exec: ExecFn = (cmd, args, opts) => (args.includes('terminate') ? Promise.reject(failure) : fn(cmd, args, opts));
+    const adapter = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE });
+    await adapter.launch('com.lab.rn');
+    adapter.noteDroppedTail();
+    await adapter.terminate('com.lab.rn').catch(() => undefined);
+    resetSleeps();
+    await adapter.typeText('Jan');
+    expect(log()).toEqual(typing);
   });
 
   it('an app never seen dropping a tail types in one burst, with no wait — native apps never pay', async () => {

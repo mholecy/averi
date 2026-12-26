@@ -2,7 +2,8 @@
 
 Status: accepted 2026-11-12 (backlog row A44, docs/plans/2026-10-30-performance-backlog.md). Golden unchanged: no
 recording launches with `clearState`. Reply words unchanged. Amended 2026-12-25 (A248: the wipe runs beside the
-launch's accessibility writes) — its section.
+launch's accessibility writes) — its section. Amended 2026-12-26 (a terminate that fails stops the launch before the
+wipe) — its section.
 
 No earlier ADR covers `clearState`. Its contract is ARCHITECTURE.md §5's `launch_app` row: wipe first, count the wipe.
 This ADR records how iOS wipes.
@@ -103,3 +104,17 @@ The two spawns beside each other were measured (D23).
 
 Tests: tests/adapters/ios.test.ts (both begin before either ends; a failed wipe never launches, and fails only once the
 writes have ended; with both failed, the wipe's error is the launch's).
+
+## Amendment: a terminate that fails stops the launch before the wipe (2026-12-26)
+
+`IosAdapter.terminate` swallowed every simctl failure, so a wipe could run under an app that was still alive, which may
+write its old state back, and `terminate_app` said "Terminated" when nothing was.
+
+Measured on an iOS 27.0 simulator: `simctl terminate` exits 0 in silence for a running app. For an installed app that is
+not running and for a bundle id that is not installed it gives one answer: exit 3, `NSPOSIXErrorDomain, code=3` (ESRCH).
+
+- That code on simctl's own first line means nothing was running (`types.ts#Termination`, `nothing-running`): the wipe
+  goes on, and `terminate_app` says so. An app that is not installed then fails at the container lookup, as before.
+- Any other failure is thrown as it is: nothing is wiped or launched, and the app in front stays remembered.
+
+Tests: tests/adapters/ios.test.ts ("IosAdapter.terminate", "a clearState launch whose terminate fails").

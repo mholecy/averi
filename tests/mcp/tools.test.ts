@@ -623,6 +623,15 @@ describe('what a failed host command replies (D70, D65; ADR 0043): the tools quo
     );
   });
 
+  it('terminate_app on ios: nothing was running, no error and no "Terminated"', async () => {
+    const ios = home();
+    ios.terminate = async () => 'nothing-running';
+    const { call } = await connect({ ios });
+    const result = await call('terminate_app', { platform: 'ios', appId: 'md.bank.app', configPath: missing() });
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe('Nothing to terminate on ios: md.bank.app was not running, or is not installed (simctl does not tell which)');
+  });
+
   it('open_deep_link on ios: no app handles the scheme, an error that says so', async () => {
     const ios = home();
     const stderr = '(domain=LSApplicationWorkspaceErrorDomain, code=115)\n';
