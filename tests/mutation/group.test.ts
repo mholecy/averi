@@ -170,7 +170,7 @@ describe('scope.json\'s groups by family (A98: batch split out of core, as ADR 0
     expect(keysOf('batch').filter((m) => !m.startsWith('scripts/truth/batch/'))).toEqual([]);
     const folder = Object.keys(scope).filter((m) => m.startsWith('scripts/truth/batch/'));
     expect(folder.filter((m) => scope[m].group !== 'batch' && scope[m].group !== 'lab')).toEqual([]);
-    expect(keysOf('batch')).toHaveLength(14);
+    expect(keysOf('batch')).toHaveLength(13);
     expect(keysOf('wda')).toEqual(['src/adapters/wda-runner.ts', 'src/adapters/wda.ts']);
   });
 });

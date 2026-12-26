@@ -38,22 +38,6 @@ export const A41_SECS: Readonly<Record<A41Step, number>> = {
   report: 120,
 };
 
-/**
- * In seconds, on the lab with WebDriverAgent already built. EXPECTED_OVERHEAD_SECS: the lab block, 8 health checks, and
- * the window's backup and restore.
- */
-export const EXPECTED_SECS: Readonly<Record<A41Step, number>> = {
-  golden: 20,
-  'baseline-idb': 200,
-  'hit-test': 100,
-  'baseline-wda': 240,
-  'wda-cold': 90,
-  'auto-tap': 200,
-  cadence: 480,
-  report: 5,
-};
-export const EXPECTED_OVERHEAD_SECS = 26 + 8 * 4 + 15;
-
 const tsx = (repo: string, script: string): string[] => ['--import', 'tsx', join(repo, script)];
 
 export const goldenArgs = (repo: string): string[] => [...tsx(repo, 'scripts/differential/golden.ts'), '--corpus', join(repo, 'tests/fixtures/truth'), '--json'];

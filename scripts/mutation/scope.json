@@ -319,7 +319,7 @@
   },
   "scripts/truth/batch/live-table.ts": {
     "group": "batch",
-    "tests": ["tests/truth/batch/preconditions.test.ts", "tests/truth/batch/cases.test.ts"],
+    "tests": ["tests/truth/batch/cases.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2 S3 code review: LiveSelection, DEFAULT_GROUPS, unreadLive and loadTable moved here; cold): 11 mutants, 0 survived — liveTableOf reached in the sandbox through a temp folder with no live-cases.ts, whose load rejects"
   },
@@ -352,12 +352,6 @@
     "tests": ["tests/truth/batch/runner-lines.test.ts", "tests/truth/batch/runner.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: the need end's builders; canonicalJson from words.ts; cold, final): 370 mutants, 2 timeouts (counted killed)"
-  },
-  "scripts/truth/batch/records.ts": {
-    "group": "batch",
-    "tests": ["tests/truth/batch/records.test.ts", "tests/truth/batch/runner.test.ts"],
-    "floor": 98,
-    "baseline": "100 % on 2026-11-05 (T2b-1 code review: canonicalJson moved to words.ts; cold): 73 mutants, 0 survived"
   },
   "scripts/truth/batch/runner.ts": {
     "group": "batch",

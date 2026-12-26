@@ -17,11 +17,8 @@ import {
   labInstalled,
   MAX_BACKS,
   readCheck,
-  readClipboard,
-  readRoleHolders,
   reinstallProgress,
   SETTLE_MS,
-  tapSafely,
   UNZIP_SECS,
   type ReinstallOptions,
   type StateRestore,
@@ -35,7 +32,6 @@ const fixture = (name: string): string => readFileSync(join(BATCH, name), 'utf8'
 const BLOCK = fixture('dumpsys-package-preferred-api33-b10.txt');
 const CHOOSER_FOCUS = readFileSync(join(T4, 'dumpsys-window-focus-api33-b10-chooser.txt'), 'utf8');
 const LAUNCHER_FOCUS = fixture('dumpsys-window-focus-api33-b10-launcher-no-header.txt');
-const resolverXml = (selected = false): string => readFileSync(join(T4, `uiautomator-lab-resolver${selected ? '-selected' : ''}.xml`), 'utf8');
 const CATALOG_TEXT = '{"cells":[{"id":"open"}]}\n';
 const DEVICE_APK = '/data/app/~~HASH==/dev.averi.lab-HASH==/base.apk';
 
@@ -70,29 +66,16 @@ afterEach(() => {
 
 type Rule = (words: readonly string[], cmd: string) => CallResult | undefined;
 
-type Box = [number, number, number, number];
-/** Reads the XML itself, not through the module's own isAlways, which it checks. */
-function alwaysBoxes(xml: string): Box[] {
-  const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
-  return [...xml.matchAll(/<node\b[^>]*>/g)]
-    .map((m) => m[0])
-    .filter((t) => /(^|\/)button_always$/.test(attr(t, 'resource-id')) || /always/i.test(attr(t, 'text')) || /always/i.test(attr(t, 'content-desc')))
-    .map((t) => (/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(attr(t, 'bounds')) ?? []).slice(1).map(Number) as Box);
-}
-
 /** On API 33 an uninstall clears the lab's default entries but not its last-chosen (mAlways=false) one. */
-function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 'true' | 'false' | 'none'; authority?: string }[]; chooser?: number; tree?: string; reachable?: boolean; cells?: string; writes?: boolean; rules?: Rule[] } = {}) {
+function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 'true' | 'false' | 'none'; authority?: string }[]; chooser?: number; reachable?: boolean; cells?: string; writes?: boolean; rules?: Rule[] } = {}) {
   const st = {
     installed: opts.installed ?? true,
     entries: [...(opts.entries ?? [])],
     chooser: opts.chooser ?? 0,
     reachable: opts.reachable ?? true,
     cells: opts.cells ?? CATALOG_TEXT,
-    tree: opts.tree ?? resolverXml(),
-    dumped: undefined as string | undefined,
   };
   const calls: { cmd: string; args: readonly string[]; call: Call | undefined }[] = [];
-  const taps: string[] = [];
   const run: Run = async (cmd, args, call) => {
     calls.push({ cmd, args, call });
     if (cmd === 'unzip') {
@@ -103,14 +86,9 @@ function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 't
     if (args[0] !== '-s' || args[1] !== SERIAL) violations.push(`adb not on the lab serial: ${args.join(' ')}`);
     const words = args.slice(2);
     const said = words.join(' ');
-    if (/^shell (pm (?!path )|settings (?!get )|cmd (?!package query-activities |role get-role-holders |clipboard help$)|am )/.test(said)) violations.push(`a write: ${said}`);
+    if (/^shell (pm (?!path )|settings (?!get )|cmd (?!package query-activities )|am )/.test(said)) violations.push(`a write: ${said}`);
     if ((words[0] === 'uninstall' || words[0] === 'install') && opts.writes !== true) violations.push(`an ${words[0]} outside a reinstall: ${said}`);
-    if (words[0] === 'shell' && words[1] === 'input' && words[2] === 'tap') {
-      const [x, y] = [Number(words[3]), Number(words[4])];
-      taps.push(`${x},${y}`);
-      if (st.dumped === undefined) violations.push(`a tap with no tree dumped: ${said}`);
-      for (const [l, t, r, b] of alwaysBoxes(st.dumped ?? '')) if (x >= l && x < r && y >= t && y < b) violations.push(`input tap inside "Always": ${said}`);
-    }
+    if (said.startsWith('shell input tap')) violations.push(`an input tap: ${said}`);
     for (const rule of opts.rules ?? []) {
       const r = rule(words, cmd);
       if (r !== undefined) return r;
@@ -143,18 +121,11 @@ function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 't
       writeFileSync(words[2], st.cells, { flag: 'wx' });
       return ok(`${words[1]}: 1 file pulled.\n`);
     }
-    if (said === 'exec-out uiautomator dump /dev/tty') {
-      st.dumped = st.tree;
-      return ok(`${st.tree}UI hierchary dumped to: /dev/tty\n`);
-    }
-    if (words[0] === 'shell' && words[1] === 'input' && words[2] === 'tap') return ok();
-    if (said === 'shell cmd clipboard help') return ok(fixture('clipboard-help-api33-b9.txt'));
-    if (said === 'shell cmd role get-role-holders android.app.role.BROWSER') return exit(255, '', fixture('role-holders-api33-b9-unknown-command.txt'));
     if (said === "shell cmd package query-activities --brief -a android.intent.action.VIEW -d averilab://shared/open") return ok(fixture('query-activities-api33-b10-shared.txt'));
     throw new Error(`no answer for adb ${said}`);
   };
   const words = () => calls.filter((c) => c.cmd === 'adb').map((c) => c.args.slice(2).join(' '));
-  return { run, calls, st, taps, words };
+  return { run, calls, st, words };
 }
 
 async function emuOf(fake: { run: Run }): Promise<LabEmu> {
@@ -173,8 +144,7 @@ function files(state: unknown = { dirty: false, serial: SERIAL, before: { runnin
   return { apk, catalog, stateFile, dir, accepted: [SHARED_TWIN], progress: reinstallProgress() };
 }
 const RESTORE_CMD = 'node --import tsx d55-probe.ts --restore --serial LAB-SERIAL --state state.json';
-const STATE_CMD = 'node --import tsx d55-probe.ts --state state.json';
-const restoreOf = (restore: StateRestore['restore']): StateRestore => ({ restore, command: RESTORE_CMD, stateCommand: STATE_CMD });
+const restoreOf = (restore: StateRestore['restore']): StateRestore => ({ restore, command: RESTORE_CMD });
 const readState = (o: ReinstallOptions) => JSON.parse(readFileSync(o.stateFile, 'utf8')) as { dirty: boolean };
 
 describe("LabEmu.open — lab-device.ts's Android guard before any other call", () => {
@@ -233,24 +203,28 @@ describe("readCheck — --check, read only", () => {
 });
 
 describe('dismissChooser — BACK while a chooser is in front, at most 3, then HOME', () => {
+  const keys = (fake: { words(): string[] }) => fake.words().filter((w) => w.startsWith('shell input keyevent ')).map((w) => w.split(' ')[3]);
+
   it('one BACK per chooser read, then HOME, each followed by its settle wait', async () => {
     const fake = fakeEmu({ chooser: 2 });
     const waits: number[] = [];
     const opened = await LabEmu.open(SERIAL, fake.run, { settle: async (ms) => void waits.push(ms) });
     if (!opened.ok) throw new Error(opened.why);
-    expect(await dismissChooser(opened.emu)).toEqual({ backs: 2 });
+    await dismissChooser(opened.emu);
     expect(fake.words().filter((w) => w.startsWith('shell input'))).toEqual(['shell input keyevent KEYCODE_BACK', 'shell input keyevent KEYCODE_BACK', 'shell input keyevent KEYCODE_HOME']);
     expect(waits).toEqual([SETTLE_MS, SETTLE_MS, SETTLE_MS]);
   });
 
   it('a chooser BACK does not dismiss: MAX_BACKS presses, then HOME; none up: HOME alone; an unread focus is no chooser to press BACK for', async () => {
     const stuck = fakeEmu({ chooser: Infinity });
-    expect(await dismissChooser(await emuOf(stuck))).toEqual({ backs: MAX_BACKS });
-    expect(stuck.words().filter((w) => w.endsWith('KEYCODE_HOME'))).toHaveLength(1);
+    await dismissChooser(await emuOf(stuck));
+    expect(keys(stuck)).toEqual([...Array<string>(MAX_BACKS).fill('KEYCODE_BACK'), 'KEYCODE_HOME']);
     const none = fakeEmu();
-    expect(await dismissChooser(await emuOf(none))).toEqual({ backs: 0 });
+    await dismissChooser(await emuOf(none));
+    expect(keys(none)).toEqual(['KEYCODE_HOME']);
     const unread = fakeEmu({ chooser: 1, rules: [(w) => (w[1] === CHOOSER_FOCUS_COMMAND ? exit(1) : undefined)] });
-    expect(await dismissChooser(await emuOf(unread))).toEqual({ backs: 0 });
+    await dismissChooser(await emuOf(unread));
+    expect(keys(unread)).toEqual(['KEYCODE_HOME']);
   });
 });
 
@@ -276,43 +250,10 @@ describe('labInstalled — `adb get-state` first: unreachable is unknown, never 
   });
 });
 
-describe('readRoleHolders, readClipboard and handlers — the tri-state reads over the device', () => {
-  it("API 33's role holder and clipboard reads are unread, never unchanged; averilab://shared/open has 2 handlers", async () => {
+describe('handlers — the count read over the device', () => {
+  it('averilab://shared/open has 2 handlers', async () => {
     const emu = await emuOf(fakeEmu());
-    expect(await readRoleHolders(emu)).toEqual({ state: 'unread', why: 'exit 255 Unknown command: get-role-holders' });
-    expect(await readClipboard(emu)).toEqual({ state: 'unread', why: 'the device has no such command: No shell command implementation.' });
     expect(await handlers(emu, 'averilab://shared/open')).toBe(2);
-  });
-});
-
-describe('tapSafely — the one tap a batch makes on the chooser, at safeTap\'s point only, never "Always" (batch-11 E2, batch-12 E5 d)', () => {
-  it("batch-11's row tap: the twin row at (540, 1881), then \"Just once\" once enabled at (723, 2058)", async () => {
-    const fake = fakeEmu({ chooser: 1 });
-    const emu = await emuOf(fake);
-    expect(await tapSafely(emu, { row: 'AveriLab twin' })).toEqual({ tapped: true, point: { x: 540, y: 1881 }, why: 'row 2 ("AveriLab", "AveriLab twin") at (540, 1881)' });
-    fake.st.tree = resolverXml(true);
-    expect(await tapSafely(emu, 'once')).toEqual({ tapped: true, point: { x: 723, y: 2058 }, why: 'button_once ("Just once") at (723, 2058)' });
-    expect(fake.taps).toEqual(['540,1881', '723,2058']);
-  });
-
-  it('refused, nothing tapped: "Just once" disabled, a point on "Always", a row no label names uniquely', async () => {
-    const fake = fakeEmu({ chooser: 1 });
-    const emu = await emuOf(fake);
-    expect(await tapSafely(emu, 'once')).toEqual({ tapped: false, refusal: 'disabled', why: 'button_once ("Just once") is disabled' });
-    fake.st.tree = resolverXml(true);
-    expect(await tapSafely(emu, 'once', { x: 936, y: 2058 })).toMatchObject({ tapped: false, refusal: 'outside' });
-    expect(await tapSafely(emu, { row: 'AveriLab' })).toMatchObject({ tapped: false, refusal: 'not-unique' });
-    expect(fake.taps).toEqual([]);
-  });
-
-  it('a dump that fails or holds no tree taps nothing; a tap adb refuses is said, never "tapped"', async () => {
-    const failing = fakeEmu({ rules: [(w) => (w[1] === 'uiautomator' ? exit(137, 'Killed') : undefined)] });
-    expect(await tapSafely(await emuOf(failing), { row: 2 })).toEqual({ tapped: false, refusal: 'no-tree', why: 'uiautomator dump: exit 137 Killed' });
-    const empty = fakeEmu({ tree: 'null root node returned by UiTestAutomationBridge.\n' });
-    expect(await tapSafely(await emuOf(empty), { row: 2 })).toMatchObject({ tapped: false, refusal: 'no-tree' });
-    const refusedTap = fakeEmu({ rules: [(w) => (w[2] === 'tap' ? exit(1, 'error: closed') : undefined)] });
-    expect(await tapSafely(await emuOf(refusedTap), { row: 2 })).toEqual({ tapped: false, refusal: 'not-sent', why: 'input tap: exit 1 error: closed' });
-    expect(empty.taps).toEqual([]);
   });
 });
 
@@ -396,7 +337,7 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
     expect(r).toEqual({
       ok: false,
       why: `the state file ${o.stateFile} cannot be marked dirty (missing) — nothing done`,
-      hand: [`D55 (Android): no reinstall was done: the probe's state file ${o.stateFile} was not marked dirty (missing); run ${STATE_CMD} first, then clear the default by hand: adb -s ${SERIAL} uninstall dev.averi.lab && adb -s ${SERIAL} install ${o.apk}`],
+      hand: [`D55 (Android): no reinstall was done: the probe's state file ${o.stateFile} was not marked dirty (missing); run the probe's --state first, then clear the default by hand: adb -s ${SERIAL} uninstall dev.averi.lab && adb -s ${SERIAL} install ${o.apk}`],
     });
     expect(fake.words()).toEqual(['emu avd name']);
   });

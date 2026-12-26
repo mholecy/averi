@@ -6,7 +6,6 @@ import {
   checkoutLine,
   configOf,
   DETAIL_CHARS,
-  detailLines,
   detailsLines,
   deviceArgs,
   ERROR_LINES_SHOWN,
@@ -238,11 +237,10 @@ describe('logErrors — this run\'s ERROR lines from its logs, counted across th
 });
 
 describe('liveCalls — live.ts\'s and its rejudge\'s calls: each bounded, from the checkout, logged beside the run', () => {
-  it('live.ts by the secs given, the rejudge by rejudgeSecs, else REJUDGE_SECS (120 s)', () => {
+  it('live.ts by the secs given, the rejudge by REJUDGE_SECS (120 s)', () => {
     const files = { log: '/d/a.log', summary: '/d/a.rejudge.txt' };
     expect(REJUDGE_SECS).toBe(120);
     expect(liveCalls({ repo: '/r', secs: 60, files })).toEqual({ live: { secs: 60, cwd: '/r', log: '/d/a.log' }, rejudge: { secs: 120, cwd: '/r', log: '/d/a.rejudge.txt' } });
-    expect(liveCalls({ repo: '/r', secs: 60, rejudgeSecs: 30, files }).rejudge.secs).toBe(30);
   });
 });
 
@@ -274,23 +272,8 @@ describe('stepsOfRun — this run\'s part of steps.log', () => {
   });
 });
 
-describe('detailLines and detailsLines — the details printout before the SUMMARY', () => {
-  it('a file\'s lines, those starting `==` left out (step banners), empty ones too, each indented and cut at 700 code points', () => {
-    expect(DETAIL_CHARS).toBe(700);
-    const long = `E5 ${'x'.repeat(800)}`;
-    expect(detailLines({ file: 'a.log' }, `== E5 a ==\nE5 a verdict: PASS\n\n${long}\n==> a banner\nE5 total ==\r\nE5 x\rE5 y`)).toEqual(['   E5 a verdict: PASS', `   ${long.slice(0, 700)}`, '   E5 total ==', '   E5 x', '   E5 y']);
-  });
-
-  it('`match` keeps the lines it matches only (a g flag holds no state: `search`); `cut` sets the length', () => {
-    const match = /^D55/g;
-    expect(detailLines({ file: 'p.log', match, cut: 5 }, 'D55 one\nx D55\nD55b two\nD55 three')).toEqual(['   D55 o', '   D55b ', '   D55 t']);
-  });
-
-  it('a cut never splits a surrogate pair', () => {
-    expect(detailLines({ file: 'a', cut: 2 }, 'a😀b')).toEqual(['   a😀']);
-  });
-
-  it('the printout: the header, the checkout, this run\'s steps, each block\'s folder and details, the DONE line', () => {
+describe('detailsLines — the details printout before the SUMMARY', () => {
+  it('the printout: the header, the checkout, this run\'s steps, each block\'s folder, the DONE line', () => {
     expect(
       detailsLines({
         checkout: "OK checkout: main's HEAD f7ea6e07, clean",
@@ -298,8 +281,8 @@ describe('detailLines and detailsLines — the details printout before the SUMMA
         stepsFile: '/o/steps.log',
         steps: ['09:44:26 ---- batch-n run 2, blocks kf'],
         blocks: [
-          { id: 'kf', dir: '/o/kf/run-2', lines: ['   kf live verdict: PASS'] },
-          { id: 'E5', dir: '/o/E5/run-2', lines: [] },
+          { id: 'kf', dir: '/o/kf/run-2' },
+          { id: 'E5', dir: '/o/E5/run-2' },
         ],
         out: '/o',
       }),
@@ -310,7 +293,6 @@ describe('detailLines and detailsLines — the details printout before the SUMMA
       '-- steps of this run (2; the whole log: /o/steps.log)',
       '09:44:26 ---- batch-n run 2, blocks kf',
       '-- kf (/o/kf/run-2/)',
-      '   kf live verdict: PASS',
       '-- E5 (/o/E5/run-2/)',
       '== DONE — all outputs in /o/<block>/run-2 ==',
     ]);

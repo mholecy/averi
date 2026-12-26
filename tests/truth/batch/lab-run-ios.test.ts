@@ -66,7 +66,6 @@ const summaryOf = (name: string) => [`${LIVE_GOLDEN_HEADER} 1 cases, 1 ok`, '', 
 const table: LiveTable = async () =>
   ({
     selectCases: async (s) => [{ id: 'c1' }].filter((c) => s.only === undefined || s.only.includes(c.id)),
-    catalogOf: async () => ({ cells: [{ id: 'open' }, { id: 'form-basic' }] }),
   }) satisfies LiveCases;
 
 let root: string;

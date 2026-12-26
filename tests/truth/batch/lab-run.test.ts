@@ -67,7 +67,6 @@ const summaryOf = (ids: readonly string[]) => [`${LIVE_GOLDEN_HEADER} ${ids.leng
 const table: LiveTable = async () =>
   ({
     selectCases: async (s) => (s.app === RN ? RN_CASES : s.groups.flatMap((g) => GROUP_CASES[g] ?? [])).filter((id) => s.only === undefined || s.only.includes(id)).map((id) => ({ id })),
-    catalogOf: async () => ({ cells: [{ id: 'open' }] }),
   }) satisfies LiveCases;
 
 let root: string;

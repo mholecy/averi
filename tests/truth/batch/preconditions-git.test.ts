@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Calls } from '../../../scripts/truth/batch/bounded.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
-import { ancestor, checkout, preconditionLine, shortSha } from '../../../scripts/truth/batch/preconditions.js';
+import { checkout, preconditionLine, shortSha } from '../../../scripts/truth/batch/preconditions.js';
 import { nodeProcess } from '../../../scripts/truth/batch/proc.js';
 
 vi.setConfig({ testTimeout: 10_000, hookTimeout: 10_000 });
@@ -114,13 +114,12 @@ describe('checkout over a real repo — main\'s clean HEAD', () => {
     expect(await checkout({ ...g(), env: { ...env, GIT_DIR: join(other, '.git'), GIT_INDEX_FILE: join(other, '.git', 'index') } })).toEqual({ ok: true, head });
   });
 
-  it('a folder inside the checkout named as the repo: not its top, the top named; ancestor says the same', async () => {
-    const { first } = await mainRepo();
+  it('a folder inside the checkout named as the repo: not its top, the top named', async () => {
+    await mainRepo();
     const sub = join(repo, 'sub');
     mkdirSync(sub);
     const why = `${sub} is not the top of a git checkout (top is ${nodeFs.real(repo)})`;
     expect(await checkout({ ...g(), repo: sub })).toEqual({ ok: false, why });
-    expect(await ancestor({ ...g(), repo: sub, sha: first })).toEqual({ ok: false, why });
   });
 
   it('config given through the env (git -c\'s GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT/KEY/VALUE) cannot hide a modified file', async () => {
@@ -140,7 +139,7 @@ describe('checkout over a real repo — main\'s clean HEAD', () => {
     writeFileSync(join(repo, 'a\nb'), '2');
     const r = await checkout(g());
     expect(r).toEqual({ ok: false, why: 'the checkout has 1 modified tracked file(s) ("a\\nb") — the batch runs main as committed' });
-    expect(preconditionLine('kf live verdict', [r])).toBe('kf live verdict: INCONCLUSIVE — precondition: the checkout has 1 modified tracked file(s) ("a\\nb") — the batch runs main as committed');
+    expect(preconditionLine('kf live verdict', r.ok ? '' : r.why)).toBe('kf live verdict: INCONCLUSIVE — precondition: the checkout has 1 modified tracked file(s) ("a\\nb") — the batch runs main as committed');
   });
 
   it('git past an injected bound (a git that hangs): "git timed out", the call and the bound named, back in under 3 s', async () => {
@@ -151,41 +150,5 @@ describe('checkout over a real repo — main\'s clean HEAD', () => {
     const t0 = Date.now();
     expect(await checkout({ repo, run, env: { ...env, PATH: `${bin}:${env.PATH ?? ''}` }, secs: 0.3 })).toEqual({ ok: false, why: 'git timed out (rev-parse --show-toplevel, past its 0.3 s bound)' });
     expect(Date.now() - t0).toBeLessThan(3000);
-  });
-});
-
-describe('ancestor over a real repo — a required commit by ancestry', () => {
-  it('the first commit, an ancestor of HEAD: ok; HEAD itself: ok; by a 7-digit short sha too', async () => {
-    const { first, head } = await mainRepo();
-    expect(await ancestor({ ...g(), sha: first })).toEqual({ ok: true });
-    expect(await ancestor({ ...g(), sha: head })).toEqual({ ok: true });
-    expect(await ancestor({ ...g(), sha: first.slice(0, 7) })).toEqual({ ok: true });
-  });
-
-  it('a sha of a bad format: refused before git is asked', async () => {
-    await mainRepo();
-    expect(await ancestor({ ...g(), sha: 'HEAD~1', what: 'M_D43' })).toEqual({ ok: false, why: 'M_D43="HEAD~1" is not a commit sha (7–40 hex digits)' });
-  });
-
-  it('an unknown sha: no commit of this repo, git\'s own line said (cat-file exits 128 for no repo too)', async () => {
-    await mainRepo();
-    expect(await ancestor({ ...g(), sha: 'deadbeef', what: 'M_D43' })).toEqual({ ok: false, why: 'M_D43=deadbeef names no commit of this repo (git: fatal: Not a valid object name deadbeef^{commit})' });
-  });
-
-  it('a tree\'s sha (an object, but no commit): no commit of this repo (^{commit})', async () => {
-    await mainRepo();
-    const tree = await git('rev-parse', 'HEAD^{tree}');
-    const r = await ancestor({ ...g(), sha: tree });
-    expect(r.ok === false && r.why).toMatch(new RegExp(`^${tree} names no commit of this repo \\(git: `));
-  });
-
-  it('a commit on a side branch, not merged: not an ancestor of HEAD ("not merged into main yet")', async () => {
-    await mainRepo();
-    await git('switch', '-q', '-c', 'side');
-    const side = await commit('s.txt', 'x');
-    await git('switch', '-q', 'main');
-    expect(await ancestor({ ...g(), sha: side, what: 'M_D43' })).toEqual({ ok: false, why: `M_D43=${side} is not an ancestor of HEAD (not merged into main yet)` });
-    await git('merge', '-q', '--no-ff', '-m', 'merge side', 'side');
-    expect(await ancestor({ ...g(), sha: side })).toEqual({ ok: true });
   });
 });

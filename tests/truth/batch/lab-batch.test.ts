@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { androidLab, withReads } from '../../../scripts/truth/batch/android-lab.js';
+import { androidLab } from '../../../scripts/truth/batch/android-lab.js';
 import type { Asked } from '../../../scripts/truth/batch/cases.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { iosCheck, iosLab, wdaWindow } from '../../../scripts/truth/batch/ios-lab.js';
@@ -43,7 +43,6 @@ const summaryOf = (ids: readonly string[], source: string) => [`${LIVE_GOLDEN_HE
 const table: LiveTable = async () =>
   ({
     selectCases: async (s) => ['kf1', 'p7w'].filter((id) => s.only === undefined || s.only.includes(id)).map((id) => ({ id })),
-    catalogOf: async () => ({ cells: [{ id: 'open' }, { id: 'form-basic' }] }),
   }) satisfies LiveCases;
 
 let root: string;
@@ -86,7 +85,7 @@ function batch(o: { labNeeds?: string[]; d55First?: boolean; beforeWork?: () => 
     run: async (ctx) => {
       const emu = await android.open(ctx);
       if (!emu.ok) return ctx.verdict('INCONCLUSIVE', emu.why);
-      await withReads(ctx, emu.value, { roles: 'D55 browser role', clipboard: 'D55 clipboard' }, () => ctx.liveRun('android-kf-1', KF, { secs: 60 }));
+      await ctx.liveRun('android-kf-1', KF, { secs: 60 });
     },
     judge: judgeOf('D55 verdict'),
   };
@@ -127,7 +126,7 @@ function go(b: ReturnType<typeof batch>, env: Record<string, string> = {}): Prom
   }).then((r) => r.exit);
 }
 
-describe('a fake lab batch under runBatch: the lab lines from the needs, the reads, the WDA window, the protected-key line (spec S6b)', () => {
+describe('a fake lab batch under runBatch: the lab lines from the needs, the WDA window, the protected-key line (spec S6b)', () => {
   it('the whole SUMMARY of a clean run: every lab line in the order checked, each block\'s lines, the finportal key unchanged, RESTORE none; exit 0', async () => {
     const b = batch();
     expect(await go(b)).toBe(0);
@@ -139,8 +138,6 @@ describe('a fake lab batch under runBatch: the lab lines from the needs, the rea
       `LAB android: OK — averi_lab emulator ${LAB_SERIAL}; this run's build installed under JDK 17: ${join(root, 'jdk17')} (from java_home); the APK's assets/cells.json is main's (pulled: ${apk}); handlers: averilab://shared/open 2, averilab://cell/open 1`,
       "LAB ios: OK — averi-lab iPhone 17 simulator, iOS 27.0, reset; not rebuilt; the installed cells.json is main's",
       "lab check: PASS — every lab need met: android-build, android (each one's LAB line above)",
-      'D55 browser role: WARN — not compared: before: exit 255 Unknown command: get-role-holders; after: exit 255 Unknown command: get-role-holders',
-      'D55 clipboard: WARN — not compared: before: the device has no such command: No shell command implementation.; after: the device has no such command: No shell command implementation.',
       'D55 verdict: PASS — its runs complete',
       'D43 WDA-window restore: OK — com.apple.keyboard.preferences equal, com.apple.Preferences equal, com.apple.Accessibility put back (wrote back AccessibilityEnabled, ApplicationAccessibilityEnabled, AutomationEnabled in com.apple.Accessibility); port 8120 free',
       'D43 WDA-window compare: OK — every domain still equals its backup after the end check',

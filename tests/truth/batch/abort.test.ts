@@ -487,21 +487,19 @@ describe('kept groups live through the abort\'s restores and judging, and are en
 });
 
 describe('the normal end ends the kept groups too: a companion lives across blocks, not past the run (final check)', () => {
-  async function keptRun(guard: AbortGuard, owners: (string | undefined)[]) {
-    for (const i of owners.keys()) seam.leftGroups.add(100 + i);
+  async function keptRun(guard: AbortGuard) {
+    seam.leftGroups.add(100);
     await guard.run(async () => {
-      for (const [i, owner] of owners.entries()) {
-        const r = guard.bounded('idb', ['connect', 'U'], { owner });
-        await tick();
-        seam.started[i].end({ code: 0, signal: null });
-        await r;
-      }
+      const r = guard.bounded('idb', ['connect', 'U']);
+      await tick();
+      seam.started[0].end({ code: 0, signal: null });
+      await r;
     });
   }
 
   it('finish(): RESTORE first (none here), then the kept group ended; nothing left after the run', async () => {
     const guard = guardOf();
-    await keptRun(guard, [undefined]);
+    await keptRun(guard);
     expect(seam.leftGroups.has(100)).toBe(true);
     expect(await guard.finish()).toEqual([]);
     expect(seam.events).toEqual(['start idb connect U', 'SIGTERM -100', 'SIGKILL -100']);
@@ -511,23 +509,13 @@ describe('the normal end ends the kept groups too: a companion lives across bloc
 
   it('a kept group whose kills are refused at the end: its hand line in RESTORE, and the run exits 1', async () => {
     const guard = guardOf();
-    await keptRun(guard, [undefined]);
+    await keptRun(guard);
     seam.refusePids.add(100);
     const written = await guard.finish();
     expect(written).toEqual(['batch-n run 1 ended at 2026-11-04 09:44:26; state to put back by hand:', "group 100 may still be running: kill -9 -100, then check the device's state"]);
     expect(text(restoreFile())).toBe(`${written.join('\n')}\n`);
     expect(text(join(out, 'steps.log'))).toContain(`ERROR state not provably put back — the hand commands are in ${restoreFile()}`);
     expect(exitCodeOf({ name: 'batch-n', runId: '1', checkout: CHECKOUT, labs: [], blocks: [], protectedLines: [], restore: { file: restoreFile(), written }, errors: [] })).toBe(1);
-  });
-
-  it('stopKept(owner): a block ends its own companion when done with it, the others\' left running', async () => {
-    const guard = guardOf();
-    await keptRun(guard, ['kf', 'T6']);
-    await guard.stopKept('kf');
-    expect(seam.events.filter((e) => e.startsWith('SIG'))).toEqual(['SIGTERM -100', 'SIGKILL -100']);
-    expect([seam.leftGroups.has(100), seam.leftGroups.has(101)]).toEqual([false, true]);
-    await guard.stopKept();
-    expect(seam.leftGroups.has(101)).toBe(false);
   });
 });
 

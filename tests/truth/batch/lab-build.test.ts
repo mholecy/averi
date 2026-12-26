@@ -292,10 +292,10 @@ describe("checkDevice's warnings (batch-13): the readying's (the companion entry
   const failed = { ensure: async () => ({ ok: false as const, why: 'the build failed' }), built: () => undefined };
 
   it('batch-13: none, no warning field; the readying\'s alone; both, the readying\'s first', async () => {
-    expect(await checkDevice(ctx, {}, device())).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's" });
-    expect(await checkDevice(ctx, {}, device('entry stale'))).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'entry stale' });
-    expect(await checkDevice(ctx, { build: failed }, device('entry stale'))).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'entry stale; the build failed; the app already installed is used' });
-    expect(await checkDevice(ctx, { build: failed }, device())).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'the build failed; the app already installed is used' });
+    expect(await checkDevice(ctx, undefined, device())).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's" });
+    expect(await checkDevice(ctx, undefined, device('entry stale'))).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'entry stale' });
+    expect(await checkDevice(ctx, failed, device('entry stale'))).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'entry stale; the build failed; the app already installed is used' });
+    expect(await checkDevice(ctx, failed, device())).toStrictEqual({ ok: true, how: "the device; not rebuilt; cells main's", warning: 'the build failed; the app already installed is used' });
   });
 
   it('T23: a met build — what it was built under in the how, its own warning said (lab-run reaches the build only here)', async () => {
@@ -305,15 +305,15 @@ describe("checkDevice's warnings (batch-13): the readying's (the companion entry
       ...(builtUnder !== undefined && { builtUnder: () => builtUnder }),
     });
     const jdk = 'JDK 17: /jdk (from java_home)';
-    expect(await checkDevice(ctx, { build: met(undefined, jdk) }, device())).toStrictEqual({ ok: true, how: `the device; this run's build installed under ${jdk}; cells main's` });
-    expect(await checkDevice(ctx, { build: met() }, device())).toStrictEqual({ ok: true, how: "the device; this run's build installed; cells main's" });
-    expect(await checkDevice(ctx, { build: { ...met(undefined, jdk), builtUnder: () => undefined } }, device())).toStrictEqual({ ok: true, how: "the device; this run's build installed; cells main's" });
-    expect(await checkDevice(ctx, { build: met('java_home → nothing', jdk) }, device('entry stale'))).toStrictEqual({
+    expect(await checkDevice(ctx, met(undefined, jdk), device())).toStrictEqual({ ok: true, how: `the device; this run's build installed under ${jdk}; cells main's` });
+    expect(await checkDevice(ctx, met(), device())).toStrictEqual({ ok: true, how: "the device; this run's build installed; cells main's" });
+    expect(await checkDevice(ctx, { ...met(undefined, jdk), builtUnder: () => undefined }, device())).toStrictEqual({ ok: true, how: "the device; this run's build installed; cells main's" });
+    expect(await checkDevice(ctx, met('java_home → nothing', jdk), device('entry stale'))).toStrictEqual({
       ok: true,
       how: `the device; this run's build installed under ${jdk}; cells main's`,
       warning: 'entry stale; java_home → nothing',
     });
-    expect(await askBuild(ctx, { build: met() })).toStrictEqual({ built: '/app.apk' });
-    expect(await askBuild(ctx, { build: met('w', jdk) })).toStrictEqual({ built: '/app.apk', builtUnder: jdk, warning: 'w' });
+    expect(await askBuild(ctx, met())).toStrictEqual({ built: '/app.apk' });
+    expect(await askBuild(ctx, met('w', jdk))).toStrictEqual({ built: '/app.apk', builtUnder: jdk, warning: 'w' });
   });
 });

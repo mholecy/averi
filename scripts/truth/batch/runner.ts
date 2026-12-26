@@ -1,18 +1,16 @@
 import { join } from 'node:path';
 import { AbortGuard, within, type AbortBlock, type WindowSpec } from './abort.js';
-import type { Call, Run } from './bounded.js';
+import type { Run } from './bounded.js';
 import { completeness, incompleteLine, runFiles, runsIn, selectorOf, stepOutcome, writeCases, type Asked } from './cases.js';
 import { nodeFs, type BatchFs } from './io.js';
-import { liveTableOf, type LiveSelection, type LiveTable } from './live-table.js';
-import { ancestor, casesOnMain, cellsOnMain, checkout, heldCheckout, preconditionLine, type Git, type Precondition } from './preconditions.js';
+import { liveTableOf, type LiveTable } from './live-table.js';
+import { checkout, heldCheckout, preconditionLine, type Git } from './preconditions.js';
 import { nodeProcess, type ProcessSeam } from './proc.js';
-import { recordGapIn, recordsIn, writeAsked, writeDone, type BlockRecord } from './records.js';
 import { blockName, layoutOf, META, newRunId, openRun, plainSegment, refusalLines, refusals, type Stateful } from './run-dir.js';
 import {
   backstopLine,
   checkoutLine,
   checkoutLostLine,
-  detailLines,
   detailsLines,
   deviceArgs,
   hasVerdictOf,
@@ -41,8 +39,6 @@ import {
   type AskedRun,
   type BatchConfig,
   type ConfigRead,
-  type DetailSpec,
-  type LiveBounds,
   type NeedCall,
   type NeedResult,
 } from './runner-lines.js';
@@ -81,15 +77,6 @@ export interface NeedEnding {
 type NeedObject = Exclude<NeedSpec, NeedCheck>;
 const needObjectOf = (spec: NeedSpec): NeedObject => (typeof spec === 'function' ? { check: spec } : spec);
 
-export interface PreconditionKit {
-  git: Git;
-  table: LiveTable;
-  ancestor(sha: string, what?: string): Promise<Precondition>;
-  casesOnMain(q: { ids: readonly string[] } & Pick<LiveSelection, 'platform'> & Partial<Pick<LiveSelection, 'app' | 'groups'>>): Promise<Precondition>;
-  cellsOnMain(ids: readonly string[]): Promise<Precondition>;
-}
-export type PreconditionCheck = (k: PreconditionKit) => Promise<Precondition>;
-
 export interface BlockFiles {
   dir: string;
   fs: BatchFs;
@@ -114,35 +101,26 @@ export interface BlockCtx<K = unknown> {
   print(line: string): void;
   open(name: string, spec: WindowSpec): void;
   close(name: string): void;
-  stopKept(): Promise<void>;
   verdict(verdict: Verdict, why?: string, label?: string): void;
   verdictLines(lines: readonly string[]): void;
-  /** Hand lines to RESTORE now: the run exits 1 and the next one refuses to start. */
-  restoreHand(hand: readonly string[]): void;
+  /** Its hand lines go to RESTORE now: the run exits 1 and the next one refuses to start. */
   verdictAndHand(r: { line: string; hand: readonly string[] }): void;
-  protectedLine(line: string): void;
-  liveRun(name: string, asked: Asked, o: { secs: number; rejudgeSecs?: number }): Promise<LiveOutcome>;
+  liveRun(name: string, asked: Asked, o: { secs: number }): Promise<LiveOutcome>;
   /**
    * Written ahead of a stretch that may never reach its liveRun. A later liveRun of that name must be asked the same.
    */
   asksLive(name: string, asked: Asked): void;
-  asks(name: string, record: BlockRecord): void;
-  record(name: string, record: BlockRecord): void;
 }
 
 export interface Block<K = unknown> {
   id: string;
   label: string;
   needs: readonly Need[];
-  preconditions?: readonly PreconditionCheck[];
   stateful?: Omit<Stateful, 'block'>;
   run(ctx: BlockCtx<K>): Promise<void>;
   judge?(j: BlockFiles & { run: Run }): Promise<readonly string[]>;
-  /** Only adds a requirement to its runs' own completeness: it never hides a gap. */
-  complete?(j: BlockFiles): boolean;
-  /** It asks and records no run: complete once its run returned. */
+  /** It asks no live run: complete once its run returned. */
   noRecords?: boolean;
-  details?: readonly DetailSpec[];
 }
 
 export interface LastCtx {
@@ -312,10 +290,10 @@ class BatchRun<K> {
     const interrupted: BatchResult = { exit: EXIT.interrupted, runId: this.runId };
     try {
       return await this.guard.run(async () => {
-        const pre = await this.preconditions();
+        const lost = await this.checkoutRefusal();
         for (const b of this.blocks) {
           if (this.guard.interrupted) return interrupted;
-          await this.runBlock(b, pre.get(b.id));
+          await this.runBlock(b, lost === undefined ? undefined : preconditionLine(b.label, lost));
         }
         await this.endNeeds();
         if (this.guard.interrupted) return interrupted;
@@ -332,37 +310,18 @@ class BatchRun<K> {
   }
 
   /** Interrupted, the checkout line stays unset: git's answer to a stopped call is no checkout's. */
-  private async preconditions(): Promise<Map<string, string | undefined>> {
-    const lines = new Map<string, string | undefined>();
+  private async checkoutRefusal(): Promise<string | undefined> {
     const ck = await checkout(this.git);
-    if (this.guard.interrupted) return lines;
+    if (this.guard.interrupted) return undefined;
     this.checkout = checkoutLine(ck);
-    if (ck.ok) this.startedOn = ck.head;
     // Said once, as the checkout line: a NOTE here, or the SUMMARY would repeat it as an ERROR.
-    if (ck.ok) this.log.note(this.checkout);
-    else this.log.step('NOTE', this.checkout.slice('ERROR '.length));
-    const kit = this.kit();
-    for (const b of this.blocks) {
-      if (!ck.ok) lines.set(b.id, preconditionLine(b.label, [ck]));
-      else {
-        const results: Precondition[] = [];
-        for (const check of b.preconditions ?? []) results.push(await shown(check, kit));
-        lines.set(b.id, preconditionLine(b.label, results));
-      }
+    if (!ck.ok) {
+      this.log.step('NOTE', this.checkout.slice('ERROR '.length));
+      return ck.why;
     }
-    return lines;
-  }
-
-  private kit(): PreconditionKit {
-    const { git } = this;
-    const table = this.io.table;
-    return {
-      git,
-      table,
-      ancestor: (sha, what) => ancestor({ ...git, sha, what }),
-      casesOnMain: (q) => casesOnMain({ ...q, table }),
-      cellsOnMain: (ids) => cellsOnMain({ ids, table }),
-    };
+    this.startedOn = ck.head;
+    this.log.note(this.checkout);
+    return undefined;
   }
 
   /** A change once seen stands, though it is put back: a block may have run on it. */
@@ -537,9 +496,8 @@ class BatchRun<K> {
   private ctxOf(b: Block<K>): BlockCtx<K> {
     const dir = this.dirs[b.id];
     const { log, guard, io } = this;
-    const bounded: Run = (cmd, args, call: Call = {}) => guard.bounded(cmd, args, { owner: b.id, ...call });
     const recording = (call: string): void => {
-      if (b.noRecords === true) throw new Error(`${b.id} declared noRecords, yet called ${call}: a block that asks or records runs declares none`);
+      if (b.noRecords === true) throw new Error(`${b.id} declared noRecords, yet called ${call}: a block that asks a live run declares none`);
     };
     const preAsked = new Map<string, string>();
     return {
@@ -549,36 +507,31 @@ class BatchRun<K> {
       config: this.config,
       fs: io.fs,
       knobs: this.knobs,
-      bounded,
+      bounded: guard.bounded,
       step: (w, t) => log.step(w, t),
       note: (l) => log.note(l),
       err: (t) => log.error(t),
       print: (l) => log.print(l),
       open: (name, spec) => guard.open(name, { block: b.id, ...spec }),
       close: (name) => guard.close(name),
-      stopKept: () => guard.stopKept(b.id),
       verdict: (v, why, label = b.label) => this.verdict(b, verdictLine(label, v, why)),
       verdictLines: (lines) => {
         for (const l of linesIn(lines)) this.verdict(b, l);
       },
-      restoreHand: (hand) => void guard.leave(b.id, hand),
       verdictAndHand: (r) => {
         this.verdict(b, r.line);
         guard.leave(b.id, r.hand);
       },
-      protectedLine: (l) => this.keepProtected(l),
-      liveRun: (name, asked, o) => (recording('liveRun'), this.liveRun(b, bounded, name, asked, o, preAsked)),
+      liveRun: (name, asked, o) => (recording('liveRun'), this.liveRun(b, name, asked, o.secs, preAsked)),
       asksLive: (name, asked) => {
         recording('asksLive');
         writeCases(io.fs, dir, name, asked);
         preAsked.set(name, canonicalJson(asked));
       },
-      asks: (name, record) => (recording('asks'), writeAsked(io.fs, dir, name, record)),
-      record: (name, record) => (recording('record'), writeDone(io.fs, dir, name, record)),
     };
   }
 
-  private async liveRun(b: Block<K>, bounded: Run, name: string, asked: Asked, o: LiveBounds, preAsked: ReadonlyMap<string, string>): Promise<LiveOutcome> {
+  private async liveRun(b: Block<K>, name: string, asked: Asked, secs: number, preAsked: ReadonlyMap<string, string>): Promise<LiveOutcome> {
     const { fs } = this.io;
     const { repo } = this.config;
     const dir = this.dirs[b.id];
@@ -592,49 +545,33 @@ class BatchRun<K> {
       this.log.step('FAIL', `${what}: ${device.why}`);
       return { live: { word: 'FAIL', why: device.why } };
     }
-    this.log.print(`== ${what} (bound ${o.secs} s; log: ${f.log}) ==`);
-    const calls = liveCalls({ ...o, repo, files: f });
-    const r = await bounded(process.execPath, liveArgs({ repo, asked, device: device.args, record: f.record }), calls.live);
+    this.log.print(`== ${what} (bound ${secs} s; log: ${f.log}) ==`);
+    const calls = liveCalls({ secs, repo, files: f });
+    const r = await this.guard.bounded(process.execPath, liveArgs({ repo, asked, device: device.args, record: f.record }), calls.live);
     const live = stepOutcome(r.code, fs.read(f.log) ?? '');
     this.log.step(live.word, liveStepText(what, live, f.log));
     if ((fs.read(f.record) ?? '') === '') {
       this.log.step('FAIL', `${b.id} ${name}: no record written (${f.record})`);
       return { live };
     }
-    const rj = await bounded(process.execPath, rejudgeArgs({ repo, asked, record: f.record, failures: f.failures }), calls.rejudge);
+    const rj = await this.guard.bounded(process.execPath, rejudgeArgs({ repo, asked, record: f.record, failures: f.failures }), calls.rejudge);
     const rejudge = stepOutcome(rj.code, fs.read(f.summary) ?? '');
     this.log.step(rejudge.word, liveStepText(`${b.id} rejudge ${name}`, rejudge, f.summary));
     return { live, rejudge };
   }
 
   private async assess(b: Block<K>): Promise<{ complete: boolean; gap: string | undefined }> {
-    const dir = this.dirs[b.id];
-    let own = true;
-    if (b.complete !== undefined) {
-      try {
-        own = b.complete({ dir, fs: this.io.fs });
-      } catch {
-        own = false;
-      }
-    }
-    if (b.noRecords === true) return { complete: own && this.finished.has(b.id), gap: undefined };
+    if (b.noRecords === true) return { complete: this.finished.has(b.id), gap: undefined };
     const runs = await this.askedRuns(b);
     const gap = runs.length === 0 ? undefined : incompleteLine(b.label, runs);
-    // Nothing asked is complete only on its own complete()'s word, never by default.
-    return { complete: own && gap === undefined && (runs.length > 0 || b.complete !== undefined), gap };
+    return { complete: gap === undefined && runs.length > 0, gap };
   }
-
-
 
   private async askedRuns(b: Block<K>): Promise<AskedRun[]> {
     const { fs, table } = this.io;
     const dir = this.dirs[b.id];
     const runs: AskedRun[] = [];
     for (const name of runsIn(fs, dir)) runs.push({ name, result: await completeness({ fs, dir, name, select: selectorOf(table) }) });
-    for (const name of recordsIn(fs, dir)) {
-      const why = recordGapIn(fs, dir, name);
-      runs.push({ name, result: why === undefined ? { ok: true } : { ok: false, why } });
-    }
     return runs;
   }
 
@@ -702,7 +639,7 @@ class BatchRun<K> {
       runId: this.runId,
       stepsFile: this.stepsFile,
       steps: stepsOfRun(fs.read(this.stepsFile) ?? '', this.name, this.runId),
-      blocks: this.blocks.map((b) => ({ id: b.id, dir: this.dirs[b.id], lines: (b.details ?? []).flatMap((d) => detailLines(d, fs.read(join(this.dirs[b.id], d.file)) ?? '')) })),
+      blocks: this.blocks.map((b) => ({ id: b.id, dir: this.dirs[b.id] })),
       out: this.config.out,
     });
     for (const l of details) this.log.print(l);
@@ -719,14 +656,5 @@ class BatchRun<K> {
     };
     this.log.summary(summaryLines(summary));
     return { exit: exitCodeOf(summary), runId: this.runId, summary };
-  }
-}
-
-async function shown(check: PreconditionCheck, kit: PreconditionKit): Promise<Precondition> {
-  try {
-    const r = await check(kit);
-    return r.ok ? r : { ok: false, why: firstLineOf(r.why) };
-  } catch (e) {
-    return { ok: false, why: `its check threw: ${firstLineOf(messageOf(e))}` };
   }
 }

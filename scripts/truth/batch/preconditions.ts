@@ -1,13 +1,10 @@
 import { GIT_SECS, NOT_STARTED, TIMED_OUT, type CallResult, type Run } from './bounded.js';
 import { nodeFs, type BatchFs } from './io.js';
-import { DEFAULT_GROUPS, loadTable, unreadLive, type LiveSelection, type LiveTable } from './live-table.js';
-import { firstLineOf, messageOf, nameInLine, verdictLine } from './words.js';
+import { firstLineOf, nameInLine, verdictLine } from './words.js';
 
 export type Precondition = { ok: true } | { ok: false; why: string };
 
 export type CheckoutPrecondition = { ok: true; head: string } | { ok: false; why: string };
-
-export const SHA_FORMAT = /^[0-9a-f]{7,40}$/;
 
 export const SHOWN_PATHS = 3;
 
@@ -36,7 +33,7 @@ export interface Git {
 
 const ofStderr = (err: string, told: (line: string) => string): string => (firstLineOf(err) === '' ? '' : told(firstLineOf(err)));
 
-const said = (err: string, prefix = ''): string => ofStderr(err, (line) => ` (${prefix}${line})`);
+const said = (err: string): string => ofStderr(err, (line) => ` (${line})`);
 
 const git = (g: Git, args: readonly string[]): Promise<CallResult> => g.run('git', ['-C', g.repo, ...args], { env: gitEnv(g.env), secs: g.secs });
 
@@ -108,60 +105,4 @@ export async function heldCheckout(g: Git & { head: string }): Promise<Precondit
   return now.head === g.head ? { ok: true } : { ok: false, why: `the checkout's HEAD (${shortSha(now.head)}) is not the commit the run started on (${shortSha(g.head)}) — rerun` };
 }
 
-export async function ancestor(g: Git & { sha: string; what?: string }): Promise<Precondition> {
-  const { sha, what } = g;
-  const as = (value: string): string => (what === undefined ? value : `${nameInLine(what)}=${value}`);
-  if (sha === '') return { ok: false, why: `${what === undefined ? 'the commit' : nameInLine(what)} is not set` };
-  if (!SHA_FORMAT.test(sha)) return { ok: false, why: `${as(JSON.stringify(sha))} is not a commit sha (7–40 hex digits)` };
-  const it = as(sha);
-  const outside = await topRefusal(g);
-  if (outside !== undefined) return { ok: false, why: outside };
-  const known = await git(g, ['cat-file', '-e', `${sha}^{commit}`]);
-  if (known.code !== 0) return { ok: false, why: unanswered(g, 'cat-file', known) ?? `${it} names no commit of this repo${said(known.err, 'git: ')}` };
-  const merged = await git(g, ['merge-base', '--is-ancestor', sha, 'HEAD']);
-  if (merged.code === 0) return { ok: true };
-  if (merged.code === 1) return { ok: false, why: `${it} is not an ancestor of HEAD (not merged into main yet)` };
-  return { ok: false, why: failed(g, 'merge-base', merged) };
-}
-
-const missingOf = (ids: readonly string[], have: ReadonlySet<string>): string[] => [...new Set(ids)].filter((id) => !have.has(id)).map(nameInLine);
-
-export async function casesOnMain({
-  ids,
-  platform,
-  app = 'native',
-  groups = DEFAULT_GROUPS,
-  table,
-}: { ids: readonly string[]; table: LiveTable } & Pick<LiveSelection, 'platform'> & Partial<Pick<LiveSelection, 'app' | 'groups'>>): Promise<Precondition> {
-  if (ids.length === 0) return { ok: false, why: 'no live case id given' };
-  const loaded = await loadTable(table);
-  if ('why' in loaded) return { ok: false, why: loaded.why };
-  let picked: readonly { id: string }[];
-  try {
-    picked = await loaded.live.selectCases({ platform, app, groups, only: ids });
-  } catch (e) {
-    return { ok: false, why: unreadLive(e) };
-  }
-  const missing = missingOf(ids, new Set(picked.map((c) => c.id)));
-  const where = `${platform}, ${nameInLine(app)} app, groups ${groups.map(nameInLine).join(', ')}`;
-  return missing.length === 0 ? { ok: true } : { ok: false, why: `live case(s) ${missing.join(', ')} not on main's live-cases.ts (${where})` };
-}
-
-export async function cellsOnMain({ ids, table }: { ids: readonly string[]; table: LiveTable }): Promise<Precondition> {
-  if (ids.length === 0) return { ok: false, why: 'no cell id given' };
-  const loaded = await loadTable(table);
-  if ('why' in loaded) return { ok: false, why: loaded.why };
-  let cells: readonly { id: string }[];
-  try {
-    cells = (await loaded.live.catalogOf()).cells;
-  } catch (e) {
-    return { ok: false, why: `main's catalog could not be read: ${firstLineOf(messageOf(e))}` };
-  }
-  const missing = missingOf(ids, new Set(cells.map((c) => c.id)));
-  return missing.length === 0 ? { ok: true } : { ok: false, why: `cell(s) ${missing.join(', ')} not in main's catalog (fixtures/apps/cells.json)` };
-}
-
-export function preconditionLine(label: string, results: readonly (Precondition | CheckoutPrecondition)[]): string | undefined {
-  const whys = results.flatMap((r) => (r.ok ? [] : [r.why]));
-  return whys.length === 0 ? undefined : verdictLine(label, 'INCONCLUSIVE', `precondition: ${whys.join('; ')}`);
-}
+export const preconditionLine = (label: string, why: string): string => verdictLine(label, 'INCONCLUSIVE', `precondition: ${why}`);

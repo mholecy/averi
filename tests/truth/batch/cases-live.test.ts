@@ -5,11 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { completeness, incompleteLine, runFiles, runsIn, selectorOf, writeCases, type Asked } from '../../../scripts/truth/batch/cases.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { liveTableOf } from '../../../scripts/truth/batch/live-table.js';
-import { casesOnMain, cellsOnMain } from '../../../scripts/truth/batch/preconditions.js';
 import { summarize, THIS_CHECKOUT } from '../../../scripts/truth/live-cases.js';
 
-// Loads the real live-cases.ts, a heavy import every mutant would pay for: keep it out of cases.test.ts and
-// preconditions.test.ts.
+// Loads the real live-cases.ts, a heavy import every mutant would pay for: keep it out of cases.test.ts.
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 let dir: string;
@@ -18,24 +16,17 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-describe('casesOnMain over the real live-cases table: kf1–kf3 on Android, p7w/p7/b1d/b7 on iOS', () => {
-  it('kf1–kf3 on Android, p7w, p7, b1d and b7 on iOS: ok', async () => {
-    const table = liveTableOf(ROOT);
-    expect(await casesOnMain({ ids: ['kf1', 'kf2', 'kf3'], platform: 'android', table })).toEqual({ ok: true });
-    expect(await casesOnMain({ ids: ['p7w', 'p7', 'b1d', 'b7'], platform: 'ios', table })).toEqual({ ok: true });
+describe('selectorOf over the real live-cases table', () => {
+  const select = selectorOf(liveTableOf(ROOT));
+
+  it('kf1–kf3 on Android, p7w, p7, b1d and b7 on iOS: each there', async () => {
+    expect(await select({ platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1', 'kf2', 'kf3'] }, 'uiautomator')).toEqual(['kf1', 'kf2', 'kf3']);
+    const ios = { platform: 'ios', app: 'native', sources: ['wda', 'idb'], cases: ['p7w', 'p7', 'b1d', 'b7'] } as const;
+    expect([...(await select(ios, 'wda')), ...(await select(ios, 'idb'))]).toEqual(expect.arrayContaining(['p7w', 'p7', 'b1d', 'b7']));
   });
 
-  it('an id the table lacks, and one it holds for the other platform only (p7w is iOS\'s): both named — a grep would have passed p7w', async () => {
-    const table = liveTableOf(ROOT);
-    expect(await casesOnMain({ ids: ['kf1', 'no-such-case', 'p7w'], platform: 'android', table })).toEqual({ ok: false, why: "live case(s) no-such-case, p7w not on main's live-cases.ts (android, native app, groups forms)" });
-  });
-});
-
-describe('cellsOnMain over the real catalog', () => {
-  it('six real lab cells are main\'s; a made-up one is named', async () => {
-    const table = liveTableOf(ROOT);
-    expect(await cellsOnMain({ ids: ['open', 'form-basic', 'form-prefilled', 'form-keyboard-floating', 'carousel-lazy-free', 'carousel-recycler-free'], table })).toEqual({ ok: true });
-    expect(await cellsOnMain({ ids: ['open', 'no-such-cell'], table })).toEqual({ ok: false, why: "cell(s) no-such-cell not in main's catalog (fixtures/apps/cells.json)" });
+  it('an id the table lacks, and one it holds for the other platform only (p7w is iOS\'s): neither selected', async () => {
+    expect(await select({ platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1', 'no-such-case', 'p7w'] }, 'uiautomator')).toEqual(['kf1']);
   });
 });
 
@@ -70,8 +61,9 @@ describe('completeness over the real selector and summarize\'s own header', () =
   });
 
   it('a table that does not load (no live-cases.ts at that checkout): named, never thrown', async () => {
-    const r = await casesOnMain({ ids: ['kf1'], platform: 'android', table: liveTableOf(dir) });
-    expect(r.ok === false && r.why).toMatch(/^main's live cases could not be read: /);
+    put('android-kf-1', ['kf1', 'kf2', 'kf3']);
+    const r = await completeness({ dir, name: 'android-kf-1', select: selectorOf(liveTableOf(dir)) });
+    expect(r.ok === false && r.why).toMatch(/main's live cases could not be read: /);
   });
 
   it('no case asked: every forms case main runs on Android under uiautomator must be there (the default group, forms)', async () => {

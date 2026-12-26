@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { UiNode } from '../../../src/adapters/types.js';
 import { TIMED_OUT, type CallResult } from '../../../scripts/truth/batch/bounded.js';
 import {
   acceptedOf,
@@ -12,32 +11,17 @@ import {
   checkLine,
   checkWhy,
   chooserOf,
-  compareReads,
-  comparedLine,
   focusOf,
   handlersOf,
   installedOf,
-  isAlways,
   missingHand,
-  NOT_JUDGED,
   preferredOf,
-  sanitizeFixture,
-  safeTap,
-  shellReadOf,
   stateFileHand,
   stateHand,
-  treeOf,
   unknownInstallHand,
   unreachableOf,
   type AcceptedEntry,
-  type Dump,
-  type RawAttrs,
   type FocusRead,
-} from '../../../scripts/truth/batch/lab-chooser.js';
-import type {
-  HandBase as MovedHandBase,
-  LabEntry as MovedLabEntry,
-  PreferredRead as MovedPreferredRead,
 } from '../../../scripts/truth/batch/lab-chooser.js';
 import {
   checkHand,
@@ -308,168 +292,6 @@ describe('checkExit — --check\'s exits', () => {
   });
 });
 
-describe('safeTap — the one point to tap, never "Always", over T4\'s resolver trees', () => {
-  const notFresh = { ok: false, refusal: 'no-sheet', why: "the tree is not the chooser's fresh sheet (android-chooser.ts#chooserSheet reads none)" };
-  const tree = (xml = resolverXml()): Dump => {
-    const t = treeOf(xml);
-    if ('why' in t) throw new Error(t.why);
-    return t;
-  };
-
-  it("batch-11's E2: the twin row by its label, at its centre (540, 1881); row 1 by number at (540, 1727)", () => {
-    expect(safeTap(tree(), { row: 'AveriLab twin' })).toEqual({ ok: true, point: { x: 540, y: 1881 }, why: 'row 2 ("AveriLab", "AveriLab twin") at (540, 1881)' });
-    expect(safeTap(tree(), { row: 1 })).toEqual({ ok: true, point: { x: 540, y: 1727 }, why: 'row 1 ("AveriLab") at (540, 1727)' });
-    expect(safeTap(tree(resolverXml(true)), { row: 2 })).toMatchObject({ ok: true, point: { x: 540, y: 1881 } });
-  });
-
-  it('a target that is not unique is refused: both rows say "AveriLab" (why the replies tap by coordinates)', () => {
-    expect(safeTap(tree(), { row: 'AveriLab' })).toEqual({ ok: false, refusal: 'not-unique', why: '2 rows say "AveriLab" (need exactly 1)' });
-    const twoOnce = resolverXml(true).replace('resource-id="android:id/resolver_button_bar_divider"', 'resource-id="android:id/button_once"');
-    expect(safeTap(tree(twoOnce), 'once')).toEqual({ ok: false, refusal: 'not-unique', why: '2 nodes with id button_once (need exactly 1)' });
-  });
-
-  it('no such target: a row number past the list, row 0, a label no row has, no button_once', () => {
-    expect(safeTap(tree(), { row: 3 })).toEqual({ ok: false, refusal: 'no-target', why: 'no row 3 in resolver_list (2 rows)' });
-    expect(safeTap(tree(), { row: 0 })).toEqual({ ok: false, refusal: 'no-target', why: 'no row 0 in resolver_list (2 rows)' });
-    expect(safeTap(tree(), { row: 'AveriLab twin 2' })).toEqual({ ok: false, refusal: 'no-target', why: 'no row says "AveriLab twin 2"' });
-    const noOnce = resolverXml(true).replace('resource-id="android:id/button_once"', 'resource-id="android:id/button_x"');
-    expect(safeTap(tree(noOnce), 'once')).toEqual({ ok: false, refusal: 'no-target', why: '0 nodes with id button_once (need exactly 1)' });
-    const noList = resolverXml().replace('resource-id="android:id/resolver_list"', 'resource-id="android:id/other_list"');
-    expect(safeTap(tree(noList), { row: 1 })).toEqual({ ok: false, refusal: 'no-target', why: 'no row 1 in resolver_list (0 rows)' });
-  });
-
-  it("\"Just once\" disabled until a row is selected (batch-10's E2 looked in the wrong node: the buttons enabled=false): refused; enabled after the row tap", () => {
-    expect(safeTap(tree(), 'once')).toEqual({ ok: false, refusal: 'disabled', why: 'button_once ("Just once") is disabled' });
-    expect(safeTap(tree(resolverXml(true)), 'once')).toEqual({ ok: true, point: { x: 723, y: 2058 }, why: 'button_once ("Just once") at (723, 2058)' });
-    const rowOff = resolverXml().replace('enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1804][1080,1958]"', 'enabled="false" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1804][1080,1958]"');
-    expect(safeTap(tree(rowOff), { row: 2 })).toEqual({ ok: false, refusal: 'disabled', why: 'row 2 ("AveriLab", "AveriLab twin") is disabled' });
-  });
-
-  it('the target that reads as "Always" — by id or by text, any case — is refused itself', () => {
-    const onceSaysAlways = resolverXml(true).replace('text="Just once"', 'text="ALWAYS"');
-    expect(safeTap(tree(onceSaysAlways), 'once')).toEqual({ ok: false, refusal: 'always', why: 'button_once ("ALWAYS") reads as "Always"' });
-    const rowSaysAlways = resolverXml().replace('text="AveriLab twin"', 'text="always"');
-    expect(safeTap(tree(rowSaysAlways), { row: 'always' })).toEqual({ ok: false, refusal: 'always', why: 'row 2 ("AveriLab", "always") reads as "Always"' });
-  });
-
-  it('a point inside an "Always" node, or a target overlapping one, is refused — by its id (a localized label) or its text alone', () => {
-    const grown = resolverXml(true).replace('text="Always"', 'text="Immer"').replace('bounds="[842,1983][1030,2132]"', 'bounds="[700,1983][1030,2132]"');
-    expect(safeTap(tree(grown), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_always "Immer")' });
-    const overlap = resolverXml(true).replace('bounds="[842,1983][1030,2132]"', 'bounds="[800,1983][1030,2132]"');
-    expect(safeTap(tree(overlap), 'once')).toEqual({ ok: false, refusal: 'always', why: 'button_once ("Just once") overlaps "Always" (button_always "Always")' });
-    const byText = resolverXml().replace(
-      '<node index="3" text="" resource-id="android:id/button_bar_container"',
-      '<node index="9" text="Always open" resource-id="android:id/other" class="android.widget.Button" package="android" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1850][1080,1900]" /><node index="3" text="" resource-id="android:id/button_bar_container"',
-    );
-    expect(safeTap(tree(byText), { row: 2 })).toEqual({ ok: false, refusal: 'always', why: 'the point (540, 1881) is inside "Always" (other "Always open")' });
-  });
-
-  it('isAlways: the id button_always (its last segment), or "always" as a word in the text or the content-desc, each read on its own, any case; never "Just once" or "Alwaysy"', () => {
-    const a = (resourceId: string | undefined, text: string | undefined = '', contentDesc: string | undefined = ''): RawAttrs => ({ resourceId, text, contentDesc, enabled: 'true' });
-    expect(isAlways(a('android:id/button_always', 'Immer'))).toBe(true);
-    expect(isAlways(a('button_always'))).toBe(true);
-    expect(isAlways(a('', ' ALWAYS '))).toBe(true);
-    expect(isAlways(a('', 'Open always'))).toBe(true);
-    expect(isAlways(a('', 'Always', 'Open'))).toBe(true);
-    expect(isAlways(a('', 'Open', 'always'))).toBe(true);
-    expect(isAlways(a('android:id/button_once', 'Just once'))).toBe(false);
-    expect(isAlways(a('', 'Alwaysy'))).toBe(false);
-    expect(isAlways(a('android:id/button_always_x'))).toBe(false);
-    expect(isAlways(a('x:id/my_button_always'))).toBe(false);
-    expect(isAlways(a(''))).toBe(false);
-    expect(isAlways(a(undefined, undefined, undefined))).toBe(false);
-  });
-
-  it("a point given outside the target, or more than 2 px off its centre, is refused", () => {
-    expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1700 })).toEqual({ ok: false, refusal: 'outside', why: 'the point (540, 1700) is outside row 2 ("AveriLab", "AveriLab twin") [0,1804 1080x154]' });
-    expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1958 })).toMatchObject({ ok: false, refusal: 'outside' });
-    expect(safeTap(tree(), { row: 2 }, { x: 1080, y: 1881 })).toMatchObject({ ok: false, refusal: 'outside' });
-    expect(safeTap(tree(), { row: 2 }, { x: -1, y: 1881 })).toMatchObject({ ok: false, refusal: 'outside' });
-    expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1803 })).toMatchObject({ ok: false, refusal: 'outside' });
-    expect(safeTap(tree(), { row: 2 }, { x: 543, y: 1881 })).toEqual({ ok: false, refusal: 'off-centre', why: 'the point (543, 1881) is not row 2 ("AveriLab", "AveriLab twin")\'s centre (540, 1881) within 2 px' });
-    expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1878 })).toMatchObject({ ok: false, refusal: 'off-centre' });
-    expect(safeTap(tree(), { row: 2 }, { x: 542, y: 1879 })).toEqual({ ok: true, point: { x: 542, y: 1879 }, why: 'row 2 ("AveriLab", "AveriLab twin") at (542, 1879)' });
-    expect(safeTap(tree(), { row: 2 }, { x: 538, y: 1883 })).toMatchObject({ ok: true });
-  });
-
-  it('a point that lands on another node — not the target, inside it, nor above it — is refused (a scrim, a sibling drawn there)', () => {
-    const scrim = resolverXml().replace(
-      '<node index="3" text="" resource-id="android:id/button_bar_container"',
-      '<node index="9" text="" resource-id="android:id/scrim" class="android.view.View" package="android" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1700][1080,1900]" /><node index="3" text="" resource-id="android:id/button_bar_container"',
-    );
-    expect(safeTap(tree(scrim), { row: 2 })).toEqual({ ok: false, refusal: 'other-node', why: 'the point (540, 1881) lands on scrim, not row 2 ("AveriLab", "AveriLab twin")' });
-    const inside = resolverXml().replace('bounds="[132,1825][431,1937]"', 'bounds="[132,1825][1000,1937]"');
-    expect(safeTap(tree(inside), { row: 2 }, { x: 540, y: 1881 })).toMatchObject({ ok: true });
-    expect(safeTap(tree(), { row: 'AveriLab twin' }, { x: 541, y: 1882 })).toMatchObject({ ok: true });
-  });
-
-  it("no tap off the chooser's fresh sheet as src reads it (chooserSheet): AOSP's with_default header, or no chooser at all", () => {
-    const withDefault = resolverXml(true).replace(
-      '<node index="0" text="Open with" resource-id="android:id/title"',
-      '<node index="9" text="" resource-id="android:id/icon" class="android.widget.ImageView" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[22,1480][110,1568]" /><node index="0" text="Open with" resource-id="android:id/title"',
-    );
-    expect(safeTap(tree(withDefault), 'once')).toEqual(notFresh);
-    expect(safeTap(tree(withDefault), { row: 2 })).toEqual(notFresh);
-  });
-
-  it.each(['shared', 'pair'] as const)("D55d: the real with_default tree of averilab://%s/open (batch-13 rerun 1): row 1 and \"Just once\" refused, no-sheet", (link) => {
-    expect(safeTap(tree(withDefaultXml(link)), { row: 1 })).toEqual(notFresh);
-    expect(safeTap(tree(withDefaultXml(link)), 'once')).toEqual(notFresh);
-  });
-});
-
-describe('treeOf — a `uiautomator dump /dev/tty` output parsed by src\'s parser, the bounds as dumped', () => {
-  it("the status line after the XML is dropped (android.ts#dumpedTree's reading); the T4 fixture's 27 nodes", () => {
-    const t = treeOf(`${resolverXml()}UI hierchary dumped to: /dev/tty\n`);
-    if ('why' in t) throw new Error(t.why);
-    const count = (n: UiNode): number => 1 + n.children.reduce((s, c) => s + count(c), 0);
-    expect(count(t.root)).toBe(27);
-  });
-
-  it('no XML, or one the parser refuses, is no tree, with why', () => {
-    expect(treeOf('null root node returned by UiTestAutomationBridge.\n')).toEqual({ why: 'no XML in the dump: null root node returned by UiTestAutomationBridge.' });
-    expect(treeOf('')).toEqual({ why: 'no XML in the dump: ' });
-    expect(treeOf('<hierarchy rotation="0"></hierarchy>')).toEqual({ why: 'the dump did not parse: uiautomator dump contained no nodes' });
-  });
-});
-
-describe('shellReadOf / compareReads — a read that "succeeds" but cannot be compared is unread, never unchanged (batch-9)', () => {
-  it("batch-9's role holder read: `Unknown command: get-role-holders`, exit 255 — unread; the same words with exit 0, unread too", () => {
-    const role = fixture('role-holders-api33-b9-unknown-command.txt');
-    expect(shellReadOf(exit(255, role))).toEqual({ state: 'unread', why: 'exit 255 Unknown command: get-role-holders' });
-    expect(shellReadOf(ok(role))).toEqual({ state: 'unread', why: 'the device has no such command: Unknown command: get-role-holders' });
-    expect(shellReadOf(ok('', role))).toEqual({ state: 'unread', why: 'the device has no such command: Unknown command: get-role-holders' });
-  });
-
-  it("batch-9's `cmd clipboard help`: `No shell command implementation.`, exit 0 — unread", () => {
-    expect(shellReadOf(ok(fixture('clipboard-help-api33-b9.txt')))).toEqual({ state: 'unread', why: 'the device has no such command: No shell command implementation.' });
-  });
-
-  it('a read past its bound is unread; any other exit-0 output is read, trimmed of its line ends', () => {
-    expect(shellReadOf(timedOut)).toEqual({ state: 'unread', why: `past its bound (exit ${TIMED_OUT})` });
-    expect(shellReadOf(ok('com.android.chrome\r\n'))).toEqual({ state: 'read', text: 'com.android.chrome' });
-    expect(shellReadOf(ok(''))).toEqual({ state: 'read', text: '' });
-    expect(shellReadOf(ok('x Unknown command: y'))).toEqual({ state: 'read', text: 'x Unknown command: y' });
-  });
-
-  it('unchanged only when both reads were read and equal; else changed, or unread naming which read', () => {
-    const r = (text: string) => shellReadOf(ok(text));
-    const u = shellReadOf(exit(255, 'Unknown command: get-role-holders\n'));
-    expect(compareReads(r('a'), r('a'))).toEqual({ outcome: 'unchanged', text: 'a' });
-    expect(compareReads(r('a'), r('b'))).toEqual({ outcome: 'changed', before: 'a', after: 'b' });
-    expect(compareReads(u, r('a'))).toEqual({ outcome: 'unread', why: 'before: exit 255 Unknown command: get-role-holders' });
-    expect(compareReads(r('a'), u)).toEqual({ outcome: 'unread', why: 'after: exit 255 Unknown command: get-role-holders' });
-    expect(compareReads(u, u)).toEqual({ outcome: 'unread', why: 'before: exit 255 Unknown command: get-role-holders; after: exit 255 Unknown command: get-role-holders' });
-  });
-
-  it('comparedLine: OK unchanged, ERROR CHANGED, WARN not compared — never OK unread', () => {
-    expect(comparedLine('D55 browser role holder', { outcome: 'unchanged', text: 'com.android.chrome' })).toBe('D55 browser role holder: OK — unchanged ("com.android.chrome")');
-    expect(comparedLine('D55 browser role holder', { outcome: 'unchanged', text: '' })).toBe('D55 browser role holder: OK — unchanged ("")');
-    expect(comparedLine('D55 browser role holder', { outcome: 'changed', before: 'a', after: 'b\nc' })).toBe('D55 browser role holder: ERROR — CHANGED: "a" → "b\\nc"');
-    expect(comparedLine('D55 browser role holder', { outcome: 'unread', why: 'before: exit 255 x' })).toBe('D55 browser role holder: WARN — not compared: before: exit 255 x');
-  });
-});
-
 describe('handlersOf — `cmd package query-activities --brief` counted', () => {
   it("batch-10's reads: averilab://shared/open 2 (MainActivity and Twin), averilab://cell/open 1", () => {
     expect(handlersOf(ok(fixture('query-activities-api33-b10-shared.txt')))).toBe(2);
@@ -517,20 +339,13 @@ describe('unreachableOf and installedOf — `adb get-state` first, then `pm path
   });
 });
 
-describe('sanitizeFixture — no device path or serial in a fixture', () => {
+describe('no device path or serial in a chooser fixture', () => {
   it("every committed chooser fixture is clean: T4's resolver trees and S5's reads", () => {
     const names = readdirSync(BATCH).filter((n) => n.includes('api33'));
     expect(names.length).toBeGreaterThanOrEqual(8);
-    for (const text of [...names.map(fixture), resolverXml(), resolverXml(true), withDefaultXml('shared'), withDefaultXml('pair')]) expect(sanitizeFixture(text, 'emulator-5554')).toEqual({ ok: true, hits: [] });
-  });
-
-  it('a device path or the serial is a hit, each once; an empty serial is never one', () => {
-    expect(sanitizeFixture('x /sdcard/a /sdcard/b emulator-5556 /data/app', 'emulator-5556')).toEqual({ ok: false, hits: ['/data/', '/sdcard', 'emulator-', 'emulator-5556'] });
-    expect(sanitizeFixture('LAB-1 here', 'LAB-1')).toEqual({ ok: false, hits: ['LAB-1'] });
-    expect(sanitizeFixture('plain', '')).toEqual({ ok: true, hits: [] });
-    // Built from parts: path hygiene refuses a whole host path in a committed file.
-    const slash = '/';
-    for (const p of ['/storage/', `${slash}Users${slash}`, '/private/', `${slash}tmp${slash}`]) expect(sanitizeFixture(`a ${p}b`, 'SERIAL-X').hits).toEqual([p]);
+    for (const text of [...names.map(fixture), resolverXml(), resolverXml(true), withDefaultXml('shared'), withDefaultXml('pair')]) {
+      expect(['/data/', '/sdcard', '/storage/', 'emulator-'].filter((p) => text.includes(p))).toEqual([]);
+    }
   });
 });
 
@@ -557,9 +372,7 @@ describe('the hand lines — each names the exact step and its commands, every w
     expect(stateFileHand(B, 'state dir/state.json', 'missing')).toBe(
       "D55 (Android): no reinstall was done: the probe's state file 'state dir/state.json' was not marked dirty (missing); run the probe's --state first, then clear the default by hand: adb -s LAB-1 uninstall dev.averi.lab && adb -s LAB-1 install 'lab dir/installed.apk'",
     );
-    expect(stateFileHand(B, 's.json', 'unreadable', 'node probe.ts --state s.json')).toBe(
-      "D55 (Android): no reinstall was done: the probe's state file s.json was not marked dirty (unreadable); run node probe.ts --state s.json first, then clear the default by hand: adb -s LAB-1 uninstall dev.averi.lab && adb -s LAB-1 install 'lab dir/installed.apk'",
-    );
+    expect(stateFileHand(B, 's.json', 'unreadable')).toContain("the probe's state file s.json was not marked dirty (unreadable); run the probe's --state first");
     expect(stateFileHand(B, 'k=v/s.json', 'missing')).toContain("the probe's state file k=v/s.json was not marked dirty");
     expect(cellsHand(B, 'a=b/cells.json', 'x')).toContain('assets/cells.json must equal a=b/cells.json; if not');
     expect(checkHand("it's")).toBe(
@@ -588,15 +401,6 @@ describe('the hand lines — each names the exact step and its commands, every w
 });
 
 describe('the readers at their edges', () => {
-  const tree = (xml: string): Dump => {
-    const t = treeOf(xml);
-    if ('why' in t) throw new Error(t.why);
-    return t;
-  };
-  const node = (identifier: string | null, label: string | null): string =>
-    `<node index="9" text="${label ?? ''}" resource-id="${identifier ?? ''}" class="android.view.View" package="android" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1850][1080,1900]" />`;
-  const before = (xml: string, inserted: string): string => xml.replace('<node index="3" text="" resource-id="android:id/button_bar_container"', `${inserted}<node index="3" text="" resource-id="android:id/button_bar_container"`);
-
   it("an entry's blank and space-only lines are its own: mAlways read past them, the text without them", () => {
     const entry = labEntry('false').replace('         mMatch=', '\n   \n         mMatch=');
     const p = readOf(withEntries(entry));
@@ -613,11 +417,6 @@ describe('the readers at their edges', () => {
 
   it('indented entry lines before any block header are no block\'s (an output cut at its top)', () => {
     expect(readOf(`  Schemes:\n${labEntry('true')}\n${BLOCK}`)).toEqual({ state: 'read', users: 1, lab: [] });
-  });
-
-  it("a row's text2 with no text is no label of its name", () => {
-    const xml = resolverXml().replace('text="AveriLab twin"', 'text=""');
-    expect(safeTap(tree(xml), { row: 2 })).toMatchObject({ ok: true, why: 'row 2 ("AveriLab") at (540, 1881)' });
   });
 
   it("two entries at one indent are two: the first's text stops at the second's line", () => {
@@ -651,18 +450,6 @@ describe('the readers at their edges', () => {
     expect(chooserOf({ state: 'unread', why: 'x' })).toBeUndefined();
   });
 
-  it('NOT_JUDGED: no node is drawn over, so src\'s parser widens none (the bounds as dumped)', () => {
-    const t = tree(resolverXml());
-    expect(NOT_JUDGED(t.root)(t.root, { x: 0, y: 0, width: 1, height: 1 })).toBe(false);
-  });
-
-  it("shellReadOf: a CRLF answer's words without the CR; the words with more after them, or a trailing line break inside, read", () => {
-    expect(shellReadOf(exit(0, 'Unknown command: get-role-holders\r\n'))).toEqual({ state: 'unread', why: 'the device has no such command: Unknown command: get-role-holders' });
-    expect(shellReadOf(ok('No shell command implementation.\r\n'))).toMatchObject({ state: 'unread' });
-    expect(shellReadOf(ok('No shell command implementation. Use x\n'))).toEqual({ state: 'read', text: 'No shell command implementation. Use x' });
-    expect(shellReadOf(ok('a\nb\n'))).toEqual({ state: 'read', text: 'a\nb' });
-  });
-
   it('handlersOf: CRLF; the lines whole — none indented or with words after, a header with words before or after, a count of two digits', () => {
     expect(handlersOf(ok(fixture('query-activities-api33-b10-shared.txt').replace(/\n/g, '\r\n')))).toBe(2);
     expect(handlersOf(ok('No activities found'))).toBe(0);
@@ -677,119 +464,12 @@ describe('the readers at their edges', () => {
     expect(handlersOf(ok('1 activity found:\n    dev.averi.lab/.MainActivity extra\n    dev.averi.lab/.Twin\n'))).toBe(1);
   });
 
-
-  it("treeOf: everything after the XML's last `>` is dropped, a stray `<` in it too (which the parser would refuse)", () => {
-    expect('why' in treeOf(`${resolverXml()}<x`)).toBe(false);
-  });
-
-  it('"Always" just touching the target — left, above, below — is no overlap; its rect\'s first column and row hold the point', () => {
-    const at = (bounds: string) => tree(resolverXml(true).replace('bounds="[842,1983][1030,2132]"', `bounds="${bounds}"`));
-    for (const b of ['[400,1983][604,2132]', '[604,1900][842,1983]', '[604,2132][842,2200]']) expect(safeTap(at(b), 'once')).toMatchObject({ ok: true });
-    expect(safeTap(at('[723,1983][1030,2132]'), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_always "Always")' });
-    expect(safeTap(at('[604,2058][842,2132]'), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_always "Always")' });
-  });
-
-  it("a row's name is its text1 and text2 only, never another label in it (an icon's content-desc)", () => {
-    const xml = resolverXml().replace(/(resource-id="android:id\/icon"[^>]*?)content-desc=""([^>]*bounds="\[22,1837\]\[110,1925\]")/, '$1content-desc="Twin icon"$2');
-    expect(xml).toContain('content-desc="Twin icon"');
-    expect(safeTap(tree(xml), { row: 2 })).toEqual({ ok: true, point: { x: 540, y: 1881 }, why: 'row 2 ("AveriLab", "AveriLab twin") at (540, 1881)' });
-    expect(safeTap(tree(xml), { row: 'Twin icon' })).toMatchObject({ ok: false, refusal: 'no-target' });
-  });
-
-  it('a node a why names: its label alone with no id, its role with neither', () => {
-    expect(safeTap(tree(before(resolverXml(), node(null, 'always'))), { row: 2 })).toEqual({ ok: false, refusal: 'always', why: 'the point (540, 1881) is inside "Always" ("always")' });
-    expect(safeTap(tree(before(resolverXml(), node(null, null))), { row: 2 })).toEqual({ ok: false, refusal: 'other-node', why: 'the point (540, 1881) lands on other, not row 2 ("AveriLab", "AveriLab twin")' });
-  });
-});
-
-describe('safeTap fails closed', () => {
-  const tree = (xml: string): Dump => {
-    const t = treeOf(xml);
-    if ('why' in t) throw new Error(t.why);
-    return t;
-  };
-  const ROW2 = 'bounds="[0,1804][1080,1958]"';
-
-  it('a target counts as enabled only when the dump says enabled="true": an absent attribute is refused, its enabled state not shown', () => {
-    const noEnabled = resolverXml(true).replace('enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[604,1983][842,2132]"', 'focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[604,1983][842,2132]"');
-    expect(noEnabled).not.toBe(resolverXml(true));
-    expect(safeTap(tree(noEnabled), 'once')).toEqual({ ok: false, refusal: 'enabled-unshown', why: 'button_once ("Just once"): the dump does not say it is enabled' });
-    const rowNoEnabled = resolverXml().replace(`enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" ${ROW2}`, `focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" ${ROW2}`);
-    expect(rowNoEnabled).not.toBe(resolverXml());
-    expect(safeTap(tree(rowNoEnabled), { row: 2 })).toMatchObject({ ok: false, refusal: 'enabled-unshown' });
-  });
-
-  it('"Always" by text behind a content-desc (src\'s label shows the desc only), or by content-desc alone, is refused', () => {
-    const textBehindDesc = resolverXml(true).replace('text="Just once" resource-id="android:id/button_once" class="android.widget.Button" package="android" content-desc=""', 'text="Always" resource-id="android:id/button_once" class="android.widget.Button" package="android" content-desc="Just once"');
-    expect(textBehindDesc).not.toBe(resolverXml(true));
-    expect(safeTap(tree(textBehindDesc), 'once')).toMatchObject({ ok: false, refusal: 'always', why: 'button_once ("Just once") reads as "Always"' });
-    const descAlways = resolverXml().replace('text="AveriLab twin" resource-id="android:id/text2" class="android.widget.TextView" package="android" content-desc=""', 'text="AveriLab twin" resource-id="android:id/text2" class="android.widget.TextView" package="android" content-desc="Always"');
-    expect(descAlways).not.toBe(resolverXml());
-    expect(safeTap(tree(descAlways), { row: 2 })).toMatchObject({ ok: false, refusal: 'always' });
-  });
-
-  it('an "Always" ancestor of the target is refused (its button bar described "Always")', () => {
-    const bar = resolverXml(true).replace('resource-id="android:id/button_bar" class="android.widget.LinearLayout" package="android" content-desc=""', 'resource-id="android:id/button_bar" class="android.widget.LinearLayout" package="android" content-desc="Always"');
-    expect(bar).not.toBe(resolverXml(true));
-    expect(safeTap(tree(bar), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_bar "Always")' });
-  });
-
-  it('a tag with no text, resource-id or content-desc is no "Always"; "Always" in quotes is (the tags read as written)', () => {
-    const over = (attrs: string) =>
-      resolverXml().replace(
-        '<node index="3" text="" resource-id="android:id/button_bar_container"',
-        `<node index="9" ${attrs} class="android.view.View" package="android" checkable="false" checked="false" clickable="true" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1850][1080,1900]" /><node index="3" text="" resource-id="android:id/button_bar_container"`,
-      );
-    expect(safeTap(tree(over('')), { row: 2 })).toMatchObject({ ok: false, refusal: 'other-node' });
-    expect(safeTap(tree(over('text="&quot;always&quot;"')), { row: 2 })).toMatchObject({ ok: false, refusal: 'always' });
-  });
-
-  it("a `>` inside a quoted value does not end a tag: button_always written with text=\"A>\" keeps its id", () => {
-    const xml = resolverXml(true).replace('text="Always" resource-id="android:id/button_always"', 'text="A&gt;" resource-id="android:id/button_always"').replace('bounds="[842,1983][1030,2132]"', 'bounds="[700,1983][1030,2132]"');
-    const raw = xml.replace('text="A&gt;"', 'text="A>"');
-    expect(raw).toContain('text="A>" resource-id="android:id/button_always"');
-    expect(safeTap(tree(raw), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_always "A>")' });
-  });
-
-  it("\"Always\" by src's identifier too, and a dump whose tag ids disagree with src's tree is no tree", () => {
-    const t = tree(resolverXml(true));
-    const lost: Dump = { root: t.root, attrs: (n) => ({ ...t.attrs(n), resourceId: n.identifier === 'button_always' ? undefined : t.attrs(n).resourceId }) };
-    const grown = tree(resolverXml(true).replace('text="Always"', 'text="Immer"').replace('bounds="[842,1983][1030,2132]"', 'bounds="[700,1983][1030,2132]"'));
-    const lostGrown: Dump = { root: grown.root, attrs: (n) => ({ ...grown.attrs(n), resourceId: n.identifier === 'button_always' ? '' : grown.attrs(n).resourceId }) };
-    expect(safeTap(lostGrown, 'once')).toMatchObject({ ok: false, refusal: 'always' });
-    expect(safeTap(lost, 'once')).toMatchObject({ ok: true });
-    const shifted = resolverXml().replace('<node index="0" text="" resource-id="" class="android.widget.FrameLayout"', '<node index="0" hint=\' resource-id="x:id/ghost"\' text="" resource-id="" class="android.widget.FrameLayout"');
-    expect(treeOf(shifted)).toMatchObject({ why: expect.stringMatching(/^the dump's tags and src's tree disagree at node \d+: tag resource-id "x:id\/ghost", tree identifier null$/) });
-  });
-
-  it('a row by number or label with more than one resolver_list is not unique', () => {
-    const two = resolverXml().replace('resource-id="android:id/profile_pager"', 'resource-id="android:id/resolver_list"');
-    expect(safeTap(tree(two), { row: 1 })).toEqual({ ok: false, refusal: 'not-unique', why: '2 resolver_list nodes (need exactly 1)' });
-    expect(safeTap(tree(two), { row: 'AveriLab twin' })).toEqual({ ok: false, refusal: 'not-unique', why: '2 resolver_list nodes (need exactly 1)' });
-  });
-
-  it("a dump whose nodes and src's parsed tree differ (a node in a comment) is no tree: nothing could be judged node by node", () => {
-    expect(treeOf(resolverXml().replace('<hierarchy rotation="0">', '<hierarchy rotation="0"><!-- <node text="x"> -->'))).toEqual({ why: "the dump's 28 node tags are not the parsed tree's 27 nodes" });
-  });
-
   it('an entry-shaped lab line under a later top-level section is no entry of the block', () => {
     expect(readOf(`${BLOCK}Domain verification status:\n  dev.averi.lab:\n        9d3a2b9 dev.averi.lab/.Twin\n         mMatch=0x300000 mAlways=true\n`)).toEqual({ state: 'read', users: 1, lab: [] });
   });
 });
 
-describe("T20a: what moved to ../chooser-readers.ts is still lab-chooser.ts's to import (re-exported, not copied)", () => {
-  it('each name lab-chooser.ts exported before the move is the leaf module\'s own', async () => {
-    const batch = await import('../../../scripts/truth/batch/lab-chooser.js');
-    const leaf = await import('../../../scripts/truth/chooser-readers.js');
-    const MOVED = ['LAB_PACKAGE', 'HAND_PREFIX', 'PREFERRED_ARGV', 'leaksOf', 'unflaggedOf', 'lastChosenOf', 'adbLine', 'defaultHand', 'checkHand'] as const;
-    for (const name of MOVED) {
-      expect(batch, name).toHaveProperty(name);
-      expect((batch as Record<string, unknown>)[name], name).toBe(leaf[name]);
-    }
-    // Compile-time check of the re-exported types.
-    const typed: { entry?: MovedLabEntry; read?: MovedPreferredRead; base?: MovedHandBase } = {};
-    expect(typed).toEqual({});
-  });
+describe('defaultHand', () => {
 
   it("the batch's default hand line unchanged by the cause the live premise gives it: 'predates the batch'", () => {
     const base = { serial: 'emulator-5554', apk: '/run/lab/installed.apk', then: 'the probe --restore' };

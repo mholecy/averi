@@ -13,14 +13,13 @@ import {
 } from '../chooser-readers.js';
 import { AndroidLab, pause } from '../lab-device.js';
 import { markDirty, type Putback, type WindowSpec } from './abort.js';
-import { execOf, type Call, type CallResult, type Run } from './bounded.js';
+import { execOf, type CallResult, type Run } from './bounded.js';
 import { nodeFs, type BatchFs } from './io.js';
 import { stateOf } from './run-dir.js';
 import {
   cellsHand,
   CHECK_EXIT,
   CHECK_OUTCOME,
-  CLIPBOARD_ARGV,
   checkExit,
   checkLine,
   checkWhy,
@@ -31,24 +30,16 @@ import {
   installedOf,
   missingHand,
   preferredOf,
-  ROLE_HOLDERS_ARGV,
   stateFileHand,
   stateHand,
-  safeTap,
-  shellReadOf,
-  treeOf,
   unknownInstallHand,
   unreachableOf,
   type AcceptedEntry,
   type CheckExit,
   type FocusRead,
   type Installed,
-  type ShellRead,
-  type TapRefusal,
-  type TapTarget,
 } from './lab-chooser.js';
 import { exitText, failedCall, firstLineOf, messageOf, nameInLine, verdictLine, type Verdict } from './words.js';
-import type { Point } from '../../../src/adapters/types.js';
 
 export const UNZIP_SECS = 30;
 export const SETTLE_MS = 1000;
@@ -80,8 +71,8 @@ export class LabEmu {
     return new LabEmu(this.serial, run, this.fs, this.settle);
   }
 
-  adb(words: readonly string[], call?: Call): Promise<CallResult> {
-    return this.run('adb', ['-s', this.serial, ...words], call);
+  adb(words: readonly string[]): Promise<CallResult> {
+    return this.run('adb', ['-s', this.serial, ...words]);
   }
 
   shell(argv: readonly string[]): Promise<CallResult> {
@@ -119,7 +110,7 @@ async function checkAfterDismissal(emu: LabEmu, accepted: readonly AcceptedEntry
   return readCheck(emu, accepted);
 }
 
-export async function dismissChooser(emu: LabEmu): Promise<{ backs: number }> {
+export async function dismissChooser(emu: LabEmu): Promise<void> {
   let backs = 0;
   const chooserUp = async () => chooserOf(focusOf(await emu.rawShell(CHOOSER_FOCUS_COMMAND))) !== undefined;
   while (backs < MAX_BACKS && (await chooserUp())) {
@@ -127,7 +118,6 @@ export async function dismissChooser(emu: LabEmu): Promise<{ backs: number }> {
     backs++;
   }
   await emu.key('KEYCODE_HOME');
-  return { backs };
 }
 
 export async function unreachable(emu: LabEmu): Promise<string | undefined> {
@@ -140,35 +130,8 @@ export async function labInstalled(emu: LabEmu, pkg = LAB_PACKAGE): Promise<Inst
   return installedOf(await emu.shell(['pm', 'path', pkg]));
 }
 
-/** API 33 answers `Unknown command`, which reads as unread. */
-export async function readRoleHolders(emu: LabEmu): Promise<ShellRead> {
-  return shellReadOf(await emu.shell(ROLE_HOLDERS_ARGV));
-}
-
-/**
- * API 33's clipboard service has no shell implementation (its help says so and exits 0): unread there, never unchanged.
- */
-export async function readClipboard(emu: LabEmu): Promise<ShellRead> {
-  return shellReadOf(await emu.shell(CLIPBOARD_ARGV));
-}
-
 export async function handlers(emu: LabEmu, url: string): Promise<number | { why: string }> {
   return handlersOf(await emu.shell(handlersArgv(url)));
-}
-
-export type Tapped = { tapped: true; point: Point; why: string } | { tapped: false; refusal: TapRefusal | 'no-tree' | 'not-sent'; why: string };
-
-/** Taps only where safeTap allows: a tap on "Always" would leave a default on the device. */
-export async function tapSafely(emu: LabEmu, target: TapTarget, at?: Point): Promise<Tapped> {
-  const dump = await emu.adb(['exec-out', 'uiautomator', 'dump', '/dev/tty']);
-  if (failedCall(dump)) return { tapped: false, refusal: 'no-tree', why: `uiautomator dump: ${exitText(dump)}` };
-  const tree = treeOf(dump.out);
-  if ('why' in tree) return { tapped: false, refusal: 'no-tree', why: tree.why };
-  const guard = safeTap(tree, target, at);
-  if (!guard.ok) return { tapped: false, refusal: guard.refusal, why: guard.why };
-  const sent = await emu.shell(['input', 'tap', String(guard.point.x), String(guard.point.y)]);
-  if (failedCall(sent)) return { tapped: false, refusal: 'not-sent', why: `input tap: ${exitText(sent)}` };
-  return { tapped: true, point: guard.point, why: guard.why };
 }
 
 export interface ReinstallProgress {
@@ -179,7 +142,6 @@ export const reinstallProgress = (): ReinstallProgress => ({ step: 'not started'
 export interface StateRestore {
   restore(run: Run): Promise<Putback>;
   command: string;
-  stateCommand?: string;
 }
 
 export interface LabOptions {
@@ -228,7 +190,7 @@ export async function clearLabEntry(emu: LabEmu, o: ReinstallOptions): Promise<R
   } catch (e) {
     marked = firstLineOf(messageOf(e));
   }
-  if (marked !== 'marked') return nothingDone(`the state file ${nameInLine(o.stateFile)} cannot be marked dirty (${marked})`, stateFileHand(base, o.stateFile, marked, o.putBack?.stateCommand));
+  if (marked !== 'marked') return nothingDone(`the state file ${nameInLine(o.stateFile)} cannot be marked dirty (${marked})`, stateFileHand(base, o.stateFile, marked));
   await dismissChooser(emu);
   o.progress.step = 'started';
   const notProven = (why: string, installed: Installed, hand: string): Reinstalled => ({ ok: false, why: `the reinstall not proven: ${why}; ${installedText(installed)}`, hand: [hand] });

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GIT_SECS, NOT_STARTED, TIMED_OUT, type Call, type CallResult, type Run } from '../../../scripts/truth/batch/bounded.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
-import type { LiveCases, LiveTable } from '../../../scripts/truth/batch/live-table.js';
-import { ancestor, casesOnMain, cellsOnMain, checkout, gitEnv, preconditionLine, SHA_FORMAT, SHOWN_PATHS } from '../../../scripts/truth/batch/preconditions.js';
+import { checkout, gitEnv, preconditionLine, SHOWN_PATHS } from '../../../scripts/truth/batch/preconditions.js';
 import { exitCodeOf, parseVerdictLine, type Summary } from '../../../scripts/truth/batch/words.js';
 
 const HEAD = 'a'.repeat(40);
@@ -65,7 +64,7 @@ describe('checkout — main\'s HEAD, no modified tracked file', () => {
     const g = fakeGit([['status', ok(' M a\nb\0 M c\rd.ts\0')], ...clean]);
     const r = await checkout({ repo: 'r', run: g.run });
     expect(r).toEqual({ ok: false, why: 'the checkout has 2 modified tracked file(s) ("a\\nb", "c\\rd.ts") — the batch runs main as committed' });
-    expect(preconditionLine('kf live verdict', [r])).toBe('kf live verdict: INCONCLUSIVE — precondition: the checkout has 2 modified tracked file(s) ("a\\nb", "c\\rd.ts") — the batch runs main as committed');
+    expect(preconditionLine('kf live verdict', r.ok ? '' : r.why)).toBe('kf live verdict: INCONCLUSIVE — precondition: the checkout has 2 modified tracked file(s) ("a\\nb", "c\\rd.ts") — the batch runs main as committed');
   });
 
   it('a path with a space or a non-ASCII letter is named as it is (status -z quotes nothing)', async () => {
@@ -176,183 +175,19 @@ describe('gitEnv — the repo-locating variables dropped, everything else kept, 
   });
 });
 
-describe('ancestor — a required commit by ancestry, never by a symbol', () => {
-  const SHA = 'abc1234';
-  const known: [string, CallResult][] = [
-    ['cat-file -e', ok()],
-    ['merge-base --is-ancestor', ok()],
-  ];
-
-  it('a known commit, an ancestor of HEAD: ok; cat-file -e <sha>^{commit} first, then merge-base --is-ancestor <sha> HEAD', async () => {
-    const g = fakeGit(known);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA })).toEqual({ ok: true });
-    expect(g.said()).toEqual([TOP, `cat-file -e ${SHA}^{commit}`, `merge-base --is-ancestor ${SHA} HEAD`]);
-  });
-
-  it('the sha format first (7–40 lowercase hex digits): no git call for one that breaks it', async () => {
-    for (const bad of ['abc123', 'ABC1234', 'abc1234 ', 'g'.repeat(7), 'a'.repeat(41), 'HEAD', 'main', 'abc1234^']) {
-      const g = fakeGit(known);
-      expect(await ancestor({ repo: 'r', run: g.run, sha: bad }), bad).toEqual({ ok: false, why: `${JSON.stringify(bad)} is not a commit sha (7–40 hex digits)` });
-      expect(g.calls).toEqual([]);
-    }
-    expect([SHA_FORMAT.test('a'.repeat(7)), SHA_FORMAT.test('0'.repeat(40))]).toEqual([true, true]);
-  });
-
-  it('`what` names the commit the way the batch does (`M_D43=<sha>`); unset, it says so ("M_D43 is not set")', async () => {
-    const g = fakeGit([['merge-base', exit(1)], ...known]);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA, what: 'M_D43' })).toEqual({ ok: false, why: `M_D43=${SHA} is not an ancestor of HEAD (not merged into main yet)` });
-    expect(await ancestor({ repo: 'r', run: g.run, sha: '', what: 'M_D43' })).toEqual({ ok: false, why: 'M_D43 is not set' });
-    expect(await ancestor({ repo: 'r', run: g.run, sha: 'xyz', what: 'M_D43' })).toEqual({ ok: false, why: 'M_D43="xyz" is not a commit sha (7–40 hex digits)' });
-    expect(await ancestor({ repo: 'r', run: g.run, sha: '' })).toEqual({ ok: false, why: 'the commit is not set' });
-  });
-
-  it('a sha that names no commit (unknown, ambiguous, a tree): said with git\'s own first line; ancestry never asked', async () => {
-    const g = fakeGit([['cat-file', exit(128, `fatal: Not a valid object name ${SHA}^{commit}\n`)], ...known]);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA })).toEqual({ ok: false, why: `${SHA} names no commit of this repo (git: fatal: Not a valid object name ${SHA}^{commit})` });
-    expect(g.said()).toEqual([TOP, `cat-file -e ${SHA}^{commit}`]);
-    const quiet = fakeGit([['cat-file', exit(1)], ...known]);
-    expect(await ancestor({ repo: 'r', run: quiet.run, sha: SHA })).toEqual({ ok: false, why: `${SHA} names no commit of this repo` });
-  });
-
-  it('a repo that is no top of a checkout: said before any commit is looked for', async () => {
-    const g = fakeGit([[TOP, ok('/else/where\n')], ...known]);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA })).toEqual({ ok: false, why: 'r is not the top of a git checkout (top is /else/where)' });
-    expect(g.said()).toEqual([TOP]);
-  });
-
-  it('`what` holding a line break is named JSON-quoted in every why, and the block\'s line is made', async () => {
-    const what = 'M\nD43';
-    const whys = [
-      await ancestor({ repo: 'r', run: fakeGit(known).run, sha: '', what }),
-      await ancestor({ repo: 'r', run: fakeGit(known).run, sha: 'xyz', what }),
-      await ancestor({ repo: 'r', run: fakeGit([['cat-file', exit(128)], ...known]).run, sha: SHA, what }),
-      await ancestor({ repo: 'r', run: fakeGit([['merge-base', exit(1)], ...known]).run, sha: SHA, what }),
-    ];
-    expect(whys.map((r) => (r.ok ? '' : r.why))).toEqual(['"M\\nD43" is not set', '"M\\nD43"="xyz" is not a commit sha (7–40 hex digits)', `"M\\nD43"=${SHA} names no commit of this repo`, `"M\\nD43"=${SHA} is not an ancestor of HEAD (not merged into main yet)`]);
-    expect(() => preconditionLine('D43 live verdict', whys)).not.toThrow();
-  });
-
-  it('not an ancestor of HEAD (exit 1): "not merged into main yet"', async () => {
-    const g = fakeGit([['merge-base', exit(1)], ...known]);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA })).toEqual({ ok: false, why: `${SHA} is not an ancestor of HEAD (not merged into main yet)` });
-  });
-
-  it('merge-base failing otherwise (exit 128) is git failing, never "not an ancestor"', async () => {
-    const g = fakeGit([['merge-base', exit(128, 'fatal: bad object')], ...known]);
-    expect(await ancestor({ repo: 'r', run: g.run, sha: SHA })).toEqual({ ok: false, why: 'git merge-base failed (exit 128: fatal: bad object)' });
-  });
-
-  it('past its bound or not started, at either call: said so, never "no commit" or "not an ancestor"', async () => {
-    expect(await ancestor({ repo: 'r', run: fakeGit([['cat-file', timedOut], ...known]).run, sha: SHA })).toEqual({ ok: false, why: `git timed out (cat-file, past its ${GIT_SECS} s bound)` });
-    expect(await ancestor({ repo: 'r', run: fakeGit([['merge-base', timedOut], ...known]).run, sha: SHA, secs: 2 })).toEqual({ ok: false, why: 'git timed out (merge-base, past its 2 s bound)' });
-    expect(await ancestor({ repo: 'r', run: fakeGit([['cat-file', exit(NOT_STARTED, 'spawn git ENOENT')], ...known]).run, sha: SHA })).toEqual({ ok: false, why: 'git could not be started (spawn git ENOENT)' });
-  });
-
-  it('the env handed to git has no repo-locating variable', async () => {
-    const g = fakeGit(known);
-    await ancestor({ repo: 'r', run: g.run, sha: SHA, env: { GIT_DIR: 'x', PATH: '/bin' } });
-    for (const c of g.calls) expect(c.call?.env).toEqual({ PATH: '/bin' });
-  });
-});
-
-function fakeLive(cases: { id: string; platforms?: string[]; group?: string }[], cells: string[] = []) {
-  const asked: unknown[] = [];
-  const live: LiveCases = {
-    selectCases: async (s) => {
-      asked.push(s);
-      return cases.filter((c) => (c.platforms === undefined || c.platforms.includes(s.platform)) && s.groups.includes(c.group ?? 'forms') && (s.only === undefined || s.only.includes(c.id)));
-    },
-    catalogOf: async () => ({ cells: cells.map((id) => ({ id })) }),
-  };
-  const table: LiveTable = async () => live;
-  return { table, asked };
-}
-
-describe('casesOnMain — the live cases a block runs, read from main\'s live-cases.ts table, never grepped', () => {
-  it('all there: ok; selectCases asked for these ids, the platform, the native app and the forms group by default', async () => {
-    const { table, asked } = fakeLive([{ id: 'kf1' }, { id: 'kf2' }, { id: 'kf3' }]);
-    expect(await casesOnMain({ ids: ['kf1', 'kf2'], platform: 'android', table })).toEqual({ ok: true });
-    expect(asked).toEqual([{ platform: 'android', app: 'native', groups: ['forms'], only: ['kf1', 'kf2'] }]);
-  });
-
-  it('a missing id named, every one, in the order asked, each once; the platform, app and groups said', async () => {
-    const { table } = fakeLive([{ id: 'kf1' }, { id: 'p7w', platforms: ['ios'] }]);
-    expect(await casesOnMain({ ids: ['zz', 'kf1', 'p7w', 'zz'], platform: 'android', table })).toEqual({ ok: false, why: "live case(s) zz, p7w not on main's live-cases.ts (android, native app, groups forms)" });
-  });
-
-  it('another app and groups when given', async () => {
-    const { table, asked } = fakeLive([{ id: 'v1', group: 'visibility' }]);
-    expect(await casesOnMain({ ids: ['v1'], platform: 'ios', app: 'react-native', groups: ['forms', 'visibility'], table })).toEqual({ ok: true });
-    expect(asked).toEqual([{ platform: 'ios', app: 'react-native', groups: ['forms', 'visibility'], only: ['v1'] }]);
-    expect(await casesOnMain({ ids: ['v2'], platform: 'ios', app: 'react-native', groups: ['forms', 'visibility'], table })).toEqual({ ok: false, why: "live case(s) v2 not on main's live-cases.ts (ios, react-native app, groups forms, visibility)" });
-  });
-
-  it('no id given: never a pass (a block judged on no case proves nothing)', async () => {
-    const { table, asked } = fakeLive([{ id: 'kf1' }]);
-    expect(await casesOnMain({ ids: [], platform: 'android', table })).toEqual({ ok: false, why: 'no live case id given' });
-    expect(asked).toEqual([]);
-  });
-
-  it('a table that cannot be read: said, never thrown — its selectCases failing, or the table not loading at all (a missing file, a syntax error)', async () => {
-    const live: LiveCases = { selectCases: () => Promise.reject(new Error('catalog: held cell x has no `held`\nstack')), catalogOf: () => Promise.reject(new Error('no')) };
-    expect(await casesOnMain({ ids: ['kf1'], platform: 'android', table: async () => live })).toEqual({ ok: false, why: "main's live cases could not be read: catalog: held cell x has no `held`" });
-    const unloadable: LiveTable = () => Promise.reject(new SyntaxError("Unexpected token ')'\n    at live-cases.ts:3"));
-    expect(await casesOnMain({ ids: ['kf1'], platform: 'android', table: unloadable })).toEqual({ ok: false, why: "main's live cases could not be read: Unexpected token ')'" });
-    expect(await casesOnMain({ ids: ['kf1'], platform: 'android', table: () => Promise.reject('ENOENT') })).toEqual({ ok: false, why: "main's live cases could not be read: ENOENT" });
-  });
-
-  it('an app or a group holding a line break is named JSON-quoted too, and the block\'s line is made', async () => {
-    const { table } = fakeLive([]);
-    const r = await casesOnMain({ ids: ['kf1'], platform: 'android', app: 'na\ntive', groups: ['fo\nrms', 'ensure'], table });
-    expect(r).toEqual({ ok: false, why: "live case(s) kf1 not on main's live-cases.ts (android, \"na\\ntive\" app, groups \"fo\\nrms\", ensure)" });
-    expect(() => preconditionLine('kf live verdict', [r])).not.toThrow();
-  });
-
-  it('an id holding a line break is named JSON-quoted: the line never breaks', async () => {
-    const { table } = fakeLive([{ id: 'kf1' }]);
-    expect(await casesOnMain({ ids: ['k\nf'], platform: 'android', table })).toEqual({ ok: false, why: "live case(s) \"k\\nf\" not on main's live-cases.ts (android, native app, groups forms)" });
-  });
-});
-
-describe('cellsOnMain — the lab cells a block uses, in main\'s catalog', () => {
-  it('all there: ok; one missing or more named, in order, each once', async () => {
-    const { table } = fakeLive([], ['open', 'form-basic', 'carousel-recycler-free']);
-    expect(await cellsOnMain({ ids: ['open', 'carousel-recycler-free'], table })).toEqual({ ok: true });
-    expect(await cellsOnMain({ ids: ['open', 'nope', 'gone', 'nope'], table })).toEqual({ ok: false, why: "cell(s) nope, gone not in main's catalog (fixtures/apps/cells.json)" });
-  });
-
-  it('no id given, or a catalog that cannot be read: never a pass', async () => {
-    const { table } = fakeLive([], ['open']);
-    expect(await cellsOnMain({ ids: [], table })).toEqual({ ok: false, why: 'no cell id given' });
-    const broken: LiveCases = { selectCases: async () => [], catalogOf: () => Promise.reject(new Error('ENOENT cells.json')) };
-    expect(await cellsOnMain({ ids: ['open'], table: async () => broken })).toEqual({ ok: false, why: "main's catalog could not be read: ENOENT cells.json" });
-    expect(await cellsOnMain({ ids: ['open'], table: () => Promise.reject(new Error('Cannot find module live-cases.ts')) })).toEqual({ ok: false, why: "main's live cases could not be read: Cannot find module live-cases.ts" });
-    expect(await cellsOnMain({ ids: ['op\nen'], table })).toEqual({ ok: false, why: "cell(s) \"op\\nen\" not in main's catalog (fixtures/apps/cells.json)" });
-  });
-});
-
 describe('preconditionLine — a precondition not shown makes the block INCONCLUSIVE, naming why', () => {
-  it('all ok: no line', () => {
-    expect(preconditionLine('D43 live verdict', [{ ok: true }, { ok: true, head: HEAD } as never])).toBeUndefined();
-    expect(preconditionLine('D43 live verdict', [])).toBeUndefined();
-  });
-
-  it('one failed: `<label>: INCONCLUSIVE — precondition: <why>`, a verdict line words.ts reads back', () => {
-    const line = preconditionLine('D43 live verdict', [{ ok: true }, { ok: false, why: 'M_D43 is not set' }]);
+  it('`<label>: INCONCLUSIVE — precondition: <why>`, a verdict line words.ts reads back', () => {
+    const line = preconditionLine('D43 live verdict', 'M_D43 is not set');
     expect(line).toBe('D43 live verdict: INCONCLUSIVE — precondition: M_D43 is not set');
-    expect(parseVerdictLine(line ?? '')).toEqual({ label: 'D43 live verdict', verdict: 'INCONCLUSIVE', why: 'precondition: M_D43 is not set' });
-  });
-
-  it('several failed: every why, in order, on one line', () => {
-    expect(preconditionLine('kf live verdict', [{ ok: false, why: 'a' }, { ok: true }, { ok: false, why: 'b' }])).toBe('kf live verdict: INCONCLUSIVE — precondition: a; b');
+    expect(parseVerdictLine(line)).toEqual({ label: 'D43 live verdict', verdict: 'INCONCLUSIVE', why: 'precondition: M_D43 is not set' });
   });
 
   it('a why with a line break is refused (the SUMMARY is read line by line)', () => {
-    expect(() => preconditionLine('kf live verdict', [{ ok: false, why: 'a\nb' }])).toThrow(/line break/);
+    expect(() => preconditionLine('kf live verdict', 'a\nb')).toThrow(/line break/);
   });
 
   it('the SUMMARY\'s exit rule reads it as no FAIL, even when a why says FAIL', () => {
-    const line = preconditionLine('kf live verdict', [{ ok: false, why: 'FAIL in the name of a branch' }]) ?? '';
+    const line = preconditionLine('kf live verdict', 'FAIL in the name of a branch');
     const s: Summary = { name: 'b', runId: '1', checkout: 'OK checkout: x', labs: [], blocks: [{ block: 'kf', lines: [line] }], protectedLines: [], restore: { file: 'R', written: [] }, errors: [] };
     expect(exitCodeOf(s)).toBe(0);
   });

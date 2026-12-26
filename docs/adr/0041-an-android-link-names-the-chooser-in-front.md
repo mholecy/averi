@@ -458,8 +458,8 @@ header holds `icon`, `title` "Open with AveriLab" and `button_bar` with "Just on
 - android-chooser-replies.test.ts adds both trees to its fail-open dumps, so `open_deep_link`'s reply and
   `launch_app`'s `-p` note stay D55's and D55b's byte for byte. It also pins each link's own reply as batch-13
   recorded it. The pre-D55c text is now one literal in that file, shared by every fail-open case.
-- lab-chooser.test.ts pins `safeTap`'s live verdicts (scripts/truth/batch/lab-chooser.ts) on each tree: row 1 and
-  "Just once" give `no-sheet`.
+- lab-chooser.test.ts pinned `safeTap`'s live verdicts on each tree: row 1 and "Just once" gave `no-sheet`. `safeTap`,
+  which no batch called, was removed 2026-12-26.
 
 **Consequences.**
 - Residual: on the real layout the with_default rejection rests on one node, the header's `icon`. The header holds

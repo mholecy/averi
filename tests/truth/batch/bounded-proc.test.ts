@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,13 @@ const pidsIn = async (file: string): Promise<number[]> => {
   const read = readFileSync(file, 'utf8').trim().split(' ').map(Number);
   pids.push(...read);
   return read;
+};
+
+// Kept as idb's group is: the kit keeps by the tool's name.
+const idbNode = (): string => {
+  const link = join(dir, 'idb');
+  symlinkSync(node, link);
+  return link;
 };
 
 describe('bounded over real processes: a call past its bound is gone with its grandchildren (backlog T2 S2, the risk gate)', () => {
@@ -91,7 +98,7 @@ describe('bounded over real processes: a call past its bound is gone with its gr
 
   it('a kept call whose group is empty once its leader ended is not kept: stopKept has nothing to stop', async () => {
     const calls = new Calls(nodeProcess, { graceMs: 200 });
-    expect(await calls.bounded(node, [HELPER, 'echo', 'x'], { secs: 5, keepGroup: true })).toMatchObject({ code: 0 });
+    expect(await calls.bounded(idbNode(), [HELPER, 'echo', 'x'], { secs: 5 })).toMatchObject({ code: 0 });
     expect(await calls.stopKept()).toEqual({ stopped: 0, notSent: [] });
   }, 10_000);
 
@@ -105,10 +112,10 @@ describe('bounded over real processes: a call past its bound is gone with its gr
     expect(await until(() => !alive(grandchild))).toBe(true);
   }, 10_000);
 
-  it('keepGroup: the grandchild (a daemon such as idb_companion) outlives the call, its result after the close grace; stopAll leaves it, stopKept ends it', async () => {
+  it('a kept call (a tool named idb): the grandchild (a daemon such as idb_companion) outlives the call, its result after the close grace; stopAll leaves it, stopKept ends it', async () => {
     const calls = new Calls(nodeProcess, { graceMs: 200, closeGraceMs: 300 });
     const pidfile = join(dir, 'kept.pid');
-    expect(await calls.bounded(node, [HELPER, 'leave', pidfile], { secs: 20, keepGroup: true })).toMatchObject({ code: 0, timedOut: false });
+    expect(await calls.bounded(idbNode(), [HELPER, 'leave', pidfile], { secs: 20 })).toMatchObject({ code: 0, timedOut: false });
     const [grandchild] = await pidsIn(pidfile);
     await sleep(100);
     expect(alive(grandchild)).toBe(true);

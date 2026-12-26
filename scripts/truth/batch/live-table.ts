@@ -13,7 +13,6 @@ export const DEFAULT_GROUPS: readonly string[] = ['forms'];
 
 export interface LiveCases {
   selectCases(s: LiveSelection): Promise<readonly { id: string; sources?: readonly string[] }[]>;
-  catalogOf(): Promise<{ cells: readonly { id: string }[] }>;
 }
 
 export type LiveTable = () => Promise<LiveCases>;
@@ -25,11 +24,3 @@ export const liveTableOf =
     (await import(pathToFileURL(join(resolve(repo), 'scripts/truth/live-cases.ts')).href)) as LiveCases;
 
 export const unreadLive = (e: unknown): string => `main's live cases could not be read: ${firstLineOf(messageOf(e))}`;
-
-export async function loadTable(table: LiveTable): Promise<{ live: LiveCases } | { why: string }> {
-  try {
-    return { live: await table() };
-  } catch (e) {
-    return { why: unreadLive(e) };
-  }
-}

@@ -193,7 +193,7 @@ describe('Calls.bounded — a call in a process group of its own, ended whole pa
     const seam = new FakeSeam();
     seam.holdPipesForEver = true;
     const calls = new Calls(seam, { graceMs: 5, closeGraceMs: 60 });
-    const r = calls.bounded('node', ['x'], { secs: 0.02, keepGroup: true });
+    const r = calls.bounded('idb', ['x'], { secs: 0.02 });
     await tick();
     seam.calls[0].end({ code: 4, signal: null });
     expect(await r).toMatchObject({ code: 4, timedOut: false });
@@ -225,11 +225,11 @@ describe('Calls.bounded — a call in a process group of its own, ended whole pa
     expect(Date.now() - started).toBeLessThan(500);
   });
 
-  it('keepGroup (idb_companion, a daemon the call starts on purpose): no SIGKILL once the leader ended; stopAll leaves it, stopKept ends it: the companion lives through the restores', async () => {
+  it('a kept group (idb_companion, a daemon the call starts on purpose): no SIGKILL once the leader ended; stopAll leaves it, stopKept ends it: the companion lives through the restores', async () => {
     const seam = new FakeSeam();
     seam.leaveGroup = true;
     const calls = new Calls(seam, { graceMs: 5 });
-    const r = calls.bounded('node', ['companion.js'], { secs: 5, keepGroup: true });
+    const r = calls.bounded('idb', ['connect', 'U'], { secs: 5 });
     await tick();
     seam.calls[0].end({ code: 0, signal: null });
     expect(await r).toMatchObject({ code: 0 });
@@ -528,16 +528,16 @@ describe('keepsGroup — which tools start a daemon in their own group', () => {
     for (const tool of ['idb', 'adb', 'xcrun']) expect(KEEPS_GROUP[tool].why.length).toBeGreaterThan(20);
   });
 
-  it('an idb call keeps its group unless it says otherwise; an adb call does not', async () => {
+  it('an idb call keeps its group; an adb call does not', async () => {
     const seam = new FakeSeam();
     const calls = new Calls(seam);
-    for (const [cmd, call] of [['idb', {}], ['idb', { keepGroup: false }], ['adb', {}]] as const) {
-      const r = calls.bounded(cmd, ['x'], call);
+    for (const cmd of ['idb', 'adb']) {
+      const r = calls.bounded(cmd, ['x']);
       await tick();
       seam.calls.at(-1)?.end({ code: 0, signal: null });
       await r;
     }
-    expect(seam.kills).toEqual(['SIGKILL -101', 'SIGKILL -102']);
+    expect(seam.kills).toEqual(['SIGKILL -101']);
   });
 });
 
@@ -606,25 +606,6 @@ describe('a kept group is checked before it is kept and before it is killed: a r
     await r;
     expect((await calls.stopKept()).stopped).toBe(1);
     expect(seam.kills).toEqual(['SIGTERM -100', 'SIGKILL -100']);
-  });
-});
-
-describe('stopKept(owner) — a block ends its own kept groups (final check)', () => {
-  it('only the groups its calls were kept with; stopKept() all the others; a group stopped is not stopped again', async () => {
-    const seam = new FakeSeam();
-    seam.leaveGroup = true;
-    const calls = new Calls(seam, { graceMs: 5 });
-    for (const owner of ['kf', 'T6', undefined]) {
-      const r = calls.bounded('idb', ['connect', 'U'], { owner });
-      await tick();
-      seam.calls.at(-1)?.end({ code: 0, signal: null });
-      await r;
-    }
-    expect(await calls.stopKept('kf')).toEqual({ stopped: 1, notSent: [] });
-    expect(seam.kills).toEqual(['SIGTERM -100', 'SIGKILL -100']);
-    expect(await calls.stopKept('kf')).toEqual({ stopped: 0, notSent: [] });
-    expect(await calls.stopKept()).toEqual({ stopped: 2, notSent: [] });
-    expect(seam.kills.slice(2).sort()).toEqual(['SIGKILL -101', 'SIGKILL -102', 'SIGTERM -101', 'SIGTERM -102']);
   });
 });
 

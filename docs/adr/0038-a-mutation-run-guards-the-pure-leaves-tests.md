@@ -54,6 +54,11 @@ Amended 2026-12-12 (A207: util/error-message.ts joined the `reading` group — s
 Amended 2026-12-23 (A230: ui-tree/listed-beside.ts joined the `scene` group — see the A230 amendment at the end).
 Amended 2026-12-23 (A230, A234: ui-tree/frame-shown.ts joined the `scene` group and scripts/truth/batch/android-rn.ts
 the `lab` group — see the last amendment).
+Amended 2026-12-26: the parts of the batch kit no batch script uses were removed, so the T2 amendment tells them as they
+were: records.ts and a block's asks and record, its own preconditions, complete() and details, restoreHand, `keepGroup`
+and stopKept(owner); ancestor, casesOnMain, cellsOnMain and loadTable; the text knobs and atMost; safeTap, tapSafely and
+treeOf; the role and clipboard reads (withReads, compareReads); sanitizeFixture, keepTree, probeRestore, chooserStretch,
+endStretch, requireBuild and rejudgeSecs. The baselines of the modules they left are from before the removal.
 
 ## Context
 

@@ -38,7 +38,6 @@ class HedgedSeam extends FakeSeam {
 const table: LiveTable = async () =>
   ({
     selectCases: async (s) => (s.groups.includes('carousel') ? UNAIMABLE_LEGS.map((id) => ({ id })) : []),
-    catalogOf: async () => ({ cells: [{ id: 'open' }] }),
   }) satisfies LiveCases;
 
 let root: string;

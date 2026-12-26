@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
-import { A41_BLOCK_IDS, A41_SECS, EXPECTED_OVERHEAD_SECS, EXPECTED_SECS, labA41Ios, siblingDir } from '../../../scripts/truth/batch/lab-a41-ios.js';
+import { A41_BLOCK_IDS, A41_SECS, labA41Ios, siblingDir } from '../../../scripts/truth/batch/lab-a41-ios.js';
 import type { LiveCases, LiveTable } from '../../../scripts/truth/batch/live-table.js';
 import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { A41_CHILD_NAMES, A41_CHILDREN } from '../../../scripts/perf/a41.js';
@@ -44,7 +44,23 @@ class A41Seam extends FakeSeam {
   }
 }
 
-const table: LiveTable = async () => ({ selectCases: async () => [], catalogOf: async () => ({ cells: [{ id: 'open' }] }) }) satisfies LiveCases;
+/**
+ * In seconds, on the lab with WebDriverAgent already built. EXPECTED_OVERHEAD_SECS: the lab block, 8 health checks, and
+ * the window's backup and restore.
+ */
+const EXPECTED_SECS: Record<keyof typeof A41_SECS, number> = {
+  golden: 20,
+  'baseline-idb': 200,
+  'hit-test': 100,
+  'baseline-wda': 240,
+  'wda-cold': 90,
+  'auto-tap': 200,
+  cadence: 480,
+  report: 5,
+};
+const EXPECTED_OVERHEAD_SECS = 26 + 8 * 4 + 15;
+
+const table: LiveTable = async () => ({ selectCases: async () => [] }) satisfies LiveCases;
 
 let root: string;
 let repo: string;

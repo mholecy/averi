@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { LAB_APP, pause } from '../lab-device.js';
 import type { WindowSpec } from './abort.js';
 import type { Asked } from './cases.js';
-import { boundFor, CLOSE_GRACE_MS, GRACE_MS, type Call, type CallResult, type Run } from './bounded.js';
+import { boundFor, CLOSE_GRACE_MS, GRACE_MS, type CallResult, type Run } from './bounded.js';
 import { freshIn, type BatchFs } from './io.js';
 import { PROTECTED, protectedLine, type ProtectedRead } from './ios-defaults.js';
 import { backup, compare, domainsHand, LabSim, readProtected, restore } from './ios-domains.js';
@@ -21,7 +21,6 @@ export const RESET_WAIT_MS = 3000;
 export const ALERT_WAIT_MS = 1000;
 export const ALERT_TAPS = 2;
 export const HOST_SECS = 10;
-export const IOS_NEED = 'ios';
 /** Its two calls' own bounds, each with its stop: the end's read then always reaches the SUMMARY. */
 export const IOS_END_SECS = 2 * (boundFor('xcrun', [])! + (GRACE_MS + CLOSE_GRACE_MS) / 1000);
 
@@ -54,8 +53,8 @@ export class IosSim {
     return new IosSim(this.sim.using(run), run, this.wait);
   }
 
-  simctl(words: readonly string[], call?: Call): Promise<CallResult> {
-    return this.run('xcrun', ['simctl', ...words], call);
+  simctl(words: readonly string[]): Promise<CallResult> {
+    return this.run('xcrun', ['simctl', ...words]);
   }
 
   idb(words: readonly string[]): Promise<CallResult> {
@@ -199,15 +198,12 @@ export async function installedCells(lab: IosSim, o: { repo: string; labDir: str
 
 export interface IosLabOptions {
   build?: BuildRef;
-  requireBuild?: boolean;
-  reset?: boolean;
   wait?: (ms: number) => Promise<unknown>;
 }
 
 export interface IosLab {
   need: NeedSpec;
   open(c: { bounded: Run; config: BatchConfig; fs: BatchFs }): Promise<Opened<IosSim>>;
-  endStretch(ctx: BlockCtx, lab: IosSim): Promise<void>;
   lastly: LastStep;
 }
 
@@ -218,13 +214,13 @@ export function iosLab(o: IosLabOptions = {}): IosLab {
   let guarded: string | undefined;
   const open: IosLab['open'] = async (c) => (c.config.udid === undefined ? { ok: false, why: NO_UDID } : IosSim.open(c.config.udid, c.bounded, { fs: c.fs, wait: o.wait }));
   const check = (c: NeedCtx): Promise<NeedResult> =>
-    checkDevice<IosSim>(c, o, {
+    checkDevice<IosSim>(c, o.build, {
       async open() {
         const opened = await open(c);
         if (!opened.ok) return opened;
         const lab = opened.value;
         guarded = lab.udid;
-        const done: ResetResult = o.reset === false ? { ok: true } : await reset(c, lab);
+        const done = await reset(c, lab);
         if (!done.ok) return { ok: false, why: `the initial iOS reset failed: ${done.why}` };
         start = await readProtected(lab.sim);
         c.step('NOTE', `${PROTECTED.domain}'s finportal key at the iOS stretch's start: ${readText(start)} (read only: no batch writes it)`);
@@ -236,7 +232,7 @@ export function iosLab(o: IosLabOptions = {}): IosLab {
         const why = await installedCells(lab, { repo: c.config.repo, labDir: c.labDir });
         return why === undefined ? { how: "the installed cells.json is main's" } : { why };
       },
-      describe: (lab) => `${lab.sim.description}${o.reset === false ? '' : ', reset'}`,
+      describe: (lab) => `${lab.sim.description}, reset`,
     });
   const alive = async (c: NeedCtx): Promise<NeedResult> => {
     const opened = await open(c);
@@ -252,9 +248,6 @@ export function iosLab(o: IosLabOptions = {}): IosLab {
   return {
     need: { check, alive, end, endSecs: IOS_END_SECS, endUnread: (why) => lineAt({ state: 'unreadable', why }) },
     open,
-    async endStretch(ctx, lab) {
-      ctx.protectedLine(lineAt(await readProtected(lab.sim)));
-    },
     lastly: endLabProcesses(() => guarded, o.wait),
   };
 }
@@ -291,7 +284,6 @@ export function wdaWindowSpec(lab: IosSim, stateFile: string, o: { block?: strin
 export interface WdaWindowOptions {
   runs?: readonly { name: string; asked: Asked }[];
   work(): Promise<void>;
-  stateFile?: string;
   secs?: number;
 }
 
@@ -301,7 +293,7 @@ export interface WdaWindowOptions {
  */
 export async function wdaWindow(ctx: BlockCtx, lab: IosSim, o: WdaWindowOptions): Promise<{ ran: boolean; putBack: boolean; warnings: string[] }> {
   for (const r of o.runs ?? []) ctx.asksLive(r.name, r.asked);
-  const stateFile = o.stateFile ?? join(ctx.dir, STATE_FILE);
+  const stateFile = join(ctx.dir, STATE_FILE);
   const warnings: string[] = [];
   const check = async (label: string): Promise<ResetResult> => {
     const done = await iosCheck(ctx, lab, label);

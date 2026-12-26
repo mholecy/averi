@@ -186,28 +186,14 @@ export function stepsOfRun(steps: string, name: string, runId: string): string[]
 
 export const DETAIL_CHARS = 700;
 
-export interface DetailSpec {
-  file: string;
-  match?: RegExp;
-  cut?: number;
-}
-
-/** String#search, so a g flag holds no state between lines. */
-export function detailLines(spec: DetailSpec, text: string): string[] {
-  const keep = (l: string): boolean => (spec.match === undefined ? !l.startsWith('==') : l.search(spec.match) >= 0);
-  return linesOf(text)
-    .filter((l) => l !== '' && keep(l))
-    .map((l) => `   ${[...l].slice(0, spec.cut ?? DETAIL_CHARS).join('')}`);
-}
-
-export function detailsLines(d: { checkout: string; runId: string; stepsFile: string; steps: readonly string[]; blocks: readonly { id: string; dir: string; lines: readonly string[] }[]; out: string }): string[] {
+export function detailsLines(d: { checkout: string; runId: string; stepsFile: string; steps: readonly string[]; blocks: readonly { id: string; dir: string }[]; out: string }): string[] {
   return [
     '',
     '================================ details ================================',
     d.checkout,
     `-- steps of this run (${d.runId}; the whole log: ${d.stepsFile})`,
     ...d.steps,
-    ...d.blocks.flatMap((b) => [`-- ${b.id} (${b.dir}/)`, ...b.lines]),
+    ...d.blocks.map((b) => `-- ${b.id} (${b.dir}/)`),
     `== DONE — all outputs in ${d.out}/<block>/run-${d.runId} ==`,
   ];
 }
@@ -217,11 +203,6 @@ export const LIVE_TS = 'scripts/truth/live.ts';
 export interface DeviceIds {
   udid?: string;
   serial?: string;
-}
-
-export interface LiveBounds {
-  secs: number;
-  rejudgeSecs?: number;
 }
 
 export interface LiveRunSpec {
@@ -257,9 +238,9 @@ export const liveArgs = ({ repo, asked, device, record }: LiveRunSpec & { device
 
 export const REJUDGE_SECS = 120;
 
-export const liveCalls = ({ repo, secs, rejudgeSecs, files }: LiveBounds & { repo: string; files: { log: string; summary: string } }) => ({
+export const liveCalls = ({ repo, secs, files }: { repo: string; secs: number; files: { log: string; summary: string } }) => ({
   live: { secs, cwd: repo, log: files.log },
-  rejudge: { secs: rejudgeSecs ?? REJUDGE_SECS, cwd: repo, log: files.summary },
+  rejudge: { secs: REJUDGE_SECS, cwd: repo, log: files.summary },
 });
 
 export const rejudgeArgs = ({ repo, asked, record, failures }: LiveRunSpec & { failures: string }): string[] => [

@@ -71,8 +71,6 @@ export interface WorldOptions {
   reachable?: boolean;
   installed?: boolean;
   apkCells?: string;
-  roles?: [string, string];
-  clipboard?: [string, string];
   /** `stale`: the companion ended but its entry stayed; every idb call then fails until `idb disconnect` drops it. */
   companion?: 'none' | 'live' | 'stale';
   disconnectFails?: 'exit' | 'timeout';
@@ -97,7 +95,6 @@ export function labWorld(o: WorldOptions) {
     installed: o.installed ?? true,
     apkCells: o.apkCells ?? CATALOG,
     rnApk: undefined as string | undefined,
-    readsAt: { roles: 0, clipboard: 0 },
     listed: new Set<number>(),
     alertUp: (o.alertTaps ?? 0) > 0,
     reachable: () => o.reachable !== false,
@@ -265,15 +262,8 @@ export function labWorld(o: WorldOptions) {
     // On API 33 an uninstall clears the app's preferred entries.
     if (said === `uninstall ${LAB_APP.native.package}`) return (st.installed = false), (st.preferred = PREFERRED), ok('Success');
     if (said === 'shell input keyevent KEYCODE_HOME' || said === 'shell input keyevent KEYCODE_BACK') return ok();
-    if (said === 'shell cmd role get-role-holders android.app.role.BROWSER') return readAt('roles', o.roles, 'role-holders-api33-b9-unknown-command.txt', 255);
-    if (said === 'shell cmd clipboard help') return readAt('clipboard', o.clipboard, 'clipboard-help-api33-b9.txt', 0);
     return exit(2, `adb ${said}`);
   };
-  const readAt = (what: 'roles' | 'clipboard', pair: [string, string] | undefined, file: string, code: number): Result => {
-    const n = st.readsAt[what]++;
-    return pair === undefined ? { code, out: fixture(file), err: '' } : ok(`${pair[Math.min(n, 1)]}\n`);
-  };
-
   const answer = (cmd: string, args: readonly string[], call: { cwd?: string } = {}): Result | undefined => {
     const said = args.join(' ');
     calls.push(`${cmd.endsWith('node') || cmd === process.execPath ? 'node' : cmd} ${said}`);

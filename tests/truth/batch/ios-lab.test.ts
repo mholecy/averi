@@ -14,7 +14,6 @@ import {
   health,
   HOST_SECS,
   IOS_END_SECS,
-  IOS_NEED,
   iosCheck,
   iosLab,
   IosSim,
@@ -83,16 +82,11 @@ function blockCtx(run: Run = runOf(world), id = 'D43') {
     print: () => {},
     open: (name: string, spec: WindowSpec) => (windows.set(name, spec), void events.push(`open ${name}`)),
     close: (name: string) => (windows.delete(name), void events.push(`close ${name}`)),
-    stopKept: async () => {},
     verdict: (v: string, why?: string) => void events.push(`verdict ${verdictLine('D43 live verdict', v as 'PASS', why)}`),
     verdictLines: (lines: readonly string[]) => void events.push(...lines.map((l) => `verdict ${l}`)),
-    restoreHand: (hand: readonly string[]) => void events.push(...hand.map((h) => `hand ${h}`)),
     verdictAndHand: (r: { line: string; hand: readonly string[] }) => void events.push(`verdict ${r.line}`, ...r.hand.map((h) => `hand ${h}`)),
-    protectedLine: (l: string) => void events.push(`protected ${l}`),
     liveRun: async () => ({ live: { word: 'OK' as const, why: 'exit 0' } }),
     asksLive: (name: string) => void events.push(`asks ${name}, state ${existsSync(join(dir, id, 'state.json')) ? 'there' : 'none'}`),
-    asks: () => {},
-    record: () => {},
   } satisfies BlockCtx;
   mkdirSync(ctx.dir, { recursive: true });
   return { ctx, events, windows };
@@ -240,12 +234,11 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
     expect(readFileSync(join(dir, 'lab', 'ios-installed-cells.json'), 'utf8')).toBe(CATALOG);
     expect(steps).toContain("NOTE com.apple.launchservices.schemeapproval's finportal key at the iOS stretch's start: absent (read only: no batch writes it)");
     expect(words()).toContain(`xcrun simctl get_app_container ${LAB_UDID} dev.averi.lab app`);
-    expect(IOS_NEED).toBe('ios');
   });
 
   it('the finportal key\'s first read in its step: a value as it is, an unreadable read with why (batch-8: absent is never unreadable)', async () => {
     fresh({ finportal: 'yes' });
-    const check = () => (iosLab({ wait, reset: false }).need as { check(c: NeedCtx): Promise<unknown> }).check;
+    const check = () => (iosLab({ wait }).need as { check(c: NeedCtx): Promise<unknown> }).check;
     await check()(needCtx());
     expect(steps).toContain("NOTE com.apple.launchservices.schemeapproval's finportal key at the iOS stretch's start: yes (read only: no batch writes it)");
     steps.length = 0;
@@ -253,10 +246,9 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
     expect(steps).toContain("NOTE com.apple.launchservices.schemeapproval's finportal key at the iOS stretch's start: unreadable (past its bound (exit 142)) (read only: no batch writes it)");
   });
 
-  it('reset: false asks no reset (no shutdown, no boot); an empty container path is no app; an app with no cells.json keeps no copy', async () => {
-    const check = (run: Run) => (iosLab({ wait, reset: false }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx(run));
+  it('an empty container path is no app; an app with no cells.json keeps no copy', async () => {
+    const check = (run: Run) => (iosLab({ wait }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx(run));
     await check(runOf(world));
-    expect(words().some((w) => /simctl (shutdown|boot)/.test(w))).toBe(false);
     const empty = await check(async (cmd, args, call) => (args.includes('get_app_container') ? { code: 0, timedOut: false, signal: null, out: ' \n', err: '' } : runOf(world)(cmd, args, call)));
     expect(empty).toEqual({ ok: false, why: 'the lab app is not installed (simctl get_app_container: no path) (rerun with ONLY=lab,…)' });
     rmSync(join(dir, 'lab', 'ios-installed-cells.json'));
@@ -279,10 +271,10 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
     const check = (o = {}) => (iosLab({ wait, ...o }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
     expect(await check()).toEqual({ ok: false, why: 'the initial iOS reset failed: simctl boot: exit 149 Unable to boot device' });
     fresh({ appCells: '{"cells":[]}\n' });
-    expect(await check({ reset: false })).toEqual({ ok: false, why: `the installed app (${world.app})'s cells.json is not main's (rerun with ONLY=lab,…)` });
+    expect(await check()).toEqual({ ok: false, why: `the installed app (${world.app})'s cells.json is not main's (rerun with ONLY=lab,…)` });
     fresh({ appCells: null });
-    expect(await check({ reset: false })).toEqual({ ok: false, why: 'the lab app is not installed (simctl get_app_container: exit 2 No such file or directory) (rerun with ONLY=lab,…)' });
-    expect(await check({ reset: false, build: builtRef(join(dir, 'no-such.app')) })).toEqual({ ok: false, why: `this run's build not installed (simctl install: exit 2 no app at ${join(dir, 'no-such.app')})` });
+    expect(await check()).toEqual({ ok: false, why: 'the lab app is not installed (simctl get_app_container: exit 2 No such file or directory) (rerun with ONLY=lab,…)' });
+    expect(await check({ build: builtRef(join(dir, 'no-such.app')) })).toEqual({ ok: false, why: `this run's build not installed (simctl install: exit 2 no app at ${join(dir, 'no-such.app')})` });
   });
 
   it('this run\'s build: installed before the cells are compared, said in the how', async () => {
@@ -291,18 +283,17 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
     mkdirSync(app);
     writeFileSync(join(app, 'cells.json'), CATALOG);
     const ref = builtRef(app);
-    const r = await (iosLab({ wait, reset: false, build: ref }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
-    expect(r).toEqual({ ok: true, how: "averi-lab iPhone 17 simulator, iOS 27.0; this run's build installed; the installed cells.json is main's" });
+    const r = await (iosLab({ wait, build: ref }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
+    expect(r).toEqual({ ok: true, how: "averi-lab iPhone 17 simulator, iOS 27.0, reset; this run's build installed; the installed cells.json is main's" });
     expect(words()).toContain(`xcrun simctl install ${LAB_UDID} ${app}`);
     expect(ref.asked).toBe(1);
   });
 
-  it('this run\'s build failed: a WARN — its why, the app already installed is used — unless the batch requires the build', async () => {
+  it('this run\'s build failed: a WARN — its why, the app already installed is used', async () => {
     const failed = { ensure: async () => ({ ok: false as const, why: 'the iOS build failed (exit 65; ios-build.log)' }), built: () => undefined };
-    const check = (o: object) => (iosLab({ wait, reset: false, ...o }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
-    expect(await check({ build: failed })).toEqual({ ok: true, warning: 'the iOS build failed (exit 65; ios-build.log); the app already installed is used', how: "averi-lab iPhone 17 simulator, iOS 27.0; not rebuilt; the installed cells.json is main's" });
+    const check = (o: object) => (iosLab({ wait, ...o }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
+    expect(await check({ build: failed })).toEqual({ ok: true, warning: 'the iOS build failed (exit 65; ios-build.log); the app already installed is used', how: "averi-lab iPhone 17 simulator, iOS 27.0, reset; not rebuilt; the installed cells.json is main's" });
     expect(words().some((w) => w.includes('simctl install'))).toBe(false);
-    expect(await check({ build: failed, requireBuild: true })).toEqual({ ok: false, why: "this run's build failed, and the batch requires it: the iOS build failed (exit 65; ios-build.log)" });
   });
 
   it('alive: the guard, then describe-all (a read; no swipe, no reset)', async () => {
@@ -315,32 +306,10 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
   });
 });
 
-describe('the iOS stretch\'s end: the finportal key read again, its line to the protected-key slot (batch-8\'s VOID)', () => {
-  async function stretch(o: Omit<WorldOptions, 'dir'>, startRead = true) {
-    fresh(o);
-    const ios = iosLab({ wait, reset: false });
-    if (startRead) await (ios.need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
-    world.st.restored = true;
-    const { ctx, events } = blockCtx();
-    await ios.endStretch(ctx, await simOf());
-    return events;
-  }
-
-  it('unchanged (absent at both ends, or the same value): OK', async () => {
-    expect(await stretch({})).toEqual(["protected OK   com.apple.launchservices.schemeapproval's -->sk.finportal.myport unchanged (absent; read only)"]);
-    expect(await stretch({ finportal: '1' })).toEqual(["protected OK   com.apple.launchservices.schemeapproval's -->sk.finportal.myport unchanged (1; read only)"]);
-  });
-
-  it('CHANGED: a FAIL line; the start never read: an ERROR line — never unchanged', async () => {
-    expect((await stretch({ finportal: '1', finportalEnd: '2' }))[0]).toMatch(/^protected FAIL com\.apple\.launchservices\.schemeapproval's -->sk\.finportal\.myport CHANGED: 1 at the start, 2 at the end/);
-    expect((await stretch({}, false))[0]).toMatch(/unread: unreadable \(not read at the iOS stretch's start\) at the start, absent at the end/);
-  });
-});
-
 describe('the ios need\'s end: the runner calls it once the blocks are done; the finportal key read again, its line to the protected-key slot', () => {
   async function ended(o: Omit<WorldOptions, 'dir'>, c: { startRead?: boolean; udid?: string | null } = {}) {
     fresh(o);
-    const ios = iosLab({ wait, reset: false });
+    const ios = iosLab({ wait });
     const need = ios.need as { check(c: NeedCtx): Promise<unknown>; end(c: NeedEndCtx): Promise<void> };
     if (c.startRead !== false) await need.check(needCtx());
     world.st.restored = true;
@@ -350,12 +319,13 @@ describe('the ios need\'s end: the runner calls it once the blocks are done; the
     return { lines, calls: words(from) };
   }
 
-  it('unchanged: OK; CHANGED: FAIL — read through the guard again, a read only', async () => {
+  it('unchanged (the same value, or absent at both ends): OK; CHANGED: FAIL — read through the guard again, a read only', async () => {
     const what = "com.apple.launchservices.schemeapproval's -->sk.finportal.myport";
     expect(await ended({ finportal: '1' })).toEqual({
       lines: [`OK   ${what} unchanged (1; read only)`],
       calls: ['xcrun simctl list devices -j', `xcrun simctl spawn ${LAB_UDID} defaults read com.apple.launchservices.schemeapproval com.apple.CoreSimulator.CoreSimulatorBridge-->sk.finportal.myport`],
     });
+    expect((await ended({})).lines).toEqual([`OK   ${what} unchanged (absent; read only)`]);
     expect((await ended({ finportal: '1', finportalEnd: '2' })).lines).toEqual([`FAIL ${what} CHANGED: 1 at the start, 2 at the end — no batch writes it: read it by hand (batch-5's backup stays read only)`]);
   });
 
@@ -370,7 +340,7 @@ describe('the ios need\'s end: the runner calls it once the blocks are done; the
 
   it('its unread line, for the runner when its end threw or passed its bound: the key named, unread, why — never unchanged', async () => {
     fresh({ finportal: '1' });
-    const ios = iosLab({ wait, reset: false });
+    const ios = iosLab({ wait });
     const need = ios.need as { check(c: NeedCtx): Promise<unknown>; endUnread(why: string): string };
     await need.check(needCtx());
     expect(need.endUnread('its end threw: gone')).toBe("ERROR com.apple.launchservices.schemeapproval's -->sk.finportal.myport unread: 1 at the start, unreadable (its end threw: gone) at the end — no batch writes it: read it by hand (batch-5's backup stays read only)");
@@ -557,7 +527,7 @@ describe('the run\'s last step: the lab\'s WebDriverAgent and idb_companion ende
   });
 
   it('after the need\'s check: the WDA\'s patterns, port 8120, the companion — a NOTE; one that fails a WARN naming it', async () => {
-    const ios = iosLab({ wait, reset: false });
+    const ios = iosLab({ wait });
     await (ios.need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
     steps.length = 0;
     const run = runOf(world);
@@ -612,7 +582,7 @@ describe("batch-13 fixes: idb's companion entry dropped after every companion en
       { words: `idb disconnect ${LAB_UDID}`, secs: HOST_SECS },
     ]);
     expect(world.st.companion).toBe('none');
-    expect(await (iosLab({ wait, reset: false }).need as { alive(c: NeedCtx): Promise<unknown> }).alive(needCtx())).toEqual({ ok: true, how: 'idb answers' });
+    expect(await (iosLab({ wait }).need as { alive(c: NeedCtx): Promise<unknown> }).alive(needCtx())).toEqual({ ok: true, how: 'idb answers' });
   });
 
   it('batch-13: a disconnect that fails or passes its bound is a warning on the need line, the need judged by its own checks', async () => {

@@ -7,6 +7,7 @@ import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import type { LiveCases, LiveTable } from '../../../scripts/truth/batch/live-table.js';
 import type { Ended, KillResult, ProcessSeam, StartOptions, Started } from '../../../scripts/truth/batch/proc.js';
 import { NEED_END_SECS, runBatch, type BatchResult, type Block, type NeedCheck as NeedCtxCheck, type NeedCtx, type NeedEndCtx, type NeedSpec, type RunBatchOptions, type RunIo } from '../../../scripts/truth/batch/runner.js';
+import { REJUDGE_SECS } from '../../../scripts/truth/batch/runner-lines.js';
 import { LIVE_GOLDEN_HEADER } from '../../../scripts/truth/batch/steps.js';
 import type { KnobSpec } from '../../../scripts/truth/batch/select.js';
 import { exitCodeOf, summaryLines } from '../../../scripts/truth/batch/words.js';
@@ -101,7 +102,6 @@ const git =
     if (said === 'rev-parse --show-toplevel') return ok(`${nodeFs.real(args[1])}\n`);
     if (said.startsWith('rev-parse --verify')) return ok(`${HEAD}\n`);
     if (said.includes('status')) return ok('');
-    if (said.startsWith('cat-file') || said.startsWith('merge-base')) return ok();
     return undefined;
   };
 
@@ -123,7 +123,6 @@ const probes: Rule = (cmd, args) => {
 const table: LiveTable = async () =>
   ({
     selectCases: async (s) => ['kf1', 'kf2', 'kf3', 'p7w'].filter((id) => s.only === undefined || s.only.includes(id)).map((id) => ({ id })),
-    catalogOf: async () => ({ cells: [{ id: 'open' }, { id: 'form-basic' }] }),
   }) satisfies LiveCases;
 
 let root: string;
@@ -149,9 +148,14 @@ const summary = () => text(join(dirOf('meta'), 'summary.txt')).split('\n').slice
 const outText = () => text(join(dirOf('meta'), 'batch-t.out'));
 const KF: Asked = { platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1', 'kf2', 'kf3'] };
 
+const PROTECTED = "OK   com.apple.launchservices.schemeapproval's finportal key unchanged (no batch writes it)";
+
 const needs = {
   android: async () => ({ ok: true as const, how: 'emulator-5554, averi_lab' }),
-  ios: async () => ({ ok: true as const, how: 'averi-lab iPhone 17' }),
+  ios: {
+    check: async () => ({ ok: true as const, how: 'averi-lab iPhone 17' }),
+    end: async (c: NeedEndCtx) => c.protectedLine(PROTECTED),
+  },
 };
 
 function result(blocks: Block[], over: Partial<Pick<RunBatchOptions<KnobSpec>, 'knobs' | 'needs' | 'batchReasons' | 'lastly' | 'holdCheckout'>> & { env?: Record<string, string>; argv?: string[]; io?: Partial<RunIo> } = {}): Promise<BatchResult> {
@@ -188,7 +192,6 @@ async function goFaked(...args: Parameters<typeof go>): Promise<number> {
 
 const COMPARE_WARN = 'D43 WDA-window compare: WARN — com.apple.Accessibility: ApplicationAccessibilityEnabled bool false → int 0 — the state file marked dirty again; the hand lines are in RESTORE';
 const LATE_HAND = 'D43 (iOS, changed after the restore — a late writer): xcrun simctl spawn U-1 defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool false';
-const PROTECTED = "OK   com.apple.launchservices.schemeapproval's finportal key unchanged (no batch writes it)";
 
 const kfBlock = (over: Partial<Block> = {}): Block => ({
   id: 'kf',
@@ -196,7 +199,6 @@ const kfBlock = (over: Partial<Block> = {}): Block => ({
   needs: ['android'],
   run: async (ctx) => void (await ctx.liveRun('android-kf-1', KF, { secs: 60 })),
   judge: async () => ['kf live kf1: PASS', 'kf live verdict: PASS — kf1, kf2, kf3 ok'],
-  details: [{ file: 'android-kf-1.rejudge.txt', match: /^- / }],
   ...over,
 });
 const d43Block = (over: Partial<Block> = {}): Block => ({
@@ -209,7 +211,6 @@ const d43Block = (over: Partial<Block> = {}): Block => ({
     ctx.close('D43 WDA window');
     ctx.verdictAndHand({ line: COMPARE_WARN, hand: [LATE_HAND] });
     ctx.verdict('PASS', 'p7w ok under wda');
-    ctx.protectedLine(PROTECTED);
   },
   ...over,
 });
@@ -261,7 +262,7 @@ describe('a fake two-block batch, one Android and one iOS block: the whole SUMMA
     expect(at('======== SUMMARY')).toBeGreaterThan(at('================================ details'));
   });
 
-  it('the details before the SUMMARY: this run\'s steps and each block\'s detail lines', async () => {
+  it('the details before the SUMMARY: this run\'s steps and each block\'s folder', async () => {
     await go([kfBlock(), d43Block()]);
     const o = outText().split('\n');
     const from = o.indexOf('================================ details ================================');
@@ -269,8 +270,7 @@ describe('a fake two-block batch, one Android and one iOS block: the whole SUMMA
     expect(details[1]).toBe("OK checkout: main's HEAD aaaaaaaa, clean");
     expect(details[2]).toBe(`-- steps of this run (${ID}; the whole log: ${join(out, 'steps.log')})`);
     expect(details[3]).toBe(`09:44:26 ---- batch-t run ${ID}, blocks kf,D43`);
-    expect(details).toContain(`-- kf (${dirOf('kf')}/)`);
-    expect(details.slice(details.indexOf(`-- kf (${dirOf('kf')}/)`) + 1, details.indexOf(`-- D43 (${dirOf('D43')}/)`))).toEqual(['   - ok kf1 form-basic: says — fine', '   - ok kf2 form-basic: says — fine', '   - ok kf3 form-basic: says — fine']);
+    expect(details[details.indexOf(`-- kf (${dirOf('kf')}/)`) + 1]).toBe(`-- D43 (${dirOf('D43')}/)`);
     expect(details).toContain(`== DONE — all outputs in ${out}/<block>/run-${ID} ==`);
   });
 
@@ -409,11 +409,13 @@ describe('the run\'s folders: one fresh run-<id> per wanted block, and the lab f
 
   it('a block named lab is that folder; made even when not wanted', async () => {
     let seen: { dir: string; lab: string } | undefined;
-    await go([plain('lab', { run: async (ctx) => void (seen = { dir: ctx.dir, lab: ctx.labDir }) }), plain('kf')], { env: { ONLY: 'kf' } });
+    const lab = plain('lab', { run: async (ctx) => void (seen = { dir: ctx.dir, lab: ctx.labDir }) });
+    await go([lab, plain('kf')], { env: { ONLY: 'kf' } });
     expect(existsSync(dirOf('lab'))).toBe(true);
-    seen = undefined;
-    await go([plain('lab', { run: async (ctx) => void (seen = { dir: ctx.dir, lab: ctx.labDir }) })], { io: { pid: 4243 } });
-    expect(seen).toEqual({ dir: join(out, 'lab', 'run-20261105-094426-4243'), lab: join(out, 'lab', 'run-20261105-094426-4243') });
+    expect(seen).toBeUndefined();
+    await go([lab], { io: { pid: 4243 } });
+    const dir = join(out, 'lab', 'run-20261105-094426-4243');
+    expect(seen).toEqual({ dir, lab: dir });
   });
 });
 
@@ -433,34 +435,25 @@ describe('a block\'s ctx: its steps, its lines, its folder (S1\'s steps.ts under
     expect(summary().slice(2, 4)).toEqual(['kf live kf1: PASS', 'kf verdict: PASS']);
   });
 
-  it('a verdict or protected-key line holding a line break is the batch\'s mistake: thrown (the abort), and the abort SUMMARY is still printed', async () => {
+  it('a verdict line holding a line break is the batch\'s mistake: thrown (the abort), and the abort SUMMARY is still printed', async () => {
     expect(await go([plain('kf', { run: async (ctx) => ctx.verdictAndHand({ line: 'kf verdict: PASS\nx', hand: [] }) })])).toBe(130);
     expect(summary()[0]).toBe('======== SUMMARY');
     expect(summary().join('\n')).toContain("by an error: kf's verdict line holds a line break");
-    rmSync(out, { recursive: true, force: true });
-    seam = new FakeSeam([git(), probes, live()]);
-    expect(await go([plain('kf', { run: async (ctx) => ctx.protectedLine('OK x\ny') })])).toBe(130);
-    expect(summary().join('\n')).toContain('by an error: a protected-key line holds a line break');
   });
 
-  it('a file of a record that cannot be written for another reason than EEXIST: its own error, not "already exists"', async () => {
-    expect(await go([plain('E5', { run: async (ctx) => (rmSync(ctx.dir, { recursive: true }), ctx.asks('c', { kind: 'runs', runs: 1 })) })])).toBe(130);
+  it('a .cases that cannot be written for another reason than EEXIST: its own error, not "already exists"', async () => {
+    expect(await go([plain('E5', { run: async (ctx) => (rmSync(ctx.dir, { recursive: true }), ctx.asksLive('c', KF)) })])).toBe(130);
     expect(summary().join('\n')).toContain('ENOENT');
     expect(summary().join('\n')).not.toContain('already exists');
   });
 
-  it('a details spec naming a file the block did not write prints nothing for it', async () => {
-    await go([plain('kf', { details: [{ file: 'never.log' }] })]);
-    const o = outText().split('\n');
-    expect(o[o.indexOf(`-- kf (${dirOf('kf')}/)`) + 1]).toBe(`== DONE — all outputs in ${out}/<block>/run-${ID} ==`);
-  });
 });
 
-describe('preconditions: a failed one makes the block INCONCLUSIVE, never a refusal; the SUMMARY is written (S3: the runner\'s choice)', () => {
+describe('the checkout: a wrong one makes every block INCONCLUSIVE, never a refusal; the SUMMARY is written (S3: the runner\'s choice)', () => {
   it('HEAD ≠ main: the checkout line says so (once: a NOTE step, no ERROR line besides), every block INCONCLUSIVE with its why, none run, no need checked, exit 2', async () => {
     seam.rules = [git({ 'refs/heads/main': ok(`${OTHER}\n`) }), probes, live()];
     const ran: string[] = [];
-    const code = await go([kfBlock({ run: async () => void ran.push('kf') }), d43Block({ run: async () => void ran.push('D43'), preconditions: [async (k) => k.ancestor('c'.repeat(40), 'M_D43')] })]);
+    const code = await go([kfBlock({ run: async () => void ran.push('kf') }), d43Block({ run: async () => void ran.push('D43') })]);
     expect(code).toBe(2);
     expect(seam.exits).toEqual([]);
     const why = "the checkout's HEAD (aaaaaaaa) is not main's (bbbbbbbb) — git switch main, then rerun";
@@ -475,39 +468,8 @@ describe('preconditions: a failed one makes the block INCONCLUSIVE, never a refu
     ]);
     expect(outText()).toContain(`09:44:26 NOTE checkout: ${why} — every block INCONCLUSIVE, none run\n`);
     expect(ran).toEqual([]);
-    expect(seam.words().some((w) => w.startsWith('git cat-file'))).toBe(false);
   });
 
-  it('a block\'s own precondition not shown (an ancestry): that block INCONCLUSIVE naming it; the others run', async () => {
-    seam.rules = [git({ 'merge-base': { code: 1 } }), probes, live()];
-    await go([plain('kf'), plain('D43', { preconditions: [async (k) => k.ancestor('c'.repeat(40), 'M_D43')] })]);
-    expect(summary()).toContain('kf verdict: PASS');
-    expect(summary()).toContain(`D43 verdict: INCONCLUSIVE — precondition: M_D43=${'c'.repeat(40)} is not an ancestor of HEAD (not merged into main yet)`);
-    expect(outText()).toContain(`SKIP D43 not run: precondition: M_D43=${'c'.repeat(40)} is not an ancestor of HEAD`);
-  });
-
-  it('every wanted block\'s preconditions are asked before the first block runs', async () => {
-    await go([plain('kf', { run: async (ctx) => void (await ctx.bounded('probe', ['kf'], { secs: 5 })) }), plain('D43', { preconditions: [async (k) => k.ancestor('c'.repeat(40))] })]);
-    const w = seam.words();
-    expect(w.findIndex((x) => x.startsWith('git merge-base'))).toBeLessThan(w.indexOf('probe kf'));
-  });
-
-  it('the cases and cells on main, from the table given (never grepped): a missing case INCONCLUSIVE', async () => {
-    await go([
-      plain('kf', { preconditions: [async (k) => k.casesOnMain({ ids: ['kf1', 'zz9'], platform: 'android' }), async (k) => k.cellsOnMain(['open', 'nope'])] }),
-    ]);
-    expect(summary()).toContain("kf verdict: INCONCLUSIVE — precondition: live case(s) zz9 not on main's live-cases.ts (android, native app, groups forms); cell(s) nope not in main's catalog (fixtures/apps/cells.json)");
-  });
-
-  it('a precondition check that throws: INCONCLUSIVE naming it, its first line — never the run\'s error', async () => {
-    await go([plain('kf', { preconditions: [async () => { throw new Error('boom\nstack'); }] })]);
-    expect(summary()).toContain('kf verdict: INCONCLUSIVE — precondition: its check threw: boom');
-  });
-
-  it('a precondition\'s why holding a line break keeps its first line: the verdict line never breaks', async () => {
-    await go([plain('kf', { preconditions: [async () => ({ ok: false, why: 'one\ntwo' })] })]);
-    expect(summary()).toContain('kf verdict: INCONCLUSIVE — precondition: one');
-  });
 });
 
 describe('needs: each checked once, when the first wanted block needing it comes; a failed one makes the block INCONCLUSIVE, not run (spec S6a)', () => {
@@ -561,9 +523,9 @@ describe('needs: each checked once, when the first wanted block needing it comes
   });
 
   it('no wanted block ran (every need failed): exit 2, "nothing was done" — never success; one that ran: its own exit', async () => {
-    const down = { ...needs, android: async () => ({ ok: false as const, why: 'down' }) };
-    expect(await go([plain('a', { needs: ['android'] }), plain('b', { preconditions: [async () => ({ ok: false, why: 'no' })] })], { needs: down })).toBe(2);
-    expect(summary().slice(-4, -1)).toEqual(['b verdict: INCONCLUSIVE — precondition: no', 'NOTE no wanted block ran (each one\'s why above)', 'RESTORE: none — everything dirty was put back and verified']);
+    const down = { ...needs, android: async () => ({ ok: false as const, why: 'down' }), ios: async () => ({ ok: false as const, why: 'no' }) };
+    expect(await go([plain('a', { needs: ['android'] }), plain('b', { needs: ['ios'] })], { needs: down })).toBe(2);
+    expect(summary().slice(-4, -1)).toEqual(['b verdict: INCONCLUSIVE — ios: no', 'NOTE no wanted block ran (each one\'s why above)', 'RESTORE: none — everything dirty was put back and verified']);
     rmSync(out, { recursive: true, force: true });
     expect(await go([plain('a', { needs: ['android'] }), plain('c')], { needs: down })).toBe(0);
     expect(summary().some((l) => l.startsWith('NOTE no wanted block ran'))).toBe(false);
@@ -590,16 +552,6 @@ describe('needs: each checked once, when the first wanted block needing it comes
     expect(seam.words()).toContain('probe emu');
     expect(outText()).toContain('09:44:26 NOTE android: the emulator asked\n');
     expect(outText()).toContain('09:44:26 LAB android: OK — emu answers\n');
-  });
-});
-
-describe('a block\'s calls are its own: stopKept ends the groups it kept, no other block\'s', () => {
-  it('an idb call\'s companion kept past the call; the block\'s stopKept ends it; another block\'s stays to the run\'s end', async () => {
-    await go([
-      plain('A', { run: async (ctx) => (await ctx.bounded('idb', ['a'], { secs: 5 }), ctx.verdict('PASS')) }),
-      plain('B', { run: async (ctx) => (await ctx.bounded('idb', ['b'], { secs: 5 }), await ctx.stopKept(), seam.signals.push('-- B stopped its own'), ctx.verdict('PASS')) }),
-    ]);
-    expect(seam.signals).toEqual(['SIGTERM idb b', '-- B stopped its own', 'SIGTERM idb a']);
   });
 });
 
@@ -846,47 +798,17 @@ describe('the backstop: a wanted block with no verdict line of its label gets on
     expect(summary()).toContain('kf live verdict: INCONCLUSIVE — 1 of 1 run(s) incomplete: android-kf-1 — uiautomator: kf2, kf3 missing from the summary');
   });
 
-  it('a noRecords block that asks, records or runs live: the batch\'s mistake, thrown at that call', async () => {
+  it('a noRecords block that asks a live run or runs one: the batch\'s mistake, thrown at that call', async () => {
     for (const [call, run] of [
-      ['asks', async (ctx: Parameters<Block['run']>[0]) => ctx.asks('c', { kind: 'runs', runs: 1 })],
-      ['record', async (ctx: Parameters<Block['run']>[0]) => ctx.record('c', { kind: 'runs', runs: 1 })],
+      ['asksLive', async (ctx: Parameters<Block['run']>[0]) => ctx.asksLive('k', KF)],
       ['liveRun', async (ctx: Parameters<Block['run']>[0]) => void (await ctx.liveRun('k', KF, { secs: 60 }))],
     ] as const) {
       rmSync(out, { recursive: true, force: true });
       seam = new FakeSeam([git(), probes, live()]);
       expect(await go([plain('E5', { noRecords: true, run })])).toBe(130);
-      expect(summary().join('\n')).toContain(`E5 declared noRecords, yet called ${call}: a block that asks or records runs declares none`);
+      expect(summary().join('\n')).toContain(`E5 declared noRecords, yet called ${call}: a block that asks a live run declares none`);
       expect(seam.words().some((w) => w.includes('live.ts'))).toBe(false);
     }
-  });
-
-  it('a block\'s own complete() only adds a requirement: it never hides a live run\'s gap', async () => {
-    seam.rules = [git(), probes, live({ rejudge: { log: casesSummary(['kf1']) } })];
-    const judged: string[] = [];
-    await go([kfBlock({ complete: () => true, judge: async () => (judged.push('kf'), ['kf live verdict: PASS']) })]);
-    expect(judged).toEqual([]);
-    expect(summary()).toContain('kf live verdict: INCONCLUSIVE — 1 of 1 run(s) incomplete: android-kf-1 — uiautomator: kf2, kf3 missing from the summary');
-  });
-
-  it('a noRecords block with its own complete(): both must hold', async () => {
-    const judged: string[] = [];
-    await go([plain('a', { run: async () => {}, noRecords: true, complete: () => false, judge: async () => (judged.push('a'), ['a verdict: PASS']) })]);
-    expect(judged).toEqual([]);
-  });
-
-  it('a block whose record does not match what it asked is not judged either', async () => {
-    const judged: string[] = [];
-    await go([plain('E5', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 3 }), ctx.record('c', { kind: 'runs', runs: 2 })), judge: async () => (judged.push('E5'), ['E5 verdict: PASS']) })]);
-    expect(judged).toEqual([]);
-    expect(summary()).toContain('E5 verdict: INCONCLUSIVE — 1 of 1 run(s) incomplete: c — asked 3 run(s), recorded 2');
-  });
-
-  it('a complete() that throws is not complete: not judged, the backstop\'s line, never the run\'s abort', async () => {
-    const judged: string[] = [];
-    const code = await go([plain('T6', { run: async () => {}, complete: () => { throw new Error('static.txt unreadable'); }, judge: async () => (judged.push('T6'), ['T6 verdict: PASS']) }), plain('kf')]);
-    expect(code).toBe(0);
-    expect(judged).toEqual([]);
-    expect(summary()).toContain('T6 verdict: INCONCLUSIVE — not run (see the ERROR lines)');
   });
 
   it('a block that asked nothing is judged only when it declared it records nothing (noRecords), once its run returned', async () => {
@@ -921,8 +843,8 @@ describe('the backstop: a wanted block with no verdict line of its label gets on
       plain('a', { judge: judge('a'), run: async () => {}, noRecords: true }),
       plain('b', { judge: judge('b') }),
       plain('c', { judge: judge('c'), needs: ['android'] }),
-      plain('d', { judge: judge('d'), preconditions: [async () => ({ ok: false, why: 'no' })] }),
-    ], { needs: { ...needs, android: async () => ({ ok: false, why: 'down' }) } });
+      plain('d', { judge: judge('d'), needs: ['ios'] }),
+    ], { needs: { android: async () => ({ ok: false, why: 'down' }), ios: async () => ({ ok: false, why: 'no' }) } });
     expect(judged).toEqual([`a ${dirOf('a')}`]);
     expect(summary()).toContain('a verdict: PASS — judged');
     rmSync(out, { recursive: true, force: true });
@@ -990,17 +912,11 @@ describe('the ERROR lines: this run\'s steps and every ERROR line of its blocks\
   });
 });
 
-describe('RESTORE and the exit code (words.ts#exitCodeOf: 1 for a FAIL or a RESTORE line; WARN, INCONCLUSIVE, ERROR alone 0 once a block ran — 2 when none ran, pinned under the needs and preconditions)', () => {
-  it('restoreHand: the lines appended to RESTORE now, the SUMMARY\'s RESTORE section, exit 1 (S4\'s LATE_HAND)', async () => {
-    expect(await go([plain('D43', { run: async (ctx) => (ctx.restoreHand(['D43: compare it by hand']), ctx.verdict('PASS')) })])).toBe(1);
+describe('RESTORE and the exit code (words.ts#exitCodeOf: 1 for a FAIL or a RESTORE line; WARN, INCONCLUSIVE, ERROR alone 0 once a block ran — 2 when none ran, pinned under the needs and the checkout)', () => {
+  it('verdictAndHand: its hand lines appended to RESTORE now, the SUMMARY\'s RESTORE section, exit 1 (S4\'s LATE_HAND)', async () => {
+    expect(await go([plain('D43', { run: async (ctx) => (ctx.verdictAndHand({ line: 'D43 WDA-window compare: WARN — changed', hand: ['D43: compare it by hand'] }), ctx.verdict('PASS')) })])).toBe(1);
     expect(summary()).toContain('D43: compare it by hand');
     expect(text(join(out, 'RESTORE.txt'))).toContain('D43: compare it by hand\n');
-  });
-
-  it('restoreHand with no line writes nothing and leaves the exit alone', async () => {
-    expect(await go([plain('D43', { run: async (ctx) => (ctx.restoreHand([]), ctx.verdictAndHand({ line: 'D43 WDA-window compare: OK — every domain still equals its backup', hand: [] }), ctx.verdict('PASS')) })])).toBe(0);
-    expect(existsSync(join(out, 'RESTORE.txt'))).toBe(false);
-    expect(summary()).toContain('RESTORE: none — everything dirty was put back and verified');
   });
 
   it('a WARN alone exits 0 (S4: the compare\'s WARN never fails the run by itself)', async () => {
@@ -1077,8 +993,8 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
     expect(ran).toEqual([]);
   });
 
-  it('a later block skipped for its precondition is not even said skipped once the abort began: nothing more of the body runs', async () => {
-    const done = go([e5(), plain('b', { preconditions: [async () => ({ ok: false, why: 'no' })] })]);
+  it('a later block skipped for its need is not even said skipped once the abort began: nothing more of the body runs', async () => {
+    const done = go([e5(), plain('b', { needs: ['ios'] })], { needs: { ...needs, ios: async () => ({ ok: false, why: 'no' }) } });
     await until(() => seam.words().includes('probe hang'));
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
@@ -1125,10 +1041,10 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
     expect(summary()).toContain('kf: INTERRUPTED — not judged (completeness not read in time; rerun ONLY=kf)');
   });
 
-  it('the abort\'s judge and a block\'s complete() read its folder', async () => {
+  it('the abort\'s judge reads its block\'s folder', async () => {
     const T6 = plain('T6', {
       run: async (ctx) => writeFileSync(join(ctx.dir, 'static.txt'), 'captured'),
-      complete: ({ dir, fs }) => fs.exists(join(dir, 'static.txt')),
+      noRecords: true,
       judge: async ({ dir, fs }) => [`T6 verdict: PASS — ${fs.read(join(dir, 'static.txt'))}`],
     });
     const done = go([T6, e5()]);
@@ -1159,8 +1075,8 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
     expect(outText()).not.toContain('finish() ignored');
   });
 
-  it('records complete, judged by the abort, but its judge wrote no verdict of its label: INCONCLUSIVE saying so, never missing', async () => {
-    const T6 = (judge: string[]) => plain('T6', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 })), judge: async () => judge });
+  it('complete, judged by the abort, but its judge wrote no verdict of its label: INCONCLUSIVE saying so, never missing', async () => {
+    const T6 = (judge: string[]) => plain('T6', { run: async () => {}, noRecords: true, judge: async () => judge });
     for (const lines of [[], ['T6 sample: 3 of 3']]) {
       rmSync(out, { recursive: true, force: true });
       seam = new FakeSeam([git(), probes, live()]);
@@ -1175,10 +1091,9 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
   it('every wanted block has a line in the abort SUMMARY, whatever its state at the interrupt', async () => {
     const blocks = [
       plain('own'),
-      plain('skipped', { preconditions: [async () => ({ ok: false, why: 'no' })] }),
       plain('down', { needs: ['android'] }),
-      plain('empty', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 })), judge: async () => [] }),
-      plain('half', { run: async (ctx) => ctx.asks('c', { kind: 'runs', runs: 2 }), judge: async () => ['half verdict: PASS'] }),
+      plain('empty', { run: async () => {}, noRecords: true, judge: async () => [] }),
+      plain('half', { run: async (ctx) => ctx.asksLive('c', KF), judge: async () => ['half verdict: PASS'] }),
       e5(),
       plain('later', { judge: async () => ['later verdict: PASS'] }),
     ];
@@ -1190,13 +1105,14 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
   });
 
   it('every wanted block has a line in the normal SUMMARY too', async () => {
-    const blocks = [plain('own'), plain('skipped', { preconditions: [async () => ({ ok: false, why: 'no' })] }), plain('down', { needs: ['android'] }), plain('silent', { run: async () => {} }), plain('judged', { run: async () => {}, judge: async () => [] })];
+    const blocks = [plain('own'), plain('down', { needs: ['android'] }), plain('silent', { run: async () => {} }), plain('judged', { run: async () => {}, judge: async () => [] })];
     await go(blocks, { needs: { ...needs, android: async () => ({ ok: false, why: 'down' }) } });
     for (const b of blocks) expect(summary().some((l) => l.startsWith(`${b.label}:`)), b.id).toBe(true);
   });
 
   it('a protected-key line written after the interrupt is only noted: it never reaches the abort SUMMARY', async () => {
-    const done = go([plain('E5', { run: async (ctx) => (await ctx.bounded('probe', ['hang'], { secs: 30 }), ctx.protectedLine('OK   the finportal key unchanged')) })]);
+    const end = async (c: NeedEndCtx) => (await c.bounded('probe', ['hang'], { secs: 30 }), c.protectedLine('OK   the finportal key unchanged'));
+    const done = go([plain('E5', { needs: ['ios'] })], { needs: { ios: { check: async () => ({ ok: true, how: 'up' }), end } } });
     await until(() => seam.words().includes('probe hang'));
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
@@ -1238,8 +1154,8 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
     expect(summary()).toContain('E5: INTERRUPTED — its records are not complete, not judged (rerun ONLY=E5)');
   });
 
-  it('records complete but no judge to read them: INTERRUPTED, nothing invented', async () => {
-    const done = go([plain('T6', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 })) }), e5()]);
+  it('complete but no judge to read them: INTERRUPTED, nothing invented', async () => {
+    const done = go([plain('T6', { run: async () => {}, noRecords: true }), e5()]);
     await until(() => seam.words().includes('probe hang'));
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
@@ -1258,12 +1174,12 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
   });
 
   it('a block whose verdict was written before the interrupt keeps it, judged as is; one skipped keeps its INCONCLUSIVE', async () => {
-    const done = go([plain('a'), plain('b', { preconditions: [async () => ({ ok: false, why: 'no' })] }), e5()]);
+    const done = go([plain('a'), plain('b', { needs: ['ios'] }), e5()], { needs: { ...needs, ios: async () => ({ ok: false, why: 'no' }) } });
     await until(() => seam.words().includes('probe hang'));
     seam.handlers!.signal('SIGINT');
     expect(await done).toBe(130);
     expect(summary()).toContain('a verdict: PASS');
-    expect(summary()).toContain('b verdict: INCONCLUSIVE — precondition: no');
+    expect(summary()).toContain('b verdict: INCONCLUSIVE — ios: no');
     expect(summary()).not.toContain('a: INTERRUPTED — its records are not complete, not judged (rerun ONLY=a)');
   });
 
@@ -1283,72 +1199,6 @@ describe('the abort mid-block: exit 130, the abort SUMMARY with INTERRUPTED (S2\
     expect(summary()[1]).toBe('NOTE checkout: not read before the interrupt');
   });
 
-  it('a non-live record complete is judged by the abort; an incomplete one INCONCLUSIVE with its gap', async () => {
-    const recorded = (id: string, runs: number) =>
-      plain(id, {
-        run: async (ctx) => {
-          ctx.asks('c', { kind: 'runs', runs: 3 });
-          ctx.record('c', { kind: 'runs', runs });
-        },
-        judge: async () => [`${id} verdict: PASS — judged by the abort`],
-      });
-    const done = go([recorded('T6', 3), recorded('T7', 2), e5()]);
-    await until(() => seam.words().includes('probe hang'));
-    seam.handlers!.signal('SIGINT');
-    expect(await done).toBe(130);
-    expect(summary()).toContain('T6 verdict: PASS — judged by the abort');
-    expect(summary()).toContain('T7 verdict: INCONCLUSIVE — 1 of 1 run(s) incomplete: c — asked 3 run(s), recorded 2');
-  });
-
-  it('a block\'s own complete() overrides the record rule, either way (the kf premise, T6\'s capture)', async () => {
-    const T6 = plain('T6', {
-      run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 })),
-      complete: ({ dir }) => existsSync(join(dir, 'static.txt')),
-      judge: async () => ['T6 verdict: PASS'],
-    });
-    const kf = plain('kf', { run: async () => {}, complete: () => true, judge: async () => ['kf verdict: PASS — its premise verdict'] });
-    const done = go([T6, kf, e5()]);
-    await until(() => seam.words().includes('probe hang'));
-    seam.handlers!.signal('SIGINT');
-    expect(await done).toBe(130);
-    expect(summary()).toContain('T6: INTERRUPTED — its records are not complete, not judged (rerun ONLY=T6)');
-    expect(summary()).toContain('kf verdict: PASS — its premise verdict');
-  });
-});
-
-describe('a non-live block\'s record: what it was asked, then what it did — complete only when they match (E5/T6\'s `{"runs":N}`)', () => {
-  it('asked 3, recorded 3, no verdict: the backstop says the runs are complete but nothing judged them', async () => {
-    await go([plain('E5', { run: async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 3 }), ctx.record('c', { kind: 'runs', runs: 3 })) })]);
-    expect(summary()).toContain('E5 verdict: INCONCLUSIVE — its 1 run(s) are complete, but no verdict line was written (see the ERROR lines)');
-    expect(outText()).not.toContain('analyze');
-    expect(JSON.parse(text(join(dirOf('E5'), 'c.asked.json')))).toEqual({ kind: 'runs', runs: 3 });
-    expect(JSON.parse(text(join(dirOf('E5'), 'c.done.json')))).toEqual({ kind: 'runs', runs: 3 });
-    expect(existsSync(join(dirOf('E5'), 'c.cases'))).toBe(false);
-  });
-
-  it('asked 3, recorded 2, or nothing recorded: incomplete, each named', async () => {
-    await go([plain('E5', { run: async (ctx) => (ctx.asks('a', { kind: 'runs', runs: 3 }), ctx.record('a', { kind: 'runs', runs: 2 }), ctx.asks('c', { kind: 'runs', runs: 1 })) })]);
-    expect(summary()).toContain('E5 verdict: INCONCLUSIVE — 2 of 2 run(s) incomplete: a — asked 3 run(s), recorded 2 | c — asked 1 run(s), nothing recorded (no c.done.json)');
-  });
-
-  it('a live run and a record in one block: both counted', async () => {
-    await go([kfBlock({ judge: undefined, run: async (ctx) => (await ctx.liveRun('android-kf-1', KF, { secs: 60 }), ctx.asks('t', { kind: 'runs', runs: 1 })) })]);
-    expect(summary()).toContain('kf live verdict: INCONCLUSIVE — 1 of 2 run(s) incomplete: t — asked 1 run(s), nothing recorded (no t.done.json)');
-  });
-
-  it('the batch\'s mistakes thrown (and so the abort): asked twice, recorded twice, recorded before asked, not a record, a name that is no plain segment', async () => {
-    const throwsIn = async (run: Block['run'], message: string) => {
-      seam = new FakeSeam([git(), probes, live()]);
-      rmSync(out, { recursive: true, force: true });
-      expect(await go([plain('E5', { run })])).toBe(130);
-      expect(summary().join('\n')).toContain(message);
-    };
-    await throwsIn(async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.asks('c', { kind: 'runs', runs: 1 })), 'c.asked.json already exists: what a run was asked is never overwritten');
-    await throwsIn(async (ctx) => (ctx.asks('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 }), ctx.record('c', { kind: 'runs', runs: 1 })), 'c.done.json already exists: what a run recorded is never overwritten');
-    await throwsIn(async (ctx) => ctx.record('c', { kind: 'runs', runs: 1 }), 'c: recorded before it was asked (asks first)');
-    await throwsIn(async (ctx) => ctx.asks('c', { kind: 'runs', runs: -1 }), 'c: {"kind":"runs","runs":-1} is no record of runs');
-    await throwsIn(async (ctx) => ctx.asks('c.d', { kind: 'runs', runs: 1 }), 'run name "c.d": one plain path segment is needed');
-  });
 });
 
 describe('liveRun: the .cases first, live.ts with its record, then its rejudge — each a bounded step (stepOutcome)', () => {
@@ -1384,9 +1234,15 @@ describe('liveRun: the .cases first, live.ts with its record, then its rejudge �
     expect(outText()).toContain(`FAIL kf rejudge android-kf-1 (exit 2) — see ${join(dirOf('kf'), 'android-kf-1.rejudge.txt')}`);
   });
 
-  it('the rejudge is bounded by rejudgeSecs: past it, its group stopped and the step FAIL', async () => {
+  it('the rejudge is bounded by REJUDGE_SECS: past it, its group stopped and the step FAIL', async () => {
     seam.rules = [git(), probes, live({ rejudge: { hang: true } })];
-    await go([kfBlock({ run: async (ctx) => void (await ctx.liveRun('android-kf-1', KF, { secs: 60, rejudgeSecs: 0.05 })) })]);
+    await onFakeTime(async () => {
+      let ended = false;
+      void go([kfBlock()]).then(() => void (ended = true));
+      await advanceUntil(() => seam.words().some((w) => w.includes('--rejudge')), BATCH_FAKE_MS, 'the rejudge did not start');
+      await vi.advanceTimersByTimeAsync(REJUDGE_SECS * 1000);
+      await advanceUntil(() => ended, BATCH_FAKE_MS, 'the batch did not end');
+    });
     expect(outText()).toContain(`FAIL kf rejudge android-kf-1 (timed out (exit 142: past its bound)) — see ${join(dirOf('kf'), 'android-kf-1.rejudge.txt')}`);
   });
 
@@ -1416,9 +1272,9 @@ describe('liveRun: the .cases first, live.ts with its record, then its rejudge �
     expect(summary()).toContain('kf live verdict: INCONCLUSIVE — 1 of 1 run(s) incomplete: android-kf-1 — asked but never ran (no record, log or summary beside its .cases)');
   });
 
-  it('the iOS run gets --udid and its sources; each call bounded by the secs given, the rejudge by its own', async () => {
+  it('the iOS run gets --udid and its sources', async () => {
     const asked: Asked = { platform: 'ios', app: 'native', sources: ['wda'], cases: ['p7w'] };
-    await go([plain('D43', { run: async (ctx) => void (await ctx.liveRun('ios-wda-1', asked, { secs: 60, rejudgeSecs: 30 })) })]);
+    await go([plain('D43', { run: async (ctx) => void (await ctx.liveRun('ios-wda-1', asked, { secs: 60 })) })]);
     expect(seam.words().find((w) => w.includes('--record'))).toContain('--udid U-1 --sources wda --groups forms --cases p7w');
   });
 });

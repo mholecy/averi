@@ -181,10 +181,6 @@ export class AbortGuard {
     return written;
   }
 
-  async stopKept(owner?: string): Promise<void> {
-    await this.calls.stopKept(owner);
-  }
-
   private install(): void {
     if (this.installed) return;
     this.installed = true;

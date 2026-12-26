@@ -56,9 +56,6 @@ export interface Call {
   env?: NodeJS.ProcessEnv;
   /** Its stdout and stderr are appended to this file; `out` and `err` are then empty. */
   log?: string;
-  /** Its group outlives its leader: for a daemon it starts on purpose. */
-  keepGroup?: boolean;
-  owner?: string;
 }
 
 export interface CallResult {
@@ -128,7 +125,6 @@ export class Calls {
   private readonly running = new Tracked();
   private readonly notDelivered: Undelivered[] = [];
   private readonly kept = new Tracked();
-  private readonly keptOwners = new Map<number, string | undefined>();
   private readonly fs: BatchFs;
   private readonly graceMs: number;
   private readonly closeGraceMs: number;
@@ -169,10 +165,9 @@ export class Calls {
     return this.endAll(this.running, STOPPING);
   }
 
-  async stopKept(owner?: string): Promise<Stopped> {
+  async stopKept(): Promise<Stopped> {
     const mine = new Tracked();
     for (const [pid, exited] of this.kept.groups) {
-      if (owner !== undefined && this.keptOwners.get(pid) !== owner) continue;
       mine.groups.set(pid, exited);
       this.kept.groups.delete(pid);
     }
@@ -228,7 +223,7 @@ export class Calls {
     }
   }
 
-  private async call(cmd: string, args: readonly string[], { secs, cwd, env, log, keepGroup = keepsGroup(cmd), owner }: Call, tracked: Tracked | undefined): Promise<CallResult> {
+  private async call(cmd: string, args: readonly string[], { secs, cwd, env, log }: Call, tracked: Tracked | undefined): Promise<CallResult> {
     const bound = secs ?? boundFor(cmd, args, this.installSecs);
     if (bound === undefined || !(bound > 0)) throw new Error(`${cmd}: no bound — give its secs (only xcrun, idb and adb have one of their own)`);
     if (bound > MAX_SECS) throw new Error(`${cmd}: a bound of ${bound} s is above ${MAX_SECS} s, the longest taken`);
@@ -260,12 +255,8 @@ export class Calls {
     } finally {
       tracked?.groups.delete(pid);
     }
-    if (!keepGroup) await this.signal(pid, 'SIGKILL', tracked?.owner);
-    else if (this.tryKill(pid, 0) !== 'gone') {
-      this.kept.groups.set(pid, exited);
-      // Set even when undefined, to overwrite what an earlier group of this id left.
-      this.keptOwners.set(pid, owner);
-    }
+    if (!keepsGroup(cmd)) await this.signal(pid, 'SIGKILL', tracked?.owner);
+    else if (this.tryKill(pid, 0) !== 'gone') this.kept.groups.set(pid, exited);
     await untilOr(started.closed, this.closeGraceMs);
     started.release();
     return resultOf(end, timedOut);

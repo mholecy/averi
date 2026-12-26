@@ -306,7 +306,7 @@ describe('selectorOf — main\'s selectCases per source (Case.sources honoured)'
   const cases = [{ id: 'p7', sources: ['idb', 'uiautomator'] }, { id: 'p7w', sources: ['wda'] }, { id: 'b1d' }];
   const live =
     (seen: unknown[]): LiveTable =>
-    async (): Promise<LiveCases> => ({ selectCases: async (s) => (seen.push(s), cases), catalogOf: async () => ({ cells: [] }) });
+    async (): Promise<LiveCases> => ({ selectCases: async (s) => (seen.push(s), cases) });
 
   it('the ids of the cases picked whose sources hold this one, or that name none', async () => {
     const seen: unknown[] = [];

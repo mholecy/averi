@@ -33,16 +33,15 @@ export interface LabBuild {
   lastly: LastStep;
 }
 
-export type BuildAnswer = { built?: string; builtUnder?: string; warning?: string } | { why: string };
+export type BuildAnswer = { built?: string; builtUnder?: string; warning?: string };
 
-export async function askBuild(c: NeedCtx, o: { build?: BuildRef; requireBuild?: boolean }): Promise<BuildAnswer> {
-  if (o.build === undefined) return {};
-  const r = await o.build.ensure(c);
+export async function askBuild(c: NeedCtx, build: BuildRef | undefined): Promise<BuildAnswer> {
+  if (build === undefined) return {};
+  const r = await build.ensure(c);
   if (r.ok) {
-    const builtUnder = o.build.builtUnder?.();
-    return { built: o.build.built(), ...(builtUnder !== undefined && { builtUnder }), ...(r.warning !== undefined && { warning: r.warning }) };
+    const builtUnder = build.builtUnder?.();
+    return { built: build.built(), ...(builtUnder !== undefined && { builtUnder }), ...(r.warning !== undefined && { warning: r.warning }) };
   }
-  if (o.requireBuild === true) return { why: `this run's build failed, and the batch requires it: ${r.why}` };
   return { warning: `${r.why}; the app already installed is used` };
 }
 
@@ -54,12 +53,11 @@ export interface DeviceCheck<T> {
   describe(device: T): string;
 }
 
-export async function checkDevice<T>(c: NeedCtx, o: { build?: BuildRef; requireBuild?: boolean }, d: DeviceCheck<T>): Promise<NeedResult> {
+export async function checkDevice<T>(c: NeedCtx, build: BuildRef | undefined, d: DeviceCheck<T>): Promise<NeedResult> {
   const opened = await d.open();
   if (!opened.ok) return opened;
   const device = opened.value;
-  const asked = await askBuild(c, o);
-  if ('why' in asked) return { ok: false, why: asked.why };
+  const asked = await askBuild(c, build);
   if (asked.built !== undefined) {
     const r = await d.install(device, asked.built);
     if (failedCall(r)) return { ok: false, why: `this run's build not installed (${d.installWord}: ${exitText(r)})` };

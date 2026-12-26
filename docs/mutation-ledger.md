@@ -420,12 +420,6 @@ No earlier baseline: the latest, in scope.json, is its first.
 - 100 % on 2026-11-05 (T2 S6a review round 1: fileErrors, liveCalls, judgedNothingLine; cold): 306 mutants, 0 survived, 2 timeouts
 - 100 % on 2026-11-05 (T2 S6a, cold): 271 mutants, 0 survived, 2 timeouts (counted killed) — after the first cold run's 4 survivors were killed by tests (a detail line ending in == kept, one starting with it dropped; a lone CR ends a line) or designed away (configOf's `out === undefined` beside its error, typed by `as`; parsedRecord's catch left empty, the record read after it)
 
-## scripts/truth/batch/records.ts
-
-- 100 % on 2026-11-05 (T2 S6b code review: canonicalJson, a run's identity; cold): 96 mutants, 0 survived
-- 100 % on 2026-11-05 (T2 S6a review round 5: recordsComplete, a file-presence rule, removed; cold): 73 mutants, 0 survived
-- 100 % on 2026-11-05 (T2 S6a code review: a non-live block's records moved here from runner-lines.ts and the runner — recordOf, recordGap, writeAsked, writeDone, recordsIn, recordsComplete; cold): 100 mutants, 0 survived
-
 ## scripts/truth/batch/runner.ts
 
 - 99.46 % on 2026-11-11 (A21: BatchResult, the setExitCode backstop; cold, `--group core --force --mutate`): 551 mutants, 0 survived, 3 without coverage

@@ -2,12 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { WindowSpec } from '../../../scripts/truth/batch/abort.js';
 import type { Run } from '../../../scripts/truth/batch/bounded.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
-import { ANDROID_NEED, androidLab, CHOOSER_WINDOW, chooserStretch, HANDLER_URLS, keepTree, probeRestore, withReads } from '../../../scripts/truth/batch/android-lab.js';
-import { LabEmu, reinstallProgress } from '../../../scripts/truth/batch/lab-emu.js';
-import type { BlockCtx, NeedCtx } from '../../../scripts/truth/batch/runner.js';
+import { androidLab, HANDLER_URLS } from '../../../scripts/truth/batch/android-lab.js';
+import type { NeedCtx } from '../../../scripts/truth/batch/runner.js';
 import { CATALOG, DEVICE_APK, fixture, LAB_SERIAL, labWorld, runOf, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
 let dir: string;
@@ -49,11 +47,9 @@ describe('the android need: guard, this run\'s build installed, the APK pulled a
       `adb -s ${LAB_SERIAL} shell cmd package query-activities --brief -a android.intent.action.VIEW -d averilab://cell/open`,
     ]);
     expect(android.pulled()).toBe(apk);
-    expect(android.counts()).toEqual({ 'averilab://shared/open': 2, 'averilab://cell/open': 1 });
     expect(readFileSync(join(dir, 'lab', 'android-installed-cells.json'), 'utf8')).toBe(CATALOG);
     expect(readFileSync(join(dir, 'lab', 'android-handlers.txt'), 'utf8')).toBe('handlers: averilab://shared/open 2, averilab://cell/open 1\n');
     expect(HANDLER_URLS).toEqual(['averilab://shared/open', 'averilab://cell/open']);
-    expect([ANDROID_NEED, CHOOSER_WINDOW]).toEqual(['android', 'D55 chooser']);
   });
 
   it('open: the guarded emulator over the ctx\'s own fs and the kit\'s settle', async () => {
@@ -112,18 +108,17 @@ describe('the android need: guard, this run\'s build installed, the APK pulled a
     expect(bad).toEqual({ ok: false, why: `this run's build not installed (adb install -r: exit 1 adb: failed to stat ${join(dir, 'none.apk')}: No such file or directory)` });
   });
 
-  it('this run\'s build failed: a WARN, the APK already installed used; required by the batch: not met', async () => {
+  it('this run\'s build failed: a WARN, the APK already installed used', async () => {
     const failed = { ensure: async () => ({ ok: false as const, why: 'the Android build failed (exit 1; android-build.log)' }), built: () => undefined };
     const r = await (androidLab({ settle, build: failed }).need as Spec).check(needCtx());
     expect(r).toMatchObject({ ok: true, warning: 'the Android build failed (exit 1; android-build.log); the app already installed is used', how: expect.stringMatching(/^averi_lab emulator LAB-SERIAL; not rebuilt;/) });
     expect(world.calls.some((c) => c.includes('install -r'))).toBe(false);
-    expect(await (androidLab({ settle, build: failed, requireBuild: true }).need as Spec).check(needCtx())).toEqual({ ok: false, why: "this run's build failed, and the batch requires it: the Android build failed (exit 1; android-build.log)" });
   });
 
-  it('a count that cannot be read is said, never a number; the URLs are the batch\'s to name', async () => {
-    const android = androidLab({ settle, handlers: ['averilab://shared/open'] });
+  it('a count that cannot be read is said, never a number', async () => {
+    const android = androidLab({ settle });
     const r = await (android.need as Spec).check(needCtx(async (cmd, args, call) => (args.includes('query-activities') ? { code: 1, timedOut: false, signal: null, out: '', err: 'no' } : runOf(world)(cmd, args, call))));
-    expect(r).toMatchObject({ ok: true, how: expect.stringMatching(/handlers: averilab:\/\/shared\/open not read \(query-activities: exit 1 no\)$/) });
+    expect(r).toMatchObject({ ok: true, how: expect.stringMatching(/handlers: averilab:\/\/shared\/open not read \(query-activities: exit 1 no\), averilab:\/\/cell\/open not read \(query-activities: exit 1 no\)$/) });
   });
 
   it('alive: the guard, get-state and pm path — no pull, no handlers', async () => {
@@ -155,128 +150,5 @@ describe('the handlers\' need: the counts a block expects', () => {
     const one = fixture('query-activities-api33-b10-cell.txt');
     const later: Run = async (cmd, args, call) => (args.includes('query-activities') ? { code: 0, timedOut: false, signal: null, out: one, err: '' } : runOf(world)(cmd, args, call));
     expect(await n.alive(needCtx(later))).toEqual({ ok: false, why: 'averilab://shared/open has 1 handler(s), 2 expected' });
-  });
-});
-
-function blockCtx() {
-  const events: string[] = [];
-  const windows = new Map<string, WindowSpec>();
-  const ctx = {
-    id: 'D55',
-    dir: join(dir, 'D55'),
-    labDir: join(dir, 'lab'),
-    config: config(),
-    fs: nodeFs,
-    knobs: {},
-    bounded: runOf(world),
-    step: (w: string, t: string) => void events.push(`${w} ${t}`),
-    note: () => {},
-    err: (t: string) => void events.push(`ERROR ${t}`),
-    print: () => {},
-    open: (name: string, spec: WindowSpec) => (windows.set(name, spec), void events.push(`open ${name}`)),
-    close: (name: string) => (windows.delete(name), void events.push(`close ${name}`)),
-    stopKept: async () => {},
-    verdict: () => {},
-    verdictLines: (lines: readonly string[]) => void events.push(...lines.map((l) => `verdict ${l}`)),
-    restoreHand: () => {},
-    verdictAndHand: (r: { line: string; hand: readonly string[] }) => void events.push(`verdict ${r.line}`, ...r.hand.map((h) => `hand ${h}`)),
-    protectedLine: () => {},
-    liveRun: async () => ({ live: { word: 'OK' as const, why: 'exit 0' } }),
-    asksLive: () => {},
-    asks: () => {},
-    record: () => {},
-  } satisfies BlockCtx;
-  mkdirSync(ctx.dir, { recursive: true });
-  return { ctx, events, windows };
-}
-async function emuOf(): Promise<LabEmu> {
-  const r = await LabEmu.open(LAB_SERIAL, runOf(world), { settle });
-  if (!r.ok) throw new Error(r.why);
-  return r.emu;
-}
-
-describe('the tri-state reads around a block (batch-9: the role read was "Unknown command" — unread, never unchanged)', () => {
-  it('API 33: both unread — WARN not compared, never OK; the work run between the reads, its result passed back', async () => {
-    const { ctx, events } = blockCtx();
-    const order: string[] = [];
-    const r = await withReads(ctx, await emuOf(), { roles: 'D55 browser role', clipboard: 'D55 clipboard' }, async () => (order.push(`work after ${world.calls.length - 1} calls`), 'done'));
-    expect(r).toBe('done');
-    expect(order).toEqual(['work after 2 calls']);
-    expect(events).toEqual([
-      'verdict D55 browser role: WARN — not compared: before: exit 255 Unknown command: get-role-holders; after: exit 255 Unknown command: get-role-holders',
-      'verdict D55 clipboard: WARN — not compared: before: the device has no such command: No shell command implementation.; after: the device has no such command: No shell command implementation.',
-    ]);
-  });
-
-  it('read both times: unchanged OK, changed an ERROR naming both; a read not asked is not made', async () => {
-    fresh({ roles: ['com.android.chrome', 'com.android.chrome'], clipboard: ['a', 'b'] });
-    const { ctx, events } = blockCtx();
-    await withReads(ctx, await emuOf(), { roles: 'D55 browser role' }, async () => {});
-    await withReads(ctx, await emuOf(), { clipboard: 'D55 clipboard' }, async () => {});
-    expect(events).toEqual(['verdict D55 browser role: OK — unchanged ("com.android.chrome")', 'verdict D55 clipboard: ERROR — CHANGED: "a" → "b"']);
-    expect(world.calls.filter((c) => c.includes('cmd role'))).toHaveLength(2);
-  });
-});
-
-describe('a tree kept: evidence in the block\'s folder, its fitness as a fixture said (lab-chooser.ts#sanitizeFixture)', () => {
-  it('a fresh file each time; one holding a device path or the serial is kept but said unfit', () => {
-    const { ctx, events } = blockCtx();
-    expect(keepTree(ctx, 'resolver.xml', '<hierarchy/>', LAB_SERIAL)).toEqual({ path: join(ctx.dir, 'resolver.xml'), fit: true });
-    expect(keepTree(ctx, 'resolver.xml', `<node text="${LAB_SERIAL}" path="/data/app/x"/>`, LAB_SERIAL)).toEqual({ path: join(ctx.dir, 'resolver-2.xml'), fit: false });
-    expect(events).toEqual(['NOTE resolver.xml kept; fit as a fixture as it is', `NOTE resolver-2.xml kept; not fit as a fixture as it is (it holds /data/, ${LAB_SERIAL}): sanitise it before committing`]);
-    expect(readFileSync(join(ctx.dir, 'resolver.xml'), 'utf8')).toBe('<hierarchy/>');
-  });
-});
-
-describe('the probe\'s own state put back (S5\'s StateRestore: the d55 probe\'s `--restore`)', () => {
-  const stateFile = () => join(dir, 'D55-state.json');
-  const restoreOf = (stateCommand?: string) => probeRestore({ repo: join(dir, 'repo'), probe: '/probes/d55-b13.ts', args: ['--serial', LAB_SERIAL, '--apk', '/runs/lab/installed.apk'], stateFile: stateFile(), secs: 300, fs: nodeFs, stateCommand });
-
-  it('a bounded child from the checkout; put back only when it exits 0 and its state file reads clean', async () => {
-    const seen: { cmd: string; args: readonly string[]; secs?: number; cwd?: string }[] = [];
-    const run: Run = async (cmd, args, call) => {
-      seen.push({ cmd, args, secs: call?.secs, cwd: call?.cwd });
-      writeFileSync(stateFile(), JSON.stringify({ dirty: false }));
-      return { code: 0, timedOut: false, signal: null, out: '', err: '' };
-    };
-    expect(await restoreOf().restore(run)).toEqual({ ok: true, how: 'd55-b13.ts --restore: its state file clean' });
-    expect(seen).toEqual([{ cmd: process.execPath, args: ['--import', 'tsx', '/probes/d55-b13.ts', '--restore', '--serial', LAB_SERIAL, '--apk', '/runs/lab/installed.apk', '--state', stateFile()], secs: 300, cwd: join(dir, 'repo') }]);
-  });
-
-  it('exit 0 with its state file still dirty, or a failed run: not put back, why', async () => {
-    writeFileSync(stateFile(), JSON.stringify({ dirty: true }));
-    expect(await restoreOf().restore(async () => ({ code: 0, timedOut: false, signal: null, out: '', err: '' }))).toEqual({ ok: false, why: 'd55-b13.ts --restore exited 0, but its state file is dirty' });
-    expect(await restoreOf().restore(async () => ({ code: 3, timedOut: false, signal: null, out: '', err: 'no device' }))).toEqual({ ok: false, why: 'd55-b13.ts --restore: exit 3 no device' });
-  });
-
-  it('its command for a hand line, every word shell-quoted; the state command passed on', () => {
-    expect(restoreOf().command).toBe(`node --import tsx /probes/d55-b13.ts --restore --serial ${LAB_SERIAL} --apk /runs/lab/installed.apk --state ${stateFile()}`);
-    expect(restoreOf("node d55.ts --state 'x y'").stateCommand).toBe("node d55.ts --state 'x y'");
-    expect('stateCommand' in restoreOf()).toBe(false);
-  });
-});
-
-describe('the chooser\'s stretch: the window, the work, the cleanup\'s line and hand lines, the window closed', () => {
-  it('a clean lab: the window opened with its cleanup label and block, the work, the cleanup OK, closed', async () => {
-    const { ctx, events, windows } = blockCtx();
-    let spec: WindowSpec | undefined;
-    const c = await chooserStretch(ctx, await emuOf(), { apk: join(dir, 'lab', 'installed.apk'), catalog: join(dir, 'repo', 'fixtures', 'apps', 'cells.json'), dir: ctx.dir, accepted: [], progress: reinstallProgress(), stateFile: join(ctx.dir, 'state.json') }, async () => {
-      spec = windows.get(CHOOSER_WINDOW);
-      events.push('work');
-    });
-    expect(c.verdict).toBe('OK');
-    expect(spec?.block).toBe('D55');
-    expect(spec?.cleanup).toBe('D55 cleanup');
-    expect(events).toEqual([`open ${CHOOSER_WINDOW}`, 'work', expect.stringMatching(/^verdict D55 cleanup: OK — /), `close ${CHOOSER_WINDOW}`]);
-  });
-
-  it('its own cleanup label, one for both paths: the cleanup\'s line and the window\'s (the abort\'s) carry it', async () => {
-    const { ctx, events, windows } = blockCtx();
-    let spec: WindowSpec | undefined;
-    await chooserStretch(ctx, await emuOf(), { apk: join(dir, 'lab', 'installed.apk'), catalog: join(dir, 'repo', 'fixtures', 'apps', 'cells.json'), dir: ctx.dir, accepted: [], progress: reinstallProgress(), stateFile: join(ctx.dir, 'state.json'), cleanup: 'E5 cleanup' }, async () => {
-      spec = windows.get(CHOOSER_WINDOW);
-    });
-    expect(spec?.cleanup).toBe('E5 cleanup');
-    expect(events).toEqual([`open ${CHOOSER_WINDOW}`, expect.stringMatching(/^verdict E5 cleanup: OK — chooser no; /), `close ${CHOOSER_WINDOW}`]);
   });
 });
