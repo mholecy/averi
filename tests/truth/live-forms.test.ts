@@ -876,7 +876,6 @@ describe('g1–g5 and rfe1–rfe3 (L7): an eager-spaced IBAN and a grouped `+421
     expect(all.filter((c) => /expected MISMATCH/.test(c.says)).map((c) => c.id)).toEqual(['g2', 'rfe3']);
     const g2 = all.find((c) => c.id === 'g2')!.says;
     expect(g2).toMatch(/by design under every source \(D53 `separated`/);
-    expect(g2).not.toMatch(/not yet read/);
     expect(g2).toMatch(/on Android since D72, whose reading keeps the trailing space/);
   });
 

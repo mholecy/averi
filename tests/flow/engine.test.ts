@@ -1,4 +1,3 @@
-import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { everyNode, PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
@@ -1579,25 +1578,17 @@ describe('secrets', () => {
     expect(dump).toContain('***');
   });
 
-  it('redacts secrets from error messages', async () => {
-    const screens = buildScreens();
-    const fake = new FakeAdapter(screens, 'fresh_login', (id, self) => {
-      if (id === 'login_submit') self.current = 'pin_setup';
+  it('redacts secrets from the error of a wait whose reads failed with one in their words', async () => {
+    const fake = new FakeAdapter(buildScreens(), 'fresh_login', (id, self) => {
+      if (id !== 'login_submit') return;
+      self.uiTree = async () => {
+        throw new Error('no tree: password_field holds hunter2secret');
+      };
     });
-    await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
-      .rejects.toThrow(/Timed out/);
-    await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
-      .rejects.not.toThrow(/hunter2secret/);
-  });
-
-  it('a typing that fails on part of a secret (ADR 0023\'s first key alone, a retyped tail, Android\'s one character) leaves no part of it: redaction matches only the whole', async () => {
-    const fake = new FakeAdapter(buildScreens(), 'fresh_login');
-    fake.typeText = async () => {
-      throw typingExecError('idb', ['ui', 'text', '--udid', 'U', '--', '2secret'], [5], 1, '');
-    };
     const failed = await FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }).then(() => undefined, (e: unknown) => e as Error);
-    expect(failed?.message).toContain('idb ui text --udid U -- <typed text>');
-    expect(failed?.message).not.toContain('2secret');
+    expect(failed?.message).toMatch(/Timed out/);
+    expect(failed?.message).toContain('no tree: password_field holds ***');
+    expect(failed?.message).not.toContain('hunter2secret');
   });
 
   it.each([

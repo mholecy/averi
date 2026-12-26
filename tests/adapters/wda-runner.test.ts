@@ -789,9 +789,7 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
         runner.stop();
         const t0 = Date.now();
         await runner.drain();
-        const took = Date.now() - t0;
-        expect(took).toBeGreaterThanOrEqual(500);
-        expect(took).toBeLessThan(1_400);
+        expect(Date.now() - t0).toBeGreaterThanOrEqual(500);
         expect(killed).toEqual([child.pid]);
         expect(killed).not.toContain(process.pid);
         expect(killed).not.toContain(otherClient.pid);

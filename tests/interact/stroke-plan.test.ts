@@ -1056,7 +1056,7 @@ describe('the presented touch-down — asked of the scene at the points as sent'
     const tree = (await stackedLayers()).contactsSheet;
     const cell = [...everyNode(tree)].find((x) => x.role === 'container' && x.label === 'add url')!;
     const plan = planOn(tree, 'down', { target: cell, gesture: { x: 0, y: 0, width: 402, height: 874 } });
-    expect(sends(plan).points).toBeDefined();
+    expect(sends(plan)).toMatchObject({ box: { x: 0, y: 62, width: 402, height: 812 }, points: { from: { x: 201, y: 712 }, to: { x: 201, y: 224 } } });
   });
 });
 

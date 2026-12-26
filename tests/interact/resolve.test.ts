@@ -332,6 +332,9 @@ describe('resolveSettled — appear AND hold still', () => {
   });
 
   describe('the extra read follows a run of one sighting at the end of the budget', () => {
+    beforeEach(() => {
+      useVirtualTime();
+    });
     function seenGoneSeenLate(late: () => 'same' | Error) {
       resetLayout();
       const title = node({ role: 'text', identifier: 'title', label: 'SWIFT', rect: { x: 135, y: 73, width: 131, height: 22 } });
@@ -340,7 +343,6 @@ describe('resolveSettled — appear AND hold still', () => {
       const fake = new FakeAdapter({ without }, 'without');
       const start = Date.now();
       let reads = 0;
-      let goneReads = 0;
       let phase: 'first' | 'gone' | 'late' | 'after' = 'first';
       fake.uiTree = async () => {
         reads++;
@@ -348,15 +350,11 @@ describe('resolveSettled — appear AND hold still', () => {
           phase = 'gone';
           return withTitle();
         }
-        // Whatever the clock: a stalled first poll must not skip the gap.
-        if (phase === 'gone' && (goneReads === 0 || Date.now() - start < 12)) {
-          goneReads++;
-          return structuredClone(without);
-        }
+        if (phase === 'gone' && Date.now() - start < 12) return structuredClone(without);
         if (phase === 'gone') {
           phase = 'late';
           title.rect = { ...title.rect, y: 120 };
-          await new Promise((r) => setTimeout(r, 30));
+          vi.advanceTimersByTime(30);
           phase = 'after';
           return withTitle();
         }
@@ -396,7 +394,7 @@ describe('resolveSettled — appear AND hold still', () => {
         if (!slowDone) {
           y++;
           if (Date.now() - start >= 12) {
-            await new Promise((r) => setTimeout(r, 30));
+            vi.advanceTimersByTime(30);
             slowDone = true;
           }
         }

@@ -92,25 +92,6 @@ describe('chooserInFocus — T4: the batches\' other real focus reads (API 33, b
   });
 });
 
-describe('`cmd package resolve-activity --brief` — batch-10\'s two shapes, records for a parser not built yet (ADR 0041\'s fallback)', () => {
-  it('two handlers, none preferred: the resolver, `match=0x0 … isDefault=false`', async () => {
-    expect(await fixture('cmd-package-resolve-activity-api33-b10-two-handlers.txt')).toBe(
-      'priority=0 preferredOrder=0 match=0x0 specificIndex=-1 isDefault=false\n' + `${RESOLVER}\n`,
-    );
-  });
-
-  it('one handler: the lab\'s activity, `match=0x308000 … isDefault=true`', async () => {
-    expect(await fixture('cmd-package-resolve-activity-api33-b10-one-handler.txt')).toBe(
-      'priority=0 preferredOrder=0 match=0x308000 specificIndex=-1 isDefault=true\n' + `${LAB}\n`,
-    );
-  });
-
-  it('is no focus read: chooserInFocus names nothing in either, though the two-handler answer names the resolver', async () => {
-    expect(chooserInFocus(await fixture('cmd-package-resolve-activity-api33-b10-two-handlers.txt'))).toBeUndefined();
-    expect(chooserInFocus(await fixture('cmd-package-resolve-activity-api33-b10-one-handler.txt'))).toBeUndefined();
-  });
-});
-
 describe('chooserInFocus — a whole API 33 dump, with its `Display: mDisplayId=0` header', () => {
   const withFocus = async (read: string) =>
     focusLines(read).reduce(

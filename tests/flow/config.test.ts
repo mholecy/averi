@@ -339,7 +339,8 @@ environments:
       (doc) => {
         const md = readFileSync(new URL(`../../${doc}`, import.meta.url), 'utf8');
         const examples = [...md.matchAll(/```ya?ml\n([\s\S]*?)```/g)]
-          .map((m) => { try { return parseYaml(m[1]) as unknown; } catch { return undefined; } })
+          .filter((m) => /^\s*flows:/m.test(m[1]))
+          .map((m) => parseYaml(m[1]) as unknown)
           .filter(isWholeFlowsExample);
         expect(examples.length).toBeGreaterThan(0);
         for (const raw of examples) {
