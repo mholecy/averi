@@ -200,9 +200,9 @@ describe('lab-measure-ios.ts', () => {
     expect(calls('AveriLabRN')).toEqual([]);
     expect(calls('measure-records.ts')).toEqual([expect.stringMatching(/a253-pair=[^ ]+$/)]);
     rmSync(join(root, 'out'), { recursive: true });
-    seam.answered = { missing: ['push: 0 trials'], said: '40 trials' };
+    seam.answered = { missing: ['0 informative trials'], said: '40 trials' };
     expect(await go({ ONLY: 'a253-pair' })).toBe(3);
-    expect(summary().find((l) => l.startsWith('a253-pair'))).toMatch(/INCONCLUSIVE — missing 1, first: push: 0 trials; .*as far as read: 40 trials/);
+    expect(summary().find((l) => l.startsWith('a253-pair'))).toMatch(/INCONCLUSIVE — missing 1, first: 0 informative trials; .*as far as read: 40 trials/);
   });
 
   it('interrupted in a leg of A252: its simulator and its copies of WebDriverAgent gone, exit 130', async () => {

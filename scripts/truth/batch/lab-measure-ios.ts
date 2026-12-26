@@ -29,7 +29,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * - `a243-…`: its leg on a fresh simulator of each device (TOP_DEVICES), a block a device;
  * - `a252-actions`, `a252-idle`: scripts/truth/measure-wda.ts's, on that iPhone 17 and the native app: about 5 and 7
  *   minutes, the second up to 14 when many places seem to wait; bounded at 8 and 15, the builds before them aside;
- * - `a253-pair`: scripts/truth/measure-pair.ts's, on that iPhone 17 and the native app: about 9 minutes, bounded at 15;
+ * - `a253-pair`: scripts/truth/measure-pair.ts's, on that iPhone 17 and the native app: about 10 minutes, bounded at 20;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
@@ -81,8 +81,9 @@ export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records
 /**
  * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too
  * (src/adapters/wda.ts gives it 10 minutes), and `a243` every point asked twice with the cell launched again each time:
- * a leg cut short leaves no answer. A252's and A253's end themselves at their own bound (measure-wda.ts#WDA_LEGS, measure-pair.ts#PAIR_SECS), so theirs here is
- * past it by one build and one start.
+ * a leg cut short leaves no answer. A252's and A253's end themselves at their own bound
+ * (measure-wda.ts#WDA_LEGS, measure-pair.ts#PAIR_SECS): A252's here is past it by one build and one start, A253's, which
+ * builds nothing, by one start.
  */
 const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800, 'a252-actions': WDA_LEGS['a252-actions'].secs + 240, 'a252-idle': WDA_LEGS['a252-idle'].secs + 120, [PAIR_LEG]: PAIR_SECS + 120 } as const;
 const NODE_MAJOR = 22;

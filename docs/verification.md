@@ -352,11 +352,13 @@ SUMMARY names both. A new record is an untracked file, which `npm run truth:meas
 committed record changes the tree, and that run is refused until it is committed or restored.
 
 `a253-pair`, a leg of both commands (`scripts/truth/measure-pair.ts`), asks how short the 300 ms between averi's two
-captures may be. It starts seven motions of the native lab app ten times each, captures each back to back by averi's own
-capture path, and replays averi's stability wait over the captures at 0 to 300 ms (`scripts/truth/pair-replay.ts` says
-the rule). About 8 minutes on Android and 9 on iOS, by the recordings' own lengths, bounded at 15; iOS adds its
+captures may be. It starts motions of the native lab app, seven on Android and six on iOS, twelve times
+each, captures each back to back by averi's own capture path, and replays averi's stability wait over the captures at 0 to 300 ms (`scripts/truth/pair-replay.ts` says
+the rule). About 10 minutes on either, by the recordings' own lengths, bounded at 20; iOS adds its
 simulator and the app's build before them. The verdict names the pause that can replace 300, or says to leave it, with
-every pause's wrong stills and real gaps. On Android exit 0: shorter; 2: refused; 3: leave it, or it cannot tell
+every pause's wrong stills and real gaps, the motions it could not meet, and how much its trials can bound. It needs 60
+informative trials: a motion that misleads the 300 ms in every trial is compared and not counted. On Android exit 0:
+shorter; 2: refused; 3: leave it, or it cannot tell
 (`android-measure/a253-pair-api<level>`). On iOS both answers are a PASS: read its line.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and

@@ -10,14 +10,14 @@ import { runAndroidLeg } from './android-leg.js';
 import { firstLineOf, messageOf } from './batch/words.js';
 import { LAB_APP, pause, type AndroidLab, type IosLab } from './lab-device.js';
 import type { Reading } from './measure-reader.js';
-import { GO, judgePair, seenOf, type Frame, type PairTrial } from './pair-replay.js';
+import { GO, informativeOf, judgePair, seenOf, type Frame, type PairTrial } from './pair-replay.js';
 import type { LabState } from './schema.js';
 
 /**
- * Backlog A253's question of the capture pair: may averi's 300 ms between two captures (src/verify/capture.ts
- * #STABILITY_DELAY_MS) be shorter? A motion is started, the screen captured back to back by averi's own capture path
- * until it is long at rest, and averi's wait replayed over the captures at each pause (pair-replay.ts, which says the
- * rule). One leg of each platform's measurement:
+ * Backlog A253's question of the capture pair: may averi's 300 ms between two captures be shorter
+ * (src/verify/capture.ts#STABILITY_DELAY_MS)? A motion is started, the screen captured back to back by averi's
+ * own capture path until it is long at rest, and averi's wait replayed over the captures at each pause (pair-replay.ts,
+ * which says the rule). One leg of each platform's measurement:
  *
  *   npm run truth:measure:android -- --leg a253-pair --serial <lab emulator> [--out <dir>]
  *   ONLY=a253-pair npm run truth:measure:ios -- --out <dir outside the checkout>
@@ -26,25 +26,27 @@ import type { LabState } from './schema.js';
  * it too: the `idb` command returns too long after its tap, and the motion's first part would be missed. On Android the
  * lab's own `input` commands start a motion. Each recording begins when the command has returned, as averi's next call
  * does. The motions: the lab's `open` cell launched; a sheet up and down; the keyboard up and down; a fling's end in a
- * list and in a paging carousel; a spinner that gives way to a text; Android's keypad sliding with a slow end; iOS's
- * push. A lab delay that would itself decide the answer is left out: the push is recorded from when it begins.
+ * list and in a paging carousel; a spinner that gives way to a text; Android's keypad sliding with a slow end.
+ * iOS's push is left out: its cell waits 300 ms of the lab's own before it, which would itself decide the answer.
  *
  * On Android exit 0: it can be shorter; 2: refused; 3: leave it, or it could not tell.
  *
- * `readings` holds the captures' times and digests, never pixels: `start end screen body region`, ms from the trial's
- * start.
+ * `readings` and `uninformative` hold the captures' times and digests, never pixels: `start end screen
+ * body region`, ms from the trial's start.
  */
 export const PAIR_LEG = 'a253-pair';
-/** The leg's bound: past it the motions not yet recorded are missing. */
-export const PAIR_SECS = 900;
+/** The leg's bound: past it the motions not yet recorded are not met. */
+export const PAIR_SECS = 1200;
 /** The time between the recording's last capture and those that prove it at rest. */
 const PROOF_MS = 400;
 const PROOFS = 3;
-/** Of each motion: seven motions give more than pair-replay.ts#GO asks. */
-const TRIALS = 10;
+/** Of each motion: with one of iOS's six lost, still what pair-replay.ts#GO asks. */
+const TRIALS = 12;
 /** Trials beyond TRIALS that a motion may take to be seen moving TRIALS times. */
 const EXTRA = 3;
 const GIVE_UP = 3;
+/** Trials in a row that met no motion before the cell is launched again: one may be a motion too quick to be met. */
+const STILLS = 2;
 
 /** What a leg does to the lab app. */
 export interface Hands {
@@ -176,24 +178,10 @@ export const ANDROID_MOTIONS: readonly Motion[] = [
   SPINNER,
 ];
 
-/** From the app's first word to its push: 300 ms (Bars.swift#HiddenTabPush), and a little, so that no wait of the lab's is recorded. */
-const PUSH_MS = 350;
 export const IOS_MOTIONS: readonly Motion[] = [
   LAUNCH,
   SHEET,
   keyboard('toolbar-dismiss', tapOn('title')),
-  {
-    motion: 'push',
-    cell: 'tabbar-hidden-push',
-    ms: 3000,
-    async start(d) {
-      await d.hands.stop();
-      const started = d.hands.start('tabbar-hidden-push');
-      // The last process left its file ready: only the new one says it is not.
-      await Promise.all([started, until(d, 'first word of the app', (s) => s.cell === 'tabbar-hidden-push' && !s.ready).then(() => d.pause(PUSH_MS))]);
-    },
-    element: (s) => frameOf(s, 'A'),
-  },
   fling('list', 'scroll-bounded', 'upper', 'y', { from: 0.9, to: 0.1, ms: 100 }),
   fling('carousel', 'carousel-in-list', 'carousel', 'x', { from: 0.85, to: 0.15, ms: 150 }),
   SPINNER,
@@ -241,50 +229,57 @@ async function record(g: PairGround, m: Motion, s: LabState, element: Rect): Pro
   };
 }
 
-/** Each motion until TRIALS of it were seen moving; `notes` holds the trials that broke off or were not. */
-export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; missing: string[]; notes: string[] }> {
+/** Each motion until TRIALS of it were seen moving; `thin` names those met too seldom, `notes` holds the trials that broke off or were not. */
+export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: string[]; notes: string[] }> {
   const trials: PairTrial[] = [];
-  const missing: string[] = [];
+  const thin: string[] = [];
   const notes: string[] = [];
   for (const m of g.motions) {
     let s: LabState | undefined;
-    let [step, moved, broken] = [0, 0, 0];
+    let [step, moved, broken, stills] = [0, 0, 0, 0];
     for (let i = 0; i < TRIALS + EXTRA && moved < TRIALS && broken < GIVE_UP; i++) {
       if (g.over()) {
         notes.push(`${m.motion}: ${TRIALS - moved} trials past the leg's bound`);
         break;
       }
       try {
-        if (s === undefined) [s, step] = [await g.hands.launch(m.cell), 0];
+        if (s === undefined) [s, step, stills] = [await g.hands.launch(m.cell), 0, 0];
         const element = m.element(s, step);
         await m.start(g, s, step);
         const trial = await record(g, m, s, element);
         trials.push(trial);
         const seen = seenOf(trial);
         broken = 0;
+        stills = seen === 'still' ? stills + 1 : 0;
         step++;
         if (seen === 'moved') moved++;
         else notes.push(`${m.motion}, trial ${i + 1}: ${seen === 'still' ? 'no capture met the motion' : 'still moving at its end'}`);
         // Not as expected: the screen may be another one now, so it is launched again.
-        s = seen !== 'moved' ? undefined : m.moves === true ? ((await g.hands.state()) ?? s) : s;
+        s = seen === 'unrested' || stills === STILLS ? undefined : m.moves === true ? ((await g.hands.state()) ?? s) : s;
       } catch (e) {
         notes.push(`${m.motion}, trial ${i + 1}: ${firstLineOf(messageOf(e))}`);
         broken++;
         s = undefined;
       }
     }
-    if (moved < GO.each) missing.push(`${m.motion}: ${moved} trials seen moving, at least ${GO.each} wanted${notes.length === 0 ? '' : ` (${notes.at(-1)})`}`);
+    if (moved < GO.each) thin.push(`${m.motion}: ${moved} trials seen moving, at least ${GO.each} wanted${notes.length === 0 ? '' : ` (${notes.at(-1)})`}`);
   }
-  return { trials, missing, notes };
+  return { trials, thin, notes };
 }
 
 /** What answer.json holds of the trials: a capture a line. */
 const kept = (trials: readonly PairTrial[]) => trials.map((t) => ({ motion: t.motion, seen: seenOf(t), captures: t.frames.map((f) => `${f.start} ${f.end} ${f.screen} ${f.body} ${f.region}`), proof: t.proof.map((f) => `${f.body} ${f.region}`) }));
 
+/**
+ * The verdict and the answer.json: `missing` why there is no answer, `thin` the motions it is without. `readings` holds
+ * the informative trials alone, so that measure-records.ts#keepBetter counts no others.
+ */
 export async function pairAnswer(g: PairGround) {
-  const { trials, missing, notes } = await pair(g);
-  const { tallies, ...judged } = judgePair(trials, missing);
-  return { judged, answer: { tallies, missing, notes, readings: kept(trials) } satisfies Reading & Record<string, unknown> };
+  const { trials, thin, notes } = await pair(g);
+  const { tallies, ...judged } = judgePair(trials, thin);
+  const informative = informativeOf(trials, tallies);
+  const missing = judged.verdict === 'INCONCLUSIVE' ? [judged.why.split(';')[0]] : [];
+  return { judged, answer: { tallies, missing, thin, notes, readings: kept(informative), uninformative: kept(trials.filter((t) => !informative.includes(t))) } satisfies Reading & Record<string, unknown> };
 }
 
 export const androidHands = (lab: Pick<AndroidLab, 'launch' | 'state' | 'adb' | 'tap' | 'swipe'>): Hands => ({
@@ -338,9 +333,7 @@ export async function iosPair(lab: IosLab): Promise<{ leg: string; question: str
     await pause(HELPER_MS);
     const { statusBand = 0 } = await adapter.viewport();
     const { judged, answer } = await pairAnswer({ hands: iosHands(lab, adapter), capture: async () => ({ kind: 'png', bytes: await adapter.screenshot() }), statusBand, motions: IOS_MOTIONS, over: () => performance.now() - from > PAIR_SECS * 1000, pause, now: () => performance.now() });
-    // Too few trials with every motion met is not whole either.
-    const missing = judged.verdict === 'INCONCLUSIVE' && answer.missing.length === 0 ? [judged.why.split(';')[0]] : answer.missing;
-    return { leg: PAIR_LEG, question: "How short may the pause between averi's two captures be with no more wrong stills than at 300 ms?", said: judged.why, ...answer, missing };
+    return { leg: PAIR_LEG, question: "How short may the pause between averi's two captures be with no more wrong stills than at 300 ms?", said: judged.why, ...answer };
   } finally {
     await adapter.dispose();
     await lab.close();

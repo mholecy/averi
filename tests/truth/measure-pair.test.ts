@@ -1,9 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RawImage, ScreenCapture } from '../../src/adapters/types.js';
 import { encodePng } from '../../src/adapters/png-encode.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { LAB_APP } from '../../scripts/truth/lab-device.js';
 import { ANDROID_MOTIONS, androidHands, digestsOf, IOS_MOTIONS, iosHands, pair, pairAnswer, pairMain, type Motion, type PairGround } from '../../scripts/truth/measure-pair.js';
+import { keepBetter } from '../../scripts/truth/measure-records.js';
 import { GO, PAUSES } from '../../scripts/truth/pair-replay.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
@@ -25,6 +29,8 @@ interface Fake {
   moves?: number;
   /** Starts of this cell do nothing. */
   dead?: string;
+  /** Acts that begin so do nothing. */
+  quick?: string;
   /** Launches of this cell fail. */
   broken?: string;
   captureMs?: number;
@@ -39,19 +45,17 @@ function fake(motions: readonly Motion[], o: Fake = {}) {
   let clock = 0;
   let began = -Infinity;
   let cell = '';
-  let ready = true;
   const did: string[] = [];
   const act = (what: string) => {
     did.push(what);
     clock += 50;
-    if (cell !== o.dead) began = clock;
+    if (cell !== o.dead && !(o.quick !== undefined && what.startsWith(o.quick))) began = clock;
   };
   const rect = { x: 2, y: 8, width: 6, height: 6 };
   const state = (): LabState => {
     const target = o.shifts === true && did.length > 1 ? { ...ELEMENT, x: ELEMENT.x - 1 } : ELEMENT;
     return {
       cell,
-      ready,
       screen: { x: 0, y: 0, width: W, height: H },
       frames: new Proxy({}, { get: () => target }),
       scrollViews: { list: rect, upper: rect, carousel: rect },
@@ -74,7 +78,7 @@ function fake(motions: readonly Motion[], o: Fake = {}) {
         did.push(`launch ${c}`);
         if (c === o.broken) throw new Error('no start');
         clock += 1000;
-        [cell, ready] = [c, true];
+        cell = c;
         // The spinner's motion follows its launch by itself.
         if (c === 'held-no-spinner' && c !== o.dead) began = clock;
         return state();
@@ -82,7 +86,7 @@ function fake(motions: readonly Motion[], o: Fake = {}) {
       state: async () => state(),
       stop: async () => void did.push('stop'),
       start: async (c) => {
-        [cell, ready] = [c, false];
+        cell = c;
         act(`start ${c}`);
       },
       tap: async ({ x, y }) => act(`tap ${x},${y}`),
@@ -126,8 +130,10 @@ describe('the leg over a fake screen', () => {
     it(`${platform}: every motion met, over ${GO.trials} trials, an answer with the captures' times and digests`, async () => {
       const { g } = fake(motions);
       const { judged, answer } = await pairAnswer(g);
-      expect([answer.missing, answer.notes]).toEqual([[], []]);
-      expect(answer.readings.length).toBeGreaterThanOrEqual(GO.trials);
+      expect([answer.missing, answer.thin, answer.notes, answer.uninformative]).toEqual([[], [], [], []]);
+      expect(answer.readings.length).toBe(12 * motions.length);
+      // One motion lost leaves enough.
+      expect(12 * (motions.length - 1)).toBeGreaterThanOrEqual(GO.trials);
       expect(answer.readings.every((r) => r.seen === 'moved' && r.proof.length === 3 && r.captures.every((c) => /^\d+ \d+( [0-9a-f]+){3}$/.test(c)))).toBe(true);
       expect(answer.tallies).toHaveLength(2 * PAUSES.length);
       // A motion without a gap: even no pause sees it.
@@ -145,17 +151,59 @@ describe('the leg over a fake screen', () => {
     });
   }
 
-  it('two motions in turn on one launch; after a trial that met none the cell is launched again, from its first', async () => {
-    const sheet = ANDROID_MOTIONS.filter((m) => m.motion === 'keyboard');
-    const { g, did } = fake(sheet);
+  const KEYBOARD = ANDROID_MOTIONS.filter((m) => m.motion === 'keyboard');
+  it('two motions in turn on one launch; after two trials in a row that met none the cell is launched again, from its first', async () => {
+    const { g, did } = fake(KEYBOARD);
     await pair(g);
     expect(did.slice(0, 5)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'back', 'tap 5,10.5']);
     expect(did.filter((d) => d.startsWith('launch'))).toHaveLength(1);
-    const dead = fake(sheet, { dead: 'form-keyboard' });
-    const { missing, notes } = await pair(dead.g);
-    expect(dead.did.slice(0, 4)).toEqual(['launch form-keyboard', 'back', 'launch form-keyboard', 'back']);
+    const dead = fake(KEYBOARD, { dead: 'form-keyboard' });
+    const { thin, notes } = await pair(dead.g);
+    expect(dead.did.slice(0, 6)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'launch form-keyboard', 'back', 'tap 5,10.5']);
+    expect(dead.did.filter((d) => d.startsWith('launch'))).toHaveLength(8);
+    // One that outlasts its recording leaves an unknown screen: launched again at once.
+    const restless = fake(KEYBOARD, { moves: 1e6 });
+    await pair(restless.g);
+    expect(restless.did.slice(0, 4)).toEqual(['launch form-keyboard', 'back', 'launch form-keyboard', 'back']);
     expect(notes[0]).toBe('keyboard, trial 1: no capture met the motion');
-    expect(missing).toEqual([expect.stringMatching(/^keyboard: 0 trials seen moving, at least 5 wanted/)]);
+    expect(thin).toEqual([expect.stringMatching(/^keyboard: 0 trials seen moving, at least 5 wanted/)]);
+  });
+
+  it('a motion too quick to be met does not keep its counterpart from being met', async () => {
+    const { g, did } = fake(KEYBOARD, { quick: 'back' });
+    const { trials, thin } = await pair(g);
+    expect(did.filter((d) => d.startsWith('launch'))).toHaveLength(1);
+    expect(thin).toEqual([]);
+    expect(trials).toHaveLength(15);
+  });
+
+  it('one motion lost: the others are judged, and it is named', async () => {
+    for (const [motions, broken, name] of [[ANDROID_MOTIONS, 'keypad-slide', 'slide'], [IOS_MOTIONS, 'toolbar-dismiss', 'keyboard']] as const) {
+      const { judged, answer } = await pairAnswer(fake(motions, { broken }).g);
+      expect(judged).toMatchObject({ verdict: 'PASS', why: expect.stringContaining(`not met enough: ${name}: 0 trials`) });
+      expect([answer.missing, answer.thin]).toEqual([[], [expect.stringContaining('no start')]]);
+    }
+  });
+
+  it('a run with trials that tell nothing does not keep its record from a later clean one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'averi-pair-'));
+    try {
+      const run = async (name: string, o: Fake) => {
+        const { answer } = await pairAnswer(fake(ANDROID_MOTIONS, o).g);
+        mkdirSync(join(dir, name));
+        writeFileSync(join(dir, name, 'answer.json'), JSON.stringify(answer));
+        return answer;
+      };
+      const worse = await run('worse', { quick: 'back' });
+      expect([worse.readings.length, worse.uninformative.length]).toEqual([79, 8]);
+      await run('clean', {});
+      const to = join(dir, 'record');
+      expect(keepBetter(join(dir, 'worse'), to, [])).toEqual({ files: 1 });
+      expect(keepBetter(join(dir, 'clean'), to, [])).toEqual({ files: 1 });
+      expect(keepBetter(join(dir, 'worse'), to, [])).toHaveProperty('left');
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it('a change after the recording is met by the proof: the trial is not at rest', async () => {
@@ -183,20 +231,21 @@ describe('the leg over a fake screen', () => {
   it('a cell that does not launch is given up after three, the others read; one that never rests gives no trial', async () => {
     const two = ANDROID_MOTIONS.filter((m) => ['slide', 'list'].includes(m.motion));
     const { g, did } = fake(two, { broken: 'keypad-slide' });
-    const { trials, missing } = await pair(g);
+    const { trials, thin } = await pair(g);
     expect(did.filter((d) => d === 'launch keypad-slide')).toHaveLength(3);
-    expect(missing).toEqual([expect.stringContaining('no start')]);
+    expect(thin).toEqual([expect.stringContaining('no start')]);
     expect(new Set(trials.map((t) => t.motion))).toEqual(new Set(['list']));
     const restless = await pairAnswer(fake(two, { moves: 1e6 }).g);
     expect(restless.answer.notes[0]).toContain('still moving at its end');
     expect(restless.judged.verdict).toBe('INCONCLUSIVE');
+    expect(restless.answer.missing).toEqual(['0 informative trials of 60 wanted, 0 seen moving']);
   });
 
   it("past the leg's bound the rest is missing", async () => {
     const { g } = fake(ANDROID_MOTIONS, { bound: 60_000 });
-    const { missing, notes } = await pair(g);
-    expect(missing.at(-1)).toMatch(/^spinner: 0 trials/);
-    expect(notes.at(-1)).toBe("spinner: 10 trials past the leg's bound");
+    const { thin, notes } = await pair(g);
+    expect(thin.at(-1)).toMatch(/^spinner: 0 trials/);
+    expect(notes.at(-1)).toBe("spinner: 12 trials past the leg's bound");
   });
 });
 

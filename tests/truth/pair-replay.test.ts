@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { captureFrame, STABILITY_DELAY_MS } from '../../src/verify/capture.js';
 import { sleep } from '../../src/util/sleep.js';
-import { constantOf, GO, judgePair, NOW, PAUSES, restOf, seenOf, shortestOf, tallies, waitFrom, type Frame, type PairTrial } from '../../scripts/truth/pair-replay.js';
+import { constantOf, GO, informativeOf, judgePair, NOW, PAUSES, restOf, seenOf, shortestOf, tallies, waitFrom, type Frame, type PairTrial } from '../../scripts/truth/pair-replay.js';
 
 vi.mock('../../src/util/sleep.js', () => ({ sleep: vi.fn() }));
 afterEach(() => vi.mocked(sleep).mockReset());
@@ -41,13 +41,13 @@ describe('what is at rest', () => {
   it("a clock's minute under way is no motion, though the wait sees it", () => {
     const t = trial(() => 'rest', { clock: (ms) => (ms < 1000 ? '9:41' : '9:42') });
     expect(seenOf(t)).toBe('still');
-    expect(waitFrom(t, 11, 0, 'screen', restOf(t, 'screen')!)).toMatchObject({ end: 'still', captures: 3, wrong: false });
+    expect(waitFrom(t, 11, 0, 'screen', restOf(t, 'screen')!)).toEqual({ end: 'still', captures: 3, gaps: [5, 5] });
   });
 
   it('a last slow step inside the end of the recording is motion still', () => {
     const t = trial((ms) => (ms < 2200 ? `m${Math.floor(ms / 400)}` : 'rest'));
     expect(restOf(t, 'screen')).toEqual(new Set(['rest']));
-    expect(tallies([t]).find((x) => x.pause === 0 && x.over === 'screen')).toMatchObject({ wrong: { slide: 1 } });
+    expect(tallies([t]).find((x) => x.pause === 0 && x.compared === 'screen')).toMatchObject({ wrong: { slide: 6 }, wrongTrials: { slide: 1 } });
   });
 });
 
@@ -59,7 +59,7 @@ describe('the wait', () => {
   });
 
   it('a screen still for a while and then another: wrong at each pause it outlasts', () => {
-    const wrongAt = (gap: number) => tallies([trial(late(gap))]).filter((t) => t.over === 'screen' && t.wrong.slide > 0).map((t) => t.pause);
+    const wrongAt = (gap: number) => tallies([trial(late(gap))]).filter((t) => t.compared === 'screen' && t.wrong.slide > 0).map((t) => t.pause);
     expect(wrongAt(80)).toEqual([]);
     expect(wrongAt(250)).toEqual([0, 50]);
     expect(wrongAt(2000)).toEqual([...PAUSES]);
@@ -67,15 +67,15 @@ describe('the wait', () => {
 
   it('gives up after six captures, and is cut where the recording ends', () => {
     const t = trial(moving(2000));
-    expect(waitFrom(t, 0, 0, 'screen', restOf(t, 'screen')!)).toMatchObject({ end: 'moving', captures: 6, wrong: false });
+    expect(waitFrom(t, 0, 0, 'screen', restOf(t, 'screen')!)).toEqual({ end: 'moving', captures: 6, gaps: [5, 5, 5, 5, 5] });
     expect(waitFrom(t, t.frames.length - 1, 300, 'screen', restOf(t, 'screen')!)).toMatchObject({ end: 'cut', captures: 1 });
   });
 
   it("by region: the element's own pixels, whatever else moves", () => {
     const t = trial(moving(1500), { region: late(250) });
-    const at = (over: 'screen' | 'region') => tallies([t]).find((x) => x.pause === 0 && x.over === over)!.wrong.slide;
+    const at = (compared: 'screen' | 'region') => tallies([t]).find((x) => x.pause === 0 && x.compared === compared)!.wrong.slide;
     expect([at('screen'), at('region')]).toEqual([0, 1]);
-    const quiet = tallies([trial(moving(1500), { region: () => 'rest' })]).find((x) => x.pause === 0 && x.over === 'region')!;
+    const quiet = tallies([trial(moving(1500), { region: () => 'rest' })]).find((x) => x.pause === 0 && x.compared === 'region')!;
     expect(quiet).toMatchObject({ wrong: { slide: 0 }, starts: 0 });
   });
 
@@ -133,7 +133,7 @@ describe('the verdict', () => {
 
   it('a longer pause that is wrong stops the search, however lucky a shorter one was', () => {
     const all = tallies(many(1, moving(800)));
-    all.find((t) => t.pause === 200 && t.over === 'region')!.wrong.slide = 1;
+    all.find((t) => t.pause === 200 && t.compared === 'region')!.wrong.slide = 1;
     expect(shortestOf(all)).toBe(250);
   });
 
@@ -143,10 +143,41 @@ describe('the verdict', () => {
     expect(judgePair(coarse, [])).toMatchObject({ verdict: 'WARN', why: expect.stringMatching(/^LEAVE it at 300 ms: 150 .*speak for 320/) });
   });
 
-  it('INCONCLUSIVE under 60 trials seen moving, a still one not counted, or with something missing; a motion wrong at 300 in every trial is named', () => {
-    expect(judgePair([...many(GO.trials - 1, moving(800)), ...many(9, () => 'rest'), ...many(9, moving(9000))], [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^59 trials seen moving of 60/) });
-    expect(judgePair(many(GO.trials, moving(800)), ['push: 0 trials'])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringContaining('first missing: push') });
-    expect(judgePair(many(GO.trials, late(2000)), []).why).toContain('telling nothing: slide');
+  /** Still for about 700 ms (eight captures), which misleads every pause, then a picture that stays 230 ms. */
+  const masked = (ms: number) => (ms < 680 ? 'before' : ms < 910 ? 'plateau' : 'rest');
+
+  it('a trial wrong at 300 hides nothing: what a shorter pause calls still in it besides is counted', () => {
+    const clean = many(GO.trials, moving(800));
+    expect(judgePair(many(GO.trials, late(230)), [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
+    expect(judgePair([...clean, ...many(5, masked, 'launch')], [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
+    const at = (pause: number) => tallies(many(2, masked)).find((t) => t.pause === pause && t.compared === 'screen')!;
+    // Each picture once a trial, however many starts meet it.
+    expect([at(0), at(300)].map((t) => [t.wrong, t.wrongTrials])).toEqual([[{ slide: 4 }, { slide: 2 }], [{ slide: 2 }, { slide: 2 }]]);
+    expect(at(0).wrongStarts).toBeGreaterThan(4);
+  });
+
+  it('a motion wrong at 300 in every trial tells nothing: named, and not among the 60', () => {
+    for (const at of [masked, late(2000)]) {
+      expect(judgePair(many(GO.trials, at), [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^0 informative trials of 60 wanted, 60 seen moving; .*telling nothing: slide/) });
+      expect(judgePair([...many(GO.trials - 1, moving(800)), ...many(9, at, 'launch')], [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^59 informative .* 68 seen moving/) });
+    }
+    // By the element's region alone is enough; wrong in all trials but one is not.
+    const region = Array.from({ length: 3 }, () => trial(moving(1500), { region: late(1000) }));
+    expect(informativeOf(region, tallies(region))).toEqual([]);
+    const most = [...many(3, late(2000)), ...many(1, moving(800))];
+    expect(informativeOf(most, tallies(most))).toHaveLength(4);
+  });
+
+  it('INCONCLUSIVE under 60 informative trials, a still or an unrested one not counted', () => {
+    expect(judgePair([...many(GO.trials - 1, moving(800)), ...many(9, () => 'rest'), ...many(9, moving(9000))], [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^59 informative trials of 60/) });
     expect(judgePair([], []).verdict).toBe('INCONCLUSIVE');
+  });
+
+  it('with 60 the motions met are judged, the missing ones named; a PASS says what its trials can bound', () => {
+    const why = expect.stringContaining('not met enough: sheet: 0 trials, list: 2 trials;');
+    const thin = ['sheet: 0 trials', 'list: 2 trials'];
+    expect(judgePair(many(GO.trials, moving(800)), thin)).toMatchObject({ verdict: 'PASS', why });
+    expect(judgePair(many(GO.trials, late(400)), thin)).toMatchObject({ verdict: 'WARN', why });
+    expect(judgePair(many(75, moving(800)), []).why).toContain('none more wrong in 75 informative trials still allows about 3 in 75 (4 %)');
   });
 });
