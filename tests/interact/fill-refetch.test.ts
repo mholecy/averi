@@ -188,6 +188,45 @@ describe('fieldRefetch — the reads, and the guard typing sets', () => {
     await expect(refused).rejects.not.toThrow('ZQ7VXK2');
   });
 
+  describe('the selector\'s match counts only where it can be the chosen field', () => {
+    const EMAIL = 'text:"Email"';
+    const heading = (y = 40) => node({ role: 'text', label: 'Email', rect: { x: 0, y, width: 100, height: 20 } });
+    const readOnce = async (from: UiNode, shown: UiNode[], resolve: { ambiguous: 'first' | 'refuse' } = { ambiguous: 'refuse' }) => {
+      const reads = fieldRefetch({ adapter: reading(tree(shown)), target: EMAIL, resolve, chosen: from, unreadable });
+      return reads.read();
+    };
+
+    it('a heading of the same text is not the input: its twin is, and without one the field is lost', async () => {
+      expect(await readOnce(field('Email'), [heading(), field('Em')])).toEqual({ node: field('Em') });
+      expect(await readOnce(field('Email'), [heading()])).toEqual({ lost: 'unmatched' });
+    });
+
+    it('two such headings are no ambiguity', async () => {
+      expect(await readOnce(field('Email'), [heading(), heading(70), field('Em')])).toEqual({ node: field('Em') });
+    });
+
+    it('a field that is no input until focused: the input it became', async () => {
+      const became = field('Email', { rect: { x: 0, y: 0, width: 400, height: 60 } });
+      for (const role of ['button', 'text', 'container']) expect(await readOnce(field(null, { role, label: 'Email' }), [became])).toEqual({ node: became });
+    });
+
+    it('a custom field that gains or loses a child (`other`, `container`) is the same field', async () => {
+      const [other, container] = (['other', 'container'] as const).map((role) => node({ role, label: 'Email', rect: { ...AT, y: 300 } }));
+      expect(await readOnce(other!, [container!])).toEqual({ node: container });
+      expect(await readOnce(container!, [other!])).toEqual({ node: other });
+    });
+
+    it('an input typed as `other` (idb\'s TextArea) is not a heading either', async () => {
+      const area = (value: string) => field(value, { role: 'other' });
+      expect(await readOnce(area('Email'), [heading(), area('Em')])).toEqual({ node: area('Em') });
+    });
+
+    it('a secure input shown plain keeps its role: found by the selector', async () => {
+      const plain = field('Email', { secure: false, rect: { ...AT, y: 60 } });
+      expect(await readOnce(field('•••••', { secure: true }), [plain])).toEqual({ node: plain });
+    });
+  });
+
   it("a tree that cannot be read throws the caller's error", async () => {
     const reads = fieldRefetch({ adapter: { uiTree: async () => Promise.reject(new Error('device gone')) }, target: VALUE, resolve: OPTS, chosen, unreadable });
     await expect(reads.read()).rejects.toThrow('wrapped: ');

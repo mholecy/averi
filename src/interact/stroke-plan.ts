@@ -240,7 +240,7 @@ function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, r
     const lost = plain !== undefined && plain.scrollView !== room?.scrollView && candidates.some((c) => c.rect === plain.scrollView);
     if (lost) return refuse({ of: 'zone', rect: { ...plain.scrollView }, toward, line: gestureTop });
   }
-  if (room?.roomless !== undefined && room.untold !== true && !innerAlong(read?.facts, room.scrollView, toward)) {
+  if (room?.roomless !== undefined && room.untold !== true && innerAlong(read?.facts, room.scrollView, toward) === undefined) {
     return refuse({ of: 'across', rect: { ...room.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: room.roomless, ...(m.target === undefined && { unfound: true as const }) });
   }
   // The gesture box whole may touch down on another scroll view than the one named.
@@ -285,10 +285,15 @@ const untoldPress = ({ pressed, view }: ViewLane, toward: Direction): UntoldPres
  * Clips.axesOf answers for the outer of two scroll views of one rect: a ViewPager, told horizontal, over the vertical
  * list that takes the drag.
  */
-function innerAlong(facts: Pick<TreeFacts, 'scene'> | undefined, rect: Rect, toward: Direction): boolean {
-  if (facts === undefined) return false;
+function innerAlong(facts: Pick<TreeFacts, 'scene'> | undefined, rect: Rect, toward: Direction): Pick<ScrollAxes, 'axis'> | undefined {
   const across = OTHER_AXIS[axisOf(toward)];
-  return facts.scene.clips.scrollViewsOn(rect, () => false).some(({ node, axis }) => sameRect(node.rect, rect) && axis !== across);
+  return facts?.scene.clips.scrollViewsOn(rect, () => false).find(({ node, axis }) => sameRect(node.rect, rect) && axis !== across);
+}
+
+export function axesAlong(facts: Pick<TreeFacts, 'scene'>, rect: Rect, toward: Direction): ScrollAxes | undefined {
+  const axes = facts.scene.clips.axesOf(rect);
+  const inner = axes?.axis === OTHER_AXIS[axisOf(toward)] ? innerAlong(facts, rect, toward) : undefined;
+  return axes === undefined || inner === undefined ? axes : { ...axes, axis: inner.axis };
 }
 
 /**
@@ -360,14 +365,9 @@ export function planProbe(memory: StrokeMemory, ask: ProbeAsk): ProbePlan {
 }
 
 function probeAbove(memory: StrokeMemory, { toward, reach, maxTravel, gesture, facts, scrollViews, keyboardTop, usable, gestureTop: askedTop }: ProbeAsk, gestureTop: number | undefined): ProbePlan {
-  if (probeAcrossOnly({ toward, facts, scrollViews })) return { of: 'refuse', why: 'axis' };
-  const room = strokeRoom(
-    gesture,
-    scrollViews.map((rect) => scrollViewOn(facts, rect)),
-    toward,
-    coverLine(keyboardTop, gestureTop),
-    'none',
-  );
+  const candidates = scrollViews.map((rect): ScrollView => ({ ...scrollViewOn(facts, rect), axes: axesAlong(facts, rect, toward) }));
+  if (candidates.length > 0 && candidates.every((c) => acrossOnly(c, toward))) return { of: 'refuse', why: 'axis' };
+  const room = strokeRoom(gesture, candidates, toward, coverLine(keyboardTop, gestureTop), 'none');
   if (room === undefined) return { of: 'refuse', why: 'room' };
   const { coverTop } = room;
   const drawn = (over: Rect): Stroke => scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box: over, maxTravel });
@@ -379,10 +379,6 @@ function probeAbove(memory: StrokeMemory, { toward, reach, maxTravel, gesture, f
     stroke: { toward, reach, ...(coverTop !== undefined && { coverTop }), box: { ...box }, maxTravel, points, kind: 'full' },
     memory: close({ ...open(memory), chosen: { ...room.scrollView }, chosenAt: { ...points.from }, chosenPress: untoldPress(lane, toward) }),
   };
-}
-
-function probeAcrossOnly({ toward, facts, scrollViews }: Pick<ProbeAsk, 'toward' | 'facts' | 'scrollViews'>): boolean {
-  return scrollViews.length > 0 && scrollViews.every((rect) => acrossOnly({ rect, over: [], axes: facts.scene.clips.axesOf(rect) }, toward));
 }
 
 export interface TouchedOn {
@@ -409,9 +405,8 @@ export interface StrokedAcross {
 export function strokedAcross(memory: StrokeMemory, facts: Pick<TreeFacts, 'scene' | 'reading'>, toward: Direction, screen: Rect): StrokedAcross | undefined {
   const { strokedOver, roomless, target } = open(memory);
   if (strokedOver === undefined) return undefined;
-  const { clips } = facts.scene;
   const way = axisOf(toward);
-  const axis = clips.axesOf(strokedOver)?.axis;
+  const axis = axesAlong(facts, strokedOver, toward)?.axis;
   if (axis === undefined || axis === way) return undefined;
   const along = alongOf(facts, way, screen, roomless, target !== undefined);
   return { rect: strokedOver, axis, ...(along !== undefined && { along }) };
@@ -444,7 +439,7 @@ export function strokedBeside(memory: StrokeMemory, facts: Pick<TreeFacts, 'scen
   const { target, strokedOver, touchDowns } = open(memory);
   if (target !== undefined) return undefined;
   const way = axisOf(toward);
-  const axis = strokedOver === undefined ? undefined : facts.scene.clips.axesOf(strokedOver)?.axis;
+  const axis = strokedOver === undefined ? undefined : axesAlong(facts, strokedOver, toward)?.axis;
   if (axis !== undefined && axis !== way) return undefined;
   const told = toldLargestFirst(facts, way, screen);
   const others = told.filter((n) => !touchDowns.some((p) => containsPoint(n.rect, p)));

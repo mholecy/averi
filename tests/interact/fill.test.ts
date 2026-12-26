@@ -2571,3 +2571,57 @@ describe('fillField with clear — the reply and the flow line, for each way the
     expect({ ...rest, caveats: caveats.map((c) => (expect(c.action).toBe('⚠ fill'), c.text)) }).toEqual({ caveats: [], ...expected });
   });
 });
+
+describe('fillField — a heading that repeats the field\'s text is never read as the field', () => {
+  const editScreen = (heading: string, { held = '', hintAsText = '', dropsDeletes = 0 } = {}) => {
+    resetLayout();
+    const shownIn = (text: string) =>
+      parseDump(
+        `<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="a" content-desc="" enabled="true" bounds="[0,0][1080,2220]">` +
+          `<node index="0" text="${heading}" resource-id="" class="android.widget.TextView" package="a" content-desc="" enabled="true" bounds="[60,300][400,360]"/>` +
+          `<node index="1" text="${text}" resource-id="" class="android.widget.EditText" package="a" content-desc="" clickable="true" focusable="true" enabled="true" password="false" bounds="[60,380][1020,520]"/></node></hierarchy>`,
+      );
+    const app = { holds: held };
+    const fake = new FakeAdapter({ form: screen(el({ role: 'text' })) }, 'form');
+    fake.viewportSize = { width: 1080, height: 2220 };
+    fake.uiTree = async () => shownIn(app.holds || hintAsText);
+    fake.tap = async () => {};
+    fake.typeText = async (text: string) => {
+      fake.typed.push(text);
+      app.holds += text;
+    };
+    let drop = dropsDeletes;
+    fake.clearText = async (count: number) => {
+      fake.deletes.push(count);
+      app.holds = app.holds.slice(0, Math.max(0, app.holds.length - (count - drop)));
+      drop = 0;
+    };
+    return { fake, app };
+  };
+  const EMAIL = 'text:"Email"';
+  const STRICT = { ...FAST, ambiguous: 'refuse' as const };
+
+  it('a clear alone whose deletes landed short: the rest is deleted, not reported cleared off the heading', async () => {
+    const { fake, app } = editScreen('Email', { held: 'Email', dropsDeletes: 2 });
+    const result = await fillField(fake, EMAIL, '', { ...STRICT, clear: true });
+    expect(fake.deletes).toEqual([5, 2]);
+    expect(app.holds).toBe('');
+    expect(result.clear).toMatchObject({ end: { kind: 'empty' } });
+  });
+
+  it.each([false, true])('a hint dumped as text (API 33), clear: %s: typed once, and verified on the field', async (clear) => {
+    const { fake, app } = editScreen('Email', { hintAsText: 'Email' });
+    const result = await fillField(fake, EMAIL, 'a@b.c', { ...STRICT, clear });
+    expect(fake.typed).toEqual(['a@b.c']);
+    expect(app.holds).toBe('a@b.c');
+    expect(result.readBack).toEqual({ kind: 'landed' });
+  });
+
+  it('a new value over the heading\'s: typed once, and verified on the field', async () => {
+    const { fake, app } = editScreen('Alice', { held: 'Alice' });
+    const result = await fillField(fake, 'text:"Alice"', 'Bob', { ...STRICT, clear: true });
+    expect(fake.typed).toEqual(['Bob']);
+    expect(app.holds).toBe('Bob');
+    expect(result.readBack).toEqual({ kind: 'landed' });
+  });
+});

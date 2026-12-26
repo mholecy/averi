@@ -176,3 +176,27 @@ describe('scrollUntilVisible — a stop under a presented screen', () => {
     expect(fake.snapshots).toHaveLength(2);
   });
 });
+
+describe('resolveSettled — the control the last press fell on, by the reader', () => {
+  const buttons = (...labels: string[]) =>
+    node({ role: 'container', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: labels.map((label, i) => node({ role: 'button', label, rect: { x: 0, y: 100 + i * 200, width: 100, height: 100 } })) });
+  const settledAfterPressOn = async (pressed: UiNode, shown: UiNode, target: string) => {
+    class Pressed extends Timed {
+      lastPress = () => ({ at: { x: 50, y: 150 }, on: pressed, endedAt: from });
+      protected at(): UiNode {
+        return shown;
+      }
+    }
+    const from = now();
+    await resolveSettled(new Pressed(node({}), 'reader'), target, { timeoutMs: 10_000, ambiguous: 'refuse' });
+    return now() - from;
+  };
+
+  it('another control without an id is not it: no wait for the press to be answered', async () => {
+    expect(await settledAfterPressOn(buttons('Next', 'Back'), buttons('Done', 'Back'), 'text:"Back"')).toBeLessThan(1_500);
+  });
+
+  it('the same one without an id, moved since: waited for', async () => {
+    expect(await settledAfterPressOn(buttons('Next', 'Back'), buttons('Saving', 'Next'), 'text:"Next"')).toBeGreaterThanOrEqual(4_000);
+  });
+});

@@ -685,6 +685,16 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     expect(strokedBeside(one.memory, factsOf(alone), 'down', BOX)).toBeUndefined();
   });
 
+  it('a pager told across the stroke, over a list of its rect: the list took the strokes, and the sibling they missed is named', () => {
+    const pager = (inner: Partial<UiNode>) => screenOf([list(UPPER, { scrollAxis: 'horizontal', children: [list(UPPER, inner)] }), list(LOWER, { identifier: 'lower' })]);
+    for (const [inner, named] of [[{}, true], [{ scrollAxis: undefined }, true], [{ scrollAxis: 'horizontal' }, false]] as const) {
+      const memory = sentOn(screenOf([list(UPPER)]), 'down').memory;
+      const facts = factsOf(pager(inner));
+      expect(strokedBeside(memory, facts, 'down', BOX)?.others.map((o) => o.identifier)).toEqual(named ? ['lower'] : undefined);
+      expect(strokedAcross(memory, facts, 'down', BOX)?.axis).toBe(named ? undefined : 'horizontal');
+    }
+  });
+
   const boxFactsOf = (tree: UiNode) => ({ ...factsOf(tree), mainScroller: () => undefined });
   const planOnBox = (tree: UiNode, toward: Direction) =>
     planStroke(seeRead(startStrokes(), { facts: boxFactsOf(tree), keyboard: undefined, target: undefined }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts: boxFactsOf(tree), target: undefined } });

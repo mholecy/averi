@@ -1944,3 +1944,12 @@ the zone 82 px): the gesture is a sideways drag and the stroke an upright one, w
 LazyRow's axis from its shape or its children's: one card listed tells neither. A read or a short trial stroke to learn
 the axis: it costs a device call, and the trial can press as well. Moving every stroke off clickable rows: rows shorter
 than the stroke are not pressed, and the lines are measured where they are.
+
+## Amendment: the inner scroll view of one rect speaks for the stroke everywhere (2026-12-26)
+
+D90's exception (`src/interact/stroke-plan.ts#innerAlong`: a ViewPager told horizontal over a vertical list of its very
+rect) held for `planStroke` alone. The exhausted stop then blamed strokes across the pager and advised the same rect as
+`within`, the `fully: true` probe was refused as sideways only, and `within` naming that list was refused as across.
+`stroke-plan.ts#axesAlong` now answers for all of them: the inner view's axis where the outer one's is told across the
+stroke. An inner axis the tree does not tell stays untold, so D91's press lane applies to the probe there. A ViewPager2
+tells no axis and was never affected.

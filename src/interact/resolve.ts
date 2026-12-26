@@ -61,6 +61,8 @@ export interface ResolveOptions {
   ambiguous: Ambiguity;
   /** `every-label` where any label may hold the text being typed, which must not be quoted. */
   naming?: NamingPolicy;
+  /** A match it refuses counts as none, not as one more of an ambiguity. */
+  canBe?: (match: UiNode) => boolean;
 }
 
 export interface SettleOptions extends ResolveOptions {
@@ -85,7 +87,7 @@ export const PRESS_ANSWER_MS = 4_000;
 
 /** By role and id, not by place: a banner may have moved the node since the press. */
 const pressedAs = (tree: UiNode, at: Point, node: UiNode): boolean =>
-  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && (n.identifier !== undefined || n.label === node.label) && containsPoint(n.rect, at));
+  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && (n.identifier !== null || n.label === node.label) && containsPoint(n.rect, at));
 
 function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPress'>, samePlaceAgain: boolean): (tree: UiNode, node: UiNode) => number {
   const press = adapter.lastPress?.();
@@ -101,7 +103,8 @@ function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPre
 }
 
 export function resolveNow(tree: UiNode, target: Target, opts: ResolveOptions): Resolved | undefined {
-  const pick = preferred(findTarget(tree, target));
+  const { canBe = () => true } = opts;
+  const pick = preferred(findTarget(tree, target).filter(canBe));
   if ('chosen' in pick) return { node: pick.chosen, ...(pick.note !== undefined && { note: pick.note }) };
   const candidates = pick.survivors;
   if (candidates.length === 0) return undefined;

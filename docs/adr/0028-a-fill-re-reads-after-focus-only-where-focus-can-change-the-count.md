@@ -432,6 +432,16 @@ ios-measure/a259). The wait is not for the keys alone:
 Used only where the keys follow the tap at once, 200 ms would serve Android's fills by a sole `id`, 150 ms of about
 5.3 s, and few of iOS's. Not worth a second constant.
 
+## Amendment: the selector's match must be able to be the field (2026-12-26)
+
+Every re-read took whatever node the selector matched. A heading that repeats the field's text or hint (`text:"Email"`)
+is the only match left once that text changes, and its missing value was read as an empty field: a clear cut short was
+said done, and a value that had landed was failed, with `clear` after typing it twice. `fill-refetch.ts#canBeField` now
+drops a match before the ambiguity rule unless its role is the chosen node's, an input's (a search button that becomes
+a field on focus), or both are `container` or `other`. With none left, the twin or its why answers as before. A secure
+or plain toggle keeps the role `textfield` on every source, and the iOS source is chosen once a session, so neither
+loses the field. Residual: a field first read as plain text is still taken from a heading of the same role.
+
 ## Residuals accepted
 
 1. **A source that wrongly says plain of a masking field**, an autofill of N bullets on focus and exactly N dropped
