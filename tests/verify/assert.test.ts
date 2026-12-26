@@ -2409,7 +2409,7 @@ describe('poll cadence and preconditions', () => {
     });
   });
 
-  it('absent reads the viewport once, and a viewport failure THROWS rather than passing', async () => {
+  it('absent reads the viewport once, and a viewport that never reads is no pass and names the size', async () => {
     const counted = dashboardFake();
     let viewports = 0;
     counted.viewport = async () => {
@@ -2423,9 +2423,25 @@ describe('poll cadence and preconditions', () => {
     broken.viewport = async () => {
       throw new Error('adb: device offline');
     };
-    await expect(
-      new Verifier(broken, FAST).assert({ element: { id: 'nope' }, absent: true }),
-    ).rejects.toThrow(/device offline/);
+    expect(await new Verifier(broken, FAST).assert({ element: { id: 'nope' }, absent: true })).toMatchObject({
+      pass: false,
+      detail: expect.stringContaining('(the screen size could not be read, so the absence is not verified: adb: device offline)'),
+    });
+  });
+
+  it('a size lost for good after its first read costs no other assert its verdict', async () => {
+    const fake = dashboardFake();
+    let reads = 0;
+    fake.viewport = async () => {
+      if (reads++ > 0) throw new Error('adb: device offline');
+      return { width: 1000, height: 2000 };
+    };
+    const gone = { element: { id: 'nope' }, absent: true } as const;
+    expect(await new Verifier(fake, FAST).assertAll([{ element: { id: 'dashboard_root' } }, gone, gone])).toMatchObject([
+      { pass: true },
+      { pass: true },
+      { pass: false },
+    ]);
   });
 });
 

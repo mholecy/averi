@@ -5,6 +5,7 @@ import { conditionStateRefs, describeCondition, evaluateCondition, type Conditio
 import { isBareTree } from '../../src/ui-tree/bare-tree.js';
 import type { Verdict } from '../../src/ui-tree/verdict.js';
 import { node, screen } from '../helpers/fake.js';
+import { CallCancelledError } from '../../src/util/cancellation.js';
 
 const VIEWPORT = { width: 1000, height: 2000 };
 
@@ -138,6 +139,11 @@ describe('a leaf: present and absent, on a rendered and on a bare tree', () => {
     it('a PersistentReadError passes through', async () => {
       const wedged = new PersistentReadError('the device is wedged');
       for (const which of ['fresh', 'every'] as const) await expect(evaluate(absent('card'), tree(), failing(which, wedged))).rejects.toBe(wedged);
+    });
+
+    it('a cancelled call passes through, and is no failed read', async () => {
+      const cancelled = new CallCancelledError();
+      for (const which of ['fresh', 'every'] as const) await expect(evaluate(absent('card'), tree(), failing(which, cancelled))).rejects.toBe(cancelled);
     });
   });
 

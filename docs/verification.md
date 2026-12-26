@@ -160,8 +160,8 @@ rows by id. Omitted fields are compared platform-to-platform only, never against
 
 The last line of each table (rect, color, text) counts only the anchors it compared, and names how
 many it did not: an anchor whose fields give nothing to judge, e.g. a token `bg` on a single-platform
-run, a `y` there without a previous anchor that has `y` and `h`, or `text_dynamic` on any run. A table that compared none says `NOTHING COMPARED` and does not
-fail the run: read it as no evidence.
+run, a `y` there without a previous anchor that has `y` and `h`, or `text_dynamic` on any run. A table
+that compared none says `NOTHING COMPARED` and does not fail the run: read it as no evidence.
 
 ## Color parity
 

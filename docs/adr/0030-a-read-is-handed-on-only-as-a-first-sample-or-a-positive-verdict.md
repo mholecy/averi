@@ -350,9 +350,9 @@ would hold through such an absence. An arm that does not carry the pass asks for
 the held size, costs no extra call.
 
 A size that cannot be read again decides nothing. The round counts as a failed tree read does: the poll goes on, the
-timeout names the size, and `ensure_state` refuses a destructive rung if it learned nothing else. In a condition this
-holds for the plain read too, because the adapter drops its held size when a fresh read fails. An assert's first read,
-and a `PersistentReadError`, still stop at once.
+timeout names the size, and `ensure_state` refuses a destructive rung if it learned nothing else. This holds
+for the plain read too, because the adapter drops its held size when a fresh read fails. A `PersistentReadError` and a
+cancelled call still stop at once.
 
 **Residual.** The opposite case is not re-read: after a change to a smaller screen, a node beyond the new edge but
 inside the old size still reads as visible, so an `absent` fails or waits until something reads the size again. This is

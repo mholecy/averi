@@ -34,7 +34,7 @@ export async function screenSizeFor(viewport: DeviceAdapter['viewport'], opts?: 
   try {
     return await viewport(opts);
   } catch (e) {
-    if (e instanceof PersistentReadError) throw e;
+    if (e instanceof PersistentReadError || e instanceof CallCancelledError) throw e;
     throw new ScreenSizeUnread(e, opts?.fresh === true);
   }
 }
