@@ -25,7 +25,11 @@ import { clearStep, startClear } from './fill-clear.js';
 import { appendProvenBy, heldCountOf, postFocusReadOf } from './fill-landing.js';
 import { lateInputPause, retypesTail, typeAndConfirm } from './fill-type.js';
 
-/** Measured 2026-08-05: the keyboard needs about this long to come up after the focus tap. */
+/**
+ * Measured 2026-08-05: the keyboard needs about this long to come up after the focus tap. The keys alone could go after
+ * 200 ms (backlog A259); the read after focus and a dismissal after an empty fill are what the rest is for (ADR 0028,
+ * amendment A259).
+ */
 export const DEFAULT_FOCUS_DELAY_MS = 350;
 
 /**

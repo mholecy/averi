@@ -15,6 +15,7 @@ below). Amended 2026-12-02 (A107: a value typed after a clear is read after focu
 one tree read per such fill — see the amendment below). Amended 2026-12-02 (A125: a value typed without a clear onto
 plain text is read after focus unless the selector is a sole `id`, its count and earlier text kept before the tap; one
 tree read per such fill — see the amendment below).
+Amended 2026-12-26 (A259: the 350 ms after the focus tap measured again and kept).
 
 ## Context
 
@@ -412,6 +413,24 @@ focus" (by a sole `id` a mismatch, by a `label:` landed with the tail typed agai
 read-cost cases above; fill-landing.test.ts's `postFocusReadOf` table, the plain-content rows by a sole `id` and not.
 The golden replay never types: Changed 0. iOS forms A/B on a device are not run here (no simulator in this sandbox):
 the release's Gate C idb and WDA forms blocks cover them.
+
+## Amendment: the 350 ms after the focus tap stay (2026-12-26, A259)
+
+Asked whether 200 ms would do. For the keys, yes: typed through averi's adapters into plain, secure and self-formatting
+fields, the keyboard down and already up, none was lost, doubled or misplaced in 300 trials after 200 ms, nor in 300
+after 100, over API 33, API 37 and iOS (docs/truth/live-records/android-measure/a259-api33 and a259-api37,
+ios-measure/a259). The wait is not for the keys alone:
+
+- **The read after focus**, which most fills on iOS make. An app that fills or clears a masked field 200 to 350 ms after
+  the focus would be read too early: two characters inserted and two keys dropped then pass by length, where 350 ms sees
+  it (reproduced on a fake). How late an app does that is the app's own, so no lab run can bound it. The frames of that
+  read may be of a layout a rising keyboard still moves, too; not measured.
+- **A dismissal after an empty fill** (`value: ''`, no `clear`): nothing but this wait lies between the tap and the
+  question whether a keyboard is up. At 200 ms it can be answered no, and the keyboard then comes up.
+- **A wipe ahead** would need the 350 ms in any case (ADR 0030, amendment A247).
+
+Used only where the keys follow the tap at once, 200 ms would serve Android's fills by a sole `id`, 150 ms of about
+5.3 s, and few of iOS's. Not worth a second constant.
 
 ## Residuals accepted
 
