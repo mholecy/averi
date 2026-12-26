@@ -12,7 +12,6 @@ const ACTS: { [K in keyof DeviceAdapter]?: (a: DeviceAdapter) => unknown } = {
   terminate: (a) => a.terminate('app'),
   openDeepLink: (a) => a.openDeepLink('app://x'),
   tap: (a) => a.tap(5, 5),
-  longPress: (a) => a.longPress(5, 5),
   swipe: (a) => a.swipe({ x: 0, y: 0 }, { x: 1, y: 1 }),
   typeText: (a) => a.typeText('x'),
   clearText: (a) => a.clearText(1),

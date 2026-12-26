@@ -438,10 +438,6 @@ export class IosAdapter implements DeviceAdapter {
     return this.viewportMemo.get(opts);
   }
 
-  async longPress(x: number, y: number, durationMs = 800): Promise<void> {
-    await this.idbUi(['tap', String(x), String(y), '--duration', String(durationMs / 1000)]);
-  }
-
   async swipe(from: Point, to: Point, durationMs = SWIPE_DEFAULT_MS): Promise<void> {
     await this.idbUi(['swipe',
       String(from.x), String(from.y), String(to.x), String(to.y),

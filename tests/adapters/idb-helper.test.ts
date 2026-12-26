@@ -489,7 +489,6 @@ describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
 
 const HID: readonly (readonly string[])[] = [
   ['ui', 'tap', '120', '640'],
-  ['ui', 'tap', '120', '640', '--duration', '0.8'],
   ['ui', 'swipe', '200', '700', '200', '176', '--duration', '0.3'],
   ['ui', 'text', '--', 'Jan Novak Bratislava'],
   ['ui', 'text', '--', 'J'],

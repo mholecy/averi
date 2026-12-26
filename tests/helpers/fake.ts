@@ -257,7 +257,6 @@ export class FakeAdapter implements DeviceAdapter {
 
   async install(_path: string): Promise<void> {}
   async terminate(): Promise<void> {}
-  async longPress(): Promise<void> {}
   async swipe(from: Point, to: Point, durationMs?: number): Promise<void> {
     this.swipes.push({ from, to, ...(durationMs !== undefined && { durationMs }) });
   }

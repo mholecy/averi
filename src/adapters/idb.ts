@@ -21,7 +21,6 @@ const READ_ARGV: readonly (readonly Word[])[] = [
 ];
 const HID_ARGV: readonly (readonly Word[])[] = [
   ['ui', 'tap', NUM, NUM],
-  ['ui', 'tap', NUM, NUM, '--duration', NUM],
   ['ui', 'swipe', NUM, NUM, NUM, NUM, '--duration', NUM],
   ['ui', 'text', '--', ANY],
   ['ui', 'key-sequence', NUMS],

@@ -68,7 +68,6 @@ const CALLS: Record<keyof DeviceAdapter, ((a: AndroidAdapter) => Promise<unknown
   uiTree: (a) => a.uiTree(),
   viewport: (a) => a.viewport({ fresh: true }),
   tap: (a) => a.tap(1, 2),
-  longPress: (a) => a.longPress(1, 2),
   swipe: (a) => a.swipe(STROKE.from, STROKE.to),
   typeText: (a) => a.typeText('ab'),
   clearText: (a) => a.clearText(2),

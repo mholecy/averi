@@ -406,7 +406,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     uiTree(opts?: {settle?, unhurried?}): UiNode   // normalized; `settle`: one re-read of an unreadable first read;
                                       // `unhurried`: Android by the dump, while a wipe is ahead (ADR 0033)
     viewport(opts?: {fresh?}): DeviceScreen   // memoized (adapters/viewport-memo.ts); `fresh` re-reads
-    tap(x, y), longPress, swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
+    tap(x, y), swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
     typeable                          // which characters typeText can type (ADR 0037)
     fallback?: {note}                 // iOS `auto` read through idb: the line every claiming reply carries (ADR 0046)
     keyboard?: KeyboardOracle         // Android: state(), witness(), panels(band) — never throw

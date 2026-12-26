@@ -91,7 +91,6 @@ describe('companionTrouble — idb\'s own lines', () => {
 describe('runIdb on a companion in trouble', () => {
   it.each([
     ['tap', TAP],
-    ['long press', ['ui', 'tap', '1', '2', '--duration', '0.8']],
     ['swipe', ['ui', 'swipe', '1', '2', '3', '4', '--duration', '0.3']],
     ['keys', ['ui', 'key-sequence', '42', '42']],
     ['key', ['ui', 'key', '40']],

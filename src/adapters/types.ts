@@ -443,7 +443,6 @@ export interface DeviceAdapter {
   viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen>;
 
   tap(x: number, y: number): Promise<void>;
-  longPress(x: number, y: number, durationMs?: number): Promise<void>;
   swipe(from: Point, to: Point, durationMs?: number): Promise<void>;
   /** An empty string must return before any device command: idb refuses `ui text ''`. */
   typeText(text: string): Promise<void>;

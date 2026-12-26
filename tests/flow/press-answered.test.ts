@@ -54,7 +54,6 @@ describe('a second press on the same target', () => {
     'two calls of the tap tool': async (a) => (await tapGo(a), await tapGo(a)),
     'a tap at coordinates, then the tap tool': async (a) => (await a.tap(200, 350), await tapGo(a)),
     'a snapshot, a tap at coordinates, then the tap tool': async (a) => (await a.uiTree(), await a.tap(200, 350), await tapGo(a)),
-    'a long press, then the tap tool': async (a) => (await a.longPress(200, 350), await tapGo(a)),
   };
   for (const [name, act] of Object.entries(ways)) {
     it.each(DELAYS)(`${name}: goes to the new screen's, %i ms late`, async (load) => {

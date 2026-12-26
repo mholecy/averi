@@ -51,7 +51,6 @@ sys.exit(asyncio.new_event_loop().run_until_complete(m.gen_main(sys.argv[1:])))
 
 const HID = [
   ['ui', 'tap', '1', '1'],
-  ['ui', 'tap', '1', '1', '--duration', '0.8'],
   ['ui', 'swipe', '200', '700', '200', '176', '--duration', '0.3'],
   ['ui', 'key-sequence', '42', '42'],
   ['ui', 'key', '40'],

@@ -130,7 +130,6 @@ export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 're
   uiTree: 'tree',
   viewport: 'reads',
   tap: 'acts',
-  longPress: 'acts',
   swipe: 'acts',
   typeText: 'acts',
   clearText: 'acts',

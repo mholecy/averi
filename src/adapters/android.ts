@@ -553,11 +553,6 @@ export class AndroidAdapter implements DeviceAdapter {
     }
   }
 
-  async longPress(x: number, y: number, durationMs = 800): Promise<void> {
-    await this.presses.pressing({ x, y }, () => this.shell(['input', 'swipe',
-      String(x), String(y), String(x), String(y), String(durationMs)]));
-  }
-
   /**
    * In screens per second. Slow enough that the fling after the lift stays under half a list row, so no row passes
    * unread between two reads. docs/bugs/2026-10-09-scroll-until-fling-skips-target-in-lazy-list.md
