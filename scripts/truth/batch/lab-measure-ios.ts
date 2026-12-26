@@ -83,7 +83,7 @@ export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records
 /**
  * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too
  * (src/adapters/wda.ts gives it 10 minutes), and `a243` every point asked twice with the cell launched again each time:
- * a leg cut short leaves no answer. A252's, A253's and A259's end themselves at their own bound
+ * a leg cut short leaves no answer, but for A259's, which leaves what its last trial made it. A252's, A253's and A259's end themselves at their own bound
  * (measure-wda.ts#WDA_LEGS, measure-pair.ts#PAIR_SECS, measure-focus.ts#FOCUS_SECS): A252's here is past it by one build
  * and one start, the others', which build nothing, by one start.
  */

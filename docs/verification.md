@@ -367,19 +367,23 @@ focus tap and its first key may be shorter. The adapter averi itself builds read
 a tree. Five fields on each platform, with the keyboard down and with it up for another field: plain, secure and
 self-formatting ones in Compose, SwiftUI and UIKit, and Android's React Native. It wants 100 trials at 100 and at 200 ms
 and 40 at 350: about 22 minutes on Android, about 21 on iOS after its builds, both estimated and not yet measured. Past
-30 minutes no trial begins, and what was read is judged and said to be PARTIAL.
+30 minutes no trial begins; what was read answers, said to be PARTIAL, from 60 trials at 100 and at 200 ms on.
 
 200 ms is recommended only when no trial at 100 or 200 went wrong, in any field and situation: no key lost, doubled,
 reordered or put into another field, and the field left with its focus and value. One that did says to leave it. What
 goes wrong at 350 is named beside that field's other waits and excuses nothing. A field and situation is first proven to
-take the focus at 350; one that does not, or does not start as wanted, three times in a row is given up, and the
-verdict then opens with those it is for. A yes needs 15 trials at each shorter wait with the keyboard down and
+take the focus at 350. After a failed trial the leg rests 5 seconds, so that a short outage passes; a field and situation
+that fails three times in a row or more, over at least a minute, is given up, and the verdict then opens with those it is
+for. With no plain, no secure or no self-formatting field left in a situation the leg stops there. A yes needs 15 trials at each shorter wait with the keyboard down and
 15 with it up, and in each of the two a plain, a secure and a self-formatting field. Trials that began from another state,
-or waited over 30 ms too long, do not count and are named by field. No loss in 100 trials still allows about 3 % over
+or waited over 30 ms too long, do not count and are named by field. Nor do those whose tap never reached the app (it
+logs each touch), whose typing failed, or whose state stayed unread after it, unless keys went into another field: they
+are named with their reason by wait, since a cluster at a short wait would be the wait's doing. `answer.json` holds each,
+with whether the touch arrived (`touched`) and the field took it (`took`). No loss in 100 trials still allows about 3 % over
 all, and about 30 % for one field in one situation.
 
 On Android exit 0: 200 ms; 2: refused; 3: leave it, or it cannot tell (`android-measure/a259-api<level>`). On iOS both
-answers are a PASS (`ios-measure/a259`): read its line; its `answer.json` is written after every trial. Not measured:
+answers are a PASS (`ios-measure/a259`): read its line. On both `answer.json` is written after every trial. Not measured:
 iOS's second fill in a row (another field has the focus and the keyboard is down, as idb's typing lowers it), a fill that
 clears first (its first keys are deletes), and iOS's React Native field.
 

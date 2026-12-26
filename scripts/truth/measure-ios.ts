@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { iosGestureBand, iosSidewaysStatusBand, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
@@ -17,6 +17,7 @@ import { isMain } from '../is-main.js';
 import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, pause, runtimeName, simulatorsOf, type RawTree } from './lab-device.js';
 import { FOCUS_LEG, iosFocus } from './measure-focus.js';
 import { iosPair, PAIR_LEG } from './measure-pair.js';
+import { writeAnswer } from './measure-records.js';
 import { isWdaLeg, measureWda, wdaGround } from './measure-wda.js';
 import { labId, type Insets, type LabApp, type LabState, type ProbeEvent, type Rect } from './schema.js';
 import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
@@ -732,13 +733,8 @@ async function main(): Promise<number> {
   mkdirSync(out, { recursive: true });
   const write = (file: string, data: string | Buffer) => writeFileSync(join(out, file), data);
   if (leg === PAIR_LEG || leg === FOCUS_LEG) {
-    // Renamed into place: killed while it writes, the leg leaves the answer before.
-    const keep = (so: object) => {
-      write('answer.json.part', json({ device, ...so }));
-      renameSync(join(out, 'answer.json.part'), join(out, 'answer.json'));
-    };
-    const answer = { device, ...(await (leg === PAIR_LEG ? iosPair(new IosLab(udid)) : iosFocus(udid, keep))) };
-    write('answer.json', json(answer));
+    const answer = { device, ...(await (leg === PAIR_LEG ? iosPair(new IosLab(udid)) : iosFocus(udid, (so) => writeAnswer(out, { device, ...so })))) };
+    writeAnswer(out, answer);
     for (const m of answer.missing) console.error(`missing: ${m}`);
     return answer.missing.length === 0 ? 0 : 1;
   }
