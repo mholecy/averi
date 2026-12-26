@@ -16,21 +16,7 @@ export const LATE_HAND_PREFIX = 'D43 (iOS, changed after the restore — a late 
 
 export const RESTORE_LABEL = 'D43 WDA-window restore';
 export const COMPARE_LABEL = 'D43 WDA-window compare';
-export interface DomainLabels {
-  restore: string;
-  compare: string;
-  backup: string;
-  hand: string;
-  lateHand: string;
-}
-export const D43_LABELS: DomainLabels = { restore: RESTORE_LABEL, compare: COMPARE_LABEL, backup: 'D43 backup', hand: HAND_PREFIX, lateHand: LATE_HAND_PREFIX };
-export const domainLabels = (id: string): DomainLabels => ({
-  restore: `${id} window restore`,
-  compare: `${id} window compare`,
-  backup: `${id} backup`,
-  hand: `${id} (iOS): `,
-  lateHand: `${id} (iOS, changed after the restore — a late writer): `,
-});
+export const BACKUP_LABEL = 'D43 backup';
 export const COMPARE_VALUE_CHARS = 60;
 
 /**
@@ -349,8 +335,8 @@ export function domainPart(d: DomainRestore): string {
   return `${d.name} NOT equal to its backup${did === '' ? '' : ` after ${did}`}${keys} (${d.why})`;
 }
 
-export const restoredLine = (why: string, label = RESTORE_LABEL): string => verdictLine(label, 'OK', why);
-export const notVerifiedLine = (why: string, label = RESTORE_LABEL): string => verdictLine(label, 'ERROR', `NOT VERIFIED — ${why}`);
+export const restoredLine = (why: string): string => verdictLine(RESTORE_LABEL, 'OK', why);
+export const notVerifiedLine = (why: string): string => verdictLine(RESTORE_LABEL, 'ERROR', `NOT VERIFIED — ${why}`);
 
 export function shownValue(kv: KeyVal | undefined): string {
   if (kv === undefined) return 'absent';

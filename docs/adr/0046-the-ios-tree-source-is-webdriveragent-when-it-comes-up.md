@@ -896,7 +896,7 @@ three fail); the guard dropped (the in-flight case waits for the bring-up and as
 From A191 (backlog row A216). A191's decision rests on WDA 16.1.7's source: every answer carries the active session's
 id. No answer had been recorded with one, so every fixture said `"sessionId": null`. Its cost at the start and its
 effect on the keyboard were not measured either. One device batch measured both, on the lab simulator (averi-lab
-iPhone 17, iOS 27.0, WDA 16.1.7 built for the 27.2 SDK; scripts/truth/a216-probe.ts, run by the owner on 2026-12-12,
+iPhone 17, iOS 27.0, WDA 16.1.7 built for the 27.2 SDK; a216-probe.ts, removed 2026-12-26, run by the owner on 2026-12-12,
 exit 0, every simulator domain put back and compared).
 
 **What was measured:**
@@ -1021,7 +1021,7 @@ no switch to turn it off.
 They are 31 to 38 % of the bytes of the 71 committed raw captures that carry them (`minValue` and `maxValue`, which only
 a slider or a stepper has, are in none). What this saves in time is
 unmeasured. A capture recorded through averi's own server from now on (scripts/truth/capture.ts, measure-ios.ts) lacks
-the six keys. scripts/truth/a216-probe.ts asks the same route of the runner it starts itself.
+the six keys.
 
 Tests: tests/adapters/wda-source-unread.test.ts (every raw WebDriverAgent payload under tests/fixtures parses to the
 same tree without the keys, and a made-up slider and stepper for `minValue` and `maxValue`); both reads' URL in tests/adapters/wda.test.ts and wda-tree-source.test.ts.
@@ -1038,8 +1038,7 @@ else about the poll moves:
 - WebDriverAgent registers its routes before its server listens (FBWebServer.m), so an earlier `POST /session` meets
   no half-made server. It is still asked once more if it fails.
 
-scripts/truth/a216-probe.ts polls the runner it starts itself at the same interval, so its two kinds of start compare.
-Its record of 2026-12-12 was made at 500 ms for both.
+A216's record of 2026-12-12 was made at 500 ms for both kinds of start.
 
 Tests: tests/adapters/wda-clock.test.ts (ready 120 ms after the spawn is up at 200; one that never answers has its whole
 60 s).

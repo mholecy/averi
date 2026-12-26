@@ -1,20 +1,23 @@
 import { basename } from 'node:path';
 import { IosLab, LAB_WDA_PORT } from '../lab-device.js';
-import { markDirty, type WindowSpec } from './abort.js';
+import { markDirty } from './abort.js';
 import { execOf, type CallResult, type Run } from './bounded.js';
 import { nodeFs, type BatchFs } from './io.js';
 import {
   absentIn,
+  BACKUP_LABEL,
   backupPathOf,
   baseOf,
   changeText,
-  D43_LABELS,
+  COMPARE_LABEL,
   decideRestore,
   defaultsArgv,
   diffMaps,
   domainHand,
   domainPart,
   DOMAINS,
+  HAND_PREFIX,
+  LATE_HAND_PREFIX,
   noPerformed,
   notVerifiedLine,
   PROTECTED,
@@ -26,7 +29,6 @@ import {
   TYPED_PY,
   typedMapOf,
   type DomainEntry,
-  type DomainLabels,
   type DomainMap,
   type DomainRestore,
   type DomainsState,
@@ -106,7 +108,7 @@ export function freshPathOf(fs: BatchFs, stateFile: string, domain: string, kind
 export type Backup = { ok: true; state: DomainsState; line: string } | { ok: false; why: string };
 
 /** A failure writes no state file: the window must not run then. */
-export async function backup(sim: LabSim, stateFile: string, labels: DomainLabels = D43_LABELS): Promise<Backup> {
+export async function backup(sim: LabSim, stateFile: string): Promise<Backup> {
   if (sim.fs.exists(stateFile)) return { ok: false, why: `${nameInLine(stateFile)} is there already: a state file is never overwritten — no state written` };
   const domains: DomainEntry[] = [];
   for (const name of DOMAINS) {
@@ -121,42 +123,42 @@ export async function backup(sim: LabSim, stateFile: string, labels: DomainLabel
   const state: DomainsState = { dirty: true, udid: sim.udid, port: LAB_WDA_PORT, domains };
   sim.fs.createExclusive(stateFile, `${JSON.stringify(state, null, 2)}\n`);
   const said = domains.map((d) => `${d.name} ${d.backup === null ? 'absent' : 'exported'}`).join(', ');
-  return { ok: true, state, line: stepLine('OK', `${labels.backup}: ${said}; state ${nameInLine(stateFile)} (dirty until the restore verifies)`) };
+  return { ok: true, state, line: stepLine('OK', `${BACKUP_LABEL}: ${said}; state ${nameInLine(stateFile)} (dirty until the restore verifies)`) };
 }
 
 export type Restored =
   | { ok: true; line: string; domains: DomainRestore[] }
   | { ok: false; line: string; domains: DomainRestore[]; why: string; hand: string[] };
 
-const nothingToDo = (why: string, label: string): Restored => ({ ok: true, line: restoredLine(`nothing to do (${why})`, label), domains: [] });
+const nothingToDo = (why: string): Restored => ({ ok: true, line: restoredLine(`nothing to do (${why})`), domains: [] });
 
-const notVerified = (why: string, hand: string[], label: string): Restored => ({ ok: false, line: notVerifiedLine(why, label), domains: [], why, hand });
+const notVerified = (why: string, hand: string[]): Restored => ({ ok: false, line: notVerifiedLine(why), domains: [], why, hand });
 
 /** Safe to run twice: the abort may run it after the block's own. */
-export async function restore(sim: LabSim, stateFile: string, labels: DomainLabels = D43_LABELS): Promise<Restored> {
+export async function restore(sim: LabSim, stateFile: string): Promise<Restored> {
   const { fs } = sim;
-  if (!fs.exists(stateFile)) return nothingToDo('no state file: the window backed nothing up, so changed nothing', labels.restore);
+  if (!fs.exists(stateFile)) return nothingToDo('no state file: the window backed nothing up, so changed nothing');
   const st = stateIn(fs.read(stateFile));
-  const byHand = [`${labels.hand}compare the simulator's ${DOMAINS.join(', ')} with the .backup.plist files beside ${nameInLine(stateFile)}`];
-  if (typeof st === 'string') return notVerified(`the state file ${nameInLine(stateFile)}: ${st}`, byHand, labels.restore);
-  if (!st.dirty) return nothingToDo('the state file is clean', labels.restore);
-  if (st.udid !== sim.udid) return notVerified(`the state file is for ${nameInLine(st.udid)}, not ${nameInLine(sim.udid)}`, byHand, labels.restore);
+  const byHand = [`${HAND_PREFIX}compare the simulator's ${DOMAINS.join(', ')} with the .backup.plist files beside ${nameInLine(stateFile)}`];
+  if (typeof st === 'string') return notVerified(`the state file ${nameInLine(stateFile)}: ${st}`, byHand);
+  if (!st.dirty) return nothingToDo('the state file is clean');
+  if (st.udid !== sim.udid) return notVerified(`the state file is for ${nameInLine(st.udid)}, not ${nameInLine(sim.udid)}`, byHand);
   const domains: DomainRestore[] = [];
   for (const entry of st.domains) domains.push(await restoreOne(sim, stateFile, entry));
   const parts = domains.map(domainPart);
-  const restoreLines = domains.flatMap((d) => (d.readBackEqual ? [] : restoreFileLines(labels.hand, sim.udid, domainHand(d.name, d.backup, d.hand))));
+  const restoreLines = domains.flatMap((d) => (d.readBackEqual ? [] : restoreFileLines(HAND_PREFIX, sim.udid, domainHand(d.name, d.backup, d.hand))));
   if (restoreLines.length === 0) {
     try {
       fs.replace(stateFile, JSON.stringify({ ...st, dirty: false }));
     } catch (e) {
       const why = `every domain equals its backup, but ${nameInLine(stateFile)} could not be cleared (${firstLineOf(messageOf(e))})`;
-      return { ok: false, line: notVerifiedLine(why, labels.restore), domains, why, hand: byHand };
+      return { ok: false, line: notVerifiedLine(why), domains, why, hand: byHand };
     }
     const allEqual = domains.every((d) => d.readBackEqual && d.equalAfterRun);
-    return { ok: true, line: restoredLine(allEqual ? 'every domain equals its backup (nothing put back)' : parts.join(', '), labels.restore), domains };
+    return { ok: true, line: restoredLine(allEqual ? 'every domain equals its backup (nothing put back)' : parts.join(', ')), domains };
   }
   const why = parts.join(', ');
-  return { ok: false, line: notVerifiedLine(why, labels.restore), domains, why, hand: restoreLines };
+  return { ok: false, line: notVerifiedLine(why), domains, why, hand: restoreLines };
 }
 
 async function restoreOne(sim: LabSim, stateFile: string, entry: DomainEntry): Promise<DomainRestore> {
@@ -199,20 +201,20 @@ export interface Comparison {
   hand: string[];
 }
 
-function notCompared(why: string, labels: DomainLabels): Comparison {
+function notCompared(why: string): Comparison {
   const said = `not compared: ${why}`;
-  return { domains: DOMAINS.map((name) => ({ name, outcome: 'unread', why: said })), line: verdictLine(labels.compare, 'WARN', said), hand: [] };
+  return { domains: DOMAINS.map((name) => ({ name, outcome: 'unread', why: said })), line: verdictLine(COMPARE_LABEL, 'WARN', said), hand: [] };
 }
 
 /** The runner's exit can still write after the restore verified, hence this read. */
-export async function compare(sim: LabSim, stateFile: string, labels: DomainLabels = D43_LABELS): Promise<Comparison> {
+export async function compare(sim: LabSim, stateFile: string): Promise<Comparison> {
   const st = stateIn(sim.fs.read(stateFile));
-  if (typeof st === 'string') return notCompared(`the state file ${nameInLine(stateFile)}: ${st}`, labels);
-  if (st.dirty) return notCompared('the restore has not verified (the state file is dirty)', labels);
-  if (st.udid !== sim.udid) return notCompared(`the state file is for ${nameInLine(st.udid)}, not ${nameInLine(sim.udid)}`, labels);
+  if (typeof st === 'string') return notCompared(`the state file ${nameInLine(stateFile)}: ${st}`);
+  if (st.dirty) return notCompared('the restore has not verified (the state file is dirty)');
+  if (st.udid !== sim.udid) return notCompared(`the state file is for ${nameInLine(st.udid)}, not ${nameInLine(sim.udid)}`);
   const domains: Compared[] = [];
   for (const entry of st.domains) domains.push(await compareOne(sim, stateFile, entry));
-  return comparison(sim, stateFile, domains, labels);
+  return comparison(sim, stateFile, domains);
 }
 
 async function compareOne(sim: LabSim, stateFile: string, entry: DomainEntry): Promise<Compared> {
@@ -227,9 +229,9 @@ async function compareOne(sim: LabSim, stateFile: string, entry: DomainEntry): P
   return { name, outcome: 'changed', differ: plan.differ, changes, hand: domainHand(name, entry.backup, plan.hand) };
 }
 
-function comparison(sim: LabSim, stateFile: string, domains: Compared[], labels: DomainLabels): Comparison {
+function comparison(sim: LabSim, stateFile: string, domains: Compared[]): Comparison {
   const notUnchanged = domains.filter((d) => d.outcome !== 'unchanged');
-  if (notUnchanged.length === 0) return { domains, line: verdictLine(labels.compare, 'OK', 'every domain still equals its backup after the end check'), hand: [] };
+  if (notUnchanged.length === 0) return { domains, line: verdictLine(COMPARE_LABEL, 'OK', 'every domain still equals its backup after the end check'), hand: [] };
   let state: string;
   try {
     const marked = markDirty(sim.fs, stateFile);
@@ -240,34 +242,21 @@ function comparison(sim: LabSim, stateFile: string, domains: Compared[], labels:
   const said = notUnchanged.map((d) => (d.outcome === 'changed' ? `${d.name}: ${d.changes.join(', ')}` : `${d.name} unread (${d.why})`)).join('; ');
   const restoreLines = notUnchanged.flatMap((d) =>
     d.outcome === 'changed'
-      ? restoreFileLines(labels.lateHand, sim.udid, d.hand)
-      : [`${labels.lateHand}${d.name} could not be compared: read it and compare it with its backup beside ${nameInLine(stateFile)} by hand`],
+      ? restoreFileLines(LATE_HAND_PREFIX, sim.udid, d.hand)
+      : [`${LATE_HAND_PREFIX}${d.name} could not be compared: read it and compare it with its backup beside ${nameInLine(stateFile)} by hand`],
   );
-  return { domains, line: verdictLine(labels.compare, 'WARN', `${said} — ${state}; the hand lines are in RESTORE`), hand: restoreLines };
+  return { domains, line: verdictLine(COMPARE_LABEL, 'WARN', `${said} — ${state}; the hand lines are in RESTORE`), hand: restoreLines };
 }
 
 export async function readProtected(sim: LabSim): Promise<ProtectedRead> {
   return protectedReadOf(await sim.defaults(['read', PROTECTED.domain, PROTECTED.key]));
 }
 
-export function domainsWindow(sim: LabSim, stateFile: string, opts: { block?: string; secs?: number; labels?: DomainLabels } = {}): WindowSpec {
-  const labels = opts.labels ?? D43_LABELS;
-  return {
-    async restore(run) {
-      const r = await restore(sim.using(run), stateFile, labels);
-      return r.ok ? { ok: true, how: r.line } : { ok: false, why: r.line, hand: r.hand };
-    },
-    // A getter: the state file's domains as they are when asked.
-    get hand() {
-      const st = stateIn(sim.fs.read(stateFile));
-      if (typeof st !== 'string') return st.domains.flatMap((d) => restoreFileLines(labels.hand, sim.udid, domainHand(d.name, d.backup, [])));
-      return [
-        ...(sim.fs.exists(stateFile) ? [`${labels.hand}the state file ${nameInLine(stateFile)} is unreadable: ${st}`] : []),
-        `${labels.hand}the simulator settings not provably put back: compare ${DOMAINS.join(', ')} with the state file ${nameInLine(stateFile)} and the .backup.plist files beside it — a domain with a backup: xcrun simctl spawn ${shellQuote(sim.udid)} defaults import <domain> <its backup>; one absent before (backup null): defaults delete <domain> <key> for each key it holds, never the whole domain`,
-      ];
-    },
-    stateFile,
-    ...(opts.block !== undefined && { block: opts.block }),
-    ...(opts.secs !== undefined && { secs: opts.secs }),
-  };
+export function domainsHand(sim: LabSim, stateFile: string): string[] {
+  const st = stateIn(sim.fs.read(stateFile));
+  if (typeof st !== 'string') return st.domains.flatMap((d) => restoreFileLines(HAND_PREFIX, sim.udid, domainHand(d.name, d.backup, [])));
+  return [
+    ...(sim.fs.exists(stateFile) ? [`${HAND_PREFIX}the state file ${nameInLine(stateFile)} is unreadable: ${st}`] : []),
+    `${HAND_PREFIX}the simulator settings not provably put back: compare ${DOMAINS.join(', ')} with the state file ${nameInLine(stateFile)} and the .backup.plist files beside it — a domain with a backup: xcrun simctl spawn ${shellQuote(sim.udid)} defaults import <domain> <its backup>; one absent before (backup null): defaults delete <domain> <key> for each key it holds, never the whole domain`,
+  ];
 }

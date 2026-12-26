@@ -433,7 +433,6 @@ the row says otherwise.
 | `scripts/truth/capture-two-display.ts` | | 1 failed, or refused (no lab AVD, or a second display already there); 2 usage |
 | `scripts/truth/live.ts` | `--shots <dir>`, `--app native\|react-native` | 1 on a failure, as its summary lists them |
 | `scripts/truth/measure-ios.ts` | | 1 when a reading is missing or wrong |
-| `scripts/truth/a216-probe.ts` | | 1 not whole, or not put back; 2 refused; 130 interrupted |
 | `scripts/perf/compare.ts` | | 1 on a `slower` or `withheld` scenario; 2 on input it cannot compare |
 | `scripts/perf/a41-probe.ts` | | 3 when the cadence mode took no trial |
 | `npm run mutate --` | `--group <name>`, `--mutate <file or glob>`, `--incrementalFile <file>`, `--tempDirName <name>`, `--force` (cold); others go to Stryker | 1 below a floor, or Stryker failed; 2 refused; 3 the lock was lost; 130 interrupted |

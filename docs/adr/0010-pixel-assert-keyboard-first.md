@@ -1677,7 +1677,7 @@ insets, back_gesture_inset_scale_left and _right unset, the default); a device w
 there goes home or switches apps. Its residual (3): where in that band a drag starts to be the system's was not probed.
 
 **Measured** (the lab simulator, averi-lab iPhone 17, 402x874, iOS 27.0, idb and WebDriverAgent 16.1.7;
-scripts/truth/a216-probe.ts, run by the owner on 2026-12-12, exit 0, everything put back). The lab app was on its `open`
+a216-probe.ts, removed 2026-12-26, run by the owner on 2026-12-12, exit 0, everything put back). The lab app was on its `open`
 cell. 21 drags, each sent by both of averi's iOS drivers: `idb ui swipe … --duration 0.3` (averi's swipe) and a W3C
 touch action on WDA's session (`pointerDown`, a 300 ms `pointerMove`, `pointerUp`). After each, a 1.5 s settle, then
 the frontmost app (`/wda/activeAppInfo`) and the lab's own touch log were read:

@@ -5,7 +5,7 @@ import type { Asked } from './cases.js';
 import { boundFor, CLOSE_GRACE_MS, GRACE_MS, type Call, type CallResult, type Run } from './bounded.js';
 import { freshIn, type BatchFs } from './io.js';
 import { PROTECTED, protectedLine, type ProtectedRead } from './ios-defaults.js';
-import { backup, compare, domainsWindow, LabSim, readProtected, restore } from './ios-domains.js';
+import { backup, compare, domainsHand, LabSim, readProtected, restore } from './ios-domains.js';
 import { CATALOG_PATH, cellsWhy, companionPattern, disconnectArgv, disconnectWarning, idbFailText, LSOF_ARGV, openInAlertOf, pkillOf, portOf, portPart, wdaBlockedOf, wdaHandOf, wdaKillPatterns, wdaRestoredOf, type Opened, type PortRead } from './lab-lines.js';
 import { checkDevice, type BuildRef } from './lab-build.js';
 import type { BlockCtx, LastStep, NeedCtx, NeedEndCtx, NeedSpec } from './runner.js';
@@ -271,7 +271,7 @@ async function putBackWda(lab: IosSim, stateFile: string): Promise<{ ok: boolean
   return wdaRestoredOf(r, killed, windowHand(lab, stateFile));
 }
 
-const windowHand = (lab: IosSim, stateFile: string): string[] => wdaHandOf(lab.udid, domainsWindow(lab.sim, stateFile).hand, stateFile);
+const windowHand = (lab: IosSim, stateFile: string): string[] => wdaHandOf(lab.udid, domainsHand(lab.sim, stateFile), stateFile);
 
 export function wdaWindowSpec(lab: IosSim, stateFile: string, o: { block?: string; secs?: number | undefined } = {}): WindowSpec {
   return {

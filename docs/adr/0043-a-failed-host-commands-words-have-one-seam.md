@@ -548,7 +548,7 @@ is in ADR 0018's A208 amendment: the cause now rides on the one line.
 ## Amendment: appinfo's failing stderr recorded on a device (2026-12-12, backlog A214)
 
 A208 built `SIM_HEADER` on the shape batch-13 recorded for `simctl openurl` and assumed it for `simctl appinfo`. One
-device batch recorded appinfo's own (scripts/truth/a216-probe.ts, run by the owner on 2026-12-12 on Xcode's simctl,
+device batch recorded appinfo's own (a216-probe.ts, removed 2026-12-26, run by the owner on 2026-12-12 on Xcode's simctl,
 macOS 27.2).
 
 - **A simulator that is not booted.** The batch created a throwaway iPhone 17 simulator, never booted, and asked

@@ -1310,7 +1310,7 @@ nowhere; and runner.ts's example dropped what wdaWindow and iosCheck return. Thi
   folders made before it (kept, empty: nothing is removed) — exit 2, no SUMMARY, no call.
 - **cleanUp takes its label (gap 2).** `cleanUp(emu, { …, label })`, CLEANUP_LABEL unless given; chooserStretch passes
   `o.cleanup` to the cleanup and to the window alike, so the normal line and the abort's carry one label.
-- **A domains window takes its labels (gap 3).** `scripts/truth/batch/ios-defaults.ts#DomainLabels` (the restore's and
+- **A domains window takes its labels (gap 3; removed 2026-12-26, only the WDA window was left).** `DomainLabels` (the restore's and
   the compare's verdict labels, the backup's step, the RESTORE lines' starts), `D43_LABELS` (today's: the WDA window and
   lab-lines.ts unchanged) and `domainLabels(id)` (`<id> window restore`, `<id> window compare`, `<id> backup`,
   `<id> (iOS): `, the late writer's), as batch-13 relabelled D65's by regex; backup, restore, compare and domainsWindow
