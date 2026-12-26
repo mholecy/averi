@@ -47,7 +47,7 @@ describe('redactedLogExcerpt', () => {
   const LOG = [
     'I ActivityManager: Start proc 8123:com.bank.demo/u0a190',
     'E AndroidRuntime: Process: com.bank.demo, PID: 8123',
-    'I chatty: uid=1000 expire 3 lines',
+    'I chatty: uid=1000 expire 3 lines *** end',
   ];
 
   it('a grep for what a credential hides reads "matched 0", so the header counts the lines the stars are in', () => {

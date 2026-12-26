@@ -287,9 +287,9 @@ flows:
   });
 
   it('a secret of several lines is hidden line by line, as a log splits it', () => {
-    const project = parseConfig('app: {}\ncredentials:\n  password: |\n    hunter2\n  key: "first-half\\r\\n\\r\\n  \\nsecond-half"\n');
+    const project = parseConfig('app: {}\ncredentials:\n  password: |\n    hunter2\n  key: "first-half\\r\\n\\r\\n  \\n  second-half  \\nthird"\n');
     const secrets = configuredSecrets(project, {});
     expect(redactSecrets('password=hunter2 key=first-half', secrets)).toBe('password=*** key=***');
-    expect(redactSecrets('  second-half', secrets)).toBe('  ***');
+    expect(redactSecrets('trimmed by the logger: second-half', secrets)).toBe('trimmed by the logger: ***');
   });
 });

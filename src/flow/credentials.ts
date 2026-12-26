@@ -168,7 +168,7 @@ export function configuredSecrets(cfg: AveriConfig, env: EnvValues): ReadonlySet
   const pins = steps.flatMap((s) => ('type_pin' in s ? [s.type_pin.value] : []));
   const secrets = new Set<string>();
   const add = (secret: string): void => {
-    for (const part of [secret, ...secret.split(/\r?\n/)]) if (part.trim() !== '') secrets.add(part);
+    for (const part of [secret, ...secret.split('\n').map((line) => line.trim())]) if (part.trim() !== '') secrets.add(part);
   };
   for (const environment of [undefined, ...Object.keys(cfg.environments ?? {})]) {
     const credentials = credentialsIn(cfg, env, environment);
