@@ -220,8 +220,9 @@ export class FakeAdapter implements DeviceAdapter {
 
   launchDetail: string | undefined;
 
-  async launch(appId: string, opts: LaunchOptions = {}): Promise<AppHolder> {
+  async launch(appId: string, { onWiped, ...opts }: LaunchOptions = {}): Promise<AppHolder> {
     this.launches.push({ appId, ...opts });
+    if (opts.clearState === true) onWiped?.();
     return this.launchDetail === undefined ? { holder: 'none' } : { holder: 'unknown', wait: 'saw', app: appId, detail: this.launchDetail };
   }
 

@@ -650,9 +650,9 @@ export class FlowEngine {
   private async runLaunch(spec: StepPayload<'launch'>): Promise<void> {
     const appId = appIdOf(this.cfg, this.adapter.platform);
     if (appId === undefined) throw new SetupError(`averi.yaml has no app.${this.adapter.platform} section`);
-    const launched = await launchApp(this.adapter, this.cfg, this.session, {
-      ...spec,
-      appId,
+    const launched = await launchApp(this.adapter, this.cfg, this.session, { ...spec, appId }, (failure, wiped) => {
+      this.log(WIPE_LABEL, wiped);
+      return failure;
     });
     this.log('launch', launchedLine(launched));
     if (launched.note !== undefined) this.log('⚠ launch', launched.note);

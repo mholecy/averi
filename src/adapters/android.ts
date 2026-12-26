@@ -195,6 +195,7 @@ export class AndroidAdapter implements DeviceAdapter {
   private async launchApp(packageName: string, opts: LaunchOptions): Promise<AppHolder> {
     if (opts.clearState) {
       await this.shell(['pm', 'clear', packageName]);
+      opts.onWiped?.();
       this.presses.forget(); // A start alone does not forget: the app may still be running, with its request under way.
     }
     if (opts.activity === undefined && opts.intent === undefined) {

@@ -193,6 +193,23 @@ describe('a unit under way when the call is cancelled is finished', () => {
     expect(JSON.stringify(await call('launch_app', { appId: 'a.b', clearState: true }))).toContain('(2 this session)');
   });
 
+  it('a launch that wipes and then fails: the wipe is counted', async () => {
+    const { android, call, cancelling } = await connected();
+    const { launch } = android.fake;
+    android.fake.launch = async (appId, opts) => {
+      await launch(appId, opts);
+      throw new Error('am start was refused');
+    };
+    const run = cancelling('launch_app', { appId: 'a.b', clearState: true });
+    android.during.launch = run.cancel;
+    expect(await run.ended).toBe('cancelled');
+    await expectSilent(android);
+    android.during = {};
+    const next = JSON.stringify(await call('launch_app', { appId: 'a.b', clearState: true }));
+    expect(next).toContain('am start was refused');
+    expect(next).toContain('(2 this session)');
+  });
+
   it('a wipe that was never sent is not counted', async () => {
     const { android, call, cancelling } = await connected();
     const run = cancelling('run_flow', { flow: 'wait_then_wipe' });

@@ -1367,6 +1367,39 @@ flows:
 });
 
 describe('launch step', () => {
+  describe('a launch that wiped and then failed', () => {
+    const failing = (steps: string) => {
+      const cfg = parseConfig(`app: { android: { package: md.bank.app } }\nflows:\n  f:\n    steps:\n${steps}`);
+      const fake = new FakeAdapter(buildScreens(), 'dashboard');
+      const launch = fake.launch.bind(fake);
+      fake.launch = async (appId, opts) => {
+        await launch(appId, opts);
+        throw new Error('monkey started nothing\nits line says which');
+      };
+      const session = new EngineSession();
+      return { session, run: () => FlowEngine.run(cfg, fake, { ...FAST, session }, { flow: 'f' }) };
+    };
+    const WIPED = {
+      action: '⚠ clearState',
+      detail: 'app state wiped (data container deleted) — anything the app persisted, a device registration included, is gone (1 this session)',
+    };
+
+    it('is counted, and said once, on a trace line before the step\'s ✗', async () => {
+      const { session, run } = failing('      - launch: { clearState: true }\n');
+      const error = (await run().catch((e: unknown) => e)) as FlowError;
+      expect(error.trace).toEqual([{ action: 'flow f', detail: 'start' }, WIPED, { action: '✗ launch', detail: 'failed — monkey started nothing' }]);
+      expect(error.message).toMatch(/^monkey started nothing\nits line says which\n\nSteps/);
+      expect(error.message.split('app state wiped')).toHaveLength(2);
+      expect(session.clearStateCount).toBe(1);
+    });
+
+    it('is said though an optional: skips the failure', async () => {
+      const { session, run } = failing('      - optional: [ { launch: { clearState: true } } ]\n');
+      expect(await run()).toContainEqual(WIPED);
+      expect(session.clearStateCount).toBe(1);
+    });
+  });
+
   it('defaults to app.android.activity; a step-level activity + intent wins', async () => {
     const cfg = parseConfig(`
 app:
