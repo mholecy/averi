@@ -82,7 +82,7 @@ function setting(s: Setting) {
 }
 const BUILT = { [APK_PATH]: 'BUILT', [RN_APK_PATH]: 'BUILT' };
 const BUILD_NATIVE = 'build it (from the checkout root, under JDK 17: cd fixtures/apps/android && ./gradlew assembleDebug), then ';
-const BUILD_RN = 'build it (from the checkout root, under JDK 17: cd fixtures/apps/rn && npm ci && cd android && ./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease), then ';
+const BUILD_RN = 'build it (from the checkout root, under JDK 17: rm -f fixtures/apps/rn/android/app/build/outputs/apk/release/app-release.apk && cd fixtures/apps/rn && npm ci && cd android && ./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease), then ';
 const nothing = { refusals: [], warnings: [] };
 const refusal = (said: unknown) => ({ refusals: [said], warnings: [] });
 const warning = (said: unknown) => ({ refusals: [], warnings: [said] });
@@ -142,8 +142,28 @@ describe('installedApps, with a build in the checkout', () => {
   );
 
   it('what is no source of the Android app ages no build', async () => {
-    const since = ['node_modules/x/index.js', 'android/build/x', 'android/app/build/x', 'android/.gradle/x', 'ios/AppDelegate.swift', 'README.md'].map((f) => `fixtures/apps/rn/${f}`);
+    const since = ['node_modules/x/index.js', 'android/build/x', 'android/app/build/x', 'android/.gradle/x', 'ios/AppDelegate.swift', 'README.md', 'android/local.properties'].map((f) => `fixtures/apps/rn/${f}`);
     expect(await installedApps(['react-native'], setting({ built: BUILT, since }).o)).toEqual(nothing);
+  });
+});
+
+describe('a build here that cannot be read', () => {
+  it('a folder of the React Native app that cannot be listed: not known, no throw', async () => {
+    const { o } = setting({ built: BUILT });
+    const src = join(o.repo, 'fixtures/apps/rn/src');
+    chmodSync(src, 0o000);
+    try {
+      expect(await installedApps(['react-native'], o)).toEqual(
+        warning(expect.stringMatching(/^whether the AveriLabRN installed is this checkout's is not known: the age of its build here was not read \(.*EACCES/)),
+      );
+    } finally {
+      chmodSync(src, 0o755);
+    }
+  });
+
+  it('the app not there either: built again first', async () => {
+    const { o, line } = setting({ built: BUILT, builtCells: '', pmPath: failure(1, '') });
+    expect(await installedApps(['native'], o)).toEqual(refusal(`AveriLab is not installed: the cells of its build here were not read: ${BUILD_NATIVE}${line(APK_PATH)}`));
   });
 });
 

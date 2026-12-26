@@ -24,11 +24,13 @@ import type { LabApp } from './schema.js';
  * The device hashes the installed base.apk and the host the APK built: `adb install` keeps the file's bytes, which
  * android-rn.ts relies on too (it pulls the APK and compares it with `cmp`). Only a build that is not old counts:
  *
- * - native: the catalog inside the APK is the checkout's. With no such build the installed app's own catalog is compared.
- *   Not noticed: a build older than the app's Kotlin sources, its cells the same.
+ * - native: the catalog inside the APK is the checkout's. With no build, or an old one, the installed app's own catalog
+ *   is compared; with one that cannot be read, nothing. Not noticed: a build older than the app's Kotlin sources, its
+ *   cells the same.
  * - React Native: the APK is no older, by its file time, than the catalog and the app's sources (`rnBuildOld`). Its
  *   catalog is in the compiled bundle, where nothing reads it, so with no such build nothing is compared. The time errs
- *   towards a warning: a fresh clone's sources are new, and Gradle leaves an APK as it is when its contents are the same.
+ *   towards a warning: a fresh clone's sources are new. Gradle leaves an APK as it is when its contents are the same,
+ *   so the build line removes it first, or the warning would stay.
  *
  * What was not compared, or compared in part, is a warning and never "the same". An app that is not there is refused, and
  * so are one that differs and a `pm path` that failed, unless the runner asks for `onlyMissingRefuses`. Nothing is
@@ -37,7 +39,7 @@ import type { LabApp } from './schema.js';
 
 const APPS: Record<LabApp, { apk: string; build: string }> = {
   native: { apk: APK_PATH, build: APK_BUILD },
-  'react-native': { apk: RN_APK_PATH, build: `from the checkout root, under JDK 17: cd fixtures/apps/rn && npm ci && cd android && ./gradlew ${RN_GRADLE_ARGS.join(' ')}` },
+  'react-native': { apk: RN_APK_PATH, build: `from the checkout root, under JDK 17: rm -f ${RN_APK_PATH} && cd fixtures/apps/rn && npm ci && cd android && ./gradlew ${RN_GRADLE_ARGS.join(' ')}` },
 };
 /** The bound of each call, on the device and on the host. */
 const CALL_MS = 60_000;
@@ -72,8 +74,8 @@ function cellsIn(text: string): unknown[] | undefined {
 }
 
 const RN_SOURCE = 'fixtures/apps/rn';
-/** No source of the Android build: what is installed or built there, and the iOS half. */
-const NO_SOURCE = new Set(['node_modules', 'build', 'ios']);
+/** No source of the Android build: what is installed or built there, the iOS half, and where this machine keeps its SDK. */
+const NO_SOURCE = new Set(['node_modules', 'build', 'ios', 'local.properties']);
 /** Whether the React Native APK is older than the catalog or a source of the app; its notes and dot files are none. */
 function rnBuildOld(repo: string, apk: string): boolean {
   const built = statSync(apk).mtimeMs;
@@ -102,7 +104,13 @@ async function wrongWith(app: LabApp, o: { serial: string; repo: string; exec: E
   const wanted = (JSON.parse(await readFile(join(o.repo, CATALOG_PATH), 'utf8')) as { cells: unknown[] }).cells;
   const buildOf = async (): Promise<Build> => {
     if (!existsSync(apk)) return 'none';
-    if (app === 'react-native') return rnBuildOld(o.repo, apk) ? 'old' : 'current';
+    if (app === 'react-native') {
+      try {
+        return rnBuildOld(o.repo, apk) ? 'old' : 'current';
+      } catch (error) {
+        return { unread: `the age of its build here was not read (${(error as Error).message})` };
+      }
+    }
     const read = await asked('unzip', ['-p', apk, CELLS_ENTRY]);
     const cells = 'out' in read ? cellsIn(read.out) : undefined;
     if (cells === undefined) return { unread: `the cells of its build here were not read${'why' in read ? ` (${read.why})` : ''}` };
@@ -117,7 +125,8 @@ async function wrongWith(app: LabApp, o: { serial: string; repo: string; exec: E
     const { code, stderr } = listed.error as { code?: unknown; stderr?: unknown };
     if (code !== 1 || stderr !== '') return { what: 'other', said: `whether ${name} is installed is not known: ${listed.why}` };
     if (build === 'none') return { what: 'missing', said: `${name} is not installed: ${adbLine(o.serial, ['install', '-r', APPS[app].apk])} (not built in this checkout: run it in the one that built it)` };
-    return { what: 'missing', said: `${name} is not installed: ${build === 'old' ? `${oldBuild}: ${rebuild}` : install}` };
+    const unfit = build === 'old' ? oldBuild : build === 'current' ? undefined : build.unread;
+    return { what: 'missing', said: `${name} is not installed: ${unfit === undefined ? install : `${unfit}: ${rebuild}`}` };
   }
   const paths = [...listed.out.matchAll(/^package:(.+?)\r?$/gm)].map((m) => m[1]);
   if (paths.length !== 1 || !paths[0].endsWith('/base.apk')) return unproven(`pm path names ${paths.length === 1 ? 'no base.apk' : `${paths.length} files, not one base.apk`}`);
