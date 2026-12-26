@@ -4,6 +4,7 @@ import { access, open, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, basename } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
+import { childGone, kill, killOnExit } from './exit-kill.js';
 import { IDB_HELPER_SCRIPT } from './idb-helper-script.js';
 import { shownCommand } from './failure-text.js';
 
@@ -52,22 +53,6 @@ export const MAX_FAILURES_IN_A_ROW = 2;
 export const TIMEOUTS_IN_A_ROW = 2;
 
 const STDERR_TAIL = 2_000;
-
-/** One shared exit hook: a hook per helper would pass node's 10-listener warning. */
-const liveChildren = new Set<ChildProcess>();
-let exitHookInstalled = false;
-
-function killChild(child: ChildProcess): void {
-  try {
-    child.kill('SIGKILL');
-  } catch {
-  }
-}
-
-export function killIdbHelpersOnExit(): void {
-  for (const child of liveChildren) killChild(child);
-  liveChildren.clear();
-}
 
 export const READY_TIMEOUT_MS = 10_000;
 
@@ -147,7 +132,6 @@ interface Pending {
   id: number;
   taken: boolean;
   resolve: (r: IdbHelperReply) => void;
-  reject: (e: Error) => void;
   timer: NodeJS.Timeout;
 }
 
@@ -212,16 +196,16 @@ export class IdbHelper {
         this.pending = undefined;
         this.timeoutsInARow++;
         this.killed = child;
-        this.kill(child);
+        kill(child);
         reject(new IdbHelperTimeout(argv, opts.typed));
       }, opts.timeoutMs);
-      this.pending = { id, taken: false, resolve, reject, timer };
+      this.pending = { id, taken: false, resolve, timer };
       // A successful write only says the line is in the pipe; a death after it is judged by its ack (judge).
       (child.stdin as Writable).write(JSON.stringify({ id, argv }) + '\n', (err) => {
         if (err == null || this.pending?.id !== id) return;
         clearTimeout(timer);
         this.pending = undefined;
-        this.kill(child);
+        kill(child);
         resolve({ kind: 'unsent' });
       });
     });
@@ -230,7 +214,7 @@ export class IdbHelper {
   dispose(): Promise<void> {
     const child = this.child;
     this.state = 'off';
-    if (child !== undefined) this.kill(child);
+    if (child !== undefined) kill(child);
     return Promise.resolve();
   }
 
@@ -260,11 +244,7 @@ export class IdbHelper {
       return;
     }
     this.child = child;
-    liveChildren.add(child);
-    if (!exitHookInstalled) {
-      exitHookInstalled = true;
-      process.once('exit', killIdbHelpersOnExit);
-    }
+    killOnExit(child);
     let closeFd3!: () => void;
     const run: ChildRun = {
       ready: false,
@@ -272,7 +252,7 @@ export class IdbHelper {
       fd3Closed: { closed: false, promise: new Promise<void>((r) => (closeFd3 = r)) },
     };
     const readyTimer = setTimeout(() => {
-      if (!run.ready) this.kill(child);
+      if (!run.ready) kill(child);
     }, this.readyTimeoutMs);
     readyTimer.unref();
     child.unref();
@@ -326,7 +306,7 @@ export class IdbHelper {
   }
 
   private gone(child: ChildProcess, run: ChildRun): void {
-    liveChildren.delete(child);
+    childGone(child);
     if (this.child !== child) return;
     this.child = undefined;
     const p = this.pending;
@@ -371,9 +351,5 @@ export class IdbHelper {
     this.state = 'off';
     const tail = this.stderrTail.trim().split('\n').slice(-3).join(' | ');
     this.log(`averi: idb helper off for this process (${why}) — the idb CLI serves every call${tail ? `; its stderr: ${tail}` : ''}`);
-  }
-
-  private kill(child: ChildProcess): void {
-    killChild(child);
   }
 }

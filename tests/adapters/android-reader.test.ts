@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeReaderChild } from '../helpers/reader-child.js';
-import { AFTER_ACTION_MS, AndroidReader, ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, androidReaderDisabled, IDLE_MS, killAndroidReadersOnExit, READER_PATH, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
+import { killLiveChildren } from '../../src/adapters/exit-kill.js';
+import { AFTER_ACTION_MS, AndroidReader, ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, androidReaderDisabled, IDLE_MS, READER_PATH, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
 import { READER_JAR_BASE64, READER_JAR_SHA256 } from '../../src/adapters/android-reader-jar.js';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 
@@ -403,7 +404,7 @@ describe('the end', () => {
   it('the process’s exit kills what dispose did not reach', async () => {
     const { read, started } = setup();
     await read();
-    killAndroidReadersOnExit();
+    killLiveChildren();
     expect(started[0].signals).toEqual(['SIGKILL']);
   });
 });

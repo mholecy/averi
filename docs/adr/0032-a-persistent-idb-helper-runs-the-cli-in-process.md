@@ -1035,3 +1035,11 @@ stream's encoding does not matter either. `describe` with any other flag stays t
 
 Tests: tests/adapters/idb-helper.test.ts ("the helper warmed before its first call"); the viewport's shape there, in
 idb-companion.test.ts and, against the real fb-idb, in idb-helper-contract.test.ts.
+
+## Amendment: one budget over the helper and the CLI behind it (2026-12-26)
+
+- The CLI that runs after a helper which died, or never took the request, gets what is left of the caller's timeout, at
+  least 1 ms. Before, it got the whole timeout again. A call no helper took keeps its timeout as given.
+- `ui tap X Y --duration S` left `HID_ARGV`: `longPress`, its only caller, was used by no tool or step and is deleted.
+- The kill of children at the process's exit is one module for this helper and Android's reader
+  (`adapters/exit-kill.ts`). A kill that throws spares no other child.

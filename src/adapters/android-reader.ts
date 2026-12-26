@@ -4,6 +4,7 @@ import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { MAX_WAIT_MS, QUIET_MS, READER_PROCESS, ReaderFailure, ReaderSession, spawnReader, type ReaderChild } from './android-reader-protocol.js';
 import { READER_JAR_BASE64, READER_JAR_SHA256 } from './android-reader-jar.js';
+import { childGone, killOnExit } from './exit-kill.js';
 import { exec as defaultExec, type ExecFn } from './exec.js';
 
 export const androidReaderDisabled = (env: NodeJS.ProcessEnv = process.env): boolean => env.AVERI_ANDROID_READER === 'off';
@@ -67,14 +68,6 @@ export interface TreeAnswer {
 export interface TreeOptions {
   byDump?: boolean;
   withinMs?: number;
-}
-
-const liveChildren = new Set<ReaderChild>();
-let exitHookInstalled = false;
-
-export function killAndroidReadersOnExit(): void {
-  for (const child of liveChildren) child.kill('SIGKILL');
-  liveChildren.clear();
 }
 
 function unref(child: ReaderChild): void {
@@ -242,12 +235,8 @@ export class AndroidReader {
 
   private child(): ReaderChild {
     const child = this.spawn();
-    liveChildren.add(child);
-    child.on('close', () => void liveChildren.delete(child));
-    if (!exitHookInstalled) {
-      exitHookInstalled = true;
-      process.once('exit', killAndroidReadersOnExit);
-    }
+    killOnExit(child);
+    child.on('close', () => childGone(child));
     unref(child);
     return child;
   }

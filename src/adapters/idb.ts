@@ -108,6 +108,8 @@ async function runOnce(exec: ExecFn, udid: string, args: string[], opts: IdbCall
   const { argv, typed } = withUdid(args, udid, opts.typed);
   const kind = helperKind(args);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const deadline = performance.now() + timeoutMs;
+  let cliTimeoutMs = opts.timeoutMs;
   const pending =
     opts.helper !== undefined && kind !== undefined ? opts.helper.run(argv, { env, timeoutMs, typed }) : undefined;
   if (pending !== undefined) {
@@ -134,6 +136,7 @@ async function runOnce(exec: ExecFn, udid: string, args: string[], opts: IdbCall
     }
     // `unsent`, and a read the helper died under, fall through to the CLI.
     if (reply.kind === 'died' && kind === 'input') throw inputLost(command);
+    cliTimeoutMs = Math.max(1, Math.floor(deadline - performance.now()));
   }
-  return exec('idb', argv, { env, ...execOptions(opts.timeoutMs, opts.typed === undefined ? undefined : typed) });
+  return exec('idb', argv, { env, ...execOptions(cliTimeoutMs, opts.typed === undefined ? undefined : typed) });
 }
