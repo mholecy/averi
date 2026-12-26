@@ -7,12 +7,7 @@ import { holdTracker } from '../../src/flow/hold-tracker.js';
 import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 
-// What idb and WDA say of a control its app disables (backlog D66, ADR 0042: a node its source marks not enabled is
-// said disabled) and of a spinner (backlog D37/D50, ADR 0033's D50 sub-bullet and its section "idb's spinners
-// measured") — read from the lab's own captures (round w9, the lab simulator: iPhone 17, iOS 27.0): base's
-// open-disabled (fixtures/apps/ios/AveriLab/Base.swift), held's held-spinners (fixtures/apps/ios/AveriLab/Held.swift)
-// and the React Native app's rn-disabled and rn-spinner (fixtures/apps/rn/src/ReactNative.tsx#StaticScreen), through
-// the real parsers. The uiautomator side of the same cells is tests/adapters/uiautomator-lab-disabled-spinner.test.ts.
+// Captured on the lab simulator (iPhone 17, iOS 27.0).
 
 const raw = (file: string): string => readFileSync(new URL(file, TRUTH), 'utf8');
 const idb = (file: string): UiNode => parseIdbDescribeAll(raw(`${file}.idb.json`));
@@ -96,7 +91,6 @@ describe('the lab\'s spinners under idb and WDA (D37/D50): each reads `progress`
 });
 
 describe('the hold (flow/hold-tracker.ts#holdTracker) on idb\'s UIKit-shaped spinners: a screen still loading never holds', () => {
-  /** What the hold answers to the same tree read at 0, 1, 2.5 and 5 s — undefined until it has held 2 s. */
   const holdsAt = (tree: UiNode) => {
     const t = holdTracker(2000);
     return [0, 1000, 2500, 5000].map((ms) => t.observe(structuredClone(tree), ms));

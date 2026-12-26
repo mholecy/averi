@@ -9,25 +9,11 @@ import type { LabState } from '../../scripts/truth/schema.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { failureOf, play, type Row } from '../helpers/rounds.js';
 
-/**
- * Backlog D37, ADR 0021's dialog root edge: where uiautomator cuts a node that runs past a DIALOG's window, measured on
- * the lab cell `dialog-carousel-cut` (fixtures/apps/cells/presented.json, Presented.kt#DialogCarousel; averi_lab, API
- * 33, captured 2026-12-03). A Compose Dialog at the platform's default width — its window `[155,861][925,1359]`, the
- * dump's root — holds a told-axis carousel whose clip is `[199,1059][881,1293]`; C, as wide as the clip, is laid by the
- * app at x 463–1145: half inside the clip, past the window's right edge (925) and past the screen's (1080). The dump
- * lists C `[463,1059][925,1293]`: cut at the WINDOW's edge — not at the clip, not at the screen, not uncut. The root's
- * rect is that window, so scroll-clips.ts#cutAtScreenEdges, which reads the cut at geometry.ts#screenOf(tree), marks
- * C's right side unknown as it does a full-screen carousel's card cut at the screen: the rule holds at a dialog's right
- * edge. Its other edges are assumed alike, not measured: C lies inside the window top to bottom.
- */
-
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/truth/android-averi_lab-api33/${name}`, import.meta.url), 'utf8');
 const C_ID = 'lab.dialog-carousel-cut.C';
 const WINDOW: Rect = { x: 155, y: 861, width: 770, height: 498 };
 const CLIP: Rect = { x: 199, y: 1059, width: 682, height: 234 };
-/** C as the app lays it (its unclipped frame: the truth). */
 const LAID: Rect = { x: 463, y: 1059, width: 682, height: 234 };
-/** C as the dump lists it. */
 const LISTED: Rect = { x: 463, y: 1059, width: 462, height: 234 };
 
 const read = (): Row & { tree: UiNode; c: UiNode } => {
@@ -46,7 +32,6 @@ const RIGHT: RoundRules & { screen: { width: number; height: number } } = {
   screen: { width: 1080, height: 2220 },
 };
 
-/** A replay over the one static tree, as many reads as the course takes to end. */
 function played(rules: typeof RIGHT): ReturnType<typeof play> {
   for (let n = 1; n <= RIGHT.maxSwipes + 1; n++) {
     const reads = Array.from({ length: n }, read);
@@ -90,7 +75,6 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
     const p = played(RIGHT);
     expect(p.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
     expect(p.outcome).toMatchObject({ kind: 'visible', swipes: 1, judged: { standing: { facts: { unknownPast: ['right'], clipped: ['right'] } } } });
-    // The truth's share: what of C the clip shows, 881 - 463 of 682.
     expect(Math.round(((CLIP.x + CLIP.width - LAID.x) / LAID.width) * 100)).toBe(61);
   });
 
@@ -101,9 +85,6 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
     );
   });
 
-  // Measured live (round w9, docs/truth/live-records/android-dialog-edge-w9-1.json to -3): the strokes for `down` went
-  // vertically inside the carousel, the only scroll view C lies in, and each lifted off on C and pressed it — C's tap
-  // logged three times a call. Now none is sent: the stop names the carousel and the way out.
   it('`fully: true` down (the truth\'s default): C read, its one scroll view told horizontal — NO stroke, the shortfall and why none was sent', () => {
     const p = played({ ...RIGHT, direction: 'down', fully: true });
     expect(p.steps.map((s) => s.do)).toEqual(['stop']);
@@ -115,11 +96,6 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
     );
   });
 
-  // The cell's tree edited: C taller than the carousel, running past the window's bottom, listed cut there as
-  // uiautomator was measured to cut a card at the right edge (at the window, not at its carousel's clip; the bottom
-  // assumed alike), so C's BOTTOM is the side left unknown; its top 61 px inside the carousel's, room for
-  // course.ts#unknownCentreNeeds's stroke. That one stroke toward the unknown side (scroll-rounds.ts#centreStroke)
-  // would go down across the carousel; it is not sent, and the stop is made on the read as it stands.
   it('the plain stop down, C cut at the window\'s bottom past the carousel: no stroke toward the unknown side across the carousel, the stop made as it stands', () => {
     const edited = fixture('dialog-carousel-cut.xml').replace('bounds="[463,1059][925,1293]"', 'bounds="[300,1120][800,1359]"');
     const tree = parseDump(edited);

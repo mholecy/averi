@@ -2,17 +2,11 @@ import type { GoldenCheck } from '../differential/golden.js';
 import { expected, unrecorded, type NoteResult } from './calibrate.js';
 import { WORKING_TREE } from './side-run.js';
 
-/**
- * The calibration's report (calibrate.ts, which holds the model and the command line): docs/truth/calibration.md's
- * summary table and per-note rows, and the verdict cell the console repeats.
- */
-
 const firstLine = (s: string) => s.split('\n').find((l) => l.trim() !== '' && !/^\d+\/\d+ asserts|^All \d+ asserts/.test(l))?.slice(0, 220) ?? '';
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const rowLine = (k: string, c: GoldenCheck | undefined) =>
   c === undefined ? `  - ${k}: not asked` : c.mismatch === undefined ? `  - ok ${k} — ${cell(c.read ?? firstLine(c.reply))}` : `  - RED ${k} — ${cell(c.mismatch.slice(0, 260))}`;
 
-/** The summary table's verdict: the verdict, what part of the note it covers, and what the fix regressed elsewhere. */
 export function verdictCell(r: NoteResult): string {
   if (r.verdict === undefined) return '—';
   const e = r.entry;
@@ -27,10 +21,6 @@ export function verdictCell(r: NoteResult): string {
   return v;
 }
 
-/**
- * docs/truth/calibration.md: the summary table, then per note its rows at both sides — a red row's mismatch, a green
- * row's recorded read, or its reply's first line when it has none.
- */
 export function calibrationReport(rs: readonly NoteResult[]): string {
   const lines = [
     '# Calibration on the bug notes',

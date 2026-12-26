@@ -6,11 +6,6 @@ import type { DeviceLabel } from '../../scripts/truth/device-state.js';
 import { finishRun, type Closer } from '../../scripts/truth/live-finish.js';
 import type { RunRecord } from '../../scripts/truth/live-cases.js';
 
-// live.ts's finish (scripts/truth/live-finish.ts, D82): the record is written before anything closes, every closer is
-// tried whatever the one before it threw, and a failed close is one stderr line, never a throw. T16's first live smoke
-// (2026-11-10) lost its record: the emulator went offline during the after read, `am force-stop` in AndroidLab#close
-// threw `adb: device offline`, and the write came after it.
-
 const OFFLINE = 'adb: device offline';
 const made: string[] = [];
 const dir = (): string => {
@@ -19,12 +14,9 @@ const dir = (): string => {
   return d;
 };
 afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
-/** A record with one case ran (its reads beside the point here). */
 const ran = (): RunRecord => ({ platform: 'android', side: 'this checkout', results: [{ id: 'lv-d62-control', source: 'uiautomator' } as unknown as RunRecord['results'][number]] });
-/** T16's smoke: the before read taken, the after read failed. */
 const label: DeviceLabel = { error: `after: ${OFFLINE}`, side: 'after' };
 
-/** A closer that logs its turn (and whether the record was on disk then), and throws `fails` when given. */
 function closer(name: string, log: string[], path: string | undefined, fails?: string): Closer {
   return {
     name,
@@ -54,10 +46,8 @@ describe('finishRun: the record before the closes (D82)', () => {
     expect(written.results.map((r) => r.id)).toEqual(['lv-d62-control']);
     expect(written.deviceLabel).toEqual(label);
     expect(readFileSync(path, 'utf8').endsWith('}\n')).toBe(true);
-    // Written before the first closer ran; each closer ran once, in order.
     expect(log).toEqual(['mcp (record written)', 'lab (am force-stop) (record written)']);
     expect(lines).toEqual([`close: lab (am force-stop) failed — ${OFFLINE}`]);
-    // The caller's record holds the label too (the summary reads it).
     expect(record.deviceLabel).toEqual(label);
   });
 
@@ -109,7 +99,6 @@ describe('finishRun: the record before the closes (D82)', () => {
   });
 
   it("a case threw and the write fails: the write's error replaces the case's in the throw, both said on stderr — the case's first (live.ts's catch), then the write's", async () => {
-    // live.ts's shape: `try { cases } catch { say it; rethrow } finally { await finishRun(…) }`.
     const path = join(dir(), 'no-such-dir', 'r.json');
     const lines: string[] = [];
     const run = async (): Promise<void> => {

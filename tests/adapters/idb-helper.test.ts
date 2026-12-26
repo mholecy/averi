@@ -13,15 +13,10 @@ import { createIosTreeSource, type IosTreeSource } from '../../src/adapters/ios-
 import { SHUTDOWN_BUDGET_MS } from '../../src/mcp/lifecycle.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
 
-// IdbHelper (D7a) through runIdb, the one door every idb call takes: a fake child speaking the helper's protocol
-// (requests on stdin, `ready` and replies on fd 3) stands in for Python; a fake exec stands in for the CLI. What is
-// checked is what a caller sees — which of the two answered, and the error text — never the helper's state.
-
 const UDID = 'D8DACDE6-6352-437C-AA22-86FB06275C3F';
 const READ = ['ui', 'describe-all', '--json'];
 const CLI_ARGV = [...READ, '--udid', UDID];
 
-/** A child process speaking the helper's protocol, driven by the test. */
 class FakeChild extends EventEmitter {
   readonly stdin = new PassThrough();
   readonly fd3 = new PassThrough();
@@ -61,34 +56,31 @@ class FakeChild extends EventEmitter {
     const b64 = (t: string) => Buffer.from(t).toString('base64');
     this.fd3.write(JSON.stringify({ id, code, stdout: b64(stdout), stderr: b64(stderr) }) + '\n');
   }
-  /** The helper took the last request off stdin (`{"got": id}`, D7b): gen_main runs it next. */
   ack(id = this.requests.at(-1)!.id) {
     this.fd3.write(JSON.stringify({ got: id }) + '\n');
   }
-  /** It exits: node sees the exit, then fd 3's end — the order node gives no promise about either way. */
+  /** node gives no promise about the order of the exit and the end of fd 3. */
   die() {
     this.exitOnly();
     this.fd3.end();
   }
-  /** It exits, and something else still holds fd 3 open (a grandchild): its end never comes. */
+  /** Something else still holds fd 3 open (a grandchild), so its end never comes. */
   exitOnly() {
     this.exitCode = 1;
     this.emit('exit', 1, null);
   }
-  /** node's view of a child that has exited, before its 'exit' event has run. */
+  /** node's view of an exited child before its exit event has run. */
   exitCode: number | null = null;
   signalCode: string | null = null;
   exitedUnseen() {
     this.exitCode = 1;
   }
-  /** Every later write to stdin fails as a write to a pipe with no reader does — nothing reaches the helper. */
   breakPipe() {
     (this.stdin as unknown as { _write: (c: unknown, e: unknown, cb: (err: Error) => void) => void })._write = (_c, _e, cb) =>
       cb(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
   }
 }
 
-/** A spawn that hands out fresh fake children and remembers them. */
 function fakeSpawn() {
   const children: FakeChild[] = [];
   const calls: { cmd: string; args: readonly string[]; env?: NodeJS.ProcessEnv }[] = [];
@@ -101,7 +93,6 @@ function fakeSpawn() {
   return { spawn, children, calls };
 }
 
-/** An exec that answers idb with `cli` and remembers each call; the Xcode probe (xcrun --find) succeeds. */
 function fakeExec(answer: () => Promise<Buffer> = async () => Buffer.from('cli')) {
   const idbCalls: string[][] = [];
   const exec: ExecFn = async (cmd, args) => {
@@ -113,10 +104,8 @@ function fakeExec(answer: () => Promise<Buffer> = async () => Buffer.from('cli')
 }
 
 const interpreter = async () => ({ python: '/abs/python3', idb: '/abs/idb' });
-/** Let the helper's start (an awaited interpreter lookup, then spawn) and its stream events run. */
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
-/** What the helpers said on the server's stderr. */
 let logged: string[] = [];
 const log = (line: string) => void logged.push(line);
 
@@ -124,7 +113,7 @@ let savedDeveloperDir: string | undefined;
 beforeEach(() => {
   logged = [];
   savedDeveloperDir = process.env.DEVELOPER_DIR;
-  process.env.DEVELOPER_DIR = '/fake/Developer'; // the Xcode probe answers without exec
+  process.env.DEVELOPER_DIR = '/fake/Developer';
   delete process.env.AVERI_IDB_HELPER;
 });
 afterEach(() => {
@@ -133,24 +122,22 @@ afterEach(() => {
   delete process.env.AVERI_IDB_HELPER;
 });
 
-/** A helper whose first child has said ready. */
 async function readyHelper() {
   const s = fakeSpawn();
   const helper = new IdbHelper({ spawn: s.spawn, interpreter, log });
   const cli = fakeExec();
-  await runIdb(cli.exec, UDID, READ, { helper }); // starts it
+  await runIdb(cli.exec, UDID, READ, { helper });
   await settle();
   s.children[0].ready();
   await settle();
   return { helper, s, cli };
 }
 
-/** One read that times out in the helper, then the call that starts the next helper, which says ready. */
 async function timeOutAndRestart(h: { helper: IdbHelper; s: ReturnType<typeof fakeSpawn>; cli: ReturnType<typeof fakeExec> }) {
   const got = await runIdb(h.cli.exec, UDID, READ, { helper: h.helper, timeoutMs: 10 }).catch((e: unknown) => e);
   expect(got).toBeInstanceOf(ExecError);
   await settle();
-  await runIdb(h.cli.exec, UDID, READ, { helper: h.helper }); // starts the next, if it is not off
+  await runIdb(h.cli.exec, UDID, READ, { helper: h.helper });
   await settle();
   h.s.children.at(-1)!.ready();
   await settle();
@@ -168,7 +155,7 @@ describe('runIdb with an IdbHelper', () => {
     expect(s.calls[0].cmd).toBe('/abs/python3');
     expect(s.calls[0].args[0]).toBe('-c');
     expect(s.calls[0].args.at(-1)).toBe('/abs/idb');
-    const second = await runIdb(cli.exec, UDID, READ, { helper }); // started, not ready
+    const second = await runIdb(cli.exec, UDID, READ, { helper });
     expect(second.stdout.toString()).toBe('cli');
     expect(cli.idbCalls).toEqual([CLI_ARGV, CLI_ARGV]);
     expect(s.children[0].requests).toEqual([]);
@@ -181,7 +168,7 @@ describe('runIdb with an IdbHelper', () => {
     expect(s.children[0].requests).toEqual([{ id: 1, argv: CLI_ARGV }]);
     s.children[0].answer(0, '[{"type":"Application"}]');
     expect((await read).stdout.toString()).toBe('[{"type":"Application"}]');
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it.each([
@@ -207,7 +194,7 @@ describe('runIdb with an IdbHelper', () => {
     expect(s.children[0].requests).toEqual([{ id: 1, argv: ['describe', '--json', '--udid', UDID] }]);
     s.children[0].answer(0, '{"screen_dimensions":{}}');
     expect((await read).stdout.toString()).toBe('{"screen_dimensions":{}}');
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it('sends a read to the CLI while the helper is busy with another', async () => {
@@ -228,7 +215,6 @@ describe('runIdb with an IdbHelper', () => {
     await settle();
     s.children[0].answer(1, '', stderr);
     const got = await read.catch((e: unknown) => e);
-    // What exec.ts builds from execFile's error for `idb <argv>` exiting 1 with this stderr.
     const want = new ExecError({ command: ['idb', ...CLI_ARGV].join(' '), exitCode: 1, stderr });
     expect(got).toBeInstanceOf(ExecError);
     expect((got as ExecError).message).toBe(want.message);
@@ -255,7 +241,7 @@ describe('runIdb with an IdbHelper', () => {
     expect((got as ExecError).timedOut).toBe(true);
     expect((got as ExecError).message).toBe(`Command timed out: idb ui describe-all --json --udid ${UDID}`);
     expect(s.children[0].signals).toEqual(['SIGKILL']);
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it('turns itself off after two starts that never said ready', async () => {
@@ -346,14 +332,14 @@ describe('runIdb with an IdbHelper', () => {
     const helper = new IdbHelper({ spawn: s.spawn, interpreter, log });
     const cli = fakeExec();
     for (let i = 0; i < MAX_FAILURES_IN_A_ROW; i++) {
-      await runIdb(cli.exec, UDID, READ, { helper }); // starts child i
+      await runIdb(cli.exec, UDID, READ, { helper });
       await settle();
       s.children[i].ready();
       await settle();
       const read = runIdb(cli.exec, UDID, READ, { helper });
       await settle();
       s.children[i].die();
-      expect((await read).stdout.toString()).toBe('cli'); // retried on the CLI
+      expect((await read).stdout.toString()).toBe('cli');
     }
     for (let i = 0; i < 3; i++) await runIdb(cli.exec, UDID, READ, { helper });
     await settle();
@@ -382,7 +368,6 @@ describe('runIdb with an IdbHelper', () => {
     await settle();
     h.s.children.at(-1)!.answer(0, 'helper');
     await read;
-    // A timeout (first in a row again: no failure), then a start that dies (one failure): not off.
     await runIdb(h.cli.exec, UDID, READ, { helper: h.helper, timeoutMs: 10 }).catch(() => undefined);
     await settle();
     await runIdb(h.cli.exec, UDID, READ, { helper: h.helper });
@@ -397,7 +382,7 @@ describe('runIdb with an IdbHelper', () => {
 
   it('turns off a helper after two requests in a row time out with no answer between — the CLI then serves', async () => {
     const h = await readyHelper();
-    await timeOutAndRestart(h); // one timeout alone: restarted
+    await timeOutAndRestart(h);
     expect(h.s.children).toHaveLength(2);
     expect(logged).toEqual([]);
     const got = await runIdb(h.cli.exec, UDID, READ, { helper: h.helper, timeoutMs: 10 }).catch((e: unknown) => e);
@@ -439,12 +424,10 @@ describe('runIdb with an IdbHelper', () => {
   });
 });
 
-// D26b: `idb screenshot -` (the PNG on stdout) is a read — served by the helper, its bytes base64 on fd 3, and a
-// helper that dies under it is retried on the CLI. Only that one argv: a file destination, or none, is the CLI's.
 describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
   const SHOT = ['screenshot', '-'];
 
-  /** Bytes a PNG may hold and a text protocol would mangle: NUL, newlines, 0xFF, a lone CR — 5 MB of them. */
+  /** Bytes a text protocol would mangle. */
   function binary(size: number): Buffer {
     const b = Buffer.alloc(size);
     for (let i = 0; i < size; i++) b[i] = [0x00, 0x0a, 0xff, 0x0d, 0x89, i & 0xff][i % 6];
@@ -463,7 +446,7 @@ describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
     const { id } = s.children[0].requests[0];
     s.children[0].fd3.write(JSON.stringify({ id, code: 0, stdout: bytes.toString('base64'), stderr: '' }) + '\n');
     expect((await call).stdout.equals(bytes)).toBe(true);
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it.each([
@@ -494,7 +477,7 @@ describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
     expect((first as ExecError).timedOut).toBe(true);
     expect((first as ExecError).message).toBe(`Command timed out: idb screenshot - --udid ${UDID}`);
     await settle();
-    await runIdb(h.cli.exec, UDID, READ, { helper: h.helper }); // starts the next
+    await runIdb(h.cli.exec, UDID, READ, { helper: h.helper });
     await settle();
     h.s.children.at(-1)!.ready();
     await settle();
@@ -504,10 +487,6 @@ describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
   });
 });
 
-/**
- * Every HID argv IosAdapter sends (D7b, src/adapters/ios.ts — tap, longPress, swipe, typeText and D24's split, clearText,
- * pressKey), as the adapter builds it.
- */
 const HID: readonly (readonly string[])[] = [
   ['ui', 'tap', '120', '640'],
   ['ui', 'tap', '120', '640', '--duration', '0.8'],
@@ -531,7 +510,7 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     expect(s.children[0].requests).toEqual([{ id: 1, argv }]);
     s.children[0].answer(0, '');
     expect((await call).stdout.toString()).toBe('');
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it.each([
@@ -548,8 +527,8 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     const { helper, s, cli } = await readyHelper();
     const tap = runIdb(cli.exec, UDID, ['ui', 'tap', '120', '640'], { helper });
     await settle();
-    expect(s.children[0].requests).toHaveLength(1); // sent
-    s.children[0].ack(); // and taken: gen_main was running it
+    expect(s.children[0].requests).toHaveLength(1);
+    s.children[0].ack();
     await settle();
     s.children[0].die();
     const got = await tap.catch((e: unknown) => e);
@@ -560,14 +539,14 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     );
     expect((got as ExecError).exitCode).toBeNull();
     expect((got as ExecError).timedOut).toBe(false);
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only: no CLI tap
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
   });
 
   it('runs an input on the CLI when the helper died before it took the request off stdin — gen_main never ran it', async () => {
     const { helper, s, cli } = await readyHelper();
     const tap = runIdb(cli.exec, UDID, ['ui', 'tap', '120', '640'], { helper });
     await settle();
-    expect(s.children[0].requests).toHaveLength(1); // written, never acknowledged
+    expect(s.children[0].requests).toHaveLength(1);
     s.children[0].die();
     expect((await tap).stdout.toString()).toBe('cli');
     expect(cli.idbCalls).toEqual([CLI_ARGV, ['ui', 'tap', '120', '640', '--udid', UDID]]);
@@ -608,7 +587,7 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     await read;
     const tap = runIdb(cli.exec, UDID, ['ui', 'tap', '120', '640'], { helper });
     await settle();
-    s.children[0].ack(1); // the read's id again
+    s.children[0].ack(1);
     await settle();
     s.children[0].die();
     expect((await tap).stdout.toString()).toBe('cli');
@@ -629,21 +608,21 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     expect(text.stdout.toString()).toBe('cli');
     expect(s.children[0].requests).toEqual([]);
     expect(cli.idbCalls).toEqual([CLI_ARGV, ['ui', 'text', '--udid', UDID, '--', 'abc']]);
-    s.children[0].die(); // the exit that follows: no second answer, no second CLI call
+    s.children[0].die();
     await settle();
     expect(cli.idbCalls).toHaveLength(2);
   });
 
   it('times an input out as a read: killed, the CLI\'s text, not retried — and counted toward TIMEOUTS_IN_A_ROW with reads', async () => {
     const h = await readyHelper();
-    await timeOutAndRestart(h); // a read times out: one in a row
+    await timeOutAndRestart(h);
     const swipe = ['ui', 'swipe', '200', '700', '200', '176', '--duration', '0.3'];
     const got = await runIdb(h.cli.exec, UDID, swipe, { helper: h.helper, timeoutMs: 10 }).catch((e: unknown) => e);
     expect((got as ExecError).timedOut).toBe(true);
     expect((got as ExecError).message).toBe(`Command timed out: idb ${swipe.join(' ')} --udid ${UDID}`);
     expect(h.s.children[1].signals).toEqual(['SIGKILL']);
     await settle();
-    expect(h.cli.idbCalls.filter((a) => a[1] === 'swipe')).toEqual([]); // not retried
+    expect(h.cli.idbCalls.filter((a) => a[1] === 'swipe')).toEqual([]);
     expect(logged).toEqual(['averi: idb helper off for this process (2 requests in a row timed out) — the idb CLI serves every call']);
   });
 
@@ -651,7 +630,7 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     const { helper, s, cli } = await readyHelper();
     const tap = runIdb(cli.exec, UDID, ['ui', 'tap', '120', '640'], { helper });
     await settle();
-    expect(s.children[0].requests).toHaveLength(1); // written, not acknowledged
+    expect(s.children[0].requests).toHaveLength(1);
     await helper.dispose();
     expect((await tap).stdout.toString()).toBe('cli');
     expect(cli.idbCalls).toEqual([CLI_ARGV, ['ui', 'tap', '120', '640', '--udid', UDID]]);
@@ -688,7 +667,7 @@ describe('runIdb with a typed word (A17): the text never in a shown argv, on eit
     const { helper, s, cli } = await readyHelper();
     const call = runIdb(cli.exec, UDID, TEXT, { helper, typed: [3] });
     await settle();
-    expect(s.children[0].requests[0].argv).toEqual(['ui', 'text', '--udid', UDID, '--', 'hunter2']); // the helper types the text
+    expect(s.children[0].requests[0].argv).toEqual(['ui', 'text', '--udid', UDID, '--', 'hunter2']);
     s.children[0].answer(1, '');
     const got = (await call.catch((e: unknown) => e)) as ExecError;
     expect(got.command).toBe(SHOWN);
@@ -742,7 +721,7 @@ describe('the wiring — the tree source reads through the helper, the adapter o
     expect(s.children[0].requests).toEqual([{ id: 1, argv: CLI_ARGV }]);
     s.children[0].answer(0, JSON.stringify([{ type: 'Application', AXLabel: 'Lab', frame: { x: 0, y: 0, width: 390, height: 844 } }, { type: 'Button', AXLabel: 'OK', frame: { x: 10, y: 10, width: 100, height: 40 } }]));
     await read;
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
     await adapter.dispose();
     expect(s.children[0].signals).toEqual(['SIGKILL']);
   });
@@ -761,13 +740,12 @@ describe('the adapter\'s input through the helper (D7b) — one HID call at a ti
     expect(s.children[0].requests.map((r) => r.argv).at(-1)).toEqual(['ui', 'key-sequence', '76', '76', '--udid', UDID]);
     s.children[0].answer(0, '');
     await clear;
-    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
+    expect(cli.idbCalls).toEqual([CLI_ARGV]);
     await adapter.dispose();
   });
 });
 
 describe('the helper warmed before its first call (A248)', () => {
-  /** An adapter over a helper nothing has started, its exec telling every call; `source` reads one screen without idb. */
   function unwarmed(opts: { interpreter?: typeof interpreter } = {}) {
     const s = fakeSpawn();
     const helper = new IdbHelper({ spawn: s.spawn, interpreter: opts.interpreter ?? interpreter, log });

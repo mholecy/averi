@@ -10,7 +10,6 @@ import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { FakeAdapter, FAST, node, screen } from '../helpers/fake.js';
 
-/** What a tap says of the control its target's centre lies on (tap-judgement.ts#Aim.landsOn), and a fill does not. */
 describe('a control inside the target over its centre, as each verb says it', () => {
   const NAMED = 'its centre (200,300) is on textfield "Amount" (100,280 200x40) inside it, and either may have taken the tap';
   const fake = (): FakeAdapter => {
@@ -32,7 +31,6 @@ describe('a control inside the target over its centre, as each verb says it', ()
     const reply = tapText('id:row', tapped);
     expect(reply).toBe(`Tapped id:row (${NAMED}; to press the target itself, tap x/y clear of that)`);
     expect(tapText('id:row', { ...tapped, note: 'a note' })).toBe(`Tapped id:row (a note; ${NAMED}; to press the target itself, tap x/y clear of that)`);
-    // The live and golden judges read the new reply as a tap at the centre.
     expect([claimsTap(reply), replyKind(reply), movedTap(reply)]).toEqual([true, 'Tapped', false]);
   });
 

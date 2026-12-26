@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { node } from '../helpers/fake.js';
 
-// THE ORDER SEEN (ui-tree/seen-order.ts) read either way round: what the eyes saw of a node against a peer, from the
-// node's side and from the peer's.
 describe('seenOrderOf — either way round', () => {
   const field = node({ role: 'textfield', identifier: 'field' });
   const title = node({ role: 'text', identifier: 'title' });

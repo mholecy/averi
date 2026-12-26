@@ -3,16 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { causeFirstText, commandFailureText, lastResortText, shownCommand, withoutHostPaths, type CommandFailure, type HostPaths } from '../../src/adapters/failure-text.js';
 
 const HOME = '/Users/me';
-/** The host as a test has it: a home, and the temporary folders given (none by default). */
 const hostOf = (home: string, ...tmp: string[]): HostPaths => ({ home, tmp });
-/** Roots tests/docs/path-hygiene.test.ts strikes in a committed file, spelled apart: here they are the subject, no machine's. */
+/** Spelled apart: tests/docs/path-hygiene.test.ts refuses a home path in a committed file. */
 const USERS = ['', 'Users'].join('/');
 const PRIVATE = ['', 'private'].join('/');
 const VOLUMES = ['', 'Volumes'].join('/');
 const failed = (command: string, stderr: string, extra: { exitCode?: number | null; timedOut?: boolean; signal?: NodeJS.Signals; note?: string } = {}) =>
   commandFailureText({ command, exitCode: extra.exitCode === undefined ? 1 : extra.exitCode, stderr, timedOut: extra.timedOut ?? false, signal: extra.signal, note: extra.note }, hostOf(HOME));
 
-/** docs/truth/live-records/ios-forms-a9.json, b1d under idb: its record wrote the home as `~`. Put back here, as idb printed it. */
+/** The record wrote the home as ~; put back as idb printed it. */
 const RECORDED_CRASH = readFileSync(new URL('../fixtures/idb-ui-text-no-keycode-traceback-b1d-stderr.txt', import.meta.url), 'utf8');
 const CRASH_WITH_HOME = RECORDED_CRASH.replaceAll('"~/', `"${HOME}/`);
 
@@ -397,9 +396,6 @@ describe('commandFailureText: the command as the caller showed it (A17: no argv 
   });
 });
 
-// A166: a one-line quote takes a failure's first line, and exec's first line is its argv, so a read that failed said
-// only `Command failed (exit 1): idb ui describe-all …`. causeFirstText puts what failed first, in the message's own
-// words: nothing a message does not already let ride out (ADR 0043).
 describe('causeFirstText: what failed first, then the message less that line (A166)', () => {
   const ARGV = 'idb ui describe-all --json --udid U';
   const failure = (extra: Partial<CommandFailure> = {}): CommandFailure => ({ command: ARGV, exitCode: 1, stderr: '', timedOut: false, ...extra });
@@ -432,17 +428,14 @@ describe('causeFirstText: what failed first, then the message less that line (A1
     expect(causeFirst({ stderr: CRASH_WITH_HOME }).split('\n')[0]).toMatch(/^exited 1: idb crashed: /);
   });
 
-  // A165's review (N3): a stderr line that names the tool itself is said whole, and the tool's name once.
   it("a stderr line opening with the tool's name and a space or a colon: the ending before it, the name said once", () => {
     expect(causeFirst({ stderr: 'idb crashed: boom' })).toBe(`exited 1: idb crashed: boom\nCommand failed (exit 1): ${ARGV}`);
     expect(causeFirst({ stderr: 'idb: no companion' })).toBe(`exited 1: idb: no companion\nCommand failed (exit 1): ${ARGV}`);
     expect(causeFirst({ exitCode: null, signal: 'SIGKILL', stderr: 'idb killed' })).toBe(`was killed by SIGKILL: idb killed\nCommand failed (killed by SIGKILL): ${ARGV}`);
-    // Only the whole name opens it: a longer word that starts with it is no naming.
     expect(causeFirst({ stderr: 'idb_companion gone' })).toBe(`idb exited 1: idb_companion gone\nCommand failed (exit 1): ${ARGV}`);
     expect(causeFirst({ stderr: 'the idb crashed' })).toBe(`idb exited 1: the idb crashed\nCommand failed (exit 1): ${ARGV}`);
   });
 
-  // A208: simctl's first stderr line is CoreSimulator's header, ending at its colon; the cause is the line after it.
   describe("under simctl's header, the line after it, with the header's domain and code (A208)", () => {
     const SIM = 'xcrun simctl appinfo U com.app';
     const HEADER = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):';
@@ -462,9 +455,7 @@ describe('causeFirstText: what failed first, then the message less that line (A1
       expect(sim(`${HEADER.replace('code=405', 'code=-1')}\nwhy`).split('\n')[0]).toBe('simctl exited 149: why (com.apple.CoreSimulator.SimError, code -1)');
     });
 
-    // A214: simctl appinfo's stderr as the lab recorded it, byte for byte (iOS 27.0's CoreSimulator): on a simulator
-    // that is shut down (a throwaway one, never booted: exit 149, 4/4 alike, about 87 ms, no timeout), and on the booted
-    // lab simulator for a bundle it does not hold (exit 3), whose cause is followed by more lines.
+    // Recorded in the lab (iOS 27.0), byte for byte.
     it('the stderr appinfo wrote in the lab: the shape the header rule was built on', () => {
       const shutdown = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\nUnable to lookup in current state: Shutdown\n';
       expect(sim(shutdown)).toBe(`simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)\nCommand failed (exit 149): ${SIM}`);
@@ -497,7 +488,6 @@ describe('causeFirstText: what failed first, then the message less that line (A1
 
   it('a note stays beneath, after the argv', () => {
     expect(causeFirst({ stderr: 'why', note: 'printed: x' })).toBe(`idb exited 1: why\nCommand failed (exit 1): ${ARGV}\nprinted: x`);
-    // A timeout's message holds no stderr: its note is no cause.
     expect(causeFirst({ exitCode: null, timedOut: true, note: 'printed: x' })).toBe(`idb timed out\nCommand timed out: ${ARGV}\nprinted: x`);
   });
 });

@@ -16,16 +16,9 @@ import {
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 
-/** A touch-down far off every screen: on no node of any read, so nothing under it persists and no kept container holds it. */
 const UNTOUCHED: Point = { x: -100_000, y: -100_000 };
 
-/**
- * ANOTHER SCREEN BY IDENTITY — the first question screen-identity.ts#screenChangedUnder asks of two reads, none of
- * the one's own ids the other's — asked through screenChangedUnder itself, under a stroke that touched down on nothing
- * (UNTOUCHED): no touched node can excuse it and no kept container scopes it, so a change is told exactly when the
- * reads are another screen and some identifier the read before listed is listed no more. Every pair asked so lists
- * one gone; the one that does not (form-keyboard after back) stands on `sameScreen` and its shared own ids.
- */
+/** Asked under a stroke that touched nothing, so no touched node excuses it and no kept container scopes it. */
 const anotherScreenUnder = (before: IdentifiedRead, after: IdentifiedRead): boolean => screenChangedUnder(before, after, [UNTOUCHED]) !== undefined;
 
 describe('treeFingerprint — the whole tree, as 8 hex digits (2026-10-09)', () => {
@@ -41,8 +34,6 @@ describe('treeFingerprint — the whole tree, as 8 hex digits (2026-10-09)', () 
   });
 });
 
-// The same node across reads, and the same tree within a pixel, asked directly (their callers are the motion modules,
-// interact/motion-ledger.ts and motion-shown.ts).
 describe('treeFingerprint — its value, pinned: FNV-1a over every character, 8 hex digits with leading zeros', () => {
   const leaf = (label: string) => ({ role: 'text', label, identifier: null, value: null, rect: { x: 0, y: 0, width: 10, height: 10 }, children: [] });
   it('a one-node tree hashes to the same 8 digits on every run and host; a hash under 0x10000000 keeps its leading zero', () => {
@@ -130,8 +121,6 @@ describe('sheetDetent — the detent a sheet\'s grabber reports', () => {
   });
 });
 
-// THE SCREEN CHANGED UNDER THE STROKE, asked of two reads directly (ui-tree/screen-identity.ts#screenChangedUnder): the lab's
-// large sheet as idb lists it (sheet-background.idb.json) and the plain host (open.idb.json), which share no id.
 describe('screenChangedUnder — another screen by identity, and nothing the strokes touched down on still listed', () => {
   const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const read = (cell: string): IdentifiedRead => {
@@ -164,11 +153,6 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
   });
 });
 
-// ANOTHER SCREEN ON ANDROID (ui-tree/screen-identity.ts#anotherScreen): every uiautomator read lists the decor's
-// android:id/content, stripped to `container:content`, on a frame the size of the screen — the lab's two forms as the
-// API 33 emulator dumped them share that id and no other. That id is the platform's too, left out as such
-// (UiNode.frameworkId), so form-keyboard → form-errors passes on that rule alone; the frame rule stays guarded by the
-// synthetic "an id on a small node …" test below and the iOS sheet-medium pins.
 describe('anotherScreen on uiautomator reads — the screen frame\'s id is every screen\'s, so it is left out', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const read = (dump: string): IdentifiedRead => {
@@ -236,7 +220,6 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
   });
 
   const identified = (tree: UiNode): IdentifiedRead => ({ tree, identity: screenIdentity(tree) });
-  /** A node whose id is a framework's (`UiNode.frameworkId`: an `android:id/` resource-id). */
   const framework = (role: string, identifier: string, rect: UiNode['rect']): UiNode => ({ ...node(role, identifier, rect), frameworkId: true });
 
   it('a read after with no id of its own — a form opening a chooser, whose every id is the platform\'s: never another screen', () => {
@@ -264,10 +247,8 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
     for (const flat of [{ ...at, width: 0, height: 0 }, { ...at, width: 100, height: 0 }, { ...at, width: 0, height: 100 }]) {
       expect(screenChangedUnder(identified(read('A', flat)), identified(read('B', flat)), [at])).toEqual({ touchDowns: [at], gone: ['A'] });
     }
-    // The control: the same header with area under the touch-down persists, and excuses the stroke.
     const header = { x: 0, y: 1450, width: 1080, height: 100 };
     expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [at])).toBeUndefined();
-    // One stroke of several that touched down on what persists excuses them all.
     expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [{ x: 540, y: 100 }, at])).toBeUndefined();
     expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [{ x: 540, y: 100 }])).toStrictEqual({ touchDowns: [{ x: 540, y: 100 }], gone: ['A'] });
   });
@@ -290,11 +271,7 @@ describe('sameScreen — every id of the one is the other\'s, and back', () => {
   });
 });
 
-// A136 (ADR 0018, the amendment "a framework id names no screen"; residual 22): the screen-change cells
-// (Views.kt#swapScreen) as the emulator dumped them — page one, a ScrollView of identified rows, and the `-two` twin,
-// the page a drag swaps in, identified as its cell's. The live `changed:` cases (scripts/truth/live-changed.ts) read
-// the same pairs, and all three say the change. Each stroke starts where the live run's did, its recorded touch-down
-// (docs/truth/live-records/android-changed-a136-1.json; the same in -2 and -3).
+// Each stroke starts at its live run's recorded touch-down (docs/truth/live-records/).
 describe('screenChangedUnder on the screen-change cells — what their dumps give', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const read = (dump: string): IdentifiedRead => {
@@ -331,8 +308,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1607 }])?.gone).toContain('lab.views-dialog-swap.row7');
   });
 
-  // A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat's sub-decor dumps in the app's
-  // package, `dev.averi.lab:id/…`; the live strokes from the recorded touch-downs (android-changed-a139-1.json).
   it("views-appcompat-swap, under AppCompat's ActionBar, the live stroke from Row 8 (540,1802): changed — the sub-decor's ids, in the app's package, are none the page's own", () => {
     const [one, two] = pair('views-appcompat-swap');
     const subDecor = ['container:decor_content_parent', 'container:action_bar_container', 'container:action_bar'];
@@ -349,10 +324,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     ]);
   });
 
-  // A141 (ADR 0018, the amendment "a page swapped inside a kept container"): the app's own chrome kept across the swap —
-  // its toolbar, the container the page is swapped in (the touch-down's), the bottom navigation and its items' ids —
-  // keeps the two reads one screen by the whole screen's ids, and the comparison scoped to the container tells the page
-  // replaced. The live strokes from the recorded touch-downs (android-changed-a141-1.json).
   it('views-chrome-swap, a page swapped inside kept chrome, the live stroke from (540,1635): one screen by its ids, changed inside fragment_container — the page\'s ids alone gone', () => {
     const [one, two] = pair('views-chrome-swap');
     expect(['container:toolbar', 'container:fragment_container', 'container:bottom_navigation'].every((id) => one.identity.ownIds.has(id) && two.identity.ownIds.has(id))).toBe(true);
@@ -364,8 +335,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     });
   });
 
-  // Its counters (ViewsChromeSwap.kt#ChromeScrollCell): a jump that carries every row the list showed out of the tree,
-  // inside the same kept container — a scroll, each read the next's own ids under the container disjoint.
   it('views-chrome-fling, the live stroke from (540,1635): no change — the list it touched down on keeps its rect', () => {
     const [one, two] = pair('views-chrome-fling');
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1635 }])).toBeUndefined();
@@ -376,10 +345,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1701 }])).toBeUndefined();
   });
 
-  // The residual beside residual 22 (ADR 0018, its bullet "Told where it should not be"; backlog A145): the same
-  // collapsing list edge to edge, in no kept container (ViewsChromeSwap.kt#ChromeScrollCell's EDGE_COLLAPSE), is asked
-  // by the whole screen's ids alone, and its scroll view, grown on its top alone, does not persist under the
-  // touch-down: a loud changed stop, as live (android-changed-a145-1…3.json, KNOWN). The live stroke from (540,1899).
   it('residual: views-edge-collapse, the live stroke from (540,1899): changed by the whole screen\'s ids — every row it listed gone, the list grown on its top alone', () => {
     const [one, two] = pair('views-edge-collapse');
     expect(anotherScreenUnder(one, two)).toBe(true);
@@ -389,9 +354,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     });
   });
 
-  // Its counter (Views.kt#SwapCell's LIST): views-swap's page one swapped, edge to edge, for another list under the
-  // touch-down whose rect differs from page one's on the top and both sides — a screen replaced, a scroll view under the
-  // touch-down in both reads. The live stroke from (540,1833) (android-changed-a145-1…3.json).
   it("views-list-swap, the live stroke from (540,1833): changed — page one's ids all gone, though a scroll view lies under the touch-down in both reads", () => {
     const [one, two] = pair('views-list-swap');
     expect(anotherScreenUnder(one, two)).toBe(true);
@@ -401,12 +363,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     });
   });
 
-  // A143 (residual 22): a real AppCompatActivity (ViewsAppCompat.kt#AppCompatCellActivity, NoActionBar, its own Toolbar
-  // dev.averi.lab:id/toolbar the support ActionBar) shows views-swap's pages under that Toolbar, which both pages keep:
-  // the two reads share it, so they are one screen, and no kept container holds the list (the page's holder has no
-  // id), so nothing is told — the toolbar-tied swap residual 22 states. No live case; a stroke on the list at
-  // (540,1802). views-appcompat-actionmode's pages each run an action mode, whose close button and title, inflated by
-  // AppCompat's ActionBarContextView in the app's package, are listed by both pages too.
   it('views-appcompat-toolbar, a stroke on the list at (540,1802): one screen by the toolbar alone, so not told', () => {
     const [one, two] = pair('views-appcompat-toolbar');
     expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual(['container:toolbar']);
@@ -421,8 +377,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
   });
 
-  // THE COST, stated (the same amendment): a read whose only ids are the platform's and AppCompat's sub-decor's — an
-  // AppCompat screen whose views carry no id of the app's — has no id of its own, so it says nothing either way.
   it("a read whose only ids are the decor's and AppCompat's sub-decor's: no id of its own, so never another screen", () => {
     const decorTree = parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
@@ -442,8 +396,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(anotherScreenUnder({ tree: decorTree, identity: decorOnly }, read('views-appcompat-swap-two'))).toBe(false);
   });
 
-  // Not the ActionBar alone: a window under three-button navigation, or one not edge to edge, lists the system-bar
-  // background behind its bar — an android:id/ id, so not its own (residual 22: read from these dumps, not run live).
   it("bands-three-button, edge to edge under three-button navigation: its own ids are its five lab rows, the navigation bar's background left out", () => {
     const bands = read('bands-three-button');
     expect(bands.identity.ids.has('other:navigationBarBackground')).toBe(true);
@@ -454,8 +406,6 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(anotherScreenUnder(read('bands-three-button'), read('bottom-sheet-dialog'))).toBe(true);
   });
 
-  // THE COST, stated (ADR 0018, the amendment "a framework id names no screen"): a read whose every id is the
-  // platform's — the system's app chooser, a platform AlertDialog — has no id of its own, so it says nothing either way.
   it.each(['uiautomator-lab-resolver', 'uiautomator-lab-resolver-selected', 'uiautomator-lab-resolver-with-default-pair', 'uiautomator-lab-resolver-with-default-shared'])(
     '%s, the system chooser: every id android:id/, so no id of its own',
     (dump) => {
@@ -466,17 +416,11 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
   );
 });
 
-// THE SCOPED COMPARISON's edges (ui-tree/screen-identity.ts#keptScope; ADR 0018, the amendment "a page swapped inside a kept
-// container"): views-chrome-swap's pair, each read edited at one point, the live touch-down (540,1635) inside
-// fragment_container unless said otherwise. An edit that takes the scope away, or keeps an id of the page, leaves the
-// reads one screen by their ids, and no change is told; a container at half the screen exactly, and a tie shallower
-// than the container, keep the scope.
 describe('screenChangedUnder inside a kept container — only where one container, the same in both reads, holds the strokes', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const xml = (dump: string): string => readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8');
   const read = (tree: UiNode): IdentifiedRead => ({ tree, identity: screenIdentity(tree) });
   const CONTAINER = /(resource-id="dev\.averi\.lab:id\/fragment_container"[^>]*bounds=")\[0,264\]\[1080,1934\]/;
-  /** The dump with fragment_container laid at `bounds`. */
   const container = (dump: string, bounds: string): string => xml(dump).replace(CONTAINER, `$1${bounds}`);
   const AT = [{ x: 540, y: 1635 }];
   const changed = (before: string, after: string, touchDowns = AT) => screenChangedUnder(read(parseDump(before)), read(parseDump(after)), touchDowns);
@@ -512,9 +456,7 @@ describe('screenChangedUnder inside a kept container — only where one containe
     expect(changed(twice, TWO)).toBeUndefined();
   });
 
-  /** A container with id `id` at the rect fragment_container has, no children. */
   const twin = (id: string): string => zeroAreaView(`dev.averi.lab:id/${id}`, 0, 0).replace('bounds="[0,0][0,0]"', 'bounds="[0,264][1080,1934]"');
-  /** The dump with `nodes` put just before the node whose resource-id is `id`, as its elder siblings. */
   const elderOf = (dump: string, id: string, nodes: string): string => {
     const edited = dump.replace(new RegExp(`<node [^>]*resource-id="${id.replace(/[.:/]/g, '\\$&')}"`), (node) => `${nodes}${node}`);
     expect(edited).not.toBe(dump);
@@ -544,7 +486,6 @@ describe('screenChangedUnder inside a kept container — only where one containe
     expect(changed(ONE, TWO.replace('lab.views-chrome-swap.page2', 'lab.views-chrome-swap.page1'))).toBeUndefined();
   });
 
-  /** The tree as WDA's parser marks it: no uiautomator mark, WDA's own. */
   const asWdaTree = (tree: UiNode): UiNode => {
     const { activeWindowOnly: _w, paddedTouchTargets: _p, boundsCutAtScreen: _b, ...rest } = tree;
     return { ...rest, unclippedFrames: true };
@@ -555,7 +496,6 @@ describe('screenChangedUnder inside a kept container — only where one containe
     expect(screenChangedUnder(read(asWdaTree(parseDump(ONE))), read(parseDump(TWO)), AT)).toBeUndefined();
   });
 
-  /** fragment_container's own node in `dump`, its attributes edited by `edit`. */
   const editContainer = (dump: string, edit: (node: string) => string): string => {
     const edited = dump.replace(/<node [^>]*resource-id="dev\.averi\.lab:id\/fragment_container"[^>]*>/, edit);
     expect(edited).not.toBe(dump);
@@ -611,9 +551,6 @@ describe('screenChangedUnder inside a kept container — only where one containe
   });
 });
 
-// THE COST ON iOS, accepted (ADR 0018, "a screen frame's id names no screen"): UIKit's PopoverDismissRegion over the
-// whole screen is a frame, so a stroke that replaces every identified row of the medium sheet as idb lists it
-// (sheet-medium.idb.json, its S replaced by five rows) stops `changed` — loud, where it read a scroll before.
 describe('screenChangedUnder on idb under the medium sheet — the dismiss region is a frame, so recycled rows read changed', () => {
   const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const sheet = parseIdbDescribeAll(readFileSync(new URL('sheet-medium.idb.json', TRUTH), 'utf8'));

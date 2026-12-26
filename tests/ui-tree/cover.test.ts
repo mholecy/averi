@@ -4,9 +4,6 @@ import { coverAtPoint, coverClause, drawOrderFound, lastPresented, overlaidCover
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { node } from '../helpers/fake.js';
 
-// The Cover record's queries (ui-tree/cover.ts): what every reader of a target's covers asks of the records draw order
-// built, instead of joining parallel lists by membership.
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const cover = (label: string, at: Rect, more: Partial<Omit<Cover, 'node'>> = {}): Cover => ({
   node: node({ role: 'button', label, rect: at }),

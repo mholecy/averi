@@ -11,11 +11,7 @@ import { keepBetter } from '../../scripts/truth/measure-records.js';
 import { GO, PAUSES } from '../../scripts/truth/pair-replay.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-// A253's capture pair off the device: the recording over a fake screen that moves for a while after each start, and
-// the command line. What a real screen does in the pauses is what the device run is for.
-
 const [W, H] = [10, 20];
-/** A screen of one grey, its status bar (2 rows) of another, the element's two pixels of a third. */
 const picture = (body: number, bar = 0, element = body): RawImage => {
   const data = Buffer.alloc(W * H * 4, body);
   data.fill(bar, 0, 2 * W * 4);
@@ -25,20 +21,13 @@ const picture = (body: number, bar = 0, element = body): RawImage => {
 const ELEMENT = { x: 4, y: 10, width: 2, height: 1 };
 
 interface Fake {
-  /** How long the screen moves after a start. */
   moves?: number;
-  /** Starts of this cell do nothing. */
   dead?: string;
-  /** Acts that begin so do nothing. */
   quick?: string;
-  /** Launches of this cell fail. */
   broken?: string;
   captureMs?: number;
-  /** The screen changes once more, this long after a start. */
   again?: number;
-  /** Each act moves the app's targets on by a unit. */
   shifts?: true;
-  /** No launch, no start: past this the bound has passed. */
   bound?: number;
 }
 function fake(motions: readonly Motion[], o: Fake = {}) {
@@ -68,7 +57,6 @@ function fake(motions: readonly Motion[], o: Fake = {}) {
     capture: async (): Promise<ScreenCapture> => {
       const since = clock - began;
       const image = picture(255);
-      // No picture of a motion comes twice, the element's neither.
       if (since < (o.moves ?? 700) || since > (o.again ?? Infinity)) for (const at of [3 * W, 10 * W + 4]) image.data.writeUInt32LE(Math.floor(since), at * 4);
       clock += o.captureMs ?? 80;
       return { kind: 'rgba', image };
@@ -79,7 +67,6 @@ function fake(motions: readonly Motion[], o: Fake = {}) {
         if (c === o.broken) throw new Error('no start');
         clock += 1000;
         cell = c;
-        // The spinner's motion follows its launch by itself.
         if (c === 'held-no-spinner' && c !== o.dead) began = clock;
         return state();
       },
@@ -118,7 +105,6 @@ describe('the digests of a capture', () => {
     const image = picture(9);
     const png = digestsOf({ kind: 'png', bytes: await encodePng(image) }, W, 2, ELEMENT);
     expect([png.body, png.region]).toEqual([of(image).body, of(image).region]);
-    // Points half a pixel wide: the same pixels asked for in them.
     const halved = digestsOf({ kind: 'rgba', image }, W / 2, 1, { x: 2, y: 5, width: 1, height: 0.5 });
     expect(halved).toEqual(of(image));
     expect(() => digestsOf({ kind: 'rgba', image }, W, 2, { ...ELEMENT, y: 50 })).toThrow('off the screen');
@@ -132,11 +118,9 @@ describe('the leg over a fake screen', () => {
       const { judged, answer } = await pairAnswer(g);
       expect([answer.missing, answer.thin, answer.notes, answer.uninformative]).toEqual([[], [], [], []]);
       expect(answer.readings.length).toBe(15 * motions.length);
-      // Two motions lost leave enough.
       expect(15 * (motions.length - 2)).toBeGreaterThanOrEqual(GO.trials);
       expect(answer.readings.every((r) => r.seen === 'moved' && r.proof.length === 3 && r.captures.every((c) => /^\d+ \d+( [0-9a-f]+){3}$/.test(c)))).toBe(true);
       expect(answer.tallies).toHaveLength(2 * PAUSES.length);
-      // A motion without a gap: even no pause sees it.
       expect(judged).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 0 ms/) });
     });
 
@@ -161,7 +145,6 @@ describe('the leg over a fake screen', () => {
     const { thin, notes } = await pair(dead.g);
     expect(dead.did.slice(0, 6)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'launch form-keyboard', 'back', 'tap 5,10.5']);
     expect(dead.did.filter((d) => d.startsWith('launch'))).toHaveLength(9);
-    // One that outlasts its recording leaves an unknown screen: launched again at once.
     const restless = fake(KEYBOARD, { moves: 1e6 });
     await pair(restless.g);
     expect(restless.did.slice(0, 4)).toEqual(['launch form-keyboard', 'back', 'launch form-keyboard', 'back']);

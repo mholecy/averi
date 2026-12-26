@@ -2,47 +2,7 @@ import { isMaskedValue } from '../ui-tree/masked-value.js';
 import { heldText, type ClearFacts, type FillFailure, type LostWhy } from './fill-facts.js';
 
 /**
- * `fill`'s CLEAR as one pure function: `clearStep(state, seen) → { state,
- * step }` — what one reading of the field means for the clear, and what to
- * send next. Every rule that compares a reading with the one before the
- * deletes, and every count the clear carries from round to round, lives here
- * and nowhere else: what the field HOLDS (`heldText`: a named placeholder is
- * no content), the unchanged-reading stop and its masked guard
- * (`deletesChangedNothing`), the late re-read, the clear-twice failure and
- * its non-prefix extra round, the placeholder a clear ends on, `cleared` and
- * the deletes summed over every round (which of the two a reply says:
- * fill-verdict.ts#judgeFill).
- *
- * Pure: no adapter, no clock, no I/O, no exceptions but the protocol's own
- * (below). The same shape as scroll_until's round (interact/scroll-rounds.ts)
- * and the same two adapters: the production one, fill.ts#fillField, which
- * reads the field and performs each step; and the test one,
- * tests/interact/fill-clear.test.ts#play, which feeds a table of readings.
- *
- * THE PROTOCOL, which the driver honours and `clearStep` checks:
- * - `startClear(placeholder)`, then `clearStep` with the reading the clear
- *   starts from (the matched node, or the read after the focus tap where
- *   fill-landing.ts#postFocusReadOf makes one: fillField says which). That
- *   first reading is always of a found field.
- * - `delete`: send `count` deletes (clearText), read the field, hand the
- *   reading back. `reread`: wait for deletes that may arrive late
- *   (fill-type.ts#lateInputPause), read, hand it back — nothing is sent. A read that did not find the field is `{ lost }`, and
- *   ends the clear.
- * - `done` and `fail` end it: `clearStep` throws on any call after them.
- *   `fail` carries the clear-twice FillFailure the driver throws (its words
- *   are fill-text.ts's).
- *
- * BOUND: at most three delete rounds, each followed by one read and at most
- * one re-read — six readings after the first (a third round's reading that
- * still changed the field fails; one that did not ends the clear). Cost: no I/O; one copy of the state
- * record a call.
- *
- * What it does NOT decide: whether the fill is verified. `done` carries
- * facts (fill-facts.ts#ClearFacts, which fillField hands on whole as
- * FillResult.clear); with a value the exact read-back decides, and alone
- * interact/fill-verdict.ts#judgeFill does — a clear that stopped on an
- * unchanged reading, or ended on a placeholder its last deletes may not
- * have reached, is not verified there.
+ * Pure. The caller performs each step and hands the next reading back; after `done` or `fail` it must not call again.
  */
 
 export type ClearSeen = { value: string | null } | { lost: LostWhy };
@@ -53,20 +13,17 @@ export type ClearStep =
   | { do: 'fail'; failure: Extract<FillFailure, { code: 'clear-twice' }> }
   | { do: 'done'; facts: ClearFacts };
 
-/** The clear between two calls. Built only by `startClear` and `clearStep`. */
 export interface ClearState {
   readonly placeholder: string | undefined;
   /** Delete rounds sent so far. */
   readonly rounds: number;
-  /** Every delete sent, all rounds. */
   readonly deletes: number;
-  /** What the field held when the clear began — `cleared` when a reading sees the clear end empty. */
+  /** Characters the field held when the clear began. */
   readonly held: number;
   /** The reading the last round's deletes went into. */
   readonly before: string | null;
   /** This round's re-read was asked for: the next reading answers it. */
   readonly waited: boolean;
-  /** `done` or `fail` was returned: nothing may follow. */
   readonly over: boolean;
 }
 
@@ -75,55 +32,9 @@ export function startClear(placeholder: string | undefined): ClearState {
 }
 
 /**
- * One reading → the next step. The rules, in the order they are asked:
- *
- * 1. Before any delete, a reading that holds nothing ends the clear: no
- *    delete at all (a named placeholder is no content, `heldText`).
- * 2. A read that found no field ends it `lost` — not empty: read as
- *    `left = 0`, a clear alone would read "Filled … (cleared 7 characters
- *    first)" on a field the keyboard had moved and that still held `XX`.
- * 3. An UNCHANGED reading may be a LATE one: synthetic input is droppable
- *    and slow end to end (Compose async state, an IME queue — 3 of 11
- *    characters landed at first, measured 2026-08-05), and one read right
- *    after the deletes turned a clear that worked into "the deletes did not
- *    change it". So it is read
- *    once more after that wait (`reread`), and only that second
- *    reading is asked again; otherwise the first answer stands. The cost:
- *    one wait and one tree read on every clear that ends on an unchanged
- *    reading — every clear of a hinted field whose source names no
- *    placeholder.
- * 4. A reading that holds nothing ends the clear `empty`. Deleted INTO the
- *    named placeholder, it is proof of an empty field only when the reading
- *    before the deletes did not START with the placeholder's text — the
- *    `placeholder` fact says which (ClearFacts), and only a proof sets
- *    `cleared`; the verdict is judgeFill's.
- * 5. Unchanged (still, after the re-read): stop, `unchanged`. An empty
- *    field showing its hint or placeholder reads exactly so — the stock
- *    Android EditText (API 33 dumps the hint as `text`) and iOS fields
- *    (idb AXValue, WDA value) whose source names no placeholder, measured
- *    2026-10-09 (docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-
- *    content.md): the loop sent up to twice the hint's length in deletes
- *    into an EMPTY field and threw `field still shows 9 characters after
- *    clearing twice`. A field that IGNORES deletes (read-only, an IME that
- *    drops them) reads exactly the same; the tree cannot tell the two
- *    apart, so the clear stops and leaves the verdict to what follows —
- *    with a value, the exact read-back (a deaf field fails there, after the
- *    value was typed into it twice: the price of this rule); alone,
- *    judgeFill (`clear-unchanged`, not verified). The usual cost on a field
- *    that held text: one round deletes it, the hint appears (a CHANGED
- *    reading), a second round sends the hint's length into the empty field
- *    and finds it unchanged — measured as 1 + 9 deletes on the Contacts
- *    editor. Where the source names the placeholder, rule 4 stops after the
- *    first round.
- * 6. A second round that SHORTENED the field (its reading a prefix of the one
- *    before its deletes) and did not empty it: the deletes are landing short
- *    — the clear-twice failure. A reading that is not a prefix of the one
- *    before the deletes was not produced by deleting from the end (where
- *    clearText deletes from): a field that held `Probe`, kept `Pro` after a
- *    short round, and showed its hint after the next. It gets ONE more
- *    round, and rule 5 decides; a third round that still changes the field
- *    fails.
- * 7. Otherwise: delete what the field still holds.
+ * An unchanged reading may be a late one, so it is read once more. Still unchanged, the clear stops: an empty field
+ * showing its hint and a field that ignores deletes read the same, and the caller's read-back decides. A second round
+ * that only shortened the field fails; a reading that is no prefix of the one before (a hint appearing) gets one more.
  */
 export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearState; step: ClearStep } {
   if (state.over) throw new Error('clearStep: called after the clear ended');
@@ -143,8 +54,7 @@ export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearSta
     return deleteRound(seen.value, existing, existing);
   }
 
-  // Nothing saw the field end empty (`lost`, `unchanged`, a `prefix` placeholder): `cleared` 0
-  // (fill-verdict.ts#judgeFill).
+  // Nothing saw the field end empty, so `cleared` is 0.
   const unseen = (endOf: ClearFacts['end']) => end({ do: 'done', facts: { cleared: 0, deletes: state.deletes, end: endOf } });
   if ('lost' in seen) return unseen({ kind: 'lost', why: seen.lost });
   const { before } = state;
@@ -168,14 +78,8 @@ export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearSta
 }
 
 /**
- * A delete round left the reading exactly as it was, and it is text a hint
- * could be — named for what it tests, not for the hint it may be (a field
- * that ignores deletes reads the same, rule 5). BULLETS never are: an
- * unchanged masked reading is a field the deletes did not reach (a focus tap
- * that missed), and stopping there let the typing go nowhere too and a
- * masked read-back — compared by length — pass with the old password still
- * in place (the finportal `invalid_grant` class). Such a field fails as
- * clear-twice.
+ * Bullets are never a hint: an unchanged masked reading is a field the deletes did not reach, and stopping there would
+ * let a read-back compared by length pass with the old password in place.
  */
 function deletesChangedNothing(before: string | null, after: string | null, placeholder: string | undefined): boolean {
   return heldText(after, placeholder) !== '' && after === before && !isMaskedValue(after ?? '');

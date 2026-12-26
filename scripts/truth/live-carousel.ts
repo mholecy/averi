@@ -7,57 +7,30 @@ import type { Case, CaseReads } from './live-cases.js';
 import { labId, labSelector, type LabState, type Rect } from './schema.js';
 import { TOUCH_SLACK } from './truth.js';
 
-/**
- * The carousel group (T7a, Android, the native lab app; `live.ts --groups carousel`): what the device batches proved
- * once each with a probe copied from batch to batch, as live cases — D62's drop and its control (lv-d62), D68's stop
- * from a fresh launch, D59b's strokes inside the carousel's band, D52's `unfit` on carousel-in-list (E2), and D37's
- * settled read on the snapping pagers. The app's own state is the oracle: C's frame against the carousel's clip
- * (LabState.frames, .scrollViews), its offsets and `carousel.index`, and the strokes it took (LabState.strokes).
- *
- * The harness additions, each small: a raw pre-drag before the call (`Case.preDrag`: the probes' 440-px, 1-s drag left
- * on the carousel, `preDrag`), a per-case "drop swipe N" hook on the Android adapter the registry builds
- * (`CaseReads.swipes`, `SwipeHook`, `hookSwipes`: the stroke never sent, resolved as drawn — batch-9's untaken reveal on
- * purpose), averi's every stroke logged into the record (CaseRecord `swipes`), and the reply's kind
- * (replies.ts#carouselReply). The hard verdict on every `fully: true` case: never "fully visible" while C is still cut.
- */
-
-/**
- * The cut the oracle forgives, in px: truth.ts's TOUCH_SLACK, the lab's one slack — a View's rect and the app's frame
- * may differ by a pixel or two, far under the cuts the lab's carousels leave (17–44 px short at the bound on
- * carousel-recycler-free, 372 px in batch-9's false pass).
- */
+/** In px: a View's rect and the app's reported frame may differ by a pixel or two. */
 export const CUT_TOLERANCE_PX = TOUCH_SLACK;
 
-/** The lab's carousel clip on averi_lab (1080x2220): every L7 carousel cell's and carousel-in-list's `carousel`. */
+/** The carousel's clip on averi_lab (1080x2220). */
 export const LAB_CAROUSEL: Rect = { x: 66, y: 380, width: 948, height: 234 };
 
-// --- the drop hook: averi's strokes logged, the Nth dropped ---
-
-/** One stroke averi asked the adapter for during a case's calls — `dropped` when the hook kept it from the device. */
 export interface SwipeEntry {
   from: Point;
   to: Point;
   durationMs?: number;
   dropped: boolean;
-  /** The stroke was sent only as far as this, `to` being what averi drew (`Shorten`). */
+  /** Where a shortened stroke really ended; `to` is what averi drew. */
   sentTo?: Point;
 }
 
-/** Stroke `stroke` of a case's calls (1-based) sent only its first `px` px along its own line, in its own time. */
 export interface Shorten {
   stroke: number;
   px: number;
 }
 
-/** How long a dropped stroke takes when its call names no duration: an `input swipe`'s own default, so the loop's timing holds. */
+/** The default duration of `input swipe`. */
 export const DROP_DEFAULT_MS = 300;
 
-/**
- * The per-case hook run-case.ts arms around the calls of a case that declares `reads.swipes`: every stroke averi draws is logged, and the `drop`th
- * (1-based, counted from the case's first call) is not sent — resolved after as long as it would have taken, so the
- * scroll loop is handed back the stroke it asked for, as batch-9's app did when it did not take the reveal. Disarmed,
- * it logs nothing and drops nothing.
- */
+/** A dropped stroke still takes its time and resolves, so averi believes it was drawn. */
 export class SwipeHook {
   private log: SwipeEntry[] | undefined;
   private drop: readonly number[] | undefined;
@@ -69,7 +42,6 @@ export class SwipeHook {
     this.shorten = shorten;
   }
 
-  /** The case's strokes, and the hook disarmed. */
   disarm(): SwipeEntry[] {
     const log = this.log ?? [];
     this.log = undefined;
@@ -78,7 +50,6 @@ export class SwipeHook {
     return log;
   }
 
-  /** The entry for a stroke about to be drawn: logged when armed, `dropped` when it is the one to drop. */
   stroke(from: Point, to: Point, durationMs: number | undefined): SwipeEntry | undefined {
     if (this.log === undefined) return undefined;
     const nth = this.log.length + 1;
@@ -89,22 +60,16 @@ export class SwipeHook {
   }
 }
 
-/** Where a stroke from `from` to `to` ends `px` px along its line, in whole px; undefined when it is no longer than that. */
 function shortened(from: Point, to: Point, px: number): Point | undefined {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   if (length <= px) return undefined;
   return { x: Math.round(from.x + ((to.x - from.x) * px) / length), y: Math.round(from.y + ((to.y - from.y) * px) / length) };
 }
 
-/** What the hook wraps: an adapter's swipe (src/adapters/types.ts#DeviceAdapter.swipe). */
 export interface Swiper {
   swipe(from: Point, to: Point, durationMs?: number): Promise<void>;
 }
 
-/**
- * The adapter with its `swipe` routed through `hook`, on the instance (the registry's factory, live.ts): a stroke the
- * hook drops is not sent and resolves after its duration (`wait`); every other one goes to the device.
- */
 export function hookSwipes<A extends Swiper>(adapter: A, hook: SwipeHook, wait: (ms: number) => Promise<unknown> = pause): A {
   const send = adapter.swipe.bind(adapter);
   adapter.swipe = async (from: Point, to: Point, durationMs?: number) => {
@@ -118,9 +83,6 @@ export function hookSwipes<A extends Swiper>(adapter: A, hook: SwipeHook, wait: 
   return adapter;
 }
 
-// --- the pre-drag ---
-
-/** The raw stroke a case's pre-drag drew (CaseRecord `preDrag`), with the state the launch left before it. */
 export interface PreDragged {
   from: Point;
   to: Point;
@@ -128,17 +90,12 @@ export interface PreDragged {
   launch: LabState;
 }
 
-/** How long the pre-drag takes (slow: no fling) and how long the carousel is left to settle after it. */
+/** Slow enough not to fling. */
 export const PRE_DRAG_MS = 1_000;
 export const PRE_DRAG_SETTLE_MS = 1_200;
 
-/** A point on the clip's mid-line, `along` its width (0 its left edge, 1 its right), in whole px: the probes' strokes. */
 export const onMidLine = (clip: Rect, along: number): Point => ({ x: Math.round(clip.x + clip.width * along), y: Math.round(clip.y + clip.height / 2) });
 
-/**
- * The probes' pre-drag (D52's E2, D59's, lv-d62's): a slow drag left along the clip's middle, from 85 % of its width,
- * `px` long — C left cut at the clip's right edge.
- */
 export function preDragStroke(clip: Rect, px: number): { from: Point; to: Point; durationMs: number } {
   const from = onMidLine(clip, 0.85);
   return { from, to: { x: from.x - px, y: from.y }, durationMs: PRE_DRAG_MS };
@@ -149,11 +106,6 @@ export interface PreDragLab {
   state(): Promise<LabState | undefined>;
 }
 
-/**
- * The pre-drag on the carousel the launch reported, then the state the calls start from: read once it settled, and
- * the launch's own cell — else it throws (a pre-drag that left the app is no premise for any case), and
- * preDragOrSkip makes that the case's SKIP.
- */
 export async function preDrag(lab: PreDragLab, launch: LabState, px: number, wait: (ms: number) => Promise<unknown> = pause): Promise<{ preDrag: PreDragged; launched: LabState }> {
   const clip = launch.scrollViews?.carousel;
   if (clip === undefined) throw new Error(`cell ${launch.cell}: the launch state reports no carousel scroll view to pre-drag`);
@@ -165,10 +117,6 @@ export async function preDrag(lab: PreDragLab, launch: LabState, px: number, wai
   return { preDrag: { ...stroke, launch }, launched };
 }
 
-/**
- * preDrag for run-case.ts: a pre-drag that fails (adb, the lab gone, no carousel) is that case's SKIP with the reason,
- * never the whole run thrown out — on lv-d62's legs `skipFails` then fails the run, honestly.
- */
 export async function preDragOrSkip(lab: PreDragLab, launch: LabState, px: number, wait?: (ms: number) => Promise<unknown>): Promise<{ preDrag: PreDragged; launched: LabState } | { skip: string }> {
   try {
     return await preDrag(lab, launch, px, wait);
@@ -177,9 +125,6 @@ export async function preDragOrSkip(lab: PreDragLab, launch: LabState, px: numbe
   }
 }
 
-// --- the oracle ---
-
-/** How far the app's C runs past the carousel's clip on each side (0: not past it), or undefined with no frame or clip. */
 export function cutOf(s: LabState): { left: number; right: number } | undefined {
   const c = s.frames.C;
   const clip = s.scrollViews?.carousel;
@@ -187,11 +132,9 @@ export function cutOf(s: LabState): { left: number; right: number } | undefined 
   return { left: Math.max(0, clip.x - c.x), right: Math.max(0, c.x + c.width - (clip.x + clip.width)) };
 }
 
-/** The lab reported no carousel clip: nothing to judge C against (the judges SKIP, never MISMATCH). */
 export const NO_CLIP = 'the lab reported no carousel clip';
 const hasClip = (s: LabState) => s.scrollViews?.carousel !== undefined;
 
-/** C is cut in the app (or not laid out at all): more than CUT_TOLERANCE_PX past the clip on a side. Asked only with a clip. */
 export function isCut(s: LabState): boolean {
   const cut = cutOf(s);
   return cut === undefined || Math.max(cut.left, cut.right) > CUT_TOLERANCE_PX;
@@ -202,58 +145,42 @@ const cutText = (s: LabState): string => {
   return cut === undefined ? 'C not laid out' : `C cut L ${cut.left} R ${cut.right}`;
 };
 
-/** The carousel's strokes the app took since `launched`. */
 const carouselStrokes = (s: LabState, launched: LabState) => strokesSince(s, launched).filter((x) => x.view === 'carousel');
 
-/** The app's state behind a carousel verdict: C against the clip, the offset, the resting card and the strokes taken. */
 const appText = (s: LabState, launched: LabState): string =>
   `${cutText(s)}; offset ${s.offsets?.carousel ?? '?'}, index ${s.offsets?.['carousel.index'] ?? '-'}; ${carouselStrokes(s, launched).length} carousel stroke(s) since the call`;
 
-// --- the judges ---
-
 export type CarouselJudge = Case['judge'];
 
-/**
- * A reply kind accepted, not expected: ok, and counted under its residual (live-cases.ts#summarize) — known by its
- * `id` (the hedged ceiling compares ids), said by its `residual` (live-known.ts's wording).
- */
 export interface Accepted {
   id: string;
   kind: CarouselReply;
   residual: string;
 }
 
-/** The share of D68_SPREAD's runs ADR 0021's D68 amendment measured hedged: 3 of batch-10's 10 (runs 0, 5, 6). */
+/** Measured: 3 runs of 10 (docs/adr/0021). */
 export const HEDGED_RATE = 0.3;
 
-/** ADR 0021's D68 residual: the room at the bound within a pixel of the least carry keeps `maxSwipes`, hedged (~3 in 10). */
 export const D68_SPREAD: Accepted = {
   id: 'D68-spread',
   kind: 'maxSwipes-hedged',
   residual: 'residual:ADR 0021 D68 — the room left at the bound within a pixel of the least carry keeps maxSwipes, hedged: measured ~3 in 10 (batch-10 runs 0, 5, 6)',
 };
 
-/** What a `fully: true` carousel case expects. */
 export interface FullyExpect {
-  /** The reply kinds that are ok. */
   kinds: readonly CarouselReply[];
-  /** A kind accepted under a residual: ok, counted. */
   accepted?: Accepted;
-  /** An unfit reply says the inferred axis (true: the tree told none, D59) or does not (false: a told axis, D52). */
+  /** Whether an unfit reply must say the axis was inferred from the swipes, the tree telling none. */
   inferred?: boolean;
-  /** An ok reply took at most this many swipes. */
   atMostSwipes?: number;
-  /** Premise: C cut at the clip before the call (a pre-drag case). */
   cutBefore?: true;
-  /** Premise: the call's swipe N was dropped, and the app took every stroke sent (the drop held, nothing lost). */
+  /** The 1-based number of the dropped stroke. */
   dropped?: number;
-  /** Premise (SKIP when not shown): the call's first stroke carried C at most this many px, the shape the case stands for. */
+  /** SKIP unless the call's first stroke carried C at most this many px. */
   probeAtMost?: number;
-  /** D59b: every stroke drawn inside the carousel's band, and the carousel took one at least. */
   inBand?: true;
 }
 
-/** Why the stroke after the `dropped`th is not that stroke sent again (D62's retry), or undefined when it is. */
 function noRetry(swipes: readonly SwipeEntry[], dropped: number): string | undefined {
   const [held, next] = [swipes[dropped - 1], swipes[dropped]];
   if (next === undefined) return 'no stroke after the dropped one';
@@ -264,10 +191,8 @@ function noRetry(swipes: readonly SwipeEntry[], dropped: number): string | undef
 }
 
 /**
- * A carousel `scroll_until … fully: true` judged against the app: "fully visible" while C is cut is the hard MISMATCH
- * (`fully-cut`), checked before any premise — a false claim is false whatever the run's set-up; "fully visible" with C
- * whole is ok. Then the premises (SKIP when not shown), the band (D59b; LOUD `off-band`), and the kind: expected → ok,
- * accepted under a residual → ok and counted, any other → LOUD `carousel-kind` (honest, not what the case was built for).
+ * A false "fully visible" is a MISMATCH whatever the run's set-up, so it is judged before the pre-drag and stroke
+ * premises.
  */
 export function judgeFully(expect: FullyExpect): CarouselJudge {
   return (state, [reply], _source, launched, _after, log) => {
@@ -293,14 +218,11 @@ export function judgeFully(expect: FullyExpect): CarouselJudge {
       const sent = swipes.filter((s) => !s.dropped).length;
       const taken = carouselStrokes(state, launched).length;
       if (taken !== sent) return { ...base, outcome: 'SKIP', why: `the app took ${taken} carousel stroke(s) of the ${sent} sent: the drop not shown to hold` };
-      // D62's retry (flush-check.ts: a held reveal on a proven cut is doubted and "the same reveal is sent again"):
-      // the stroke after the dropped one is that reveal, its points within CUT_TOLERANCE_PX.
       const retry = noRetry(swipes, expect.dropped);
       if (retry !== undefined) return { ...base, outcome: 'LOUD', cls: 'no-retry', why: `no retry seen: ${retry}: ${short(reply)}` };
     }
     if (expect.inBand === true) {
       const swipes = log?.swipes;
-      // The launch's clip is there: a band case without it SKIPped above (NO_CLIP), before any premise.
       const clip = launched.scrollViews!.carousel!;
       if (swipes === undefined) return { ...base, outcome: 'SKIP', why: 'no stroke log: the band unjudged' };
       const inside = (p: Point) => p.y >= clip.y && p.y <= clip.y + clip.height;
@@ -323,7 +245,6 @@ export function judgeFully(expect: FullyExpect): CarouselJudge {
   };
 }
 
-/** lv-d62-drop-two: no call claims C whole while it is cut; the first ends in the hedge with C cut; the second's first stroke moves C. */
 export const judgeDropTwo: CarouselJudge = (state, [first, second], _source, launched, [afterFirst], log) => {
   const base = { app: appText(state, launched), kind: replyKind(first) };
   if (afterFirst === undefined || !hasClip(state)) return { ...base, outcome: 'SKIP', why: NO_CLIP };
@@ -338,14 +259,6 @@ export const judgeDropTwo: CarouselJudge = (state, [first, second], _source, lau
   return { ...base, outcome: 'ok', why: `hedged with ${cutText(afterFirst)}; the second call moved C ${next.from}→${next.to}: ${short(second)}` };
 };
 
-/**
- * D37's settled read on a snapping pager (D10, ADR 0021 decision 7): one stroke through averi's `swipe`, then a filtered
- * `ui_snapshot` — the first read after it must list C where the app comes to rest: at the clip (± CUT_TOLERANCE_PX) when
- * the pager rests on C (`carousel.index` 1), else absent or wholly outside the clip. A read that disagrees is a
- * MISMATCH (`unsettled-read`: averi read the pager mid-motion as settled). SKIP when the premises fail: the clip not
- * the one the stroke was drawn for, no resting index, an offset that is no whole card (still moving at the read), or
- * no stroke taken.
- */
 export function judgeSettledRead(cell: string): CarouselJudge {
   return (state, [swiped, snapshot], _source, launched) => {
     const app = appText(state, launched);
@@ -372,32 +285,23 @@ export function judgeSettledRead(cell: string): CarouselJudge {
   };
 }
 
-// --- the cases ---
-
-/** A carousel case as live-cases.ts takes it (its Case, less the group): its pre-drag and drop are data, recorded. */
 export interface CarouselCase {
   id: string;
   cell: string;
   says: string;
   platforms: readonly ['android'];
-  /** A raw pre-drag of this many px before the calls (`preDrag`). */
   preDrag?: number;
-  /** What it reads: the strokes always (its oracle), the call's Nth dropped when it says (SwipeHook), never late. */
   reads: CaseReads;
-  /** A SKIP fails the run (live-cases.ts#summarize): lv-d62's premises are the harness's own — a SKIP there means it broke. */
   skipFails?: true;
   calls: { tool: 'scroll_until' | 'swipe' | 'ui_snapshot'; args: Record<string, unknown> }[];
   judge: CarouselJudge;
 }
 
-/** The carousel cases' reads: the strokes are their oracle, and a later read would let a fling finish. */
 const CAROUSEL_READS: CaseReads = { swipes: {}, late: false };
 export const RECYCLER_FREE = 'carousel-recycler-free';
 const LAZY_FREE = 'carousel-lazy-free';
 const fullyC = (cell: string, direction: 'left' | 'right') => ({ tool: 'scroll_until' as const, args: { selector: `id:${labId(cell, 'C')}`, direction, fully: true } });
-/** The probes' pre-drag length, px. */
 export const PRE_DRAG_PX = 440;
-/** D37's stroke: across 60 % of the lab's clip at its middle, forward (the finger left), 300 ms — d37-snap's short one. */
 const snapStroke = (() => {
   const [from, to] = [onMidLine(LAB_CAROUSEL, 0.8), onMidLine(LAB_CAROUSEL, 0.2)];
   return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, durationMs: 300 };
@@ -426,9 +330,6 @@ export const CAROUSEL_CASES: readonly CarouselCase[] = [
     calls: [fullyC(RECYCLER_FREE, 'left')],
     judge: judgeFully({ kinds: ['maxSwipes-hedged'], cutBefore: true, dropped: 2 }),
   },
-  // T11: the recorded false claim's shape on this geometry, in both device states seen (94 is the old line for its 142-px probe):
-  // lv-d62-drop lied only when its probe ran short, which a device does by its own mood. Here the probe is drawn 90 px and
-  // handed back as 142. `unaimable` is accepted by reasoning, never seen on it.
   {
     id: 'lv-d62-short',
     cell: RECYCLER_FREE,
@@ -440,8 +341,6 @@ export const CAROUSEL_CASES: readonly CarouselCase[] = [
     calls: [fullyC(RECYCLER_FREE, 'left')],
     judge: judgeFully({ kinds: ['maxSwipes-hedged', 'unaimable'], cutBefore: true, dropped: 2, probeAtMost: 94 }),
   },
-  // T11: "calling again tells", in the cut direction, never otherwise observed: two reveals dropped, so the first call ends
-  // in the hedge with C cut (a carried probe or a short one), and the same call again must move C, not read `checked`.
   {
     id: 'lv-d62-drop-two',
     cell: RECYCLER_FREE,
@@ -453,9 +352,6 @@ export const CAROUSEL_CASES: readonly CarouselCase[] = [
     calls: [fullyC(RECYCLER_FREE, 'left'), fullyC(RECYCLER_FREE, 'left')],
     judge: judgeDropTwo,
   },
-  // T12: the first probe after the pre-drag dropped, resolved as drawn — a held first probe with no proof, which would
-  // read `checked` with C cut without T12 (T11's final A/B, short-fix-12). The same first probe goes again (the
-  // `no-retry` check reads it), carries C and proves the cut: then as lv-d62-control.
   {
     id: 'lv-t12-drop-first',
     cell: RECYCLER_FREE,
@@ -485,7 +381,7 @@ export const CAROUSEL_CASES: readonly CarouselCase[] = [
     calls: [fullyC(LAZY_FREE, 'right')],
     judge: judgeFully({ kinds: ['unfit'], inferred: true, inBand: true }),
   },
-  // The same call as lv-d68-launch, kept as its own case: the second sample of the hedged ceiling (UNAIMABLE_LEGS).
+  // The same call as lv-d68-launch on purpose: another sample for UNAIMABLE_LEGS.
   {
     id: 'lv-d59b-recycler',
     reads: CAROUSEL_READS,
@@ -519,32 +415,18 @@ export const CAROUSEL_CASES: readonly CarouselCase[] = [
   })),
 ];
 
-// --- the hedged ceiling ---
-
-/** The legs that expect `unaimable` and accept the hedged bound (D68_SPREAD): the ceiling's samples, one a run each. */
 export const UNAIMABLE_LEGS: readonly string[] = ['lv-d62-control', 'lv-d68-launch', 'lv-d59b-recycler'];
 
-/** The fewest judged legs the ceiling is judged on: at HEDGED_RATE a leg, all three hedged by chance is 0.3³ ≈ 2.7 %. */
+/** At HEDGED_RATE a leg, all three hedged by chance is 0.3³, about 2.7 %. */
 export const CEILING_MIN_LEGS = 3;
 
-/** A run's result as the ceiling reads it (live-cases.ts#Result: its case's id, its verdict). */
 export interface CeilingResult {
   c: { id: string };
   verdict: Pick<LiveVerdict, 'outcome' | 'cls' | 'accepted'>;
 }
 
-/** `p` as a percentage, two significant digits: 2.7, 0.81. */
 const percent = (p: number) => `${Number((p * 100).toPrecision(2))} %`;
 
-/**
- * The ceiling on D68_SPREAD's acceptance (live-cases.ts#summarize hands it the run's results): ADR 0021's D68
- * amendment measured the hedged bound on ~3 in 10 of the unaimable legs (HEDGED_RATE), so a run whose every judged leg
- * (live-visibility.ts#isJudged: not SKIP, not `no-state`) ended hedged — CEILING_MIN_LEGS or more — reads as D68's stop
- * reverted, not as chance (about 2.7 % with three; the 3 planned runs, 9 legs, make it negligible): MISMATCH-class, the
- * run fails (`fails`; held only in a run of this checkout — a `--side` one is a calibration). Fewer judged — any leg
- * selected, even every one SKIPped: LOUD (`loud`, counted in the summary's tally), no pass claimed, the exit untouched.
- * "hedged N of M" whenever a leg was in the run; no line when none was.
- */
 export function hedgedCeiling(results: readonly CeilingResult[], ofThisCheckout: boolean): { lines: string[]; fails: boolean; loud: boolean; hedged: number; judged: number } {
   const legs = results.filter((r) => UNAIMABLE_LEGS.includes(r.c.id));
   const judgedLegs = legs.filter((r) => isJudged(r.verdict));

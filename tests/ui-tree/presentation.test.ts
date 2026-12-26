@@ -7,19 +7,12 @@ import { presentationOf } from '../../src/ui-tree/presentation.js';
 import { node } from '../helpers/fake.js';
 import { IPHONE, judged, list, popover, rect, sheet } from '../helpers/presented-trees.js';
 
-// THE PRESENTATION MODULE (ui-tree/presentation.ts), through its interface: which adapter infers what the source did
-// not judge (`fallback`), what is presented over a target (`over`: drawn, wholeScreen, surface, givesWay), the layer
-// on top at a point for no target (`topmostAt`), and a surface as a sentence quotes it (`press`). Draw order's reading
-// of these facts — the covers it names, the tap it moves — is pinned in draw-order*.test.ts.
-
-/** The presentation of `tree`, and each node's first place in its walk. */
 const read = (tree: UiNode) => {
   const order = walkOf(tree);
   const at = (n: UiNode): Placed => order.find((p) => p.node === n)!;
   return { presentation: presentationOf(tree, order), at };
 };
 
-/** An RN-modal shape — a dimming leaf filling the screen in a later screen-sized layer with a card — over the list's row; `root` adds marks to the root. */
 const modalShape = (root: Partial<UiNode> = {}) => {
   const { row, layer: beneath } = list();
   const dim = node({ role: 'container', identifier: 'overlay', rect: IPHONE });
@@ -33,7 +26,6 @@ describe('the fallback: which adapter infers presented screens where the source 
   it('a judged tree (`presentationsJudged`) has none — only the marks; any other tree the shape, a root listing the active window only (`activeWindowOnly`) too', () => {
     expect(presentationOf(modalShape({ presentationsJudged: true }).tree).fallback).toBeUndefined();
     expect(presentationOf(modalShape({ activeWindowOnly: true }).tree).fallback).toBe('shape');
-    // Compose's padded touch targets are another mark of the same source, read for the padded shape alone.
     expect(presentationOf(modalShape({ paddedTouchTargets: true }).tree).fallback).toBe('shape');
     expect(presentationOf(modalShape().tree).fallback).toBe('shape');
   });
@@ -44,7 +36,6 @@ describe('the fallback: which adapter infers presented screens where the source 
     const over = presentation.over(row);
     expect(over.surface(at(dim))).toBe('inferred');
     expect(over.givesWay('structural', at(dim))).toBe(true);
-    // The card is a wrapper with children: it may pass touches through, no surface.
     expect(over.surface(at(card))).toBeUndefined();
     expect(over.wholeScreen(at(dim))).toBe(false);
     expect(over.drawn(at(dim))).toBe(true);
@@ -57,8 +48,6 @@ describe('the fallback: which adapter infers presented screens where the source 
     expect(presentation.over(row).givesWay('structural', at(dim))).toBe(false);
   });
 
-  // Its own question — the window listed alone, lab note L1 — is pinned over the lab's captures in
-  // tests/adapters/android-presented-window.test.ts.
   it('a root listing the active window only, unmarked, answers as the shape does: the same surface, the same give-way, no layer at a point, none alone', () => {
     const { tree, row, dim } = modalShape({ activeWindowOnly: true });
     const { presentation, at } = read(tree);
@@ -101,7 +90,6 @@ describe('the fallback: which adapter infers presented screens where the source 
     modal.presentation = 'screen';
     const { presentation, at } = read(tree);
     expect(presentation.over(row).surface(at(dim))).toBe('inferred');
-    // The card's text is the marked layer's own node: a fact, no shape names it.
     expect(presentation.over(row).surface(at(modal.children[1].children[0]))).toBe('fact');
   });
 });

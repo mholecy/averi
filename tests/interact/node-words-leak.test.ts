@@ -11,17 +11,6 @@ import { NO_EYES } from '../helpers/eyes.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { failureOf, play, resultOf, type Row } from '../helpers/rounds.js';
 
-// The LEAK SWEEP of the sentences that NAME A NODE (A67), in the style of fill-leak.test.ts and assert-leak.test.ts:
-// an input labelled by its own text — an Android EditText with no content-desc, whose label is its value, which may be
-// a password typed a moment ago — is never quoted where a tap, `scroll_until`, a dismissal or a pixel assert names it:
-// as a cover over a tap's target, in a `within` refusal, as the node a stroke touched down on, as what keeps a
-// configured dismissal from a tap, as a cover over a pixel assert's element. It is said by its length
-// (ui-tree/node-words.ts#nodeText, the A54 rule of ADR 0043). Each case's sentence is asserted first, so a case that
-// stops reaching its path fails as such. The keyboard's accessory button is no case: accessoryDismissButton
-// (ui-tree/soft-keyboard.ts) takes a `button` only, never an input; nor is a margin neighbour (`seenClear`),
-// which ui-tree/cover.ts#marginText takes only of a `text` leaf.
-
-/** The input's own text: a string no sentence of averi holds, nor any four characters of it in a row. */
 const OWN = 'zq7vXk2§';
 const OWN_WORDS = '<its text, 8 characters>';
 const runs = [...Array(OWN.length - 3).keys()].map((i) => OWN.slice(i, i + 4));
@@ -29,11 +18,9 @@ const noRun = (said: string): void => {
   for (const run of runs) expect(said).not.toContain(run);
 };
 
-/** An input labelled by its own text at `rect`. */
 const ownInput = (rect: Rect, identifier: string | null = null): UiNode => node({ role: 'textfield', label: OWN, value: OWN, identifier, rect });
 
 const PIXEL = { width: 1080, height: 2220 };
-/** A 1080x2220 screen: `row` (0,1100 1080x`rowHeight`), the input drawn after it over its top 200 px. */
 function underInput(rowHeight: number, role = 'button'): FakeAdapter {
   const fake = new FakeAdapter(
     {
@@ -76,7 +63,7 @@ describe('a sentence that names an input labelled by its own text says its lengt
 
   it('a configured dismissal under it: the skip line names it by its length', async () => {
     const fake = iosLoginFake({ keyboardAdvice: 'ADVICE' });
-    fake.live().children.push(ownInput({ x: 20, y: 280, width: 362, height: 120 })); // over the title's centre (201,303)
+    fake.live().children.push(ownInput({ x: 20, y: 280, width: 362, height: 120 }));
     const message = await tapElement(fake, 'id:login_submit', { ...FAST, dismissals: [{ kind: 'tap', target: { id: 'login_title' } }] }).then(
       () => 'tapped',
       (e: unknown) => (e as Error).message,
@@ -87,7 +74,6 @@ describe('a sentence that names an input labelled by its own text says its lengt
 
   describe('`scroll_until`', () => {
     const ANDROID: RoundRules & { screen: { width: number; height: number } } = { direction: 'down', fully: false, maxSwipes: 6, timeoutMs: 15_000, screen: PIXEL };
-    /** Two inputs labelled by their own text, in a screen with no scroll view. */
     const twoInputs = (): UiNode =>
       node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, ...PIXEL }, children: [ownInput({ x: 0, y: 300, width: 1080, height: 100 }, 'a'), ownInput({ x: 0, y: 500, width: 1080, height: 100 }, 'b')] });
 
@@ -102,7 +88,6 @@ describe('a sentence that names an input labelled by its own text says its lengt
     });
 
     const SCROLL = { eyes: NO_EYES, maxSwipes: 0, timeoutMs: 2_000, settleMs: 1 };
-    /** A row in a clipping list (to 2000) on a 1080x2220 screen, `over` laid after the list. */
     const listWith = (over: UiNode, row: Rect = { x: 40, y: 1700, width: 1000, height: 132 }): FakeAdapter => {
       const fake = new FakeAdapter(
         {
@@ -134,7 +119,6 @@ describe('a sentence that names an input labelled by its own text says its lengt
     });
 
     it('a `fully: true` stop flush with it, pinned at its scroll container\'s edge: the flush neighbour', () => {
-      // tests/interact/scroll-rounds.test.ts's sticky header, the header an EditText with no content-desc.
       const header = `<node class="android.widget.EditText" text="${OWN}" resource-id="header" bounds="[0,303][1080,457]" />`;
       const list = `<node class="android.view.View" scrollable="true" resource-id="list" bounds="[0,303][1080,1541]"><node class="android.view.View" clickable="true" resource-id="row" bounds="[128,457][953,1541]" />${header}</node>`;
       const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">${list}</node></hierarchy>`);
@@ -145,7 +129,6 @@ describe('a sentence that names an input labelled by its own text says its lengt
     });
 
     it('the node the strokes touched down on, drawn over their list', () => {
-      // tests/interact/scroll-end-turn.test.ts's case, the bar an input labelled by its own text.
       const capture = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-scroll-bounded.json', import.meta.url), 'utf8'));
       const F = 'lab.scroll-bounded.F';
       const input = ownInput({ x: 0, y: 400, width: 402, height: 40 });

@@ -38,49 +38,8 @@ import { FOREGROUND_WAIT_MS, WDA_READY_TIMEOUT_MS, type DeviceAdapter, type Plat
 import { PIXEL_OVERLAP_SLACK } from '../ui-tree/geometry.js';
 
 /**
- * The averi tool surface: every tool's schema, description and handler,
- * registered on a server this module BUILDS but never connects.
- *
- * Importing this file has no side effects — no registry, no transport, no
- * version read. Registrations in mcp/server.ts, which constructs the server
- * and ends in a top-level `await server.connect(stdio)`, would open a stdio
- * transport on import, so no handler could be exercised by a test.
- *
- * The seam is construction vs connection. `createAveriServer` takes what the
- * handlers depend on and returns the server; mcp/server.ts (the bin) connects
- * it to stdio, tests/mcp/tools.test.ts connects it to the SDK's in-memory
- * transport and calls the tools through a real `Client` — the module's
- * interface as an MCP client sees it: names, schemas,
- * response content, `isError`.
- *
- * What is injected, and what is not: the registry (whose AdapterFactory seam
- * also carries its DeviceDiscovery) and the version
- * string. Config and contract files stay real files read from disk — a test
- * writes an averi.yaml into a temp dir and passes `configPath`, as a user
- * would. Rejected: a config-loader or file-system parameter. It would be a
- * second adapter at a seam that already has a cheap real one, and the
- * path-resolution rules (projectConfigPath, baselineDirFor) are exactly what
- * such a fake would skip.
- *
- * What a handler holds (the same list as ARCHITECTURE.md §2): its description and input schema, which includes
- * parsing the assert specs; resolving the platform to an adapter through the registry, this layer's own state; the
- * config it needs, read ONCE per call by flow/tool-config.ts#loadForCall under the tool's entry in
- * mcp/config-policy.ts#TOOL_CONFIG, and the answers asked of that loaded config (which build to install, which iOS
- * tree source and dismissals — flow/); one call into an adapter method, interact/, run/ or flow/launch.ts
- * (launch_app's, which resolves the activity itself), handed the loaded config rather than a path to read again; and
- * the response — text through tool-text.ts or the callee (a fill's through interact/fill-text.ts, shared with the
- * flow line), wrapped by `text`/`image` below. The sequences (ensure_state, run_flow, assert, the contract file
- * read) are below this layer.
- *
- * That is several statements, not "ONE delegation". `install_app` chooses between the given path
- * and the config's; `assert` parses its specs, resolves the adapter and the
- * baseline dir, then calls runAsserts; `verify` is the widest — it loads the
- * config, parses the specs, then calls runVerification. Every handler that
- * reads averi.yaml starts with one call under its TOOL_CONFIG entry: `serve(p, TOOL_CONFIG.<tool>(…), cp)`, which
- * hands back the config, the device and its eyes together (A30) — or, where the device waits on the config (the
- * engine tools, which resolve it lazily through the run layer, and `install_app`, which names its build first),
- * `loadForCall(TOOL_CONFIG.<tool>(…), cp)` and `deviceFor` later. The read stays here, above run/, so the policy has
- * one caller shape and nothing below reads the file again.
+ * Importing this file has no side effects and the server is returned unconnected, so tests drive it through an
+ * in-memory transport.
  */
 
 const platform = z.enum(['android', 'ios']).describe('Target platform');
@@ -95,13 +54,6 @@ const environment = z
   .optional()
   .describe("Credential environment from averi.yaml `environments:`, for a build that points at another backend. Default $AVERI_ENV, then `defaultEnvironment:`");
 
-/**
- * What one tool call is served with, by this composition root's ONE call per handler (`serve`, A30): the config the
- * call read (flow/tool-config.ts#loadForCall under its TOOL_CONFIG entry), the iOS settings of that config, the
- * project's adapter for the platform's device (D41), and the eyes over that adapter (verify/eyes.ts#eyesOn, ADR 0024)
- * — handed together, so no handler assembles them. The engine tools resolve their adapter lazily, through the same
- * `deviceFor`, once the run layer has checked the environment, and the engine makes their eyes (flow/engine.ts).
- */
 interface Served {
   cfg: AveriConfig | undefined;
   settings: IosToolSettings;
@@ -109,18 +61,7 @@ interface Served {
   eyes: Eyes;
 }
 
-/**
- * How the tools act on an element (tap and type_text with a selector): an
- * ambiguous selector is REFUSED — an agent exploring through the tools has
- * not seen the tree it would be guessing in (interact/resolve.ts, Ambiguity;
- * a flow step picks the first, flow/engine.ts#FLOW_AMBIGUITY) — and the
- * call's dismissals go to the keyboard guard, and the served eyes' order
- * question (which of two controls listed in reading order is drawn on top,
- * ADR 0024) to the tap's judgement. Neither tool takes a timeout, so a wait that
- * ends on a bare read says what the caller can do instead (`timeoutFixed`,
- * interact/resolve.ts#SettleOptions). Given once, not spelled out per handler;
- * a fill adds its `clear`.
- */
+/** Ambiguity is refused, not first-picked as in a flow: an agent has not seen the tree it would be guessing in. */
 const acting = ({ settings, eyes }: Served): Pick<TapOptions, 'ambiguous' | 'dismissals' | 'eyes' | 'timeoutFixed'> => ({
   ambiguous: 'refuse',
   dismissals: settings.dismissals,
@@ -150,19 +91,13 @@ const launchIntentInput = z
   })
   .strict();
 
-/**
- * The operation defaults as the tool descriptions quote them — each derived
- * from the constant its module owns, so a default changed there cannot leave
- * a description stale. tests/mcp/tool-descriptions.test.ts pins each description
- * against its constant.
- */
-const SETTLE_BUDGET = formatSeconds(DEFAULT_SETTLE_TIMEOUT_MS); // interact/resolve.ts
-const ASSERT_BUDGET = formatSeconds(ASSERT_TIMEOUT_MS); // verify/assert.ts
-const PIXEL_ASSERT_BUDGET = formatSeconds(PIXEL_ASSERT_TIMEOUT_MS); // verify/assert.ts
-const ENSURE_BUDGET = formatSeconds(DEFAULT_ENSURE_TIMEOUT_MS); // flow/engine.ts
-const FOREGROUND_BUDGET = formatSeconds(FOREGROUND_WAIT_MS); // adapters/types.ts (ios-foreground.ts's bound)
-const SLACK = PIXEL_OVERLAP_SLACK; // ui-tree/geometry.ts
-const SWIPE_REACH = `${Number((SWIPE_REACH_FRACTION * 100).toFixed(2))}%`; // interact/swipe.ts
+const SETTLE_BUDGET = formatSeconds(DEFAULT_SETTLE_TIMEOUT_MS);
+const ASSERT_BUDGET = formatSeconds(ASSERT_TIMEOUT_MS);
+const PIXEL_ASSERT_BUDGET = formatSeconds(PIXEL_ASSERT_TIMEOUT_MS);
+const ENSURE_BUDGET = formatSeconds(DEFAULT_ENSURE_TIMEOUT_MS);
+const FOREGROUND_BUDGET = formatSeconds(FOREGROUND_WAIT_MS);
+const SLACK = PIXEL_OVERLAP_SLACK;
+const SWIPE_REACH = `${Number((SWIPE_REACH_FRACTION * 100).toFixed(2))}%`;
 
 const assertsInput = z
   .array(z.unknown())
@@ -175,20 +110,12 @@ const assertsInput = z
 
 const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a));
 
-/** The marks of a node `ui_snapshot` never prints, whatever they say (`snapshotJson` has the reasons). */
+/** Evidence for averi's own judgement, noise to an agent. */
 const UNPRINTED: ReadonlySet<string> = new Set<keyof UiNode>(['frameworkId', 'clickable', 'maskChar', 'sourceVisible', 'sourceAccessible']);
 
 /**
- * What `ui_snapshot` prints of a tree or of its matches: the nodes as JSON, but for `"secure": false`, `frameworkId`,
- * `clickable`, `maskChar` (types.ts#UiNode.maskChar: the note and an assert say what follows from it) and
- * `sourceVisible` with `sourceAccessible` (types.ts#UiNode.sourceVisible: draw order's evidence, no answer to whether
- * the agent can see a node). A plain input says `false` (types.ts#UiNode.secure) so that a fill may skip its post-focus
- * re-read; to the agent, a mark that every plain field of an Android form would repeat is noise, and absent and `false`
- * ask the same of it. `true` is printed, as `heading` is. `frameworkId` (types.ts#UiNode.frameworkId) is screen
- * identity's mark, on the decor of every Android read: the agent selects by the identifier, which it leaves as it was.
- * `clickable` (types.ts#UiNode.clickable) is the bare rule's mark and the stroke plan's: it tells the agent nothing a
- * tap acts on, since a tap is sent whatever the dump says of clicking, and it would add a line to every clickable node
- * of an Android read.
+ * `secure: false` is dropped: every plain field of an Android form would repeat it, and to an agent it says no more
+ * than its absence.
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
   const unprinted = (key: string, v: unknown): boolean => (key === 'secure' && v === false) || UNPRINTED.has(key);
@@ -200,13 +127,6 @@ function stripChildren(node: UiNode): Omit<UiNode, 'children'> {
   return rest;
 }
 
-/**
- * The server's `instructions` (the initialize result): what every tool shares, said once rather than in each
- * description — the selector grammar (ui-tree/selectors.ts), the units, configPath's rules, the iOS tree source, what
- * a refusal is — and where the full behaviour lives: the averi skill's references, which no session loads unasked,
- * and, for a session without the skill, the same file at this release's tag ({@link toolsReferenceUrl}). Counted with
- * tools/list against one budget (tests/mcp/tool-surface-budget.test.ts).
- */
 export const serverInstructions = (version: string): string => [
   'averi drives booted iOS Simulators and Android Emulators. A device tool takes platform ("android" or "ios") and acts on that platform\'s first booted device, or the one select_device pinned.',
   'Selectors (tap, type_text, scroll_until, ui_snapshot\'s filter): whitespace-separated conditions that must all match, over the fields id, text (label or value), role, label and value; ":" is exact and case-sensitive, "~" an unanchored JavaScript regex (no inline flags such as (?i)). ' +
@@ -219,60 +139,39 @@ export const serverInstructions = (version: string): string => [
   `Full behaviour of each tool: the averi skill's references/tools.md (without the skill: ${toolsReferenceUrl(version)}); error lines by symptom: references/troubleshooting.md.`,
 ].join('\n');
 
-/** The repository package.json names (`repository.url`); tests/mcp/tool-surface-budget.test.ts holds the two to one. */
 export const REPOSITORY_URL = 'https://github.com/mholecy/averi';
 
-/**
- * The full tool reference as released with this version: its file at the release tag (`v<version>`). From a checkout
- * ahead of its version's tag (unreleased work, a version bumped before tagging) the URL 404s until that tag exists.
- */
+/** 404s until that version's tag exists. */
 export const toolsReferenceUrl = (version: string): string => `${REPOSITORY_URL}/blob/v${version}/skill/references/tools.md`;
 
 export interface AveriServerDeps {
-  /** Resolves a platform to a device-bound adapter. The caller owns its lifetime (shutdown). */
   registry: AdapterRegistry;
-  /** Reported as `serverInfo.version` in the MCP handshake — the package's own (util/version.ts). */
   version: string;
 }
 
 /**
- * A number argument that may not be negative (swipe's `durationMs`, get_logs' `sinceSeconds`), refused by the
- * handler's first line, before a device is bound — not by a `.nonnegative()` in the schema, which would add bytes to
- * the listed surface (tests/mcp/tool-surface-budget.test.ts).
+ * Checked in the handler: `.nonnegative()` in the schema would add bytes to the listed surface
+ * (tests/mcp/tool-surface-budget.test.ts).
  */
 const refuseNegative = (name: string, value: number | undefined): void => {
   if (value !== undefined && value < 0) throw new Error(`${name} must be 0 or more, not ${value}`);
 };
 
-/** Build the averi MCP server with all its tools registered. Does not connect it. */
 export function createAveriServer({ registry, version }: AveriServerDeps): McpServer {
   const server = new McpServer({ name: 'averi', version }, { instructions: serverInstructions(version) });
 
   const registerTool: typeof server.registerTool = server.registerTool.bind(server);
 
-  // The session's state that outlives one engine run — the clearState count
-  // (flow/launch.ts#EngineSession). One per server: the server IS the
-  // session. Not a module global in the engine, which every server in the
-  // process would share.
+  // One per server, which is the session: a module global would be shared by every server in the process.
   const session = new EngineSession();
 
   /**
-   * The ONE way a handler reaches a device (D41): the registry's adapter for the platform's bound device and the
-   * project's iOS tree source — the `iosToolSettings` of the config the call loaded (android gets none; no config is
-   * the registry's default kind). One adapter per simulator and configured source, so every tool of a project shares
-   * its idb helper, its launch memory and its screenshot source (ADR 0032, amendment D41). The engine tools hand it to
-   * the run layer as their lazy form; every other handler reaches it through `serve`. tests/mcp/tools.test.ts calls
-   * every tool of the policy table in a wda project and pins that one wda adapter alone is bound (ADR 0032, amendment
-   * A30).
+   * Always with the project's tree source: without it the registry would bind a second adapter to the simulator.
+   * docs/adr/0032
    */
   const deviceFor = (p: Platform, cfg: AveriConfig | undefined): Promise<DeviceAdapter> =>
     registry.get(p, { treeSource: iosToolSettings(cfg, p).treeSource });
 
-  /**
-   * The handler's one call (A30): read the config under the tool's policy, then the device through `deviceFor` and
-   * its eyes (`Served`). The settings are the same pure answer `deviceFor` asks of the config (iosToolSettings), read
-   * here for the dismissals.
-   */
   const serve = async (p: Platform, policy: ConfigPolicy, cp: string | undefined): Promise<Served> => {
     const { cfg } = await loadForCall(policy, cp);
     const adapter = await deviceFor(p, cfg);
@@ -324,8 +223,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, path, configPath: cp }) => {
-      // Without a path the entry is `required`, so the config is there to name the build — named before a device is
-      // bound, so a config without one binds nothing: the device through `deviceFor` once the path is known.
+      // The path before the device: a config that names no build binds nothing.
       const { cfg } = await loadForCall(TOOL_CONFIG.install_app({ platform: p, path }), cp);
       const appPath = path ?? appBuildPath(cfg, p);
       await (await deviceFor(p, cfg)).install(appPath);
@@ -387,8 +285,6 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, url, configPath: cp }) => {
       const { cfg, adapter } = await serve(p, TOOL_CONFIG.open_deep_link(p), cp);
-      // The project's iOS app (D49a): a link to its own scheme waits until it is in front (adapters/ios.ts). On
-      // android the policy reads no config, so none is handed over (and android.ts ignores it).
       const answer = await adapter.openDeepLink(url, { appId: cfg?.app.ios?.bundleId });
       return text(deepLinkText(p, url, answer));
     },
@@ -431,19 +327,13 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, filter, configPath: cp }) => {
       const { adapter } = await serve(p, TOOL_CONFIG.ui_snapshot(p), cp);
-      // The tree as printed, a masked reading all bullets (ADR 0043, the A157 and A189 amendments): the filter and the
-      // note read it too, so no selector probes what the bullets hide (`value~"t$"`) and a `value:` copied from the
-      // JSON matches. `withNoBullet`: the printed fields a secure reading with no bullet was masked on, each a line of
-      // the note where the JSON lists it.
+      // Masked before the filter and the note read it, so no selector can probe what the bullets hide. docs/adr/0043
       const { tree, withNoBullet } = maskedTree(await adapter.uiTree({ settle: true }));
-      // An empty filter string is no filter.
       const selector = filter || undefined;
       const found = selector === undefined ? undefined : findAll(tree, selector);
       const matched = found?.map(stripChildren);
       const listed = found === undefined ? withNoBullet : withNoBullet.filter((n) => found.includes(n));
-      // The JSON first and unchanged; the note (if any) is a second block, as
-      // screenshot's unsettledNote is — a parser of the first block sees the
-      // JSON alone.
+      // The JSON stays alone in the first block: clients parse it.
       const note = snapshotNote(tree, { ...(matched !== undefined && selector !== undefined && { match: { selector, matched } }), withNoBullet: listed });
       const body = text(snapshotJson(matched ?? tree));
       return note === undefined ? body : { content: [...body.content, ...text(note).content] };
@@ -472,8 +362,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, selector, x, y, configPath: cp }) => {
-      // Exactly one target, checked before a device is bound, as swipe's: a coordinate beside a selector is refused,
-      // never dropped.
+      // Checked before a device is bound; a coordinate beside a selector is refused, never dropped.
       if (selector === undefined) {
         if (x === undefined || y === undefined) throw new Error('Provide either selector or both x and y');
         const { adapter } = await serve(p, TOOL_CONFIG.tap(p), cp);
@@ -507,13 +396,10 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, direction, fromX, fromY, toX, toY, durationMs, configPath: cp }) => {
       refuseNegative('durationMs', durationMs);
-      // Exactly one of the two, checked before a device is bound: the SDK
-      // takes a raw shape, which cannot say "one of", so the handler does.
+      // Checked here, before a device is bound: the SDK takes a raw shape, which cannot say "one of".
       const given = [fromX, fromY, toX, toY].filter((c) => c !== undefined).length;
       if (direction !== undefined) {
         if (given > 0) throw new Error('Provide either direction or fromX/fromY/toX/toY, not both');
-        // The tree it reads is the one tap and scroll_until read: the iOS
-        // tree source averi.yaml names, when there is one.
         const { adapter } = await serve(p, TOOL_CONFIG.swipe(p), cp);
         return text(swipeText({ direction, ...(await swipeScreen(adapter, { direction, meaning: 'finger', durationMs })) }));
       }
@@ -524,13 +410,10 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
             : 'Coordinates need all four of fromX, fromY, toX, toY (or use direction instead)',
         );
       }
-      // Read no tree, but stroke through the same adapter as a direction (D41).
       const { adapter } = await serve(p, TOOL_CONFIG.swipe(p), cp);
       const stroke = { from: { x: fromX, y: fromY }, to: { x: toX, y: toY } };
       await adapter.swipe(stroke.from, stroke.to, durationMs);
-      // Read after the stroke for its note alone, so a slow read never delays the swipe asked for, and a failed one
-      // costs the note, never the reply: iOS's size (the adapter's memo) for the home-indicator zone; Android's side
-      // gesture insets, asked of the device only for a stroke that may be the back gesture (DeviceAdapter.sideGestureInsets).
+      // Read after the stroke: a slow read never delays it, a failed one costs only the note.
       const note = adapter.sideGestureInsets !== undefined
         ? await adapter.sideGestureInsets(stroke).then((insets) => insets && sideGestureNote(stroke, insets), () => undefined)
         : adapter.platform === 'ios'
@@ -604,7 +487,6 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, selector, direction, maxSwipes, fully, timeoutMs, within, configPath: cp }) => {
       const { adapter, eyes } = await serve(p, TOOL_CONFIG.scroll_until(p), cp);
-      // The eyes a `fully visible` claim is confirmed with (ui-tree/eyes.ts), served here: interact/ may not import verify/.
       const result = await scrollUntilVisible(adapter, selector, { direction, maxSwipes, fully, timeoutMs, within, eyes });
       const reply = `Element ${selector} ${describeScrollResult(result)}`;
       return text(claimed([adapter], reply));
@@ -644,7 +526,6 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         { state, project, environment: envName, session },
         (cfg) => deviceFor(p, cfg),
       );
-      // No image when the final capture failed — the report's ⚠ screenshot: line says why.
       return { content: [...text(report).content, ...(shot === undefined ? [] : [image(shot)])] };
     },
   );
@@ -687,10 +568,6 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, asserts, configPath: cp }) => {
       const specs = parseAsserts(asserts);
-      // One read for both of its uses — the iOS tree source and the health
-      // line — under the `optional` policy on both platforms: assert works
-      // configless, but a broken averi.yaml fails it rather than silently
-      // costing the health line (android) or the tree source (ios).
       const { cfg, adapter } = await serve(p, TOOL_CONFIG.assert(), cp);
       return text(await runAsserts({ adapter, specs, baselineDir: baselineDirFor(cp), cfg }));
     },
@@ -729,13 +606,8 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platforms: requested, state, flow, asserts, contract: contractPath, configPath: cp, environment: envName }) => {
       const project = await loadForCall(TOOL_CONFIG.verify(), cp);
-      // Parsed before the contract is read: a malformed assert spec is the
-      // caller's most likely mistake, and it stays the error they see when both
-      // are wrong.
+      // Before the contract is read, so a malformed assert spec is the error seen when both are wrong.
       const specs = parseAsserts(asserts ?? []);
-      // The contract goes down as the PATH: run/verify.ts reads, parses and
-      // validates it before it resolves any adapter, so a typo'd path or a bad
-      // field value never costs a device run — and the pre-flight has one owner.
       const { sections, screenshots } = await runVerification(
         {
           platforms: normalizePlatforms(requested),
@@ -764,9 +636,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       inputSchema: {
         platform,
         sinceSeconds: z.number().default(60).describe('How far back to read'),
-        // Validated with the flags formatLogExcerpt compiles it with, so a bad
-        // pattern is refused with the arguments — before the device is
-        // resolved and its logs pulled — instead of throwing after the pull.
+        // The flags the grep runs with, so a bad pattern is refused before the logs are pulled.
         grep: regexSource(LOG_GREP_FLAGS)
           .optional()
           .describe('Case-insensitive regex; only matching lines are returned'),

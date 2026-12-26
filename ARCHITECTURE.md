@@ -9,8 +9,8 @@ records (ADR 0045), and this file points at them rather than retelling them:
 
 - **docs/adr/** — every owner decision, with its measurements and residuals, amended in place as it moves.
 - **docs/plans/2026-10-30-performance-backlog.md** — every row of work (Dn, An, Tn), with its commit.
-- **the code's own docs** — a module or symbol named here holds its rule, its measured device shapes and its stated
-  residuals in its doc comment.
+- **the code** — a module or symbol named here; it carries a comment only where one is unavoidable (ADR 0051). The long
+  doc comments it had, with measured device shapes and residuals: `git show 4fd6be54:<path>`.
 - **docs/bugs/** and **docs/architecture-reviews/** — the finding behind a rule, and the reviews that shaped a layer.
 - **the long form** this file replaced (dated history inline, 301,741 bytes, ≈295 KB) — `git show
   57ba80d8:ARCHITECTURE.md`; ADR 0045 maps each of its paragraphs to the records above.
@@ -192,7 +192,8 @@ question:
   `remedy-text.ts` (the remedy clauses more than one verb quotes, `presentedRemedy`).
 - **One look** — `look.ts` (`Look`, built by `lookAt`): one tree read as every verb judges it — its scene, its keyboard
   reading and keyboard position — handed whole to the verbs, so none derives a scene of its own. The screen is not a
-  look's, by decision (`look.ts#Look`'s doc says why).
+  look's, by decision: a tap judges all its looks on the first one's screen, `scroll_until` keeps one frame across its
+  rounds.
 - **The keyboard, read** — `soft-keyboard.ts` (what the tree says: `keyboardInTree`, never `hidden`; idb's band by
   shape, `flatListKeyboardBand`, ADR 0006, ADR 0007), `keyboard-cover.ts` (`readKeyboard`: THE one reading — the
   adapter's oracle when it has one, else the tree; composes the oracle's calls in one order, owns the input method's
@@ -388,8 +389,7 @@ Vocabulary: **duration** — a timeout as written (`"15s"`) or as a number of ms
 
 ## 3. Device Adapter layer (raw adb + simctl/idb)
 
-The interface, in short (`adapters/types.ts#DeviceAdapter` is the contract; each member's doc holds its platform
-facts):
+The interface, in short (`adapters/types.ts#DeviceAdapter` is the contract):
 
 ```
 interface DeviceAdapter {             // bound to ONE device: the constructor requires the serial / UDID

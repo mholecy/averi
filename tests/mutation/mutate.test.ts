@@ -9,10 +9,6 @@ import {
   type MutateDeps, type MutationReport, type Scope, type Spawned,
 } from '../../scripts/mutation/mutate.js';
 
-// scripts/mutation/mutate.ts: the floors `npm run mutate` holds each mutated module to (ADR 0038). The run itself
-// (Stryker) is not started here; importing the script does nothing. Its entry guard, isMain, has its own tests
-// (tests/scripts/is-main.test.ts: a script started through a symlink runs).
-
 const mutants = (statuses: Record<string, number>) => Object.entries(statuses).flatMap(([status, n]) => Array.from({ length: n }, () => ({ status })));
 const scope: Scope = { 'src/a.ts': { tests: ['tests/a.test.ts'], floor: 90, baseline: '', group: 'core' } };
 const report = (statuses: Record<string, number>): MutationReport => ({ files: { 'src/a.ts': { mutants: mutants(statuses) } } });
@@ -48,8 +44,6 @@ describe('checkFloors — the failure lines of a run', () => {
 
   it('scope.json: every module names its tests and a floor between 0 and 100', () => {
     for (const [file, m] of Object.entries(readScope())) {
-      // scripts/release/: the release gate's pure modules (T24), in stryker.config.mjs's allowlist too; of
-      // scripts/differential/, the harnesses' in-process connection alone (A33), the one file that allowlist takes.
       expect(file).toMatch(/^((src|scripts\/truth\/batch)\/[^/]+(\/[^/]+)*|scripts\/(truth|release)\/[^/]+|scripts\/differential\/connection)\.ts$/);
       expect(m.tests.length).toBeGreaterThan(0);
       expect(m.floor).toBeGreaterThan(0);
@@ -57,9 +51,6 @@ describe('checkFloors — the failure lines of a run', () => {
     }
   });
 });
-
-// T2b-2: the run in groups (ADR 0038, the T2 amendment's T2b-2 part). planRuns and main over a fake spawner; no
-// Stryker starts here.
 
 const groups: Scope = {
   'src/a.ts': { tests: ['tests/a.test.ts'], floor: 90, baseline: '', group: 'core' },
@@ -75,7 +66,6 @@ const groups: Scope = {
   'scripts/truth/batch/lab-x.ts': { tests: ['tests/x.test.ts'], floor: 90, baseline: '', group: 'lab' },
 };
 
-/** planRuns, each run its group and Stryker arguments only: its incremental file and force have their own test. */
 function plan(...a: Parameters<typeof planRuns>) {
   const planned = planRuns(...a);
   return 'refusal' in planned ? planned : { runs: planned.runs.map(({ group, args }) => ({ group, args })) };
@@ -205,7 +195,6 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
         refusal: `npm run mutate: --mutate ${glob}: a glob needs Node 20.17 or later (path.matchesGlob); give scripts/mutation/scope.json paths, or --group`,
       });
     }
-    // A scope.json key is looked up as itself first, glob characters and all (one a glob would not match).
     const bracketed: Scope = { ...groups, 'src/[id].ts': { tests: ['tests/id.test.ts'], floor: 90, baseline: '', group: 'core' } };
     for (const glob of [null, undefined]) {
       expect(plan(['--mutate', 'src/[id].ts'], bracketed, glob)).toEqual({ runs: [{ group: 'core', args: ['--mutate', 'src/[id].ts'] }] });
@@ -243,31 +232,21 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
   });
 });
 
-/** Each group's module in `groups`. */
 const moduleOf: Record<string, string> = {
   core: 'src/a.ts', 'draw-order': 'src/ui-tree/draw-order.ts', interact: 'src/interact/i.ts', adapters: 'src/adapters/d.ts', 'ocr-fold': 'src/verify/o.ts', batch: 'scripts/truth/batch/run-y.ts', android: 'src/adapters/android-w.ts', wda: 'src/adapters/wda-v.ts', reading: 'src/ui-tree/r.ts', scene: 'src/ui-tree/s.ts', lab: 'scripts/truth/batch/lab-x.ts',
 };
 
-/** A file on the fake disk: a report, or what JSON.parse throws on it (a truncated file). */
 type OnDisk = MutationReport | Error;
 
-/**
- * A fake run: each group's Stryker result and report, and what main did, in order. With `disk` (A37), the files are
- * there, and Stryker writes the group's report as its IncrementalDiffer does: the group's own module plus every module
- * its incremental file still names; the incremental file then holds that report.
- */
 function fakeDeps(o: {
   spawned?: Partial<Record<string, Partial<Spawned>>>;
   reports?: Record<string, MutationReport | undefined>;
   scope?: Scope;
   disk?: Map<string, OnDisk>;
-  /** The lock is another run's: main gets this refusal. */
   lockedBy?: string;
-  /** The lock is found taken over when this group's update beats (the heartbeat between groups, or at its start). */
   lostAt?: string;
 } = {}) {
   const events: string[] = [];
-  /** What main did with the lock, apart from `events`: taken (its groups), each group's update, released. */
   const locks: string[] = [];
   const out: string[] = [];
   let clock = 0;
@@ -297,7 +276,6 @@ function fakeDeps(o: {
         if (file instanceof Error) throw file;
         return file;
       }
-      // No incremental file left from an earlier run.
       if (path.includes('stryker-incremental')) return undefined;
       const group = /mutation-([\w-]+)\.json$/.exec(path)?.[1] ?? '';
       if (o.reports !== undefined && group in o.reports) return o.reports[group];
@@ -473,7 +451,6 @@ describe('main — the groups one after the other, the run failing if any fails 
     expect(await main(['--group', 'all'], refused.deps)).toBe(2);
     expect(refused.events).toEqual([]);
     expect(refused.out).toEqual(['E npm run mutate: --group all: not a group (core, draw-order, interact, adapters, ocr-fold, batch, android, wda, reading, scene or lab)']);
-    // scope.json as read: its group not yet checked.
     const unchecked: Scope = JSON.parse(JSON.stringify({ ...groups, 'src/b.ts': { tests: ['tests/b.test.ts'], floor: 90, baseline: '', group: 'x' } }));
     const bad = fakeDeps({ scope: unchecked });
     expect(await main([], bad.deps)).toBe(2);
@@ -481,9 +458,6 @@ describe('main — the groups one after the other, the run failing if any fails 
     expect(bad.out).toEqual(['E npm run mutate: src/b.ts: group "x" in scripts/mutation/scope.json is not core, draw-order, interact, adapters, ocr-fold, batch, android, wda, reading, scene or lab']);
   });
 });
-
-// A37: a cold run is cold. Stryker (its IncrementalDiffer) keeps every mutant of its incremental file that this run
-// did not produce, --force or not: a module the file names but the group no longer mutates comes back in the report.
 
 describe('main — one mutation run at a time: the lock (A193)', () => {
   it('taken for the planned groups before any file is touched, updated as each group starts, released at the end', async () => {
@@ -544,7 +518,6 @@ describe('main — a lock taken over while the run goes stops it at the next gro
 describe('main — a leftover incremental file cannot fail a run (A37)', () => {
   const moved = 'src/adapters/android-chooser.ts';
   const inc = 'reports/mutation/stryker-incremental-core.json';
-  // An incremental file from before the module moved to android (A27): it names a module core no longer has.
   const stale = (): MutationReport => ({
     files: { 'src/a.ts': { mutants: mutants({ Killed: 10 }) }, [moved]: { mutants: mutants({ Killed: 3 }) } },
   });
@@ -625,7 +598,6 @@ describe('spawnBounded — a group\'s Stryker in a process group of its own, bou
     const dir = mkdtempSync(join(tmpdir(), 'mutate-bound-'));
     try {
       const pidFile = join(dir, 'grandchild');
-      // The grandchild ignores SIGTERM: only the SIGKILL to the group once its leader has gone ends it.
       const grandchild = JSON.stringify("process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)");
       const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', ${grandchild}], { stdio: 'ignore' });
         require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setInterval(() => {}, 1000);`;
@@ -644,7 +616,7 @@ describe('spawnBounded — a group\'s Stryker in a process group of its own, bou
       const signals = new EventEmitter();
       const running = spawnBounded(process.execPath, process.cwd(), signals)(['-e', 'setInterval(() => {}, 1000)'], quiet, 5000);
       await new Promise((r) => setTimeout(r, 200));
-      signals.emit(signal, signal); // as node calls a signal's listener
+      signals.emit(signal, signal);
       expect(await running).toEqual({ status: null, signal, timedOut: false, interrupted: true });
       expect([signals.listenerCount('SIGINT'), signals.listenerCount('SIGTERM')]).toEqual([0, 0]);
     });

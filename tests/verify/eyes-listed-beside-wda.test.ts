@@ -17,8 +17,6 @@ import { usableOf } from '../helpers/pixels.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// WHAT REACT NATIVE MOUNTS BESIDE A `testID` VIEW, UNDER WebDriverAgent, on the corpus' captures
-// (iPhone 17 simulator, iOS 27.0; ADR 0015, 0019 and 0024, their amendments of 2026-12-23).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -48,7 +46,6 @@ const tap = async (cell: CellId, tag: string) => {
 const colour = async (cell: CellId, tag: string, expected: string) => new Verifier(await fakeOf(cell), { pollMs: 300 }).assert({ element: { id: `lab.${cell}.${tag}` }, color: { expected }, timeout: '1s' });
 
 describe('rn-wrapper under WDA', () => {
-  // `seen`: what the screenshot shows at the target, its cover's own colour.
   it.each([
     ['K', '#263238'],
     ['V', '#BFAEE0'],
@@ -62,7 +59,6 @@ describe('rn-wrapper under WDA', () => {
     const shots = vi.spyOn(fake, 'screenshot');
     await expect(tapElement(fake, `id:"lab.rn-wrapper.${tag}"`, { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).rejects.toThrow('see a screenshot');
     await expect(scrollUntilVisible(fake, `id:"lab.rn-wrapper.${tag}"`, { maxSwipes: 2, timeoutMs: 2_000, settleMs: 1, eyes: eyesOn(fake) })).rejects.toThrow(`lab.rn-wrapper.${tag}.cover`);
-    // Held whole by its cover, it shows no band beside it for the eyes to know it by.
     expect(shots).not.toHaveBeenCalled();
   });
 
@@ -137,8 +133,7 @@ describe('rn-row under WDA: a row and the link listed beside it', () => {
   });
 });
 
-// The run is a sort check: one row whose link starts a few points above it must not unmark the covers beside it. The
-// row, its link and its title are added in the test, at rn-row T's offsets; no capture shows the two cells in one run.
+// The row, its link and its title are added here: no capture shows the two cells in one run.
 it('rn-banner with a row and its link added: each cover still covers', async () => {
   const raw = JSON.parse(await readFile(fileOf('rn-banner', 'wda.json'), 'utf8')) as { value?: object };
   type El = { rawIdentifier?: string | null; children?: El[] };
@@ -159,9 +154,6 @@ it('rn-banner with a row and its link added: each cover still covers', async () 
   }
 });
 
-// THE FLAGS' RULE, each condition from both sides, on trees built here.
-// WDA's two flags of a target and what lies beside it, on made trees with the lab's frames: a target header in its slot's
-// frame, or under its cover's. Each shape the captures leave with two explanations is judged as with no flag at all.
 describe('WDA\'s flags of a target and of a frame beside it', () => {
   const TARGET = { x: 31, y: 652, width: 340, height: 44 };
   const BEYOND = { x: 31, y: 646, width: 340, height: 50 };
@@ -169,7 +161,6 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
   const box = (more: Partial<UiNode>): UiNode => node({ role: 'container', rect: BEYOND, sourceVisible: true, ...more });
   const HIDDEN: Partial<UiNode> = { sourceVisible: false, sourceAccessible: true };
   const FRAME = box({ identifier: 'f' });
-  /** What `exposure` says of a target listed after `before` and before `after`, `root` past the list. */
   const seen = ({ target = HIDDEN, before = [FRAME], after = [], root = [], list = {} }: { target?: Partial<UiNode>; before?: UiNode[]; after?: UiNode[]; root?: UiNode[]; list?: Partial<UiNode> } = {}) => {
     const t = node({ role: 'container', identifier: 't', rect: TARGET, ...target });
     const run = node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: [...before, t, ...after], ...list });
@@ -238,11 +229,9 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
   it('a button past the list over the target\'s centre: the frame stays a cover, and no tap is moved under it', () => {
     const fab = box({ role: 'button', identifier: 'fab', rect: { x: 173, y: 646, width: 56, height: 56 } });
     expect(seen({ root: [fab] })).toEqual({ covers: ['f untold', 'fab drawn'], tapAt: undefined, clearOf: 0 });
-    // Explained by the image that fills it, the frame is no cover, but the tap still keeps off it.
     const image = box({ role: 'image', rect: TARGET });
     expect(seen({ after: [image], root: [fab] })).toEqual({ covers: ['fab drawn'], tapAt: undefined, clearOf: 1 });
     expect(seen({ after: [image] }), 'no tap to move').toMatchObject({ covers: [], tapAt: { moved: false }, clearOf: 0 });
-    // A target that is shown lies on its wrapper: the tap moves as with no flag.
     expect(seen({ target: { sourceVisible: true, sourceAccessible: true }, root: [fab] }).tapAt).toMatchObject({ moved: true });
   });
 
@@ -264,7 +253,6 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
       expect(covers({ target: SHOWN, before: [], after: [hidden({ value: '50%' })] })).toEqual(['f drawn']);
     });
     it('hidden by what else is shown over all of it, to within 2 points of rounding: it may be a cover filled by its content', () => {
-      // The fill as an image, which no frame of its size wraps.
       const by = (...fill: Partial<UiNode['rect']>[]) => covers({ target: SHOWN, before: [], after: [hidden(), ...fill.map((r) => box({ role: 'image', identifier: 'i', rect: at(r, INSIDE), sourceVisible: true }))] }).includes('f drawn');
       const wide = { x: 30, width: 342 };
       expect(by(wide)).toBe(true);

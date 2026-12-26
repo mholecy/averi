@@ -12,19 +12,6 @@ import {
   REQUIRED_CONFIG_AND_ENV,
 } from '../../src/flow/tool-config.js';
 
-/**
- * flow/tool-config.ts at its own level: the policy vocabulary, the one read
- * it drives, and the pure iOS settings over what was read. Real files in a
- * temp dir, no device; tests/mcp/tools.test.ts pins the same policies
- * through the protocol, and that each tool reads the file once.
- *
- * The read's half of the iOS settings (android never reads, missing →
- * undefined, invalid → throws naming the file) is loadForCall's
- * `none`/`optional` rows below, and mcp/config-policy.ts's `onIos` entries
- * tie the two together (that table is pinned in
- * tests/mcp/config-policy.test.ts).
- */
-
 let dir: string;
 let stderr: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
@@ -43,7 +30,6 @@ const write = async (content: string, name = 'averi.yaml') => {
 };
 const missing = () => join(dir, 'no-such.yaml');
 const VALID = 'app:\n  android: { package: md.bank.app, activity: .MainActivity }\n  ios: { bundleId: md.bank.app, treeSource: wda }\n';
-/** Present, and not a config: `app` is required. */
 const INVALID = 'flows: 12\n';
 const said = (): string[] => stderr.mock.calls.map((c: unknown[]) => String(c[0]));
 
@@ -62,9 +48,6 @@ describe('loadForCall — the one read of a tool call, judged by its policy', ()
     await expect(loadForCall(OPTIONAL_CONFIG, path)).rejects.toThrow(path);
   });
 
-  // Only a MISSING file is no config. Any other read error —
-  // here a directory where the file should be — fails the call under
-  // `optional` too, naming the file, rather than passing for "no averi.yaml".
   it('optional: a read error other than a missing file (a directory at the path) fails naming the file, EISDIR', async () => {
     const path = join(dir, 'averi.yaml');
     await mkdir(path);
@@ -110,7 +93,6 @@ describe('loadForCall — the one read of a tool call, judged by its policy', ()
     expect(said()).toContain('averi: loaded AVERI_TOOL_CONFIG_TEST from .env.averi');
   });
 
-  /** The key under a pinned `treeSource: idb` is inert — said on stderr once per file, by every loader. */
   describe('the inert-key note', () => {
     const INERT = 'app:\n  ios: { bundleId: md.bank.app, treeSource: idb, keyboardDismiss: [{ accessory: true }] }\n';
     const notes = () => said().filter((line) => line.includes('keyboardDismiss'));
@@ -127,10 +109,6 @@ describe('loadForCall — the one read of a tool call, judged by its policy', ()
   });
 });
 
-/**
- * One derivation for both fields (K3): every row pins the WHOLE two-field
- * result, so a value leaking from one field into the other fails.
- */
 describe('iosToolSettings — the iOS settings of a config already read', () => {
   const NONE = { treeSource: undefined, dismissals: undefined };
   const cfg = (yaml: string) => parseConfig(yaml);

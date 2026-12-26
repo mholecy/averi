@@ -13,15 +13,10 @@ vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'))
 beforeEach(() => (useVirtualTime(), resetSleeps()));
 afterEach(() => void vi.useRealTimers());
 
-/**
- * A press must be seen to have done something before the next one goes out sooner than two dumps let it (ADR 0050).
- * `go` starts a request without a word; `load` ms later a new screen has a `go` of its own, elsewhere.
- */
 const button = (id: string, y: number, text = id): Shown => ({ id, text, rect: { x: 0, y, width: 400, height: 100 } });
 const DELAYS = [500, 1000, 1500, 2000, 2500, 3000, 3500];
 type Act = (adapter: DeviceAdapter) => Promise<unknown>;
 
-/** Which `go` each press hit, and when, counted from the first; `during` is what the first screen shows while the request runs. */
 async function presses(act: Act, o: { by?: Parameters<typeof timedAndroid>[0]; load: number; during?: readonly Shown[] }): Promise<{ hit: string[]; at: number[] }> {
   let first = Infinity;
   const hit: string[] = [];
@@ -92,11 +87,9 @@ describe('a second press on the same target', () => {
   });
 
   it('with less time than that, reads once more when the time is up', async () => {
-    // One read within the time, and a pair that agrees within it.
     for (const timeoutMs of [1_000, 2_000]) {
       const act: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs }));
       expect((await presses(act, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(4_000);
-      // The answer came while it waited and moved the target: one read more agrees with its new place.
       expect((await presses(act, { load: 3_000 })).hit).toEqual(['first', 'second']);
     }
   });
@@ -188,7 +181,6 @@ describe('a press elsewhere', () => {
 });
 
 describe('type_pin on a keypad', () => {
-  /** The presses' times for `1122`, the dots shown as a text or not at all. */
   async function pin(dots: boolean): Promise<number[]> {
     const at: number[] = [];
     let last = -Infinity;
@@ -214,7 +206,6 @@ describe('type_pin on a keypad', () => {
 });
 
 describe('the first look after an action', () => {
-  /** A step that passes on the screen as it was: does it, when the answer comes `load` ms after the action? */
   async function passes(by: 'reader' | 'dump', load: number, steps: string): Promise<boolean> {
     let first = Infinity;
     const { adapter } = timedAndroid(
@@ -244,7 +235,7 @@ flows:
           expect(await passes('reader', load, `${act}, ${step}`)).toBe(false);
         }
         expect(dumps).not.toContain(true);
-        expect(await passes('reader', 1e6, `${act}, ${step}`)).toBe(true); // the step itself passes
+        expect(await passes('reader', 1e6, `${act}, ${step}`)).toBe(true);
       });
     }
   }

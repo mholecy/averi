@@ -11,22 +11,12 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 import { decided, failureOf, play, resultOf, sends, strokesToward, type Row } from '../helpers/rounds.js';
 
-/**
- * The END TURN (interact/course.ts#EndTurn; lab note LV4,
- * docs/bugs/2026-10-17-lab-ios-scroll-until-never-turns-toward-a-target-past-the-far-edge-when-no-stroke-moved-the-list.md)
- * and the end proof it rests on (#Observed.ends, interact/stroke-plan.ts#strokedContent, ui-tree/scroll-clips.ts#Clips.contentToward),
- * over the real WDA capture of the lab app's `scroll-bounded` at rest: `lower` (0,380 402x180) at its top, its content
- * listed at 0,380 402x1300, F at 51,1380 300x64 — 820 pt below what `lower` shows. A moved read is that capture with
- * `lower`'s content shifted up by the offset, as WDA lists a scrolled UIScrollView's content.
- */
-
 const CAPTURE = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-scroll-bounded.json', import.meta.url), 'utf8'));
 const LOWER: Rect = { x: 0, y: 380, width: 402, height: 180 };
 const F = 'lab.scroll-bounded.F';
 type Rules = RoundRules & { screen: { width: number; height: number } };
 const IPHONE: Rules = { direction: 'up', fully: false, maxSwipes: 6, timeoutMs: 15_000, screen: { width: 402, height: 874 } };
 
-/** The capture with `lower` scrolled to `offset`: every node under it moved up by that much. */
 function scrolled(offset: number): UiNode {
   const shift = (n: UiNode, by: number): UiNode => ({ ...n, rect: { ...n.rect, y: n.rect.y - by }, children: n.children.map((c) => shift(c, by)) });
   const walk = (n: UiNode): UiNode =>
@@ -34,7 +24,6 @@ function scrolled(offset: number): UiNode {
   return walk(CAPTURE);
 }
 
-/** One read of `lower` at `offset`, finding `id`. */
 const at = (offset: number, id = F): Row => {
   const tree = scrolled(offset);
   return { tree, found: [...everyNode(tree)].filter((n) => n.identifier === id) };
@@ -46,7 +35,6 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
     expect(clips.contentToward(LOWER, 'top')).toMatchObject({ kind: 'ends', view: { rect: LOWER } });
     expect(clips.contentToward(LOWER, 'bottom')).toEqual({ kind: 'listed' });
     expect(sceneOf(scrolled(300)).clips.contentToward(LOWER, 'top')).toEqual({ kind: 'listed' });
-    // No scroll view of that rect in the tree: nothing to say.
     expect(clips.contentToward({ x: 0, y: 0, width: 10, height: 10 }, 'top')).toBeUndefined();
   });
 
@@ -68,7 +56,6 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
     const { clips } = sceneOf(tree);
     expect(clips.contentToward(carousel, 'bottom')).toEqual({ kind: 'listed' });
     expect(clips.contentToward(carousel, 'top')).toEqual({ kind: 'listed' });
-    // Along its axis it does: nothing of it left of its left edge.
     expect(clips.contentToward(carousel, 'left')).toMatchObject({ kind: 'ends', view: { rect: carousel } });
   });
 
@@ -91,7 +78,6 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
     const seen = seeRead(startStrokes(), { facts, keyboard: undefined, target: f });
     const plan = planStroke(seen, { kind: 'full', toward: 'up', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: f } });
     expect(sends(plan).box).toEqual(LOWER);
-    // Planned, not sent: no stroke went over anything yet.
     expect(strokedContent(plan.memory, facts, 'up')).toBeUndefined();
     const sent = strokeSent(plan.memory);
     expect(strokedContent(sent, facts, 'up')).toMatchObject({ kind: 'ends', view: { rect: LOWER } });
@@ -104,8 +90,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     const rows = [at(0), at(0), at(260), at(520), at(780), at(930), at(930)];
     const played = play(IPHONE, rows);
     expect(strokesToward(played)).toEqual(['up', 'down', 'down', 'down', 'down']);
-    // The turned strokes keep the full reach: no fling carried F past — it was never near.
-    // (The last is shortened to what F still needs once a stroke was measured to carry it: course.ts#stillNeeds, LV5.)
     expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [decided(s)] : [])).slice(0, 4)).toMatchObject([{ reach: 1 }, { reach: 1 }, { reach: 1 }, { reach: 1 }]);
     expect(played.outcome).toMatchObject({ kind: 'visible', swipes: 5, endTurn: { way: 'up', to: 'down', after: 1, unmoved: 1 } });
     expect(describeScrollResult(resultOf(played))).toBe(
@@ -124,7 +108,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
   });
 
   it('a stroke that moved nothing over a scroll view whose content runs on that way is no proof (a stroke not taken): the caller\'s way twice, no turn, the failure advising the other way', () => {
-    // `lower` scrolled 300: 300 pt of its content lies above its top; F (now at 1080) still below.
     const played = play(IPHONE, [at(300), at(300), at(300)]);
     expect(strokesToward(played)).toEqual(['up', 'up']);
     expect(played.outcome).not.toHaveProperty('endTurn');
@@ -154,7 +137,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
   });
 
   it('once only: strokes the other way that the tree then shows at that end too stop on the proof, not turn back again', () => {
-    // A replayed tree never moves: down is not at its end, so the two-stroke rule ends it — no second turn.
     const played = play(IPHONE, [at(0), at(0), at(0), at(0)]);
     expect(strokesToward(played)).toEqual(['up', 'down', 'down']);
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', lastStroke: 'down' }, endTurn: { way: 'up', to: 'down' } });
@@ -180,7 +162,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     + 'nothing): it is no candidate, so the strokes go over the screen box and two unchanged trees end the call',
   () => {
     const title = node({ role: 'text', label: 'Title', rect: { x: 0, y: 50, width: 402, height: 40 } });
-    // As WDA lists an empty table: a wrapper at its frame, then its two scroll indicators, each with its bare thumb.
     const frame = { x: 0, y: 100, width: 402, height: 700 };
     const bar = (label: string, rect: Rect, thumb: Rect): UiNode =>
       node({ role: 'container', label, value: '0 %', rect, children: [node({ role: 'container', rect: thumb })] });
@@ -195,7 +176,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     const empty = node({ role: 'container', unclippedFrames: true, rect: screen, children: [title, list] });
     const row: Row = { tree: empty, found: [] };
     const played = play({ ...IPHONE, direction: 'down', maxSwipes: 4 }, [row, row, row]);
-    // Over the screen box, not the list's 201,660 → 201,240.
     const box = { from: { x: 201, y: 699 }, to: { x: 201, y: 175 } };
     expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []))).toEqual([box, box]);
     expect(strokesToward(played)).toEqual(['down', 'down']);
@@ -207,7 +187,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
 
   it('a target not in the tree over a list of rows that name nothing (A188): stroked inside the list, which ends the '
     + 'call at its end', () => {
-    // React Native's bare rows as the lab measured them, the content `up` points on.
     const listed = (up: number): Row => {
       const tree = parseWdaSource(readFileSync(new URL('../../docs/truth/live-records/ios-measure/a188/rn-bare-rows.wda.json', import.meta.url), 'utf8'));
       const list = [...everyNode(tree)].find((n) => n.role === 'scrollable')!;
@@ -220,7 +199,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     };
     const end = 2305 - 751;
     const played = play({ ...IPHONE, direction: 'down', maxSwipes: 6 }, [listed(0), listed(800), listed(end), listed(end)]);
-    // The list is 0,124 402x751: over the screen box the strokes would run 201,699 → 201,175.
     const stroke = { from: { x: 201, y: 724 }, to: { x: 201, y: 274 } };
     expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []))).toEqual([stroke, stroke, stroke]);
     expect(failureOf(played, 'id:"nope"').message).toContain('ending at its bottom — content exhausted');
@@ -250,7 +228,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     const bare = (rect: Rect, content: Rect): UiNode => node({ role: 'scrollable', rect, children: [node({ role: 'container', rect: content })] });
     const carousel = (y: number, height: number) => bare({ x: 0, y, width: 402, height }, { x: 0, y, width: 1400, height });
     const list = bare({ x: 0, y: 600, width: 402, height: 200 }, { x: 0, y: 600, width: 402, height: 2000 });
-    // As WDA lists UIKit's table of bare rows: nothing but a scroll bar.
     const frame = { x: 0, y: 300, width: 402, height: 574 };
     const table = node({ role: 'scrollable', scrollAxis: 'vertical', rect: frame, children: [
       node({ role: 'container', label: 'Vertical scroll bar, 3 pages', value: '0 %', rect: { x: 369, y: 300, width: 30, height: 540 },
@@ -266,7 +243,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     expect(strokes([carousel(100, 150), table], 'down')).toEqual([down]);
     expect(strokes([carousel(100, 150), table], 'right')).toEqual([{ from: { x: 322, y: 175 }, to: { x: 80, y: 175 } }]);
     expect(strokes([list], 'right')).toEqual([right]);
-    // The larger carousel does not take the smaller list's strokes, nor the list the carousel's.
     expect(strokes([carousel(100, 400), list], 'down')).toEqual([{ from: { x: 201, y: 760 }, to: { x: 201, y: 640 } }]);
     expect(strokes([carousel(100, 150), list], 'right')).toEqual([{ from: { x: 322, y: 175 }, to: { x: 80, y: 175 } }]);
   });
@@ -295,18 +271,13 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
   });
 
   it('a list still settling proves nothing: a read the stroke left moving (a bounce at its top) is no proof; the next read that finds it still is', () => {
-    // At(-20): the content pulled 20 pt down past its top — it still lists nothing above `lower`, but it moved.
     const played = play({ ...IPHONE, maxSwipes: 8 }, [at(0), at(-20), at(0), at(0), at(260), at(520), at(780), at(930), at(930)]);
     expect(strokesToward(played)).toEqual(['up', 'up', 'up', 'down', 'down', 'down', 'down']);
     expect(played.outcome).toMatchObject({ kind: 'visible', endTurn: { way: 'up', to: 'down', after: 3, unmoved: 1 } });
-    // Not "3 swipes up did not move it": the first two did (the bounce).
     expect(describeScrollResult(resultOf(played))).toMatch(/; 3 swipes up, the last of which did not move it — the tree lists the content of scrollable \(0,380 402x180\) ending at its top — so averi turned down/);
   });
 
   it('a read a whole point off, as WDA rounds a list resting a third of a point off its top, is a read that did not move: the end proven after ONE stroke (measured live)', () => {
-    // Round 7 (A1).
-    // Measured on the lab simulator, one stroke up at `lower`'s top each: F 51,1381 300x64 over content 0,381 402x1300
-    // (the origin rounded up), or F 51,1380 300x65 over 0,380 402x1301 (the size rounded up) — never more than a point.
     const grown = (offset: number): Row => {
       const tree = scrolled(offset);
       const grow = (n: UiNode): UiNode => {
@@ -323,7 +294,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
       expect(played.outcome).toMatchObject({ kind: 'visible', endTurn: { way: 'up', to: 'down', after: 1, unmoved: 1 } });
       expect(describeScrollResult(resultOf(played))).toMatch(/; 1 swipe up did not move it — the tree lists the content of scrollable \(0,380 402x180\) ending at its top — so averi turned down/);
     }
-    // Two points off is motion: no proof on that read.
     expect(strokesToward(play(IPHONE, [at(0), at(-2), at(-2), at(260)])).slice(0, 3)).toEqual(['up', 'up', 'down']);
   });
 
@@ -337,8 +307,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
   });
 
   it('the target past the far edge of ANOTHER scroll view than the one proven at its end: no turn — the proof ends the scroll, naming the side', () => {
-    // The second read lists F at the same rect, but under `upper` (0,110 402x220), past ITS bottom; `lower`, the one
-    // the stroke went over, still lists its content ending at its top.
     const moved = (): Row => {
       const tree = scrolled(0);
       let f: UiNode | undefined;
@@ -360,8 +328,6 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
   });
 
   it('a flush probe that moves nothing is no proof of an end: the stop it checks is reported checked, never "content exhausted"', () => {
-    // A clipping list (Android's mark, on a tree of unclipped frames, so both questions can be asked of one tree): its
-    // first row flush with its top, the list listing nothing above it — `fully: true` probes up, and as that held, once more (T12).
     const list: Rect = { x: 0, y: 300, width: 402, height: 400 };
     const row = node({ role: 'button', identifier: 'first', rect: { x: 0, y: 300, width: 402, height: 64 } });
     const tree = node({

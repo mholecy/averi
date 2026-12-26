@@ -16,18 +16,8 @@ import { listedSurface, propertiesOf, type ListedProperty, type ListedTool } fro
 import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
 
 /**
- * The operation defaults a tool description quotes have one owner — the
- * module whose code applies them. A test that only compared a description with the
- * constant's CURRENT value would pass for a literal that happens to equal it
- * today, which is exactly the drift being ruled out; so each owner's
- * constant is replaced here with a value no description could carry by
- * accident, and the descriptions must quote THAT. A description that
- * restates the number as a literal fails, and so does one that still carries
- * the old literal beside the derived one.
- *
- * The mocks keep every other export real; the owners' own code still reads
- * their unmocked constants, which is irrelevant here — no tool is called,
- * only listed.
+ * Each owner's constant is replaced with a value no description could carry by accident: compared with the current
+ * value, a literal that happens to equal it would pass.
  */
 vi.mock('../../src/interact/resolve.js', async (orig) => ({
   ...(await orig<typeof import('../../src/interact/resolve.js')>()),
@@ -66,10 +56,6 @@ vi.mock('../../src/flow/engine.js', async (orig) => ({
   DEFAULT_ENSURE_TIMEOUT_MS: 20_250,
 }));
 
-// The presented remedy a description quotes has one owner too — ui-tree/remedy-text.ts, whose words every verb says:
-// `presentedRemedy` (of `touch` for the tap, of `pixel` for the pixel assert) and scroll_until's stop on it
-// (`presentedStop`). Replaced by sentinels the descriptions must quote; the troubleshooting reference, a file no import
-// reaches, is pinned against the real sentences (`actualSentences`).
 vi.mock('../../src/ui-tree/remedy-text.js', async (orig) => ({
   ...(await orig<typeof import('../../src/ui-tree/remedy-text.js')>()),
   presentedRemedy: (purpose: 'touch' | 'pixel', layer?: { kind: string; label?: string }) =>
@@ -84,7 +70,6 @@ vi.mock('../../src/verify/pixel-text.js', async (orig) => ({
   TOO_THIN_IN_ITS_SCROLL_VIEW: '<the scroll view\'s thin-sliver miss, as verify/pixel-text.ts renders it>',
 }));
 
-// The pixel slack a description quotes (a sliver no thicker than it, an overlap no thicker than it) has one owner too.
 vi.mock('../../src/ui-tree/geometry.js', async (orig) => ({
   ...(await orig<typeof import('../../src/ui-tree/geometry.js')>()),
   PIXEL_OVERLAP_SLACK: 2.25,
@@ -107,12 +92,6 @@ afterAll(async () => close());
 const description = (tool: string): string => tools.get(tool)?.description ?? '';
 const property = (tool: string, name: string): ListedProperty => propertiesOf(tools.get(tool))[name] ?? {};
 
-/**
- * One tool's section of the full reference (skill/references/tools.md, `## \`<tool>\`` to the next `## `), its
- * bullets joined back into running text: the tool's whole behaviour, of which its description keeps the rules. Pinned
- * against the owners' REAL sentences and numbers — the mocks above reach only the descriptions, no import reaches the
- * file — as troubleshooting.md is.
- */
 const full = (tool: string): string => (referenceSection(`\`${tool}\``) ?? '').replace(/\n- /g, ' ');
 
 describe('tool descriptions quote each operation default from its owner', () => {
@@ -187,10 +166,8 @@ describe('tool descriptions quote each operation default from its owner', () => 
     expect(description('launch_app')).toContain(
       "iOS: returns once the tree source names the launched app (idb: the tree's Application label; WebDriverAgent: its active app, once WDA is running)",
     );
-    // One piece of advice wherever a launch's wait is quoted (ios-foreground.ts#unchecked): the screenshot switches first.
     expect(description('launch_app')).toContain('a ⚠ line means it never saw the app — read again before trusting a read (the screenshot switches before the tree).');
     expect(description('launch_app')).not.toContain('compare with screenshot');
-    // A41d: the first launch with WebDriverAgent brings it up first; under wda its failure fails the launch.
     expect(description('launch_app')).toContain(
       'With WebDriverAgent (treeSource auto/wda, build cached) the first launch on a simulator brings WDA up first (seconds, ≤ 60 s); ' +
         'once WebDriverAgent is the source, one that cannot come up fails the launch with nothing wiped or launched.',
@@ -239,7 +216,6 @@ describe('tool descriptions quote each operation default from its owner', () => 
     }
     expect(full('launch_app')).toContain('`treeSource: wda`: until WebDriverAgent names the launched bundle as its active app');
     expect(troubleshooting).toContain('**iOS `⚠ … after launching <app>, WebDriverAgent still read <other> as the active app …`**');
-    // The correction (ios-foreground.ts#notInFront): the screenshot switches before the tree does.
     expect(troubleshooting).not.toContain('If it shows the launched app, its on-screen name differs from its Info.plist name (a localized display name) and you can go on.');
     expect(troubleshooting).toContain('The screenshot does not settle it: it shows the launched app before idb\'s tree does.');
     expect(troubleshooting).toContain('averi could not tell which app the tree shows, and the parentheses say why. The tree may still be the previous app\'s. Read again before you trust a read (the screenshot switches before the tree).');
@@ -280,12 +256,6 @@ describe('tool descriptions quote each operation default from its owner', () => 
   });
 });
 
-/**
- * What the descriptions say an idb tree's keyboard does (ADR 0006): idb marks
- * no keyboard, but its band, read by its shape, is a keyboard line for the
- * tap, scroll_until and the pixel assert alike — no description may say
- * nothing changes under idb.
- */
 describe('tool descriptions on idb\'s keyboard band', () => {
   it('scroll_until judges against the band: viewport above it, swipes above it, no centre below it', () => {
     expect(full('scroll_until')).toContain('With the soft keyboard up (Android; iOS with treeSource: wda, or idb\'s band read by its shape) the viewport is the screen ABOVE it');
@@ -314,12 +284,6 @@ describe('tool descriptions on idb\'s keyboard band', () => {
   });
 });
 
-/**
- * The structural row's trade-off (draw-order.ts NOT_DRAWN.structural, FRAME_EXCUSES), said where a refusal beside a
- * floating action button is read: which wrappers with children count as a cover, as the code excuses them — the
- * screen's size (`screenSizedHost`), an unlabelled, unvalued one holding the target with its whole scroll view, or one
- * with no identifier holding only empty frames.
- */
 describe('tool descriptions on a wrapper counted as a cover', () => {
   it('tap says when a wrapper with children covers, and that a FAB\'s host can be refused — what to do said once, in the refusal\'s quoted hint', () => {
     expect(full('tap')).toContain(
@@ -356,10 +320,6 @@ describe('tool descriptions on a wrapper counted as a cover', () => {
   });
 });
 
-/**
- * The owners' real presented sentences — the mocks above replace them for the descriptions — for the troubleshooting
- * reference, which quotes them as text: derived from the code, never typed out here.
- */
 async function actualSentences(): Promise<{
   PRESENTED_OVER: string;
   PRESENTED_STOP: string;
@@ -377,12 +337,10 @@ async function actualSentences(): Promise<{
   return { PRESENTED_OVER, PRESENTED_STOP, PRESENTED_OVER_THE_ELEMENT, OFF_THE_SCREEN, TOO_THIN_ON_THE_SCREEN, OUTSIDE_ITS_SCROLL_VIEW, TOO_THIN_IN_ITS_SCROLL_VIEW };
 }
 
-/** The real pixel slack, for the troubleshooting reference (no import reaches it). */
 async function actualSlack(): Promise<number> {
   return (await vi.importActual<typeof import('../../src/ui-tree/geometry.js')>('../../src/ui-tree/geometry.js')).PIXEL_OVERLAP_SLACK;
 }
 
-/** A screen presented over the target (ADR 0018): the tap's and scroll_until's own sentences, and the troubleshooting entry. */
 describe('tool descriptions on a screen presented over the target', () => {
   const TROUBLESHOOTING = readFileSync(new URL('../../skill/references/troubleshooting.md', import.meta.url), 'utf8');
   const TAP_SENTINEL = '<the presented remedy, as ui-tree/remedy-text.ts renders it for "touch">';
@@ -410,17 +368,14 @@ describe('tool descriptions on a screen presented over the target', () => {
   it('tap: the general remedy defers to it, and its refusal says to close the screen first; a host with children is no such screen', async () => {
     const { PRESENTED_OVER } = await actualSentences();
     expect(full('tap')).toContain('with less showing it is REFUSED, naming the cover, nothing tapped — scroll_until it first, unless the cover is a screen presented over the target (below), ');
-    // …or neither the target nor its cover lies in a scroll view (D87): no scroll moves either, none advised.
     expect(full('tap')).toContain(
       'or neither the target nor the cover lies in a scroll view (the tree lists none above either: a bar pinned over a screen that does not scroll) — then "no scroll moves it out from under that: neither lies in a scroll view", advising no scroll',
     );
     expect(full('scroll_until')).toContain('Under an element drawn over it where neither lies in a scroll view (as for tap — the tree lists none above either), it stops before any swipe');
-    // D88: the same for a strip cut by an element drawn after it.
     expect(full('tap')).toContain(
       'or scroll_until it out from under that element — unless neither the control nor that element lies in a scroll view (the tree lists none above either: a bar pinned over a screen that does not scroll), then "no scroll moves it out from under that: neither lies in a scroll view", advising no scroll',
     );
     expect(full('scroll_until')).toContain('Where neither the control nor that element lies in a scroll view (as for tap — the tree lists none above either), it stops before any swipe instead');
-    // …or a cover whose order the tree does not tell (iOS's reading order): one screenshot tells it (ADR 0024); no scroll advised either.
     expect(full('tap')).toContain('averi then takes ONE screenshot and compares the two controls\' colours where they overlap and beside it: the target seen on top is tapped as usual; ');
     expect(full('tap')).toContain('"under …, drawn over it as a screenshot shows (the two are listed in reading order)" — close a menu or popover first, no scroll; ');
     expect(full('tap')).toContain('"overlapped by …, the two listed in reading order: which is drawn on top is not told" and why the screenshot could not tell, advising no scroll (if the target is the one on top, tap it by coordinates). ');
@@ -462,7 +417,6 @@ describe('tool descriptions on a screen presented over the target', () => {
   });
 
   it('tap, assert and the troubleshooting reference: an assert and a flow\'s wait: beneath a window listed alone say the presented remedy, as the tap does', () => {
-    // The note is miss.ts's (missNote, quoted by the descriptions from its owner), one phrase with no parenthesis inside.
     const note = 'a dialog is presented over it, and the tree lists only that window — close it first';
     expect(full('assert')).toContain(`the parenthesis names it instead: "(${note})"`);
     expect(full('tap')).toContain(`(a flow's wait: on an element says "(${note})" beneath its "Timed out …", every assert's "not found within …" after it)`);
@@ -565,16 +519,11 @@ describe('tool descriptions on a screen presented over the target', () => {
     expect(TROUBLESHOOTING).toContain(`- **\`color\`/\`ocr\` fails with \`${OFF_THE_SCREEN} (element …, screen …)\`** or`);
     expect(TROUBLESHOOTING).toContain(`the message ends \`… ${PRESENTED_OVER_THE_ELEMENT.slice(0, PRESENTED_OVER_THE_ELEMENT.indexOf(' — close it first') + ' — close it first'.length)}; …\` instead: close that screen first.`);
     expect(TROUBLESHOOTING).toContain('for `color` the part of the rect on the screen, less 12% on each side of it — the region its sampler reads');
-    // The sampler's own fact for a rect of no area, from its owner (verify/color-parity.ts#NO_AREA).
     const { NO_AREA } = await vi.importActual<typeof import('../../src/verify/color-parity.js')>('../../src/verify/color-parity.js');
     expect(TROUBLESHOOTING).toContain(`- **\`color\` fails with \`${NO_AREA} (rect …)\`**: the element's rect is collapsed to no width or no height — a node idb lists as 0x0 once scrolled off the screen`);
   });
 });
 
-/**
- * scroll_until's timeout reply (interact/scroll-text.ts#timeoutText): the troubleshooting reference quotes one
- * rendering of it, derived here from the owner — never typed out — so the entry cannot drift from the reply.
- */
 describe('troubleshooting on a scroll_until timeout', () => {
   it('quotes the reply as interact/scroll-text.ts renders it: the time spent, the budget, no swipe sent, what the read took', async () => {
     const { timeoutText } = await vi.importActual<typeof import('../../src/interact/scroll-text.js')>('../../src/interact/scroll-text.js');
@@ -583,12 +532,6 @@ describe('troubleshooting on a scroll_until timeout', () => {
   });
 });
 
-/**
- * scroll_until's end proof, the fully probe's `axis` clause and the presented touch-down on a dialog's dim
- * (interact/scroll-text.ts#endTurnText, #boundText, #flushText, #touchDownText): the troubleshooting reference quotes
- * one rendering of each, derived here from the owner — the scroll view or container elided where the entry says
- * `<scroll view>` — so an entry cannot drift from the reply.
- */
 describe('troubleshooting on scroll_until\'s end proof, unchecked axis and the dim outside a dialog', () => {
   const TROUBLESHOOTING = readFileSync(new URL('../../skill/references/troubleshooting.md', import.meta.url), 'utf8');
   const lower = node({ role: 'scrollable', rect: { x: 0, y: 380, width: 402, height: 180 } });
@@ -616,7 +559,6 @@ describe('troubleshooting on scroll_until\'s end proof, unchecked axis and the d
     const lower = { role: 'scrollable', label: null, identifier: null, rect: { x: 0, y: 1046, width: 1080, height: 495 } };
     const words = boundText({ of: 'exhausted', lastStroke: 'down', unchanged: 'tree', beside: { axis: 'vertical', strokedOver: { x: 0, y: 303, width: 1080, height: 605 }, others: [lower] } }, 2);
     const cut = words.indexOf(' — if the element lies');
-    // D78: the way out is the next call's `within`, quoted whole.
     const back = words.indexOf(' scroll_until it again with within: ');
     expect(TROUBLESHOOTING).toContain(`- **\`scroll_until … failed ${words.slice(0, cut)} — …${words.slice(back)} — …\`**`);
   });
@@ -631,12 +573,6 @@ describe('troubleshooting on scroll_until\'s end proof, unchecked axis and the d
   });
 });
 
-/**
- * The full reference (skill/references/tools.md) is prose no import reaches, so the defaults it quotes are literals:
- * each pinned here against its owner's REAL constant, as the descriptions are against the mocked one above. The
- * defaults its argument lines state (maxSwipes, timeoutMs, maxLines, the contract's tolerances) are the schemas' own
- * words, pinned with every argument line by tests/docs/tools-arguments.test.ts.
- */
 describe('the full reference quotes each operation default as shipped', () => {
   it('the settle, assert, foreground and ensure budgets and the swipe reach', async () => {
     const actual = async <T>(path: string): Promise<T> => vi.importActual<T>(path);
@@ -656,10 +592,6 @@ describe('the full reference quotes each operation default as shipped', () => {
   });
 });
 
-/**
- * What the server's instructions say once for every tool (mcp/tools.ts#serverInstructions), and the pointers that
- * send an agent from a description to the full reference: each must land on a section that exists.
- */
 describe('the server instructions and the pointers into the full reference', () => {
   it('the instructions carry the shared rules no description repeats', () => {
     expect(instructions).toContain('Double-quote a value with spaces: text:"Sign in" (text:Sign in fails at "in")');
@@ -668,8 +600,6 @@ describe('the server instructions and the pointers into the full reference', () 
     expect(instructions).toContain('Under a screen presented over the target (an alert, a sheet, a modal, an Android dialog) no scroll helps: close it first.');
     expect(instructions).toContain('An empty or bare tree is not absence: compare with screenshot.');
     expect(instructions).toContain("the averi skill's references/tools.md");
-    // A95: a selector's conditions split at any whitespace (ui-tree/selectors.ts#parseSelector); a flow names
-    // elements by spec (ui-tree/element-spec.ts#ElementSpec), never by a selector string.
     expect(instructions).toContain('ui_snapshot\'s filter): whitespace-separated conditions');
     expect(instructions).not.toContain('flows): ');
   });
@@ -682,11 +612,6 @@ describe('the server instructions and the pointers into the full reference', () 
   });
 });
 
-/**
- * The rules a description keeps because breaking them makes an agent do something wrong or unsafe — the reason the
- * descriptions stayed this long and no shorter. Each is pinned by its phrase where the agent reads it (the description,
- * a parameter's, or the server's instructions), so a later trim cannot drop one unseen.
- */
 describe('every description keeps the rules an agent must not break', () => {
   const KEPT: ReadonlyArray<readonly [tool: string, phrase: string]> = [
     ['tap', 'never the return key (it submits)'],
@@ -696,10 +621,8 @@ describe('every description keeps the rules an agent must not break', () => {
     ['type_text', 'APPENDING to pre-filled content unless clear: true deletes it first'],
     ['type_text', '"Typed … — NOT verified"'],
     ['type_text', 'FAILS the read-back, saying whether only letter case differs — never the text'],
-    // A95 (ADR 0034): a field that only adds separators passes, "reformatted" — not every mask fails.
     ['type_text', 'a mask; separators it only adds pass'],
     ['type_text', 'The keyboard is NOT dismissed afterwards'],
-    // D43 (ADR 0037's D43 amendment): what each path types, not "on both platforms" (the code points: tools.md).
     ['type_text', 'Types printable ASCII, and under WDA (`wda`, or `auto` once up) also Latin, Greek, Cyrillic and Han letters, punctuation and symbols'],
     ['type_text', 'anything else is refused before anything is sent (ADR 0037)'],
     ['scroll_until', 'Pass fully: true when the next step MEASURES the element'],
@@ -709,10 +632,8 @@ describe('every description keeps the rules an agent must not break', () => {
     ['assert', 'it fails closed naming what and where'],
     ['assert', 'is refused before any device is touched'],
     ['assert', 'pass timeout to shorten it'],
-    // A204 review: no reply says either — a tap past idb's clip succeeds, a folded ocr reading passes.
     ['tap', 'iOS idb lists no scroll view: a target past its clip may be tapped on what lies there'],
     ['assert', 'typographic punctuation and diacritics are folded (PASS with a note)'],
-    // A171: a presented layer holding only a spinner is a bare read, not a layer to close.
     ['tap', 'one holding only a spinner: "… to appear" with the bare note'],
     ['assert', '(the bare note if it holds only a spinner)'],
     ['verify', 'run the default (both) before declaring the task done'],
@@ -741,7 +662,6 @@ describe('every description keeps the rules an agent must not break', () => {
   });
 });
 
-// D43 (ADR 0037's D43 amendment): a wda project types non-ASCII, so the description does not say one set for both.
 describe('type_text says what each path types', () => {
   it('not "only printable ASCII … on both platforms"', () => {
     expect(description('type_text')).not.toMatch(/on both platforms/);
@@ -749,11 +669,6 @@ describe('type_text says what each path types', () => {
   });
 });
 
-/**
- * A95: what the shipped skill (SKILL.md and skill/references/*) says averi does, held to the code that does it — each
- * sentence the 2026-12-01 audit found stale is pinned to its owner here, so the next change of behaviour fails a test
- * instead of leaving the reference behind.
- */
 describe('the shipped skill says what averi does now', () => {
   const read = (path: string): string => readFileSync(new URL(`../../skill/${path}`, import.meta.url), 'utf8');
   const SKILL = read('SKILL.md');
@@ -763,7 +678,6 @@ describe('the shipped skill says what averi does now', () => {
     '`treeSource: wda` here means the tree is WebDriverAgent\'s — `app.ios.treeSource: wda`, or the default `auto` once WebDriverAgent came up — and `treeSource: idb` means idb\'s: pinned, or `auto` read through idb';
 
   it('tools.md and troubleshooting.md say once what `treeSource: wda` and `treeSource: idb` stand for (auto included)', () => {
-    // The fallback's line as adapters/auto-tree-source.ts#idbFallbackNote opens it.
     const fallback = `(its replies end with a \`⚠ ${idbFallbackNote('…').split(':')[0]}\` line)`;
     expect(TOOLS_MD).toContain(`${CONVENTION} ${fallback}`);
     expect(TROUBLESHOOTING).toContain(`${CONVENTION} ${fallback}`);
@@ -864,10 +778,6 @@ describe('the shipped skill says what averi does now', () => {
 });
 
 describe('a fact moved out of a description is still in skill/references/tools.md', () => {
-  /**
-   * ADR 0049's moved-facts list (A204), one phrase of tools.md's per fact: a description lost each one on the promise
-   * that its tool's tools.md section keeps it, and a later edit of tools.md that drops one fails here (A213).
-   */
   const MOVED: ReadonlyArray<readonly [tool: string, phrase: string]> = [
     ['launch_app', 'the reply then carries a ⚠ clearState line counting the wipes'],
     ['ui_snapshot', 'a 0×0 Application, for minutes on a rendered screen'],

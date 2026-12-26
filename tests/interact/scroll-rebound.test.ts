@@ -6,24 +6,11 @@ import { SETTLE_CONFIRM_READS, type RoundRules } from '../../src/interact/scroll
 import { node } from '../helpers/fake.js';
 import { failureOf, play, type Played, type Row } from '../helpers/rounds.js';
 
-/**
- * A LIST'S END THAT REBOUNDS (docs/bugs/2026-10-12-ios-scroll-until-never-reads-a-bouncing-list-end-as-exhausted.md):
- * on iOS every stroke into the end of a list drags the content and rubber-bands it back over ~0.75 s, and the read
- * after the stroke lands inside the bounce — at a different offset each time — so two unchanged reads never came and
- * a target that is not there cost the whole budget. Measured under idb on Settings › General, already at its end:
- * `About` at y 247 at rest; 0.25 s after the stroke 74, 0.5 s 235, from 0.75 s on 247 again — six identical strokes,
- * "failed after 6 swipes (maxSwipes)". Each row is one read of the flat list idb gives, `About` and the rows below it
- * laid from `top`.
- */
-
 type Rules = RoundRules & { screen: { width: number; height: number } };
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
-/** iOS: the platform flings every stroke (no drag speed). */
 const IOS: Rules = { direction: 'down', fully: false, maxSwipes: 6, timeoutMs: 15_000, strokes: 'fling', screen: { width: 402, height: 874 } };
-/** The same reads, where strokes drag rather than fling (Android). */
 const DRAGS: Rules = { ...IOS, strokes: 'drag' };
 
-/** Settings › General as idb lists it, its title fixed, `About` at `top` and the rows below it carried with it, each `height` tall; `title` the navigation title's text. */
 function general(top: number, title = 'General', height = 44): Row {
   const row = (label: string, y: number): UiNode => node({ role: 'button', label, rect: { x: 16, y, width: 370, height } });
   const tree = node({
@@ -126,13 +113,6 @@ describe('round — a list\'s end that rebounds under a fling (iOS)', () => {
   });
 });
 
-/**
- * WDA (a nested tree of unclipped frames): the lab's scroll-bounded capture, `upper` at rest at its top, asked `up` for
- * a row it does not have. A target not in the tree is stroked over the screen's own scroll view — on WDA the one
- * drawn largest, `upper` (A178, interact/scroll-read.ts#mainScrollerOf) — so the read the stroke left catches
- * `upper`'s content dragged down, and the settled read finds it back at rest, listing nothing above its top: ADR 0021 decision 2's
- * `ends` proves the end after that one stroke.
- */
 describe('round — a rebound under WDA', () => {
   const CAPTURE = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-scroll-bounded.json', import.meta.url), 'utf8'));
   const UPPER: Rect = { x: 0, y: 110, width: 402, height: 220 };

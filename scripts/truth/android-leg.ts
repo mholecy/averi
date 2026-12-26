@@ -14,31 +14,20 @@ import { exitOf, onInterrupt, serialOf, type Judged } from './measure-reader.js'
 import { keepBetter, writeAnswer } from './measure-records.js';
 import type { LabApp } from './schema.js';
 
-/**
- * What measure-android.ts's legs that keep a record of their own share (measure-wipe.ts, measure-pair.ts, measure-focus.ts): the lab
- * emulator taken by its serial and guarded, its lab apps held against this checkout's, the leg run under its bound, its
- * answer.json left in `--out` and kept, scrubbed, in ANDROID_RECORDS, and the lab apps stopped, on a Ctrl-C too. It
- * starts, restarts and wipes no device and installs no app.
- */
 export const ANDROID_RECORDS = 'docs/truth/live-records/android-measure';
 
 export type LegAnswer = { judged: Judged; answer: object };
 export interface AndroidLeg {
   leg: string;
-  /** What it measures, as its verdict line names it. */
   label: string;
-  /** The lab apps it drives. */
   apps: readonly LabApp[];
-  /** Its bound in seconds, and what the first line says of its size. */
   secs: number;
   size: string;
-  /** Its folder in ANDROID_RECORDS, `api` the device's level. */
   record(api: string): string;
   /** `kept` writes the answer as it stands, so that a leg killed midway leaves it in `--out`. */
   run(g: { serial: string; labs: Record<LabApp, AndroidLab>; over(): boolean; kept(a: LegAnswer): void }): Promise<LegAnswer>;
 }
 
-/** A leg refused before anything was done. */
 export function refused(said: string): number {
   console.error(`ERROR ${said} — nothing was done`);
   return STANDING_EXIT.nothingDone;

@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { baseOf, diffReport, goldenDiff, type FamilyFile } from '../../scripts/differential/golden-diff.js';
 import type { GoldenCheck, GoldenResult } from '../../scripts/differential/golden.js';
 
-// golden --against (scripts/differential/golden-diff.ts) over a two-run fixture: a base run, and a run after a "fix"
-// that turns one known row green, rewords one reply, drops one row, adds another, skips one for want of OCR and adds a
-// capture the base did not replay and no family counts. golden-cli.test.ts runs the command line itself.
-
 const check = (recording: string, target: string, verb: GoldenCheck['verb'], over: Partial<GoldenCheck> = {}): GoldenCheck => ({
   recording,
   target,
@@ -27,7 +23,7 @@ const BASE: GoldenResult[] = [
     check('r/a.json', 'D', 'tap'),
   ]),
   result('r/b.json', [check('r/b.json', 'A', 'ocr', { mismatch: 'read wrong: FAIL', reply: 'FAIL', kind: 'FAIL' })]),
-  // Not replayed this time (an --only run): neither its checks nor its KNOWN rows are told.
+  // Not replayed this time: neither its checks nor its KNOWN rows are told.
   result('r/c.json', [check('r/c.json', 'A', 'tap', { mismatch: 'not in the tree: x', reply: 'x', kind: 'not found' })]),
 ];
 const NOW: GoldenResult[] = [
@@ -42,14 +38,12 @@ const NOW: GoldenResult[] = [
   result('r/d.json', [check('r/d.json', 'A', 'tap'), check('r/d.json', 'B', 'tap', { mismatch: 'not in the tree: y', reply: 'y', kind: 'not found' })]),
 ];
 const RATCHET: FamilyFile[] = [
-  // `r/a.json Z tap`: a row its capture no longer asks — the ratchet fails it as fixed.
+  // Z is a row its capture no longer asks.
   { family: 'forms', known: { 'r/a.json A tap': {}, 'r/a.json B tap': {}, 'r/a.json Z tap': {}, 'r/c.json A tap': {}, 'r/d.json B tap': {} }, counts: { 'r/a.json': 3, 'r/c.json': 1 } },
   { family: 'text', known: { 'r/b.json A ocr': {} }, counts: { 'r/b.json': 1 } },
 ];
 
-/** The families' rows aggregated, as tests/differential/golden/files.ts#KNOWN is. */
 const KNOWN = Object.assign({}, ...RATCHET.map((f) => f.known)) as Record<string, unknown>;
-/** The pins: B's as the base answered it, before its rewording; r/b.json A's (skipped now) and r/c.json A's (not replayed). */
 const PINS = { 'r/a.json B tap': ['ERROR was'], 'r/b.json A ocr': ['FAIL'], 'r/c.json A tap': ['x'] };
 
 describe('golden --against: what changed since a base run (goldenDiff)', () => {

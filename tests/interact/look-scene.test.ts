@@ -5,13 +5,6 @@ import { seenLook, withNote } from '../../src/interact/keyboard-model.js';
 import { judgeRead } from '../../src/interact/scroll-read.js';
 import { FAST, hidesKeyboardOn, iosLoginFake, node } from '../helpers/fake.js';
 
-// ONE SCENE PER LOOK (ui-tree/look.ts#Look, carried by interact/keyboard-model.ts#SeenLook): a look carries its tree's
-// scene, derived on first use, and every judgement of that look reads it — the tap's (interact/tap-judgement.ts#judgeTap)
-// and the dismissal picker's (interact/keyboard-dismissal.ts#configuredStrategy) — none derives its own (the scroll read builds
-// its own look, once a read). The Look's own contract is pinned in tests/ui-tree/look.test.ts; here, that the guard's
-// looks are what the judgements read. Counted here as the walks sceneOf (ui-tree/standing.ts) makes, one per tree it is
-// handed, and the readings readKeyboard (ui-tree/keyboard-cover.ts) builds, one per look; the guard's sleeps are not
-// waited on.
 const { walked, readings } = vi.hoisted(() => ({ walked: [] as UiNode[], readings: [] as (UiNode | undefined)[] }));
 vi.mock('../../src/ui-tree/standing.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/ui-tree/standing.js')>();
@@ -65,7 +58,6 @@ describe('the keyboard guard and the dismissal: one walk per look judged', () =>
 });
 
 describe('the in-tree guard handing the target back clear: judged on its second look, not a third', () => {
-  /** Let the `n`th tree read (1-based) see the live screen changed by `change`. */
   const onRead = (fake: ReturnType<typeof iosLoginFake>, n: number, change: (live: UiNode) => void) => {
     let reads = 0;
     const real = fake.uiTree.bind(fake);

@@ -11,9 +11,6 @@ import { PINS_FILE, readPins } from '../../scripts/differential/ratchet.js';
 import { AdapterRegistry } from '../../src/mcp/registry.js';
 import type { DeviceAdapter } from '../../src/adapters/types.js';
 
-// golden.ts's command line (--only) and the side seam an older checkout is loaded through (side.ts#registry): what the
-// calibration (scripts/truth/calibrate.ts) runs golden with, at each note's before and after commit.
-
 const IOS = 'ios-iphone17-ios27';
 const ANDROID = 'android-averi_lab-api33';
 const corpus = [
@@ -77,8 +74,6 @@ describe("an older side's registry (side.ts#registry)", () => {
     return root;
   }
 
-  // The constructor is told by its behaviour, not by a sibling export: the new one without `defaultDiscovery`, the old
-  // one with it.
   it('since the discovery seam (8413120): constructed with { factory, discovery }', async () => {
     const root = await fakeSide(`
       export const defaultFactory = () => undefined;
@@ -173,11 +168,9 @@ describe('golden --json: a fault reaches the check (checkOf)', () => {
     expect(c.mismatch).toBeUndefined();
     expect(c.calls).toEqual(['idb ui tap 1 2']);
     expect('faults' in checkOf('r/a.json', 'A', 'tap', 'Tapped', undefined, { reply: 'Tapped id:"a"', device: ['idb ui tap 1 2'] })).toBe(false);
-    // What the row read, carried only where the row gives it (Expectation.read).
     expect(checkOf('r/a.json', 'A', 'snapshot', 's', undefined, { reply: '[', device: [] }, 'no error').read).toBe('no error');
     expect('read' in checkOf('r/a.json', 'A', 'tap', 'Tapped', undefined, { reply: 'Tapped id:"a"', device: [] })).toBe(false);
   });
-  // What a fault does to the exit code is the ratchet's (tests/differential/ratchet.test.ts).
 });
 
 describe('golden --against <base.json>: the diff against an earlier --json run, in place of the report', () => {
@@ -190,7 +183,6 @@ describe('golden --against <base.json>: the diff against an earlier --json run, 
     const run = JSON.parse((await golden('--json')).stdout) as GoldenJson;
     const [a, ...rest] = run.results[0].checks;
     expect(`${a.target} ${a.verb} ${a.mismatch ?? 'ok'}`).toBe('A tap ok');
-    // The base: A's tap a known-looking mismatch the "fix" turned green, D's scroll_until not yet asked.
     const base: GoldenJson = { side: run.side, results: [{ ...run.results[0], checks: [{ ...a, mismatch: 'refused without "close it first": ERROR old', reply: 'ERROR old' }, ...rest.filter((c) => `${c.target} ${c.verb}` !== 'D scroll_until')] }] };
     const dir = await mkdtemp(join(tmpdir(), 'averi-golden-against-'));
     try {
@@ -211,7 +203,6 @@ describe('golden --against <base.json>: the diff against an earlier --json run, 
       await writeFile(join(dir, 'report.json'), JSON.stringify({ checks: [] }));
       await expect(golden('--against', join(dir, 'report.json'))).rejects.toThrow('is no golden --json output');
       await expect(golden('--json', '--against', join(dir, 'report.json'))).rejects.toThrow('[--json | --against <base.json> | --census]');
-      // The census judges nothing: beside a diff, the data or a pin it is refused.
       await expect(golden('--census', '--json')).rejects.toThrow('[--json | --against <base.json> | --census]');
       await expect(golden('--census', '--pin', join(dir, 'pins.json'))).rejects.toThrow('[--json | --against <base.json> | --census]');
     } finally {
@@ -232,7 +223,7 @@ describe("golden's exit code and --pin: the ratchet's (scripts/differential/ratc
       const committed = await readPins(PINS_FILE);
       const held = Object.keys(committed).find((k) => !k.startsWith(`${FAB} `))!;
       await writeFile(join(dir, 'pins.json'), JSON.stringify({ [`${FAB} K tap`]: ['reworded'], [held]: committed[held], 'r/gone.json A tap': ['stale'] }));
-      // execFile rejects on a non-zero exit: resolving is the exit code 0.
+      // execFile rejects on a non-zero exit.
       const { stdout } = await golden('--pin', join(dir, 'pins.json'));
       expect(stdout).toMatch(/^# Golden: 9 checks, 6 mismatches \(6 known, 0 new\), 0 broken targets/);
       expect(stdout).not.toContain('## Ratchet');

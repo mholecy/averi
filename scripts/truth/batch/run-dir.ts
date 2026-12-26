@@ -3,67 +3,37 @@ import { isEexist, type BatchFs } from './io.js';
 import { singleQuoted } from './shell.js';
 import { firstLineOf, messageOf, NOTHING_DONE, oneLine, refusedLine, stepLine, twoDigits } from './words.js';
 
-/**
- * Where a run writes, and when it must not start.
- *
- * Every block writes into `<out>/<block>/run-<RUN_ID>/`, a folder made fresh for this run: never emptied, never reused,
- * never removed. batch-3's B2 lost its raw data on 2026-11-02 when a second run emptied `batch-3/B2` before its
- * prechecks stopped it; every block has a run folder of its own, and an earlier run's are only read.
- *
- * A run must not start over state an earlier run did not provably put back: a RESTORE file left, or an earlier run's
- * state file not clean. A leftover RESTORE refuses, since a new run would bury it, and the state of every earlier run
- * folder is read, not only the last.
- *
- * The exclusive mkdir guards another run's data: this run's folder is made by this run or the run refuses. This guard
- * does not cover this run's own earlier step writing into a later block's folder, which no batch does. A batch's own
- * refusals (e.g. a worktree an earlier run left registered) go into `refusals` as `batchReasons` and print with the
- * module's.
- */
+/** Nothing here empties, reuses or removes a run folder: an earlier run's evidence is only read. */
 
-/** A probe's state file: `{dirty: false, …}` once a restore has been verified; anything else is not proven clean. */
 export type DirtyState = 'dirty' | 'clean' | 'unreadable';
 
-/** The RESTORE file's name, at the top of the out folder. */
 export const RESTORE_FILE = 'RESTORE.txt';
 
-/** The state file's name in a stateful block's run folder (the probes' `--state` file). */
 export const STATE_FILE = 'state.json';
 
-/**
- * `dirty` read with JSON's own parser: clean only when it is exactly `false`; dirty when the file is a JSON object
- * with anything else there (or nothing); unreadable when the file is missing, cut short, or no JSON object.
- */
+/** Clean only when `dirty` is exactly false: a file cut short is not proven clean. */
 export function stateOf(fs: BatchFs, file: string): DirtyState {
   let state: unknown;
   try {
     state = JSON.parse(fs.read(file) ?? '');
   } catch {
-    // missing or no JSON: no object, so unreadable
+    // missing or no JSON: unreadable, below
   }
   if (typeof state !== 'object' || state === null || Array.isArray(state)) return 'unreadable';
   return (state as { dirty?: unknown }).dirty === false ? 'clean' : 'dirty';
 }
 
-/** A block whose run folders may hold a state file: what is not put back when it is dirty, and the hand lines for it. */
 export interface Stateful {
   block: string;
-  /** Said in the refusal: `(<what>)`, e.g. "E5 not put back". */
   what: string;
-  /** The commands that put it back by hand, one line each (`  → …`). */
   hand: (stateFile: string) => string[];
 }
 
-/** The run's files under its out folder: nothing literal, everything from the folder the batch was given. */
 export interface Layout {
-  /** What an earlier run could not put back: its presence alone refuses the next run. */
   restoreFile: string;
-  /** Every run's steps, appended. */
   stepsFile: string;
-  /** A symlink to the latest run's `.out`. */
   latestOut: string;
-  /** This run's own output, in its meta folder. */
   outFile: string;
-  /** The SUMMARY again, alone, appended by steps.ts#StepLog.summary. */
   summaryFile: string;
 }
 
@@ -75,17 +45,14 @@ export const layoutOf = (out: string, name: string, metaDir: string): Layout => 
   summaryFile: join(metaDir, 'summary.txt'),
 });
 
-/** Whether `inner` is `outer` or lies under it, symlinks resolved on both sides. */
 function within(fs: BatchFs, inner: string, outer: string): boolean {
   const rel = relative(fs.real(outer), fs.real(inner));
   return rel !== '..' && !rel.startsWith(`..${sep}`);
 }
 
 /**
- * Why the run must not start — none when it may. In order: an out folder inside the checkout (`repo`: it must stay
- * clean, and a status of tracked files only would not see the run's files); the RESTORE file, with its hand lines and
- * how to move it aside once done; every earlier run's state file of every stateful block that is not clean; last, the
- * batch's own reasons (`batchReasons`, lines it found itself).
+ * An out folder inside the checkout is refused: the clean-checkout check reads tracked files only and would not see the
+ * run's files.
  */
 export function refusals(
   fs: BatchFs,
@@ -98,7 +65,7 @@ export function refusals(
     const text = fs.read(restore) ?? '(unreadable)';
     lines.push(`${restore} exists (an earlier run left state not provably put back):`);
     lines.push(...text.split('\n').filter((l) => l !== ''));
-    // Each path single-quoted; only the date is left to the shell: <out>/RESTORE.done-<date>.txt.
+    // Each path single-quoted; only the date is left to the shell.
     const done = `${singleQuoted(join(out, 'RESTORE.done-'))}"$(date +%Y%m%d-%H%M%S)"'.txt'`;
     lines.push(`  → run its hand commands, then: mv ${singleQuoted(restore)} ${done}`);
   }
@@ -114,30 +81,21 @@ export function refusals(
   return [...lines, ...batchReasons];
 }
 
-/** The refusal as the batch prints it, before it exits 2. */
 export const refusalLines = (name: string, reasons: readonly string[]): string[] => [`${stepLine('ERROR', `${name} refuses to start`)}${NOTHING_DONE}:`, ...reasons];
 
-/** A run's id: its local start time and the pid, `YYYYMMDD-HHMMSS-<pid>` (as `date +%Y%m%d-%H%M%S`-$$). */
+/** `YYYYMMDD-HHMMSS-<pid>`, local time. */
 export const newRunId = (now: Date, pid: number): string =>
   `${now.getFullYear()}${twoDigits(now.getMonth() + 1)}${twoDigits(now.getDate())}-${twoDigits(now.getHours())}${twoDigits(now.getMinutes())}${twoDigits(now.getSeconds())}-${pid}`;
 
-/**
- * A RUN_ID, a block name or a run's name: one plain path segment, so its files cannot leave their folder.
- */
 export const PLAIN_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
-/** `name`, or a throw naming `what` it is when it is no plain path segment: a programming error. */
 export function plainSegment(what: string, name: string): string {
   if (!PLAIN_SEGMENT.test(name)) throw new Error(`${what} ${JSON.stringify(name)}: one plain path segment is needed`);
   return name;
 }
 
-/** The run's own folder (its .out, the checkout line): not a block name. */
 export const META = 'meta';
 
-/**
- * `name`, or a throw when it cannot be a block's: one plain path segment, not META (openRun's and the runner's rule).
- */
 export function blockName(name: string): string {
   if (!PLAIN_SEGMENT.test(name) || name === META) throw new Error(`block name ${JSON.stringify(name)}: one plain path segment, not "${META}", is needed`);
   return name;
@@ -145,14 +103,7 @@ export function blockName(name: string): string {
 
 export type OpenedRun = { ok: true; dirs: Readonly<Record<string, string>> } | { ok: false; error: string };
 
-/**
- * Make this run's folders: `<out>/meta/run-<id>/` and one per wanted block — none for a block not wanted. First every
- * block's folder of this id, wanted or not, and meta's, must not exist: any one that does refuses, and nothing is
- * made. Each mkdir is exclusive too, so a folder made between the check and the mkdir refuses as well (the folders
- * made before it stay, empty: nothing is ever removed). A folder that cannot be made for another reason refuses too,
- * naming its code and the folders made before it. A RUN_ID or block name that is no plain path segment is a
- * programming error.
- */
+/** Each mkdir is exclusive too: a folder made between the check and the mkdir refuses as well. */
 export function openRun(fs: BatchFs, { out, runId, blocks, wanted }: { out: string; runId: string; blocks: readonly string[]; wanted: readonly string[] }): OpenedRun {
   plainSegment('RUN_ID', runId);
   for (const b of blocks) {
@@ -170,8 +121,6 @@ export function openRun(fs: BatchFs, { out, runId, blocks, wanted }: { out: stri
       fs.mkdirExclusive(dirOf(b));
     } catch (e) {
       if (isEexist(e)) return refused(dirOf(b));
-      // Any other reason (EPERM from a sandbox, EACCES): a refusal too, never a stack trace; the folders made before it
-      // are named, as they stay (empty: nothing is ever removed).
       const made = Object.values(dirs);
       const why = (e as NodeJS.ErrnoException).code ?? firstLineOf(messageOf(e));
       return { ok: false, error: refusedLine(`the run folder ${dirOf(b)} cannot be made (${why}); made before it: ${made.length === 0 ? 'none' : made.join(', ')}`) };
@@ -181,12 +130,7 @@ export function openRun(fs: BatchFs, { out, runId, blocks, wanted }: { out: stri
   return { ok: true, dirs };
 }
 
-/**
- * Append the hand commands of state not provably put back: `<header>; state to put back by hand:`, then one line each.
- * Returns the lines written, for the SUMMARY (words.ts#Summary's `restore.written`); nothing to put back: nothing
- * written, none returned. Appended, never overwritten: a second write in the same run (the end, then an abort) keeps
- * the first's lines.
- */
+/** Appended: a second write in the same run keeps the first's lines. */
 export function writeRestore(fs: BatchFs, file: string, { header, hand }: { header: string; hand: readonly string[] }): string[] {
   if (hand.length === 0) return [];
   const lines = [`${header}; state to put back by hand:`, ...hand].map((l) => oneLine(l, 'a RESTORE line'));

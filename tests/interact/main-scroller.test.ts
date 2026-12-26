@@ -9,12 +9,6 @@ import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * The screen's own scroll view a stroke for no known target goes over (interact/scroll-read.ts#mainScrollerOf,
- * `TreeFacts.mainScroller`, A178): the first of ui-tree/scroll-clips.ts#Clips.mainScrollViews' ranked candidates that
- * no presented screen covers — none under a typed presented layer — over the committed captures of each dialect.
- */
-
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 const wda = (path: string): UiNode => parseWdaSource(read(path));
 const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
@@ -23,7 +17,6 @@ const mainOf = (tree: UiNode): Rect | undefined => {
   return mainScrollerOf(tree, sceneOf(tree), (n) => keys.has(n), 'vertical');
 };
 const r = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-/** `tree` with no node marked hidden (`UiNode.hidden`): a read in which WDA did not report the presenting list hidden. */
 const unhidden = (n: UiNode): UiNode => {
   const { hidden: _hidden, ...rest } = n;
   return { ...rest, children: n.children.map(unhidden) };
@@ -49,7 +42,6 @@ describe('mainScrollerOf — WDA: the scroll view drawn largest that no presente
     const shown = unhidden(tree);
     const scene = sceneOf(shown);
     const presenting = [...everyNode(shown)].find((n) => n.role === 'scrollable' && n.rect.y === 0 && n.rect.height === 874)!;
-    // Ranked first, it is drawn the largest — and covered.
     const ranked = scene.clips.mainScrollViews(r(0, 0, 402, 874), () => false);
     expect(ranked.kind === 'drawn' && ranked.views[0]).toBe(presenting);
     expect(scene.order.presentedOver(presenting)).toBeDefined();
@@ -70,7 +62,6 @@ describe('mainScrollerOf — WDA: the scroll view drawn largest that no presente
       children: [element] });
     expect(sceneOf(sheet).order.presentation.alone?.kind).toBe('actionSheet');
     expect(mainOf(sheet)).toBeUndefined();
-    // A `screen` layer listed alone (a sheet) holds its own list: that one.
     const screen = { ...sheet, presentation: 'screen' as const };
     expect(sceneOf(screen).order.presentation.alone?.kind).toBe('screen');
     expect(mainOf(screen)).toEqual(r(0, 500, 402, 300));

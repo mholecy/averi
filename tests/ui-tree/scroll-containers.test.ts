@@ -12,13 +12,11 @@ import { CLASSIC_VIEWS, SETTINGS_ROW_SLIVER } from '../helpers/synthetic-android
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 const text = (file: string) => readFile(new URL(file, FIXTURES), 'utf8');
 
-/** The one node a uiautomator dump of `inner` (under a screen-sized frame) makes of it. */
 const parsedAndroid = (inner: string): UiNode => {
   const root = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">${inner}</node></hierarchy>`);
   return root.children[0];
 };
 
-/** The node WDA's /source makes of an element of `type`. */
 const parsedWda = (type: string): UiNode => parseWdaSourceValue({ type, rect: { x: 0, y: 100, width: 402, height: 700 }, children: [] });
 
 describe('clips and scrolls — the two scroll-container facts, by node shape', () => {
@@ -60,7 +58,6 @@ describe('clips and scrolls — the two scroll-container facts, by node shape', 
   });
 });
 
-/** Every real or synthetic tree the suite holds. */
 async function everyFixtureTree(): Promise<[string, UiNode][]> {
   const trees: [string, UiNode][] = [];
   for (const file of (await readdir(FIXTURES)).filter((f) => f.startsWith('wda-source')).sort()) trees.push([file, parseWdaSource(await text(file))]);
@@ -78,7 +75,6 @@ describe('clips ⇒ scrolls over every node of every fixture', () => {
     const trees = await everyFixtureTree();
     const nodes = trees.flatMap(([name, tree]) => [...everyNode(tree)].map((n) => [name, n] as const));
     expect(nodes.filter(([, n]) => clips(n) && !scrolls(n)).map(([name, n]) => `${name}: ${n.role} ${JSON.stringify(n.rect)}`)).toEqual([]);
-    // Not vacuous: the sweep holds nodes that clip, and nodes that scroll without clipping (iOS).
     expect(nodes.some(([, n]) => clips(n))).toBe(true);
     expect(nodes.some(([, n]) => scrolls(n) && !clips(n))).toBe(true);
   });
@@ -109,7 +105,6 @@ describe('scrollAxis — the one axis a scroll view scrolls on, as each source c
       ['', { x: 24, y: 138, width: 354, height: 85 }, 'horizontal'],
       ['transactions.list.container', { x: 0, y: 180, width: 402, height: 694 }, 'vertical'],
     ]);
-    // On a tree of clipped frames the extent says nothing (Android's: uiautomator cut it already).
     expect(scrollAxis([...everyNode(tree)].filter(scrolls)[0], false)).toBeUndefined();
   });
 
@@ -119,7 +114,6 @@ describe('scrollAxis — the one axis a scroll view scrolls on, as each source c
     const fits = node({ role: 'scrollable', rect: page, children: [carousel] });
     expect([scrollAxis(fits, true), scrollAxis(carousel, true)]).toEqual([undefined, 'horizontal']);
     const long = node({ role: 'scrollable', rect: page, children: [node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 1500 }, children: [carousel, node({ role: 'button', rect: { x: 24, y: 1400, width: 354, height: 52 } })] })] });
-    // A row wholly past the frame alone does not say it runs on (it may be laid out off it): unknown.
     expect(scrollAxis(node({ role: 'scrollable', rect: page, children: [node({ role: 'button', rect: { x: 24, y: 1400, width: 354, height: 52 } })] }), true)).toBeUndefined();
     expect(scrollAxis(long, true)).toBe('vertical');
     const twoWay = node({ role: 'scrollable', rect: page, children: [node({ role: 'image', rect: { x: -100, y: -100, width: 800, height: 1200 } })] });
@@ -136,7 +130,6 @@ describe('scrollAxis — the one axis a scroll view scrolls on, as each source c
     expect(fitting(...actions)).toBeUndefined();
     expect(fitting(node({ role: 'other', rect: { x: 402, y: 0, width: 402, height: 874 }, children: [node({ role: 'button', rect: { x: 430, y: 300, width: 100, height: 44 } }), node({ role: 'button', rect: { x: 540, y: 300, width: 100, height: 44 } })] }))).toBeUndefined();
     expect(fitting(node({ role: 'image', rect: { x: -10, y: 100, width: 422, height: 200 } }))).toBeUndefined();
-    // A drawer beside a page whose content runs on down: vertical, the drawer no veto.
     expect(scrollAxis(node({ role: 'scrollable', rect: page, children: [node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 2000 } }), drawer] }), true)).toBe('vertical');
   });
 

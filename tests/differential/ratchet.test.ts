@@ -6,10 +6,6 @@ import { join } from 'node:path';
 import { exitCode, judgeThenPin, pinOf, ratchet, ratchetLines, readPins, repinned, type Pins } from '../../scripts/differential/ratchet.js';
 import type { Known } from './golden/known.js';
 
-// The ratchet golden.test.ts and golden.ts share (scripts/differential/ratchet.ts): what a run's checks say against the
-// known mismatches (tests/differential/golden/<family>.known.ts) and their pinned replies (golden/pins.json) — the
-// new, the drifted, the re-pinned, the fixed, the faults and the broken — and golden's exit code from them.
-
 const check = (target: string, verb: GoldenCheck['verb'], over: Partial<GoldenCheck> = {}): GoldenCheck => ({
   recording: 'r/a.json',
   target,
@@ -24,7 +20,6 @@ const result = (checks: GoldenCheck[], broken: string[] = [], recording = 'r/a.j
 
 const TAP = 'idb ui tap 1 2';
 const REFUSED = 'ERROR id:"A" is under the sheet\nclose it first; nothing was tapped';
-/** A standing accepted mismatch: refused, as KNOWN notes it, its reply as pinned. */
 const standing = (over: Partial<GoldenCheck> = {}) => check('A', 'tap', { mismatch: 'not tapped: ERROR id:"A"', reply: REFUSED, kind: 'refused', calls: [], ...over });
 const KNOWN: Record<string, Known> = { 'r/a.json A tap': { cls: 'not tapped', kind: 'refused', calls: [], note: 'under the sheet' } };
 const PINS: Pins = { 'r/a.json A tap': pinOf(REFUSED) };
@@ -166,7 +161,6 @@ describe("golden's verdict, then --pin (judgeThenPin)", () => {
       expect(exitCode(verdict)).toBe(1);
       expect(written).toEqual({ 'r/a.json A tap': ['ERROR id:"A" is under the sheet', 'hide it'] });
       expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(written);
-      // The next run, the new pins committed.
       expect(exitCode((await judgeThenPin(reworded, KNOWN, await readPins(file))).verdict)).toBe(0);
     } finally {
       await rm(dir, { recursive: true, force: true });

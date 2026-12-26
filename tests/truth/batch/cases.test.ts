@@ -9,10 +9,6 @@ import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { LIVE_GOLDEN_HEADER } from '../../../scripts/truth/batch/steps.js';
 import { exitCodeOf, parseVerdictLine, type Summary } from '../../../scripts/truth/batch/words.js';
 
-// scripts/truth/batch/cases.ts: what a live run was asked (`<name>.cases`, written before the run's health check), the
-// judged exit-1 rule, and when a run counts — the completeness rule. Real files in a temp dir; a fake selector stands
-// in for main's live-cases.ts, which tests/truth/batch/cases-live.test.ts reads for real.
-
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'batch-cases-'));
@@ -23,18 +19,12 @@ afterEach(() => {
 });
 
 const KF: Asked = { platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1', 'kf2', 'kf3'] };
-/**
- * A fake selector: the ids main's selectCases would pick for each source, only those asked when any were (as main's).
- */
 const picks =
   (bySource: Record<string, string[]>): Selector =>
   async (asked, source) =>
     (bySource[source] ?? []).filter((id) => asked.cases.length === 0 || asked.cases.includes(id));
 const select = picks({ uiautomator: ['kf1', 'kf2', 'kf3'], wda: ['p7w', 'b1d'], idb: ['p7'] });
 
-/**
- * live.ts's log and rejudge summary of a run, as summarize writes them: the header, `## <source>`, one line per case.
- */
 const summaryOf = (bySource: Record<string, string[]>, header = true): string =>
   [
     '<!-- averi: this checkout -->',
@@ -43,7 +33,6 @@ const summaryOf = (bySource: Record<string, string[]>, header = true): string =>
     ...Object.entries(bySource).flatMap(([src, ids]) => [`## ${src}`, ...ids.map((id, i) => `- ${['ok', 'MISMATCH (moved)', 'SKIP', 'LOUD'][i % 4]} ${id} form-cell: says — why`), '']),
   ].join('\n');
 
-/** A whole run beside its .cases: the record, the log and the summary, each overridable (null: not written). */
 function putRun(name: string, files: { cases?: string | null; record?: string | null; log?: string | null; summary?: string | null } = {}) {
   const f = runFiles(dir, name);
   const write = (path: string, text: string | null | undefined, dflt: string) => {

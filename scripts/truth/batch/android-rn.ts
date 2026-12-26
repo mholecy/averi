@@ -10,31 +10,24 @@ import type { NeedResult } from './runner-lines.js';
 import { exitText, failedCall, nameInLine } from './words.js';
 
 /**
- * The React Native lab app on the lab emulator, as a need (`android-rn`): built from the checkout under test, installed,
- * and the APK on the device proven the one built. The app keeps the cell catalog in its compiled JS bundle, where no
- * read of the device can compare it with main's, so the build is made whole each time and no app already installed is
- * ever used in its place: whatever fails, the need is not met.
+ * The app keeps the cell catalog in its compiled JS bundle, where no read of the device can compare it with main's:
+ * hence a whole build each time, never the app already installed.
  */
 
 export const ANDROID_RN_NEED = 'android-rn';
 export const RN_APK_PATH = 'fixtures/apps/rn/android/app/build/outputs/apk/release/app-release.apk';
-/** `npm ci`'s bound. */
 export const NPM_CI_SECS = 600;
-/** `cmp`'s bound. */
 export const CMP_SECS = 60;
-/** The packages the lockfile names, whatever an earlier install left. */
 export const NPM_CI_ARGS: readonly string[] = ['ci', '--prefer-offline', '--no-audit', '--no-fund'];
 /**
- * React Native's bundle task takes only the app folder's own scripts as its inputs (BundleHermesCTask.kt), not the
- * catalog beside it: after a change of the catalog alone Gradle would keep the old bundle, hence `--rerun`, which
- * applies to the task before it.
+ * React Native's bundle task does not take the catalog as an input, so Gradle would keep the old bundle: hence
+ * `--rerun`, which applies to the task before it.
  */
 export const RN_GRADLE_ARGS: readonly string[] = [':app:createBundleReleaseJsAndAssets', '--rerun', ':app:assembleRelease'];
-/** The oldest Node the locked React Native takes (its `engines` in fixtures/apps/rn/package-lock.json). */
+/** The `engines` of the React Native locked in fixtures/apps/rn/package-lock.json. */
 const NODE_FLOOR = { major: 22, minor: 13 };
 const PACKAGE = LAB_APP['react-native'].package;
 
-/** Why the app cannot build under this Node version, or undefined: asked before a batch does anything. */
 export function oldNode(version: string): string | undefined {
   const [major, minor] = version.split('.').map(Number);
   const { major: M, minor: m } = NODE_FLOOR;
@@ -43,7 +36,6 @@ export function oldNode(version: string): string | undefined {
 
 export interface AndroidRn {
   need: NeedSpec;
-  /** The run's last step: its Gradle daemon stopped where the build could not (lab-build.ts#gradleProject). */
   lastly: LastStep;
 }
 
@@ -63,8 +55,7 @@ export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: rea
     const opened = await o.open(c);
     if (!opened.ok) return opened;
     const emu = opened.value;
-    // Asked again: the native blocks before this one take most of an hour, and what is built is the checkout as it is
-    // now. HEAD and main may have moved together, so the commit is held to the run's own.
+    // Asked again: the blocks before this one take most of an hour, and HEAD and main may have moved together.
     const main = await checkout({ repo: c.config.repo, run: c.bounded, fs: c.fs });
     if (!main.ok) return no(main.why);
     if (main.head !== c.head) return no(`the checkout's HEAD (${shortSha(main.head)}) is not the commit the run started on (${shortSha(c.head)}) — rerun`);
@@ -104,6 +95,5 @@ export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: rea
   return { need: { check, alive }, lastly: gradle.lastly };
 }
 
-/** Why `pm path` shows no app: missing, or not known. */
 const notInstalled = (i: { state: 'missing' } | { state: 'unknown'; why: string }): string =>
   i.state === 'missing' ? 'the React Native app is not installed (pm path)' : `whether the React Native app is installed is unknown (${i.why})`;

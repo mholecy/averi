@@ -4,19 +4,12 @@ import { readKeyboard, UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cov
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, recorded, screen, type FakeKeyboard } from '../helpers/fake.js';
 
-// The keyboard reading (ui-tree/keyboard-cover.ts), through its interface:
-// `readKeyboard` over a FakeAdapter, with the oracle's calls counted on the
-// fake (`ScriptedAnswer.queries`) and the floating panels admitted by Android's rule over the
-// measured dumps (tests/helpers/android-dumps.ts#admitted).
-
-/** An adapter with the oracle (the window model), its window state and witness scripted; the tree is never read. */
 function withOracle(window: SoftKeyboard, witness: KeyboardWitness = 'unknown', tree: UiNode = screen()): { fake: FakeAdapter; oracle: FakeKeyboard; tree: UiNode } {
   const fake = new FakeAdapter({ s: tree }, 's');
   const oracle = fake.attachKeyboard(window, witness);
   return { fake, oracle, tree };
 }
 
-/** The three oracle calls a reading made: state(), panels(), witness(). */
 const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.panelsAnswers.queries, oracle.witnessAnswers.queries];
 
 describe('readKeyboard — the one switch between the oracle and the tree', () => {
@@ -96,7 +89,7 @@ describe('readKeyboard — the one switch between the oracle and the tree', () =
     const reading = readKeyboard(fake, tree);
     expect(reading.remedy).toEqual({ dismissal: 'back', advice: undefined });
     expect(await reading.over({ x: 106, y: 571 }, submit)).toEqual({ kind: 'clear' });
-    expect(calls(oracle)).toEqual([1, 0, 0]); // hidden: the region is never asked, nor the witness over a clear point
+    expect(calls(oracle)).toEqual([1, 0, 0]);
     expect(await readKeyboard(fake, tree).over({ x: 24, y: 617 }, key)).toEqual({ kind: 'unknown' });
     expect(calls(oracle)).toEqual([1, 0, 0]);
     expect(events).not.toContain('read');
@@ -152,8 +145,8 @@ describe('over / frameOver / overlapping — geometry, with the frame when it co
     };
     expect(await floating().frameOver({ x: 540, y: 1586 })).toEqual({ kind: 'covered', frame: GBOARD_PANEL });
     expect(await floating().frameOver({ x: 540, y: 2100 })).toEqual({ kind: 'covered', frame: GBOARD_STRIP });
-    expect(await floating().frameOver({ x: 200, y: 1586 })).toEqual({ kind: 'clear' }); // beside the panel, above the strip
-    const { fake } = withOracle({ state: 'shown', frame: GBOARD_STRIP }); // the region not read whole: the strip alone
+    expect(await floating().frameOver({ x: 200, y: 1586 })).toEqual({ kind: 'clear' });
+    const { fake } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
     expect(await readKeyboard(fake, screen()).frameOver({ x: 540, y: 1586 })).toEqual({ kind: 'clear' });
   });
 
@@ -161,9 +154,8 @@ describe('over / frameOver / overlapping — geometry, with the frame when it co
     const { fake, oracle } = withOracle({ state: 'shown', frame: FRAME }, 'hidden');
     const reading = readKeyboard(fake, screen());
     expect(await reading.overlapping({ x: 0, y: 1200, width: 100, height: 100 })).toEqual(FRAME);
-    // The pixel poll's question never asks the witness, even over a covered rect and a witness that would deny it.
     expect(calls(oracle)).toEqual([1, 1, 0]);
-    expect(await reading.overlapping({ x: 0, y: 1185, width: 100, height: 100 })).toBeUndefined(); // its bottom edge on the frame's top
+    expect(await reading.overlapping({ x: 0, y: 1185, width: 100, height: 100 })).toBeUndefined();
     expect(await readKeyboard(withOracle({ state: 'hidden' }).fake, screen()).overlapping({ x: 0, y: 1200, width: 100, height: 100 })).toBeUndefined();
     expect(await readKeyboard(withOracle({ state: 'unknown' }).fake, screen()).overlapping({ x: 0, y: 1200, width: 100, height: 100 })).toBeUndefined();
   });
@@ -191,7 +183,7 @@ describe('over — the input method\'s word over a covered point: the veto (witn
     await reading.over(AT);
     await reading.over({ x: 500, y: 2000 });
     expect(await reading.corroborated()).toBe(true);
-    expect(calls(oracle)).toEqual([1, 1, 1]); // memoised: one of each, whatever is asked after
+    expect(calls(oracle)).toEqual([1, 1, 1]);
     expect(calls(withOracle({ state: 'unknown' }).oracle)).toEqual([0, 0, 0]);
     const unknown = withOracle({ state: 'unknown' }, 'shown');
     await readKeyboard(unknown.fake, screen()).over(AT);
@@ -208,10 +200,7 @@ describe('over — the input method\'s word over a covered point: the veto (witn
 });
 
 describe('the panels call\'s own word is the reading\'s witness (A169) — the third call saved, the veto unchanged', () => {
-  // On Android `panels` reads `mInputShown` in its own call (src/adapters/android-wm.ts#TOUCHABLE_COMMAND) and hands it
-  // up as KeyboardPanels.witness; measured beside the separate witness call in
-  // tests/fixtures/touchable-witness-api33-a169.json (ADR 0027's A169 amendment).
-  const AT = { x: 540, y: 1586 }; // under the floating panel
+  const AT = { x: 540, y: 1586 };
   const shownWith = (said: KeyboardWitness | undefined, separate: KeyboardWitness = 'unknown') => {
     const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP }, separate);
     oracle.panelsAnswers.current = { panels: [GBOARD_PANEL], whole: true, ...(said !== undefined && { witness: said }) };
@@ -292,16 +281,13 @@ describe('anywhere / corroborated / unlocated — the questions with no point: t
     expect(await reading.anywhere()).toBe(window.state);
     expect(await reading.corroborated()).toBe(corroborated);
     expect(await reading.unlocated()).toBe(unlocated);
-    expect(calls(oracle)).toEqual(cost); // never the region: no point, no panel
+    expect(calls(oracle)).toEqual(cost);
   });
 });
 
 describe('the keyboard window\'s panels, asked only once the band is up — the floating-Gboard device check (2026-10-08)', () => {
-  // Which rects count, and the notice a refusal is said in, are the adapter's (A151): src/adapters/android-wm.ts#panelsBeyond,
-  // its cases in tests/adapters/android-wm.test.ts and android.test.ts. Here: what the reading does with the oracle's answer.
   const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
 
-  /** A reading of a shown band beside the panels the adapter admitted. */
   const shownBeside = (band: Rect, answer: KeyboardPanels) => {
     const { fake, oracle } = withOracle({ state: 'shown', frame: band });
     oracle.panelsAnswers.current = answer;
@@ -361,7 +347,6 @@ describe('the keyboard window\'s panels, asked only once the band is up — the 
 });
 
 describe('the cover\'s gap — the strip between a floating keyboard\'s panels and its band, which none of it covers', () => {
-  /** The panels Android admits beside the lab's strip for a region of `text`, the input method saying shown. */
   const region = (text: string): KeyboardPanels => admitted(GBOARD_STRIP, `${INPUT_SHOWN_LINE(true)}    touchable region=SkRegion(${text})\n`);
   const coverWith = async (answer: KeyboardPanels) => {
     const fake = new FakeAdapter({ s: screen() }, 's');
@@ -370,7 +355,6 @@ describe('the cover\'s gap — the strip between a floating keyboard\'s panels a
   };
 
   it('the lab\'s floating Gboard, read as the device gave it: the cover\'s gap is the band\'s width from the panel\'s bottom down to the band', async () => {
-    // tests/fixtures/truth/android-averi_lab-api33/form-keyboard-floating.ime.json
     expect((await coverWith(region('(71,1092,1008,1884)(0,2088,1080,2220)')))?.gap).toEqual({ x: 0, y: 1884, width: 1080, height: 204 });
   });
 
@@ -392,25 +376,23 @@ describe('the cover\'s gap — the strip between a floating keyboard\'s panels a
 
   it('two panels, the lower one reaching into the band\'s rows: no gap — not one below the other', async () => {
     const cover = await coverWith(region('(71,1092,1008,1592)(359,1700,1040,2100)(0,2088,1080,2220)'));
-    expect(cover?.rects).toHaveLength(3); // the panels admitted: no gap by their geometry, not by a refusal
+    expect(cover?.rects).toHaveLength(3);
     expect(cover?.gap).toBeUndefined();
   });
 
   it('a panel whose bottom is the band\'s top: no gap (no height)', async () => {
     const cover = await coverWith(region('(71,1092,1008,2088)(0,2088,1080,2220)'));
-    expect(cover?.rects).toHaveLength(2); // the panels admitted: no gap by their geometry, not by a refusal
+    expect(cover?.rects).toHaveLength(2);
     expect(cover?.gap).toBeUndefined();
   });
 
   it('a panel reaching into the band\'s rows: no gap', async () => {
     const cover = await coverWith(region('(71,1092,1008,2100)(0,2088,1080,2220)'));
-    expect(cover?.rects).toHaveLength(2); // the panels admitted: no gap by their geometry, not by a refusal
+    expect(cover?.rects).toHaveLength(2);
     expect(cover?.gap).toBeUndefined();
   });
 });
 
-// The `whole ?` gate itself (ui-tree/keyboard-cover.ts#withPanels), on the oracle's answer as the adapter gives it —
-// not through Android's rules (`admitted`, above): the same panels, admitted whole or in part, open a gap or none.
 describe('the gap is opened only for a region admitted whole — the reading\'s own gate, on the answer as given', () => {
   const PANEL = { x: 71, y: 1092, width: 937, height: 792 };
   const coverOf = async (answer: KeyboardPanels) => {

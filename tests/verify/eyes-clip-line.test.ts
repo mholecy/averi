@@ -11,16 +11,6 @@ import { eyesOn, judgeEyes } from '../../src/verify/eyes.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-/**
- * THE EYES LOOK FOR A CLIP LINE (ui-tree/eyes.ts#eyesQuestion, verify/eyes.ts#judgeEyes): a `fully: true` claim on a
- * node whose tree cannot tell where it is drawn (ui-tree/scroll-clips.ts#DrawnUntold: idb's flat list, which lists no
- * scroll view) is looked at once, every edge. Over the lab's real `scroll-bounded` capture (iOS 27, 402x874 pt, the png
- * 1206x2622): P `51,290 300x64` cut at `upper`'s bottom (330), S `51,552 300x64` at `lower`'s (560) — below each line
- * the screen's white runs across the target's columns and beside them alike, while beside its drawn rows the scroll
- * view's grey lies; W `51,120 300x64` lies whole in `upper`.
- * docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md
- */
-
 const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
 const text = async (name: string): Promise<string> => readFile(new URL(name, IOS), 'utf8');
 const idb = async (): Promise<UiNode> => parseIdbDescribeAll(await text('scroll-bounded.idb.json'));
@@ -67,8 +57,6 @@ describe('judgeEyes — a clip line: the band that reads as the screen beside it
   });
 
   it("a band of the page's colour where the page runs on beside the whole target (a label's padding): no line — own", () => {
-    // 100x200 white; the target 10,60 80x70, blue on its rows 60–110, white (the page's) on 110–130: the band reads as
-    // the screen beside it, but so does the screen beside its blue rows — the screen does not change at a line.
     const png = new PNG({ width: 100, height: 200 });
     png.data.fill(255);
     for (let y = 60; y < 110; y++) for (let x = 10; x < 90; x++) [png.data[(y * 100 + x) * 4], png.data[(y * 100 + x) * 4 + 1]] = [0x1e, 0x88];
@@ -134,14 +122,8 @@ describe('scroll_until under idb — a `fully: true` claim the eyes see cut', ()
   });
 });
 
-/**
- * A no-op where the target is drawn: over every lab capture, every node idb lists, asked as a `fully: true` claim asks
- * (every edge for a clip line), reads its own — but P and S, cut at their scroll views' bottoms. A keyboard's keys (each
- * rect holding the gap below its cap, the keys and gaps beside) and a row of padded neighbours read no line: the screen
- * beside the rows past such a band is no plain colour of its own (verify/eyes.ts#judgeClipLine, step 3).
- */
 describe('judgeEyes — no clip line where nothing cuts the target', () => {
-  // Every lab capture's PNG decoded and judged (about 4–5 s alone): close to vitest's 5-s default under a loaded run.
+  // Decoding every capture comes close to vitest's 5 s default.
   it('over every iOS lab capture (ios-iphone17-ios27), only scroll-bounded P and S read cut', { timeout: 30_000 }, async () => {
     const { readdir } = await import('node:fs/promises');
     const cells = (await readdir(IOS)).filter((f) => f.endsWith('.idb.json')).map((f) => f.replace('.idb.json', '')).sort();

@@ -5,10 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { ocrEngineFor, OcrUnavailableError, ocrUnavailableReason, VisionOcr, type OcrEngine } from '../../src/verify/ocr.js';
 
-// Passthrough spies on the two filesystem calls these tests watch or fail, so a
-// test can see an engine look for the cached binary (`existsSync`) and fail a
-// source write half-way (`writeFile`). Both behave as the real ones unless a
-// test says otherwise.
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
   return { ...real, existsSync: vi.fn(real.existsSync) };
@@ -18,13 +14,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...real, writeFile: vi.fn(real.writeFile) };
 });
 
-/**
- * The ONE engine-selection rule: were the `ocr` assert and the verify run's
- * text table each to write "ask the reason, then construct" themselves, a
- * drift between the two would let one caller skip a check the other refused.
- * The rule is pinned here once, and the two callers are pinned to quote the
- * same reason in tests/run/verify.test.ts.
- */
 const onHost = async (platform: string, body: () => void | Promise<void>) => {
   const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
   Object.defineProperty(process, 'platform', { value: platform, configurable: true });
@@ -35,11 +24,9 @@ const onHost = async (platform: string, body: () => void | Promise<void>) => {
   }
 };
 
-/** Which of the engine's three commands a scripted exec was asked for. */
 const callKind = (cmd: string, args: readonly string[]): 'version' | 'compile' | 'run' =>
   cmd !== 'swiftc' ? 'run' : args[0] === '--version' ? 'version' : 'compile';
 
-/** The cached binary a compile's staging path (`-o <staging>`) is renamed to. */
 const binaryOf = (staging: string) => staging.replace(/(recognizer-[0-9a-f]{16})\..*$/, '$1');
 
 describe('ocrEngineFor', () => {
@@ -66,14 +53,7 @@ describe('ocrEngineFor', () => {
 });
 
 describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
-  /**
-   * The ocr assert ends at once on an `OcrUnavailableError` and polls on any
-   * other throw (text-parity.ts#measureOcrAssert), so the class is the
-   * contract: a missing compiler and a failed compile are this instance's
-   * answer from then on (the build is memoized, rejection included); a
-   * recognizer run that fails is one failed read. The toolchain string is
-   * unique per test, so the binary cache key never names a real binary.
-   */
+  /** The toolchain string is unique per test, so the binary cache key never names a real binary. */
   const REGION = [{ id: 'element', x: 0, y: 0, w: 10, h: 10 }];
   const scripted = (handlers: Partial<Record<'version' | 'compile' | 'run', (args: string[]) => Promise<void>>>) => {
     const calls: string[] = [];
@@ -96,7 +76,6 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
       });
       const ocr = new VisionOcr(exec);
       await expect(ocr.recognize(Buffer.from('png'), REGION)).rejects.toBeInstanceOf(OcrUnavailableError);
-      // one line, as the real ExecError's two are folded for the fail-closed sentence
       await expect(ocr.recognize(Buffer.from('png'), REGION)).rejects.toThrow(
         /OCR needs the Swift compiler.*Underlying error: Command failed \(exit null\): swiftc --version — spawn swiftc ENOENT$/,
       );
@@ -119,10 +98,8 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
   it.each([
     ['timed out', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: '', timedOut: true })],
     ['was refused with EAGAIN', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'spawn swiftc EAGAIN' })],
-    // Not its timeout (exec's `timedOut` is that kill alone), and no answer either (A93).
     ['was killed by a signal from outside', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGKILL' })],
-    // Its own crash's signal reads the same: the name does not tell it from an outside kill, and kept it would be the
-    // process's answer for good; forgotten, a crash that repeats costs one probe per engine (A109, ADR 0043).
+    // A crash's own signal reads like a kill from outside, so it is forgotten too.
     ['crashed (SIGABRT)', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGABRT' })],
     ['crashed (SIGSEGV)', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGSEGV' })],
   ])('a probe that %s did not answer: a plain error, forgotten, so the next read probes again and can succeed', (_, failure) =>
@@ -142,7 +119,6 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
       expect(first).toBeInstanceOf(Error);
       expect(first).not.toBeInstanceOf(OcrUnavailableError);
       expect((first as Error).message).toMatch(/^the Swift compiler probe \(`swiftc --version`\) did not answer: /);
-      // The second read probes again — and this time the probe answers and the build goes on to compile.
       await expect(ocr.recognize(Buffer.from('png'), REGION)).rejects.toThrow(/did not compile.*stop here/);
       expect(calls).toEqual(['version', 'version', 'compile']);
     }));
@@ -163,7 +139,6 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
     onHost('darwin', async () => {
       let binary: string | undefined;
       const { exec } = scripted({
-        // The compile "publishes" a binary by writing the staging path it was asked for.
         compile: async (args) => {
           binary = binaryOf(args[2]);
           await writeFile(args[2], '');
@@ -184,16 +159,6 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
 });
 
 describe('VisionOcr — the toolchain probe runs once per process, not once per engine', () => {
-  /**
-   * Every Verifier builds its own VisionOcr, and every flow step and verify
-   * leg builds its own Verifier — so a per-instance probe would pay `swiftc
-   * --version` (0.1–0.5 s) per Verifier. The probe is memoized per ExecFn,
-   * like xcode-env's: the real exec is shared by every production engine, so
-   * the probe runs once per process; a test's fake exec is its own cache.
-   * What the shared memo keeps is the compiler's ANSWER — its version, or its
-   * refusal; a probe that did not answer is forgotten. A failed compile is
-   * not the probe's business and stays per engine.
-   */
   const REGION = [{ id: 'element', x: 0, y: 0, w: 10, h: 10 }];
   const recorder = (version: (n: number) => Promise<void>) => {
     const calls: string[] = [];
@@ -203,7 +168,6 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
       const kind = callKind(cmd, args);
       calls.push(kind);
       if (kind === 'version') await version(++probes);
-      // The probe answered: stop each build at its compile, which is per engine.
       if (kind === 'compile') throw new Error('stop here: the probe answered');
       return { stdout: Buffer.from(toolchain), stderr: '' };
     };
@@ -216,7 +180,6 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
       const { exec, calls } = recorder(async () => {});
       await Promise.all([read(new VisionOcr(exec)), read(new VisionOcr(exec))]);
       await read(new VisionOcr(exec));
-      // The two concurrent engines also share their compile (D15); the third compiles afresh.
       expect(calls).toEqual(['version', 'compile', 'compile']);
     }));
 
@@ -241,7 +204,6 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
       expect(first).not.toBeInstanceOf(OcrUnavailableError);
       expect((first as Error).message).toMatch(/did not answer/);
       expect(await read(new VisionOcr(exec))).toMatchObject({ message: expect.stringMatching(/did not compile.*stop here/) });
-      // ...and that answer is now the process's: a third engine goes straight to its compile.
       await read(new VisionOcr(exec));
       expect(calls).toEqual(['version', 'version', 'compile', 'compile']);
     }));
@@ -264,7 +226,6 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
       const exec: ExecFn = async (cmd, args) => {
         const kind = callKind(cmd, args);
         calls.push(kind);
-        // The compile "publishes" a binary by writing the staging path it was asked for.
         if (kind === 'compile') {
           binary = binaryOf(args[2]);
           await writeFile(args[2], '');
@@ -273,7 +234,6 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
       };
       try {
         await new VisionOcr(exec).recognize(Buffer.from('png'), REGION);
-        // A fresh engine checks the disk: the binary is there, so it only runs it.
         await new VisionOcr(exec).recognize(Buffer.from('png'), REGION);
         expect(calls).toEqual(['version', 'compile', 'run', 'run']);
         await rm(binary!, { force: true });
@@ -286,24 +246,12 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
 });
 
 describe('VisionOcr — one compile per binary per process, on staging paths no other build shares (D15)', () => {
-  /**
-   * Each Verifier builds its own VisionOcr, so two engines in one process (a
-   * run_flow and a tool call) can both find no cached binary. Were both to
-   * write `${binary}.${pid}.swift` and compile to `${binary}.${pid}`, one
-   * would truncate the other's source mid-compile (a spurious syntax error)
-   * or rename the other's half-written output (a corrupt published binary).
-   * Concurrent builds of one binary share ONE compile, and every build
-   * stages on paths of its own.
-   */
   const REGION = [{ id: 'element', x: 0, y: 0, w: 10, h: 10 }];
   const read = (ocr: VisionOcr) => ocr.recognize(Buffer.from('png'), REGION).catch((e: unknown) => e);
   const settle = () => new Promise((r) => setImmediate(r));
   /**
-   * Waits until the first compile has started AND both engines have looked for
-   * the binary and not found it. The join (or a second compile) is synchronous
-   * after that look, so on release neither engine can still be on its way —
-   * a late engine would find the published binary and make the "ONE compile"
-   * assertion pass vacuously.
+   * On release neither engine may still be on its way: a late one would find the published binary and the one-compile
+   * assertion would pass vacuously.
    */
   const bothLookedAndMissed = async (compiles: { staging: string }[]) => {
     for (;;) {
@@ -321,7 +269,6 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
     }
   };
 
-  /** A fake swiftc whose compile waits for `release()`, then writes its staging output — or fails. */
   const gatedCompiler = (outcome: 'publish' | 'fail') => {
     const calls: string[] = [];
     const compiles: { staging: string; source: string }[] = [];
@@ -367,7 +314,6 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
       const [first, second] = await Promise.all(reads);
       expect(first).toBeInstanceOf(OcrUnavailableError);
       expect(second).toBe(first);
-      // ...and it sticks for each of them: neither recompiles on its next read.
       expect(await read(a)).toBe(first);
       expect(await read(b)).toBe(first);
       expect(calls).toEqual(['version', 'compile']);
@@ -412,7 +358,6 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
       expect(source).toMatch(new RegExp(`\\.${process.pid}\\.[0-9a-f-]{36}\\.swift$`));
       expect(existsSync(source!)).toBe(false);
       expect(calls).toEqual(['version']);
-      // A disk that was full says nothing about the compiler: the same engine builds again.
       expect(await read(ocr)).toBeInstanceOf(OcrUnavailableError);
       expect(calls).toEqual(['version', 'compile']);
       expect(compiles[0].source).not.toBe(source);

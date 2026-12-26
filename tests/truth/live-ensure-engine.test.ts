@@ -8,10 +8,6 @@ import { bareEntry, heldStill } from '../../scripts/truth/replies.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The reply lines the ensure judges read (replies.ts#bareEntry, #heldStill), taken from the ENGINE — the h1 and h3
-// cases' own averi.yaml (live-cases.ts#caseConfig) run by FlowEngine over a fake held cell: a bare decor, then Welcome
-// with Continue, Continue's tap showing Home — not from a hand-typed copy of engine.ts's wording. Virtual time, as in
-// tests/flow/bare-tree-ladder.test.ts: every sleep recorded and the faked clock moved by it.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   useVirtualTime();
@@ -36,10 +32,8 @@ const WELCOME = parseDump(
 );
 const HOME = parseDump(androidXml(`<node index="0" text="Home" resource-id="lab.held-no.home" class="android.widget.TextView" package="${PKG}" content-desc="" bounds="[340,1000][740,1100]"/>`));
 
-/** The scaled-down engine (bare-tree-ladder.test.ts's FAST): Welcome at 30 ms, a 40-ms hold, a 1-s window. */
 const FAST = { pollMs: 5, tapTimeoutMs: 60, waitTimeoutMs: 60, ensureTimeoutMs: 1000, optionalTimeoutMs: 30, assertTimeoutMs: 60, reachRecheckMs: 40, pinKeyDelayMs: 1, env: {} };
 
-/** A fake held-no: the decor until 30 ms after its first read, then Welcome; a tap on Continue shows Home. */
 function heldCell() {
   const fake = new FakeAdapter({}, 'unused');
   fake.viewportSize = { width: 1080, height: 2400 };

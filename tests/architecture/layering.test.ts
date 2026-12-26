@@ -4,44 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * ARCHITECTURE.md §2's rule, "dependencies point one way only", in two parts.
- *
- * The layer ORDER (A24): `mcp → run → flow → interact → verify → ui-tree → adapters`, with `util/` a leaf every layer
- * may import and that imports no other layer. A module imports only from its own layer or one below it; interact/ also
- * skips verify/ (it imports ui-tree, adapters and util only: verify/ stays reachable from both engines without knowing
- * how an element is acted on).
- * Fail closed: an import upward, or sideways out of util/, fails naming the edge, and a directory of src/ the order does
- * not name fails until it is placed in it.
- *
- * Into adapters/ ("Device Adapter"): which adapters/ modules a layer above may import, one row per layer.
- *
- * - mcp/ (A16): the composition root (mcp/registry.ts) chooses by platform and so imports the platform adapters; every
- *   other mcp/ module reads adapters/ through the interface module only. A constant a tool description quotes lives
- *   where both may read it (FOREGROUND_WAIT_MS in adapters/types.ts, not adapters/ios-foreground.ts).
- * - interact/ (A18): imports no platform module — the interface module and typeable.ts (the per-adapter typing fact's
- *   shape and the function that reads it), plus ARCHITECTURE.md's named exception: interact/type-text.ts reads
- *   adapters/input-text.ts, Android's `input text` control-character vocabulary, to word its refusal before any device
- *   call (input-text.ts is a leaf so interact/ does not import the Android adapter for a sentence).
- * - flow/, verify/, ui-tree/, run/ (A24): the interface module, plus ARCHITECTURE.md's named exceptions — the config
- *   (flow/config.ts, flow/tool-config.ts) reads the iOS tree source's kinds from adapters/ios-node.ts (pure; the
- *   config chooses by platform); verify/ocr.ts runs the host's OCR recognizer through adapters/exec.ts (a host process, not
- *   a device command); verify/shot.ts encodes a raw capture through adapters/png-encode.ts (the codec split backlog A5
- *   tracks).
- *
- * Fail closed: any other adapters/ module counts as platform code, whatever its name (discovery.ts lists simctl's and
- * adb's devices; screenshot-bytes.ts is a platform's too). Adding a neutral leaf takes a deliberate entry in a row's
- * `neutral`, with its reason beside it; a platform module one file needs takes an `exceptions` entry, named in
- * ARCHITECTURE.md too. Every layer the ORDER places above adapters/ has a row (fail closed).
- *
- * The rule is a module's direct imports: a platform module reached through another layer's module (a re-export, or a
- * module that imports it) is that layer's row to allow or refuse.
+ * The order and each row's exceptions are ARCHITECTURE.md's; a module or directory not named here fails until it is
+ * placed.
  */
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
 const ADAPTERS = join(SRC, 'adapters');
 const adapter = (name: string): string => join(ADAPTERS, name);
 
-/** One importer and what it imports, with the reason the rule names it. */
 interface Edge {
   readonly from: string;
   readonly to: string;
@@ -49,13 +19,9 @@ interface Edge {
 }
 
 interface Layer {
-  /** The layer's directory under src/. */
   readonly dir: string;
-  /** Its modules the rule does not apply to (a composition root), each with its reason. */
   readonly exempt: ReadonlyMap<string, string>;
-  /** The adapters/ modules any of its modules may import, each with its reason. */
   readonly neutral: ReadonlyMap<string, string>;
-  /** One importer reading one platform module, each named in ARCHITECTURE.md with its reason. */
   readonly exceptions: readonly Edge[];
 }
 
@@ -75,7 +41,6 @@ const MCP_LAYER: Layer = {
   exceptions: [],
 };
 
-/** A row that allows the interface module only, plus its named `exceptions`. */
 const typesOnly = (dir: string, exceptions: readonly Edge[] = []): Layer => ({
   dir,
   exempt: new Map(),
@@ -135,11 +100,8 @@ const RUN_LAYER = typesOnly(RUN);
 
 const LAYERS: readonly Layer[] = [MCP_LAYER, RUN_LAYER, FLOW_LAYER, INTERACT_LAYER, VERIFY_LAYER, UI_TREE_LAYER];
 
-/** ARCHITECTURE.md §2's order, top first: a module may import its own layer's and those after it. */
 const ORDER: readonly string[] = ['mcp', 'run', 'flow', 'interact', 'verify', 'ui-tree', 'adapters'];
-/** The leaf every layer may import; it imports no other layer. */
 const LEAF = 'util';
-/** A layer below that a layer still may not import, each with its reason. */
 const SKIPS: readonly Edge[] = [
   {
     from: 'interact',
@@ -148,13 +110,8 @@ const SKIPS: readonly Edge[] = [
   },
 ];
 
-/** The src/ layer a file belongs to: its first directory under src/ (a file at src/'s root is its own name). */
 const layerOf = (file: string): string => relative(SRC, file).split(sep)[0]!;
 
-/**
- * Whether `file` importing `target` breaks the order: a target in a layer above the importer's, in a layer the
- * importer skips, out of util/ into a layer, or in or out of a layer the order does not name (fail closed).
- */
 function againstOrder(file: string, target: string): boolean {
   const from = layerOf(file);
   const to = layerOf(target);
@@ -166,17 +123,12 @@ function againstOrder(file: string, target: string): boolean {
   return rankTo < rankFrom || SKIPS.some((s) => s.from === from && s.to === to);
 }
 
-/** Whether `layer`'s `file` importing `target` breaks the layering: an adapters/ module it does not allow. */
 const breaks = (layer: Layer, file: string, target: string): boolean =>
   target.startsWith(ADAPTERS + sep) &&
   !layer.neutral.has(target) &&
   !layer.exceptions.some((e) => e.from === file && e.to === target);
 
-/**
- * Every module specifier a file names, in either quote style: static imports and re-exports (one or many lines), bare
- * imports, `import()`. Not read: `require(…)`, `import x = require(…)`, a template-literal `import(`…`)`, or
- * `createRequire`. A comment or string that quotes an import is read as one — fail closed.
- */
+/** Not read: require, a template-literal import, createRequire. An import quoted in a comment counts. */
 function specifiers(source: string): string[] {
   const found: string[] = [];
   const named = /\bfrom\s+(['"])([^'"]+)\1|\bimport\s+(['"])([^'"]+)\3|\bimport\s*\(\s*(['"])([^'"]+)\5\s*\)/g;
@@ -184,13 +136,11 @@ function specifiers(source: string): string[] {
   return found;
 }
 
-/** The resolved paths of the relative imports in `source`, the text of `file` (`.js` → `.ts`). */
 const importsIn = (file: string, source: string): string[] =>
   specifiers(source)
     .filter((s) => s.startsWith('.'))
     .map((s) => resolve(dirname(file), s).replace(/\.js$/, '.ts'));
 
-/** The src files a module imports. */
 const importsOf = (file: string): string[] => importsIn(file, readFileSync(file, 'utf8'));
 
 const rel = (file: string): string => relative(SRC, file);
@@ -200,7 +150,6 @@ const modulesOf = (dir: string): string[] =>
     .filter((f) => f.endsWith('.ts'))
     .map((f) => join(dir, f));
 
-/** Every import of `modules` that `breaksRule` refuses, as `importer -> target`. */
 const edgesWhere = (modules: readonly string[], breaksRule: (file: string, target: string) => boolean): string[] =>
   modules.flatMap((m) =>
     importsOf(m)
@@ -208,14 +157,12 @@ const edgesWhere = (modules: readonly string[], breaksRule: (file: string, targe
       .map((target) => `${rel(m)} -> ${rel(target)}`),
   );
 
-/** Every import in `layer` that breaks its adapters/ row. */
 const offending = (layer: Layer): string[] =>
   edgesWhere(
     modulesOf(layer.dir).filter((m) => !layer.exempt.has(m)),
     (m, target) => breaks(layer, m, target),
   );
 
-/** Every src/ import that breaks the order. */
 const againstTheOrder = (): string[] =>
   edgesWhere(modulesOf(SRC), (m, target) => target.startsWith(SRC + sep) && againstOrder(m, target));
 
@@ -232,7 +179,7 @@ describe(ORDER_TITLE, () => {
         .map((d) => `src/${d} is not in ARCHITECTURE.md §2's order — place it in ORDER (and the doc) or move its modules`)
         .join('; '),
     ).toEqual([]);
-    // Overlaps the two above on purpose: they name what is wrong; this one also catches a placed layer gone missing.
+    // Also catches a placed layer gone missing.
     expect(entries.map((e) => e.name).sort()).toEqual([...placed].sort());
   });
 

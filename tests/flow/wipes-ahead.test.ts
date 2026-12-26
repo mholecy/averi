@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
 import { WipesAhead } from '../../src/flow/wipes-ahead.js';
 
-/**
- * "Is a wipe ahead?" for the reach ladder (docs/adr/0033-a-held-rendered-no-ends-the-second-look-before-a-cheap-rung.md),
- * through `flow/wipes-ahead.ts#WipesAhead` alone; the ladder's own pins are in tests/flow/bare-tree-ladder.test.ts.
- */
 const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -81,7 +77,6 @@ describe('WipesAhead.noneAfterRunning', () => {
 describe('WipesAhead — a wipe outside the ladders', () => {
   const asked = (wipes: WipesAhead) => async () => ({ read: wipes.noneAfterRunning(), rung: wipes.noneAfterRung(['cheap', 'cheap2'], 0), hold: wipes.noneAheadOf(['cheap'], 0) });
   const steps = (name: string) => cfg.flows[name].steps;
-  // The hold is the ladder's question alone (ADR 0033), so none of these moves it.
   const none = { read: true, rung: true, hold: true };
   const ahead = { read: false, rung: false, hold: true };
 

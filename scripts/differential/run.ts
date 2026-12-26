@@ -10,24 +10,6 @@ import { loadCorpus, runLines, type Recording } from './corpus.js';
 import { codeRoot } from './checkout.js';
 import { groupDiffs, type RecordingResult, type ToolName } from './differential.js';
 
-/**
- * The differential harness's command line (README.md beside this file).
- *
- *   node --import tsx scripts/differential/run.ts --old <git ref | path> [--new <git ref | path>] --corpus <dir>
- *        [--out <dir>] [--shards N] [--cap N] [--tools tap,scroll_until,…] [--only <regex on tree id>]
- *        [--worktrees <dir>] [--all]
- *
- * OLD and NEW are each a code root or a git ref checked out (detached) in a
- * temporary worktree under `--worktrees` (default the OS temp dir) with
- * this checkout's node_modules linked in, and removed afterwards. NEW
- * defaults to this checkout. One checkout on both sides is refused: its
- * modules would be compared with themselves. The corpus is run by `--shards` processes (default the CPU
- * count), each taking the next unclaimed tree, costliest first; each writes its results, and this process merges them
- * into `<out>/report.md` (counts, the diffs grouped by what changed) and
- * `<out>/diffs.jsonl` (every differing call, both outcomes). `--all` also
- * writes `<out>/calls.jsonl`: every call, both outcomes.
- */
-
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '../..');
 
@@ -53,21 +35,13 @@ interface ShardOutput {
   sleeps: number;
 }
 
-/**
- * The order the shards take trees in: the costliest first, so the run does not end on one shard still busy with a big
- * tree. The cost is a guess — the payload's size, an Android tree's times four (it has more device variants,
- * differential.ts#variantsOf, and its frames are the larger to decode) — and only the order depends on it: which shard
- * runs a tree is decided at run time.
- */
+/** A guess at the cost: only the order depends on it. */
 function byCost(corpus: Recording[]): Recording[] {
   const cost = (r: Recording) => r.payload.length * (r.platform === 'android' ? 4 : 1);
   return [...corpus].sort((a, b) => cost(b) - cost(a) || (a.id < b.id ? -1 : 1));
 }
 
-/**
- * Claim a tree for this shard: `mkdir` is atomic, so of the shards that try one name exactly one succeeds. The shards
- * share no other state; a shard that finds a tree claimed moves on to the next.
- */
+/** mkdir is atomic: of the shards that try one name exactly one succeeds. */
 async function claim(out: string, k: number): Promise<boolean> {
   try {
     await mkdir(join(out, 'claims', String(k)), { recursive: false });
@@ -77,7 +51,7 @@ async function claim(out: string, k: number): Promise<boolean> {
   }
 }
 
-// --- a shard: one process, the fake device and the virtual clock installed before either side loads ---
+// The fake device and the virtual clock must be installed before either side loads.
 
 async function shard(): Promise<void> {
   const { installFakeDevice } = await import('./fake-device.js');
@@ -102,8 +76,6 @@ async function shard(): Promise<void> {
   await writeFile(join(values.out!, `shard-${i}.json`), JSON.stringify(out));
 }
 
-// --- the parent: resolve OLD, run the shards, merge ---
-
 async function parent(): Promise<void> {
   if (values.old === undefined || values.corpus === undefined) throw new Error('usage: run.ts --old <ref|path> [--new <path>] --corpus <dir> [--out <dir>] [--shards N] …');
   const worktrees = resolve(values.worktrees ?? tmpdir());
@@ -112,7 +84,6 @@ async function parent(): Promise<void> {
   const old = codeRoot(REPO, values.old, 'old', worktrees);
   const neu = codeRoot(REPO, values.new ?? REPO, 'new', worktrees);
   const newRoot = neu.root;
-  // One checkout on both sides shares its modules: the run would compare a module with itself, and say nothing.
   if (realpathSync(old.root) === realpathSync(newRoot)) {
     old.cleanup?.();
     neu.cleanup?.();

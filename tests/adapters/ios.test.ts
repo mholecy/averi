@@ -29,8 +29,6 @@ import { appinfo } from '../helpers/simctl-appinfo.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
 
-// The one sleep owner, recorded and not waited on: uiTree's settle re-read
-// waits IDB_EMPTY_RETRY_MS, pinned by value rather than spent in real time.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 function fakeExec(responses: Record<string, string | Buffer>) {
@@ -48,10 +46,7 @@ function fakeExec(responses: Record<string, string | Buffer>) {
   return { fn, calls };
 }
 
-/**
- * The tree source of an adapter whose test reads no tree: required (there is
- * no unbound adapter), and loud if a read reaches it.
- */
+/** For tests that read no tree: loud if a read reaches it. */
 const NO_TREE: IosTreeSource = {
   kind: 'idb',
   read: () => Promise.reject(new Error('this test reads no tree')),
@@ -60,7 +55,6 @@ const NO_TREE: IosTreeSource = {
   ...IDB_TYPING,
 };
 
-/** NO_TREE of the WDA kind — its screenshots too are idb's (ios.ts#screenshotVia). */
 const WDA_NO_TREE: IosTreeSource = { ...NO_TREE, kind: 'wda' };
 
 const IDB_DESCRIBE_ALL = JSON.stringify([
@@ -76,9 +70,6 @@ const IDB_DESCRIBE_ALL = JSON.stringify([
 ]);
 
 describe('IosAdapter interactions', () => {
-  // D66: a real IosAdapter over the WDA parser on the committed SWIFT form capture (wda-capture-swift-form-pushed.json,
-  // CONTINUE `isEnabled` "0"): the tap is sent through idb at its centre and the reply warns. No device: the tree
-  // source answers the capture, idb's exec answers nothing but the screen size.
   it('end to end on the WDA source: the SWIFT form\'s disabled CONTINUE is tapped all the same, and the reply warns', async () => {
     const capture = await readFile(new URL('../fixtures/wda-capture-swift-form-pushed.json', import.meta.url), 'utf8');
     const { fn, calls } = fakeExec({ 'idb describe': JSON.stringify({ screen_dimensions: { width_points: 402, height_points: 874 } }) });
@@ -97,7 +88,6 @@ describe('IosAdapter interactions', () => {
     expect(calls.at(-1)?.full).toBe('idb ui tap 196 724 --udid AAAA-1111');
   });
 
-  // D35 → L5 (ADR 0040): the settle cadence is the tree SOURCE's fact, forwarded by the adapter.
   it("its settle cadence is its tree source's: idb's describe-all 300, WDA's /source 300 (both measured), a source without one none", () => {
     expect(IDB_SETTLE_CADENCE_MS).toBe(300);
     const { fn } = fakeExec({});
@@ -188,9 +178,6 @@ describe('IosAdapter interactions', () => {
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(1);
   });
 
-  // adapters/types.ts#viewport: a
-  // FAILED read is not kept — kept, one transient `idb describe` failure
-  // would strip the device-screen witness for the life of the server.
   it('viewport does not memoize a FAILED read: the next call asks idb again, and its success is kept', async () => {
     const responses: Record<string, string> = { 'idb describe --json': JSON.stringify({}) };
     const { fn, calls } = fakeExec(responses);
@@ -233,18 +220,12 @@ describe('IosAdapter interactions', () => {
     expect(calls.at(-1)?.full).toBe('idb ui text --udid AAAA-1111 -- alice');
   });
 
-  // D74: a text after `--` is argparse's positional whatever it starts with — `-h` is typed, not answered with help (exit
-  // 0, nothing typed), `-hunter2` and `--log=s3cret` are no options. The --udid stands before the `--`.
   it.each(['-h', '-abc', '-hunter2', '--log=s3cret', '--', '--udid'])('typeText sends %s after `--`, the --udid before it (D74)', async (text) => {
     const { fn, calls } = fakeExec({});
     await new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).typeText(text);
     expect(calls.at(-1)?.full).toBe(`idb ui text --udid AAAA-1111 -- ${text}`);
   });
 
-  // docs/bugs/2026-10-07-ios-fill-empty-value-fails-in-idb.md: `idb ui text ''`
-  // is refused ("Request was not sent"), so a `fill` with value "" — a clear
-  // alone, or a focus without typing — threw after the focus tap and after the
-  // clear. The contract (DeviceAdapter.typeText) is that "" types nothing.
   it('typeText with an empty string calls idb not at all — the contract Android meets with a zero-iteration loop', async () => {
     const { fn, calls } = fakeExec({});
     await new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).typeText('');
@@ -263,7 +244,7 @@ describe('IosAdapter interactions', () => {
     const { fn } = fakeExec({});
     const adapter: DeviceAdapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
     expect(adapter.keyboard).toBeUndefined();
-    expect('keyboard' in adapter).toBe(false); // not even a stub: the class declares nothing
+    expect('keyboard' in adapter).toBe(false);
   });
 
   describe('keyboardAdvice — what works against a covering keyboard, said for the tree source the guard does or does not act on', () => {
@@ -292,8 +273,6 @@ describe('IosAdapter interactions', () => {
 describe('IosAdapter.uiTree and dispose — one delegation each to the tree source', () => {
   beforeEach(() => resetSleeps());
 
-  // A nested tree of the shape the WDA source returns; the fake stands at the
-  // seam so these tests pin the ADAPTER's half of the contract alone.
   const TREE: UiNode = {
     role: 'container', label: 'MyPort', identifier: null, value: null,
     rect: { x: 0, y: 0, width: 402, height: 874 },
@@ -321,9 +300,7 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
         return structuredClone(TREE);
       },
       applicationLabel: () => Promise.reject(new Error('unused')),
-      // Resolves on a MACROTASK, so `await adapter.dispose()` observes the
-      // release only if dispose really returned this chain — a fire-and-forget
-      // dispose would pass on microtask ordering alone.
+      // Resolves on a macrotask: a fire-and-forget dispose would pass on microtask ordering alone.
       dispose: () =>
         new Promise<void>((resolve) =>
           setTimeout(() => {
@@ -338,23 +315,15 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
   it("uiTree is the source's read: one read, no idb call for the tree", async () => {
     const { fn, calls } = fakeExec({});
     const { source, state } = fakeSource();
-    // Through the interface: `settle` is DeviceAdapter's option. A read that
-    // succeeds is read once, with or without it, and nothing waits.
     const adapter: DeviceAdapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: source });
     expect(await adapter.uiTree({ settle: true })).toEqual(TREE);
     expect(await adapter.uiTree()).toEqual(TREE);
     expect(state.reads).toBe(2);
     expect(sleeps).toEqual([]);
-    expect(calls.filter((c) => c.full.startsWith('idb'))).toEqual([]); // the tree read left idb entirely
+    expect(calls.filter((c) => c.full.startsWith('idb'))).toEqual([]);
   });
 
-  // 2026-10-08 (docs/plans/2026-10-08-round3-phase2-device-check.md, finding
-  // 5): a healthy idb read 0.4 s after launch_app can be the same 0×0
-  // Application the stuck state is, and is bare at +0.7 s. With `settle` (a
-  // one-shot caller — ui_snapshot) that one error is read again, once, after
-  // IDB_EMPTY_RETRY_MS; anything else, and a poller's read, is as it was.
   describe('settle: one re-read of an idb empty tree', () => {
-    /** A source whose reads answer in turn: a tree, or an error thrown. */
     const scripted = (...answers: (UiNode | Error)[]) => {
       const state = { reads: 0 };
       const source: IosTreeSource = {
@@ -386,7 +355,6 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
     });
 
     it('empty twice (the stuck state): two reads, and an IdbEmptyTreeError that states the re-read and keeps the first line', async () => {
-      // The second read's shape, not the first's, is the one reported.
       const second = new IdbEmptyTreeError('AAAA-1111', []);
       const { source, state } = scripted(empty(), second);
       const error = await adapterOn(source).uiTree({ settle: true }).catch((e: unknown) => e);
@@ -395,7 +363,7 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
       expect(retried.reread).toBe(IDB_EMPTY_RETRY_MS);
       expect(retried.udid).toBe('AAAA-1111');
       const [first, ...rest] = retried.message.split('\n');
-      expect(first).toBe(second.message.split('\n')[0]); // what a trace quotes, verbatim
+      expect(first).toBe(second.message.split('\n')[0]);
       expect(rest.join('\n')).toMatch(/^The read was retried once after 1 s and was still empty; /);
       expect(state.reads).toBe(2);
       expect(sleeps).toEqual([IDB_EMPTY_RETRY_MS]);
@@ -425,7 +393,6 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
     const { fn, calls } = fakeExec({});
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: fakeSource().source });
     await tapElement(adapter, 'id:home.header', { eyes: NO_EYES, ambiguous: 'refuse' });
-    // The source's rects are points, the units idb taps in — center of the host view.
     expect(calls.at(-1)?.full).toBe('idb ui tap 201 125 --udid AAAA-1111');
   });
 
@@ -433,25 +400,20 @@ describe('IosAdapter.uiTree and dispose — one delegation each to the tree sour
     const { source, state } = fakeSource();
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fakeExec({}).fn, treeSource: source });
     await adapter.uiTree();
-    await adapter.dispose(); // resolves only once the source has released — the process shutdown awaits this
+    await adapter.dispose();
     expect(state.disposes).toBe(1);
   });
 
 });
 
-// docs/bugs/2026-10-07-one-wda-session-makes-idb-stick-until-reboot.md: one
-// WebDriverAgent start and stop leaves the simulator's com.apple.Accessibility
-// AutomationEnabled/ApplicationAccessibilityEnabled at 0, and every LATER app
-// launch starts with an empty idb tree until a reboot (15/15; a never-WDA
-// simulator 0/30). Writing both true before the launch made 15/15 healthy, so
-// launch writes them before every `simctl launch`, whatever the tree source.
+// After a WebDriverAgent session the automation keys stay 0, and every later launch starts with an empty idb tree until
+// a reboot.
 describe('IosAdapter re-enables accessibility automation before every launch and deep link', () => {
   const WRITES = [
     'xcrun simctl spawn AAAA-1111 defaults write com.apple.Accessibility AutomationEnabled -bool true',
     'xcrun simctl spawn AAAA-1111 defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true',
   ];
   const simctlCalls = (calls: { full: string }[]) => calls.map((c) => c.full).filter((f) => f.startsWith('xcrun simctl'));
-  /** A `clearState` launch's calls (A248): the terminate before the container's lookup, the writes beside them, the launch after them all. */
   const expectWipeAndWritesThenLaunch = (made: string[]) => {
     const wipe = ['xcrun simctl terminate AAAA-1111 com.app', 'xcrun simctl get_app_container AAAA-1111 com.app data'];
     expect(made.filter((c) => wipe.includes(c))).toEqual(wipe);
@@ -478,9 +440,6 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     expect(simctlCalls(calls)).toEqual([...WRITES, 'xcrun simctl launch AAAA-1111 com.app']);
   });
 
-  // A41d (ADR 0046's A41d amendment): the launch AWAITS its source's start (WebDriverAgent's bring-up) before it touches
-  // the app — before the wipe, the defaults writes and `simctl launch` — so the start completes or fails before the app
-  // launches, never racing it, and the first read after launch_app finds WDA up.
   it('a launch awaits its tree source\'s start before anything else: no wipe, write or simctl launch until it is done', async () => {
     const devices = await mkdtemp(join(tmpdir(), 'averi-test-devices-'));
     const container = join(devices, 'AAAA-1111', 'data', 'Containers', 'Data', 'Application', '95E78B94-6D6B-4B15-8D47-45D88DDC2ABD');
@@ -497,7 +456,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       const launching = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: wda }).launch('com.app', { clearState: true });
       await new Promise((resolve) => setTimeout(resolve, 5));
       expect(started).toBe(1);
-      expect(calls).toEqual([]); // nothing terminated, wiped, written or launched while the start runs
+      expect(calls).toEqual([]);
       done();
       await launching;
       expectWipeAndWritesThenLaunch(simctlCalls(calls));
@@ -519,7 +478,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
   it('a real WdaTreeSource whose WebDriverAgent does not come up: the launch fails in its words, WDA\'s error quoted', async () => {
     const { fn, calls } = fakeExec({});
     const { dd } = await tempDerivedData(true);
-    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
+    const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS }));
     const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await expect(new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: source }).launch('com.app')).rejects.toThrow(
       /^WebDriverAgent did not come up before launching com\.app — nothing was wiped or launched: .*but this session did not start it/,
@@ -538,7 +497,6 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     await expect(launching).rejects.toThrow(/^The WebDriverAgent tree source for simulator AAAA-1111 has been released/);
   });
 
-  /** An `auto` source over fakes: WDA's bring-up as given, its build cached as given; idb answering a label. */
   const autoOver = (bringUp: () => Promise<void>, cached = true) => {
     let bringUps = 0;
     const wda = {
@@ -564,7 +522,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     expect(auto.bringUps()).toBe(1);
     expect(adapter.fallback).toBeUndefined();
     expect(JSON.stringify(await adapter.uiTree())).toContain('from.wda');
-    await adapter.launch('com.app'); // a second launch: WDA already chosen, nothing asked
+    await adapter.launch('com.app');
     expect(auto.bringUps()).toBe(1);
   });
 
@@ -608,7 +566,6 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       const { fn, calls } = fakeExec({ 'xcrun simctl get_app_container AAAA-1111 com.app data': `${container}\n` });
       await new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).launch('com.app', { clearState: true });
       expectWipeAndWritesThenLaunch(simctlCalls(calls));
-      // The wipe happened, and left a fresh install's folders (A44, ADR 0047): Documents/ present and empty.
       expect((await readdir(container)).sort()).toEqual(['Documents', 'Library', 'SystemData', 'tmp']);
       expect(await readdir(join(container, 'Documents'))).toEqual([]);
     } finally {
@@ -631,16 +588,13 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     }
   });
 
-  // A248: the wipe (terminate, lookup, files) and the defaults writes touch different things, so neither waits for the
-  // other; the launch waits for both, whatever became of either.
   describe('a clearState launch runs the wipe beside the writes (A248)', () => {
-    /** An exec whose terminate, or whose writes, are held until the test lets them go. */
     function held(hold: 'terminate' | 'defaults', responses: Record<string, string> = {}) {
       const { fn, calls } = fakeExec(responses);
       let release!: () => void;
       const gate = new Promise<void>((resolve) => { release = resolve; });
       const exec: ExecFn = async (cmd, args, opts) => {
-        const result = await fn(cmd, args, opts); // recorded as it begins
+        const result = await fn(cmd, args, opts);
         if (args.includes(hold)) await gate;
         return result;
       };
@@ -664,7 +618,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       const launching = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).launch('com.app', { clearState: true });
       launching.catch(() => undefined).finally(() => { settled = true; });
       await turn();
-      expect(simctlCalls(calls)).toContain('xcrun simctl get_app_container AAAA-1111 com.app data'); // the wipe has failed by now
+      expect(simctlCalls(calls)).toContain('xcrun simctl get_app_container AAAA-1111 com.app data');
       expect(settled).toBe(false);
       release();
       await expect(launching).rejects.toThrow('Unexpected app container path: /elsewhere');
@@ -688,10 +642,8 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     expect(simctlCalls(calls)).toEqual([...WRITES, 'xcrun simctl openurl AAAA-1111 myapp://home']);
   });
 
-  // D23 (2026-10-31): the two spawns overlap rather than queue — 445 → 250 ms
-  // median on the lab simulator. One spawn is not possible: the runtime has
-  // no shell (`simctl spawn <udid> sh -c …` → ENOENT) and `defaults write`
-  // takes one key, or a whole domain that would replace the other keys.
+  // The simulator runtime has no shell, and defaults write takes one key or a whole domain, so one spawn is not
+  // possible.
   it('the two writes are in flight together, not one after the other, and the launch waits for both', async () => {
     const { fn, calls } = fakeExec({});
     let inFlight = 0;
@@ -699,8 +651,6 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     const done: string[] = [];
     const overlapping: ExecFn = async (cmd, args, opts) => {
       if (args[0] !== 'simctl' || !args.includes('defaults')) {
-        // Not a write (xcode-env's `xcrun --find simctl` probe passes straight
-        // through); the launch never starts before both writes finished.
         if (args[0] === 'simctl' && args[1] === 'launch') expect(done).toHaveLength(2);
         return fn(cmd, args, opts);
       }
@@ -735,14 +685,13 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     const failing: ExecFn = (cmd, args, opts) => {
       if (!args.includes('defaults')) return fn(cmd, args, opts);
       writes.push(args.join(' '));
-      // Each key fails with its own first line: the line must carry AutomationEnabled's own reason.
       const which = args.includes('AutomationEnabled') ? '' : ' (second)';
       return Promise.reject(new Error(`Command failed (exit 1): xcrun simctl spawn …${which}\nUnable to boot`));
     };
     await new IosAdapter({ udid: 'AAAA-1111', exec: failing, treeSource: NO_TREE }).launch('com.app');
-    expect(writes).toHaveLength(2); // in flight together (D23), so both were tried — and still one line
+    expect(writes).toHaveLength(2);
     expect(simctlCalls(calls)).toEqual(['xcrun simctl launch AAAA-1111 com.app']);
-    expect(stderr).toHaveBeenCalledTimes(1); // the failure line, and no success announcement
+    expect(stderr).toHaveBeenCalledTimes(1);
     expect(stderr.mock.calls[0]?.[0]).toBe(
       'averi: could not set com.apple.Accessibility AutomationEnabled on AAAA-1111 before launching com.app ' +
         '(Command failed (exit 1): xcrun simctl spawn …) — idb may read an empty tree after an earlier WebDriverAgent session on this simulator; ' +
@@ -783,16 +732,10 @@ describe('IosAdapter re-enables accessibility automation before every launch and
   });
 });
 
-/**
- * `simctl io … screenshot` exits 0 and the file is read after it
- * (2026-10-08, adapters/screenshot-bytes.ts): an empty or non-PNG file is a
- * transport error naming the simulator and the command, as on Android.
- */
 describe('IosAdapter.screenshot — the file is a PNG or the call fails (simctl: the kill switch)', () => {
   beforeEach(() => vi.stubEnv('AVERI_IOS_SCREENSHOT', 'simctl'));
   afterEach(() => vi.unstubAllEnvs());
 
-  /** simctl's stand-in: writes `bytes` to the path it is given, as `simctl io <udid> screenshot <file>` does. */
   function writesScreenshot(bytes: Buffer): ExecFn {
     return async (cmd, args): Promise<ExecResult> => {
       if (cmd === 'xcrun' && args[0] === 'simctl' && args[1] === 'io') await writeFile(args.at(-1) as string, bytes);
@@ -821,19 +764,12 @@ describe('IosAdapter.screenshot — the file is a PNG or the call fails (simctl:
   });
 });
 
-/**
- * ios.ts#screenshotVia (docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, "D26b" and amendment D44): on
- * either tree source the screenshot is `idb screenshot -` — through runIdb, so the helper first and the idb CLI as its
- * fallback — never `simctl io screenshot`, which stalls ~+1 000 ms in ~7 % of calls (backlog "### D26 diag"). No simctl
- * fallback at run time: a capture pair from two sources compares two different images (the Dynamic Island) and reads as
- * moving.
- */
+/** No simctl fallback: a pair from two sources compares two different images (ADR 0032). */
 describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44)', () => {
   const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x0a, 0xff]);
   beforeEach(() => vi.stubEnv('AVERI_IOS_SCREENSHOT', undefined));
   afterEach(() => vi.unstubAllEnvs());
 
-  /** Answers `idb screenshot -` with `idb`, writes `simctl` to simctl's file; logs every call but the Xcode probe. */
   function both(idb: Buffer | Error, simctlBytes: Buffer = PNG_BYTES) {
     const calls: string[] = [];
     const exec: ExecFn = async (cmd, args): Promise<ExecResult> => {
@@ -894,7 +830,6 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     await adapter.screenshot();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatch(/^xcrun simctl io AAAA-1111 screenshot /);
-    // …and set after an adapter is made, it changes nothing for that adapter: one source for its whole life.
     const later = both(PNG_BYTES);
     const made = new IosAdapter({ udid: 'AAAA-1111', exec: later.exec, treeSource: NO_TREE });
     vi.stubEnv('AVERI_IOS_SCREENSHOT', 'simctl');
@@ -962,10 +897,7 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
   });
 });
 
-// D24 (2026-10-31, docs/adr/0023-fill-types-a-dropped-tail-again.md, amendment): once a fill has seen an app's field
-// drop the tail of a typing (noteDroppedTail), later typings into that app send the first character alone, wait
-// FIRST_KEY_ALONE_MS, then the rest — measured 15/15 whole where one burst kept 5/15. The wait is pinned as a literal
-// (50 ms, the ADR's D25 amendment: any pause of ~50 ms after the first key landed the rest; 150 bought nothing).
+// Pinned as a literal: the pause is ADR 0023's measured one.
 describe('IosAdapter.typeText — the first key alone, on an app seen dropping a tail', () => {
   beforeEach(() => {
     resetSleeps();
@@ -973,7 +905,6 @@ describe('IosAdapter.typeText — the first key alone, on an app seen dropping a
   });
   afterEach(() => vi.restoreAllMocks());
 
-  /** The idb text calls, each after the sleeps recorded before it — the order of keys and waits; `log()` drains it. */
   function typingLog() {
     const log: (string | number)[] = [];
     const fn: ExecFn = async (cmd, args) => {
@@ -1015,15 +946,15 @@ describe('IosAdapter.typeText — the first key alone, on an app seen dropping a
   it('terminating the launched app forgets which app is in front: no split, and nothing learned, until the next launch', async () => {
     const { fn, log } = typingLog();
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
-    adapter.noteDroppedTail(); // the app in front before any launch dropped a tail
+    adapter.noteDroppedTail();
     await adapter.launch('com.lab.rn');
     adapter.noteDroppedTail();
-    await adapter.terminate('com.lab.other'); // another bundle: the key stays
+    await adapter.terminate('com.lab.other');
     resetSleeps();
     await adapter.typeText('Jan');
     expect(log()).toEqual(['idb ui text --udid AAAA-1111 -- J', 50, 'idb ui text --udid AAAA-1111 -- an']);
     await adapter.terminate('com.lab.rn');
-    adapter.noteDroppedTail(); // not known what is in front: nothing to learn
+    adapter.noteDroppedTail();
     await adapter.typeText('Jan');
     expect(log()).toEqual(['idb ui text --udid AAAA-1111 -- Jan']);
     await adapter.launch('com.lab.rn');
@@ -1069,9 +1000,6 @@ describe('IosAdapter.typeText — the first key alone, on an app seen dropping a
   });
 });
 
-// D43 (docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md, the D43 amendment): over a
-// tree source, each typeText is routed by its own characters — idb for every text idb can type, unchanged (the D24
-// split included); the source's typeWide, whole, for any other (WDA's `/wda/keys`, or the source's refusal).
 describe('IosAdapter.typeText — routed per call: idb for what idb types, the source\'s typeWide for the rest (D43)', () => {
   beforeEach(() => {
     resetSleeps();
@@ -1079,7 +1007,6 @@ describe('IosAdapter.typeText — routed per call: idb for what idb types, the s
   });
   afterEach(() => vi.restoreAllMocks());
 
-  /** A WDA-kind source that types, and an exec, both recording into one log — the order of idb calls, waits and WDA typings. */
   function routed() {
     const log: (string | number)[] = [];
     const fn: ExecFn = async (cmd, args) => {
@@ -1148,8 +1075,6 @@ describe('IosAdapter.typeText — routed per call: idb for what idb types, the s
   });
 });
 
-// D24 end to end: interact/fill.ts reports what the field showed, the adapter decides how it types — through the real
-// IosAdapter, idb faked: an RN-like field that keeps only the first `keep` characters of each `idb ui text` burst.
 describe('IosAdapter + fillField — a dropped tail on one fill makes the next fill into that app send its first key alone', () => {
   beforeEach(() => {
     resetSleeps();
@@ -1157,7 +1082,6 @@ describe('IosAdapter + fillField — a dropped tail on one fill makes the next f
   });
   afterEach(() => vi.restoreAllMocks());
 
-  /** The lab's rn-field on a fake simulator: each `idb ui text` lands the first keeps.shift() characters (all, when none is left). */
   function rnLab(...keeps: number[]) {
     resetLayout();
     const field = el({ role: 'textfield', identifier: 'rn-field', value: null });
@@ -1166,7 +1090,7 @@ describe('IosAdapter + fillField — a dropped tail on one fill makes the next f
     const fn: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
       if (full.startsWith('idb ui text ')) {
-        const text = args.at(-1)!; // `ui text --udid U -- <text>` (D74)
+        const text = args.at(-1)!;
         texts.push(...sleeps.splice(0).filter((ms) => ms === FIRST_KEY_ALONE_MS), text);
         field.value = (field.value ?? '') + text.slice(0, keeps.shift() ?? text.length);
       }
@@ -1180,7 +1104,6 @@ describe('IosAdapter + fillField — a dropped tail on one fill makes the next f
       ...IDB_TYPING,
     };
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: source });
-    /** The texts idb typed since the last call, with the 50-ms first-key wait where it fell; then the field emptied. */
     const typed = () => {
       const out = texts.splice(0);
       field.value = null;
@@ -1194,25 +1117,22 @@ describe('IosAdapter + fillField — a dropped tail on one fill makes the next f
     await adapter.launch('com.lab.rn');
     const first = await fillField(adapter, { id: 'rn-field' }, 'Jan Novak', FAST);
     expect(first.retyped).toEqual([6]);
-    expect(typed()).toEqual(['Jan Novak', ' Novak']); // fill 1: one burst, then the tail
+    expect(typed()).toEqual(['Jan Novak', ' Novak']);
     const second = await fillField(adapter, { id: 'rn-field' }, 'Jan Novak', FAST);
     expect(second.retyped).toBeUndefined();
     expect(typed()).toEqual(['J', FIRST_KEY_ALONE_MS, 'an Novak']);
   });
 
   it('a split fill that still drops still gets its tail typed again — ADR 0023\'s retype stays the safety net', async () => {
-    const { adapter, typed } = rnLab(3, 6, 1, 4); // fill 1: `Jan`, its tail whole; fill 2: `J`, then 4 of the rest
+    const { adapter, typed } = rnLab(3, 6, 1, 4);
     await adapter.launch('com.lab.rn');
     await fillField(adapter, { id: 'rn-field' }, 'Jan Novak', FAST);
     typed();
     const second = await fillField(adapter, { id: 'rn-field' }, 'Jan Novak', FAST);
     expect(second.retyped).toEqual([4]);
-    // The split's rest kept 4 of 8 (`an N`): the tail `ovak` typed again — itself split, as every typing into this app.
     expect(typed()).toEqual(['J', FIRST_KEY_ALONE_MS, 'an Novak', 'o', FIRST_KEY_ALONE_MS, 'vak']);
   });
 
-  // D28: a flow's `type:` (and `type_text` without a selector) is blind, but types through the same adapter —
-  // after a fill reported the app's drop, it too sends its first key alone (ADR 0034's D28 amendment, rf4).
   it('after a fill reported a drop, a flow\'s blind `type:` into that app sends its first key alone too', async () => {
     const { adapter, typed } = rnLab(3);
     await adapter.launch('com.lab.rn');
@@ -1222,8 +1142,6 @@ describe('IosAdapter + fillField — a dropped tail on one fill makes the next f
     expect(typed()).toEqual(['S', FIRST_KEY_ALONE_MS, 'K3112000000']);
   });
 
-  // D24: a native field capped at 5 characters keeps `Jan N` for good; its fill fails after one retype that
-  // moved nothing, and the app is not marked — the next fill is one burst.
   it('a capped field\'s failed fill marks nothing: the next fill into that app is one burst', async () => {
     const { adapter, typed } = rnLab(5, 0);
     await adapter.launch('com.lab.native');
@@ -1255,7 +1173,6 @@ describe('IosAdapter.isAppRunning — the host process list first, a no confirme
   const fail = (cmd: string, code: number | null, stderr = '', timedOut = false) => execErrorLikeExec(cmd, code, stderr, { timedOut });
 
   type Answer = string | Error;
-  /** An exec answering per command prefix in turn (the last answer repeats); every command line is recorded. */
   function device(answers: { appinfo?: Answer[]; pgrep?: Answer[]; launchctl?: Answer[] }) {
     const calls: string[] = [];
     const turn: Record<string, number> = {};
@@ -1267,7 +1184,7 @@ describe('IosAdapter.isAppRunning — the host process list first, a no confirme
     };
     const fn: ExecFn = async (cmd, args, opts): Promise<ExecResult> => {
       const full = [cmd, ...args].join(' ');
-      if (full.startsWith('xcrun --find')) return { stdout: Buffer.alloc(0), stderr: '' }; // xcode-env's one-time probe
+      if (full.startsWith('xcrun --find')) return { stdout: Buffer.alloc(0), stderr: '' };
       calls.push(full);
       let a: Answer = '';
       if (full.startsWith(`xcrun simctl appinfo ${UDID} `)) a = next('appinfo', INFO);
@@ -1419,19 +1336,19 @@ describe('IosAdapter.isAppRunning — the host process list first, a no confirme
     expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
     expect([d.appinfos(), d.pgreps(), d.launchctls()]).toEqual([2, 2, 4]);
     expect(stderr).toHaveBeenCalledTimes(1);
-    expect(await d.adapter.isAppRunning('com.y.app')).toBe(false); // another bundle still asks pgrep
+    expect(await d.adapter.isAppRunning('com.y.app')).toBe(false);
     expect(d.pgreps()).toBe(3);
   });
 
   it('a disagreement between agreements is not "in a row": pgrep stays in use', async () => {
     const no = fail('pgrep', 1);
     const d = device({ pgrep: [no, '', no, no, no, no], launchctl: [LISTED, LISTED, NOT_LISTED, LISTED, LISTED] });
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true); // disagree
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true); // pgrep yes: agreement
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true); // disagree — one in a row
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(false); // both no: agreement
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true); // disagree — one in a row
-    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true); // disagree — two: now launchctl alone
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(false);
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
+    expect(await d.adapter.isAppRunning(BUNDLE)).toBe(true);
     expect(d.pgreps()).toBe(6);
     expect(stderr).toHaveBeenCalledTimes(1);
   });
@@ -1446,11 +1363,11 @@ describe('IosAdapter.isAppRunning — the host process list first, a no confirme
 
   it('install() also forgets the disagreements: a count in progress and a bundle given over to launchctl', async () => {
     const d = device({ pgrep: [fail('pgrep', 1)] });
-    await d.adapter.isAppRunning(BUNDLE); // one disagreement
+    await d.adapter.isAppRunning(BUNDLE);
     await d.adapter.install('/tmp/App.app');
-    await d.adapter.isAppRunning(BUNDLE); // one again, not two
+    await d.adapter.isAppRunning(BUNDLE);
     expect(stderr).not.toHaveBeenCalled();
-    await d.adapter.isAppRunning(BUNDLE); // two: launchctl alone
+    await d.adapter.isAppRunning(BUNDLE);
     expect(stderr).toHaveBeenCalledTimes(1);
     await d.adapter.install('/tmp/App.app');
     await d.adapter.isAppRunning(BUNDLE);
@@ -1489,7 +1406,6 @@ describe('openDeepLink when simctl answers (D65)', () => {
 
 describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)', () => {
   const secret = 'hunter2secret';
-  /** An exec that fails `ui text` as exec does: its command shown with the typed words the call declared (ExecOptions.typed). */
   const failingText = (stderr: string): ExecFn => async (cmd, args, opts) => {
     if (args[1] === 'text') throw typingExecError(cmd, args, opts?.typed, 1, stderr);
     return { stdout: Buffer.alloc(0), stderr: '' };
@@ -1509,8 +1425,7 @@ describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)',
   });
 });
 
-// A91: the adapter is handed a duration (types.ts#DeviceAdapter.logs). The simulator's clock is the host's, so iOS
-// counts the start back from the host's now — `log show --start` in local time.
+// The simulator's clock is the host's; log show takes local time.
 describe('IosAdapter.logs — the last N seconds as a `log show --start`', () => {
   it('starts N seconds before the host\'s now', async () => {
     useVirtualTime();

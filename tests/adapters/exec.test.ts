@@ -4,9 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:
 import { join } from 'node:path';
 import { exec, ExecError, hostHome, hostPaths, hostPathsOut } from '../../src/adapters/exec.js';
 
-// os.homedir() reads the process's own $HOME, which a worker thread's process.env is a copy of: under Stryker's
-// thread pool a `vi.stubEnv('HOME', …)` never reaches it. Read it from process.env, as it is read on POSIX, so the
-// stubs below hold in either pool (ADR 0038's A98 amendment).
+// In a worker thread os.homedir() never sees a stubbed HOME (Stryker's thread pool), so it is read from process.env.
 vi.mock('node:os', async (real) => {
   const os = await real<typeof import('node:os')>();
   return { ...os, homedir: () => process.env.HOME ?? os.homedir() };
@@ -33,7 +31,6 @@ describe('exec', () => {
     });
   });
 
-  // A166: a quote that takes the first line says what failed, not the argv (adapters/failure-text.ts#causeFirstText).
   it('ExecError.causeFirst says what failed first, the message beneath', async () => {
     const err = await exec('sh', ['-c', 'echo boom >&2; exit 3']).then(() => undefined, (e: unknown) => e as InstanceType<typeof ExecError>);
     expect(err?.causeFirst()).toBe(`sh exited 3: boom\n${err?.message.split('\n')[0]}`);

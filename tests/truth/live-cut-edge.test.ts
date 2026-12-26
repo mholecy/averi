@@ -6,23 +6,17 @@ import { selectCases, summarize, THIS_CHECKOUT } from '../../scripts/truth/live-
 import { cutEdgeCases, judgeCutEdge } from '../../scripts/truth/live-cut-edge.js';
 import type { LabState, ProbeEvent } from '../../scripts/truth/schema.js';
 
-// The cut-edge cases (scripts/truth/live-cut-edge.ts, backlog A231; ADR 0015's A231 amendment): rn-wrapper scrolled until
-// its list's top cuts L and L's wrapper, then K, under a cover, and D, under its own wrapper, each found and tapped.
-
 const [K, D] = cutEdgeCases();
 const filter = String(K!.calls[1]!.args.filter);
 
-/** `ui_snapshot`'s reply to the cases' own filter, of a dump of the cell (src/mcp/tools.ts: the matches, no children). */
 const snapshotOf = (path: string): string => {
   const tree = parseDump(readFileSync(new URL(`../fixtures/${path}`, import.meta.url), 'utf8'));
   return JSON.stringify(findAll(tree, filter).map(({ children: _children, ...node }) => node), null, 2);
 };
-/** A live dump with L and L.slot cut at the list's top, and the cell as it launches, nothing cut. */
 const CUT = snapshotOf('uiautomator-rn-wrapper-clipped.xml');
 const UNCUT = snapshotOf('truth/android-rn-averi_lab-api33/rn-wrapper.xml');
 
 const launched = JSON.parse(readFileSync(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-wrapper.state.json', import.meta.url), 'utf8')) as LabState;
-/** The app's log after the calls: the placing swipe's touch, then what else it logged. */
 const logged = (...events: ProbeEvent[]): LabState => ({ ...launched, events: [...launched.events, { kind: 'touch', tag: '540,1710' }, ...events] }) as LabState;
 const placed = logged();
 const fired = (tag: string): LabState => logged({ kind: 'touch', tag: '541,712' }, { kind: 'tap', tag });
@@ -31,7 +25,6 @@ const SWIPED = 'Swiped (540,1710) → (540,1000)';
 const OWN = 'lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)';
 const K_REFUSED = 'ERROR scroll_until id:"lab.rn-wrapper.K" stopped after 0 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.K.cover (73,1079 935x137) at its centre (541,1157), the two listed in reading order: which is drawn on top is not told';
 const K_TAP_REFUSED = 'ERROR id:"lab.rn-wrapper.K" is overlapped by other id:lab.rn-wrapper.K.cover (73,1079 935x137) at its centre (541,1157), the two listed in reading order; nothing was tapped';
-// What c0dba05e says there: the run no longer marked, its order taken for the drawing's, so K.cover lies beneath K.
 const K_LIE = 'Element id:"lab.rn-wrapper.K" fully visible after 0 swipes';
 const D_FOUND = `Element id:"lab.rn-wrapper.D" fully visible after 0 swipes — other id:lab.rn-wrapper.D.slot (73,617 935x154) ${OWN}`;
 const D_TAPPED = `Tapped id:"lab.rn-wrapper.D" (other id:lab.rn-wrapper.D.slot (73,617 935x154) ${OWN})`;
@@ -148,7 +141,6 @@ describe('judgeCutEdge — D, under its own wrapper', () => {
 });
 
 describe('judgeCutEdge — the premise, read from the dump', () => {
-  /** CUT with each named node's rect changed. */
   const cutWith = (change: Record<string, object>): string =>
     JSON.stringify((JSON.parse(CUT) as { identifier: string; rect: object }[]).map((n) => ({ ...n, rect: { ...n.rect, ...change[n.identifier] } })), null, 2);
   const without = (id: string): string => JSON.stringify((JSON.parse(CUT) as { identifier: string }[]).filter((n) => n.identifier !== id), null, 2);

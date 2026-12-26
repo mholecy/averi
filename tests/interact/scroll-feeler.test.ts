@@ -7,13 +7,6 @@ import type { RoundStep } from '../../src/interact/scroll-rounds.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { failureOf, play, type Played } from '../helpers/rounds.js';
 
-// THE FEELER (ADR 0018, "idb's presented layer", its 2026-10-22 addition; open-bugs #9, residual 6): beneath the lab's
-// large sheet idb lists the sheet's button alone, no sign of the sheet, so scroll_until for the host's A (content
-// above: the finger dragged DOWN from (201,175)) stroked — and live the full stroke (201,175) → (201,699) in 300 ms
-// DISMISSED the sheet. On idb's flat list, for a target never seen and before any stroke of the call moved the tree, a
-// content-up stroke is sent short and slow: measured on the lab simulator, the large sheet springs back from a drag of
-// up to 350 pt at 600–900 ms and of up to 300 pt in 300 ms, and is dismissed by 400 pt in 900 ms and 200 pt in 150 ms.
-
 const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
 const sheet = (): UiNode => parseIdbDescribeAll(readFileSync(new URL('sheet-background.idb.json', TRUTH), 'utf8'));
 const IPHONE: DeviceScreen = { width: 402, height: 874, statusBand: 62 };
@@ -24,7 +17,6 @@ type StrokeStep = Extract<RoundStep, { do: 'stroke' }>;
 const strokes = (played: Played): StrokeStep[] => played.steps.filter((s): s is StrokeStep => s.do === 'stroke');
 const travel = (s: StrokeStep): number => Math.abs(s.points.to.y - s.points.from.y) + Math.abs(s.points.to.x - s.points.from.x);
 
-/** An idb list of rows `row_<from>`…, the first at `top`: a list that moves when stroked. */
 const rows = (from: number, top: number): UiNode =>
   parseIdbDescribeAll(
     JSON.stringify([
@@ -49,7 +41,6 @@ describe('scroll_until on idb, a content-up stroke for a target never seen: a fe
     const sent = strokes(played);
     expect(sent[0]).toMatchObject({ kind: 'feeler', durationMs: 600 });
     expect(travel(sent[0])).toBe(160);
-    // 524 pt at 349 pt/s: 1501.4 ms, rounded up (D20).
     expect(sent.slice(1).map((s) => [s.kind, travel(s), s.durationMs])).toEqual([
       ['paced', 524, 1502],
       ['paced', 524, 1502],
@@ -57,7 +48,6 @@ describe('scroll_until on idb, a content-up stroke for a target never seen: a fe
   });
 
   it('a target the call has seen is no feeler\'s: its strokes are full, paced on idb (D20)', () => {
-    // A, listed above the screen (idb lists every node of the hierarchy, on the screen or not) and never moving.
     const tree = parseIdbDescribeAll(
       JSON.stringify([
         { type: 'Application', AXLabel: 'App', AXUniqueId: null, frame: { x: 0, y: 0, width: 402, height: 874 } },
@@ -85,10 +75,6 @@ describe('scroll_until on idb, a content-up stroke for a target never seen: a fe
   });
 });
 
-// D20 (docs/plans/2026-10-30-performance-backlog.md): on idb a full stroke, 524 pt in 300 ms, flung the lab's 45-row
-// picker sheet ~1 040 pt — past every row the read before it listed — and scroll_until stopped "the swipe CHANGED THE
-// SCREEN" in all 5 D0 repeats; 524 pt in 1.5 s carried it ~570 pt and kept two rows. So a full stroke on idb's flat
-// list is paced at 349 pt/s, never quicker than the 300 ms it had; a feeler keeps its own time, other trees none.
 const picker = (): UiNode => parseIdbDescribeAll(readFileSync(new URL('form-picker.idb.json', TRUTH), 'utf8'));
 const DOWN_TO_GB = { ...DOWN, target: 'id:lab.form-picker.country.GB' } as const;
 
@@ -100,8 +86,6 @@ describe('scroll_until on idb: a full stroke is paced, so a list does not fling 
   });
 
   it('a shorter full stroke takes proportionally less time, never under 300 ms', () => {
-    // The same list on screens of half and of a sixth the height: half the stroke (262 pt) in half the time; 90 pt at
-    // 349 pt/s would be 258 ms — sent over the 300 ms idb's full stroke had.
     const on = (height: number) => strokes(play({ ...DOWN_TO_GB, screen: { width: 402, height, statusBand: 20 } }, [{ tree: picker(), found: [] }, { tree: picker(), found: [] }, { tree: picker(), found: [] }]));
     expect(on(437).map((s) => [s.kind, travel(s), s.durationMs])).toEqual([
       ['paced', 262, 751],

@@ -19,19 +19,6 @@ import { FakeAdapter, node } from '../helpers/fake.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { Shot } from '../../src/verify/shot.js';
 
-/**
- * verify/capture.ts is the one owner of frame stability and of the png
- * scale (ARCHITECTURE.md §2 and §8). What is worth pinning is the CONTRACT every
- * consumer relies on: the frame that comes back is a settled one, the budget
- * is the `screenshot` tool's, a tree or device read that fails lands on the
- * frame as a reason rather than as an exception, and the scale is derived
- * from the device first.
- */
-
-// The one sleep owner (util/sleep.ts) is recorded, not waited on: the two
-// budgets here are sequences of delays, and the sequence is what to pin —
-// a wall clock is a flake, and the real tree-retry budget cost this file
-// 1.5 s. Yields a macrotask so nothing spins.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -52,10 +39,8 @@ function png(width: number, height: number): Buffer {
   return PNG.sync.write(image);
 }
 
-/** Frames that are not pngs at all — the stability wait compares bytes, nothing else. */
 const frame = (tag: string): Buffer => Buffer.from(`frame:${tag}`);
 
-/** A device whose successive screenshots come from a queue; the last one repeats. */
 function device(frames: Buffer[]): FakeAdapter {
   const fake = new FakeAdapter({ s: SCREEN }, 's');
   let i = 0;
@@ -67,11 +52,6 @@ function device(frames: Buffer[]): FakeAdapter {
   return fake;
 }
 
-/**
- * A frame whose tree was read here (`readTree: true`) always carries its measured half, though it may say the read
- * failed; `captureFrame`'s one signature for every arm without a supplied tree leaves `measured` optional, so a test
- * asserts it is there before reading it.
- */
 function expectMeasured(got: Frame): asserts got is Frame & { measured: NonNullable<Frame['measured']> } {
   expect(got.measured).toBeDefined();
 }
@@ -81,7 +61,6 @@ describe('captureFrame — the stability wait', () => {
     const fake = device([frame('a'), frame('b'), frame('b'), frame('c')]);
     const { shot } = await captureFrame(fake);
     expect(shot.equals(Shot.ofPng(frame('b')))).toBe(true);
-    // a, b, b — the capture that confirmed stability is the one returned.
     expect(fake.screenshots).toHaveLength(3);
   });
 
@@ -108,12 +87,6 @@ describe('captureFrame — the stability wait', () => {
     expect(unsettledNote(got)).toBeUndefined();
   });
 
-  /**
-   * The budget has no knobs: a `delayMs` "so tests stay fast" would let the
-   * Verifier forward its poll interval as the stability delay, and asserts
-   * inside flows would wait 500 ms where the tool waits 300. The budget is
-   * the two constants, whoever calls.
-   */
   it('takes no budget options — the delay sequence is the module\'s, whoever calls', async () => {
     const fake = device(['a', 'b', 'b'].map(frame));
     // @ts-expect-error — delayMs/attempts are not options
@@ -124,9 +97,7 @@ describe('captureFrame — the stability wait', () => {
   it('a `deadline` bounds the wait: a re-capture that would end after it (judged by what the last one cost) is not taken, and the frame says it was still moving', async () => {
     useVirtualTime();
     const fake = device(['a', 'b', 'c', 'd', 'e', 'f'].map(frame));
-    // Room for one 300 ms re-capture, not two: the first re-capture is taken
-    // (nothing measured yet), costs 300 ms on the clock, and the next would
-    // end at 600 — past a deadline at 450.
+    // Room for one 300 ms re-capture: the next would end at 600, past the deadline at 450.
     const got = await captureFrame(fake, { deadline: performance.now() + 450 });
     expect(fake.screenshots).toHaveLength(2);
     expect(sleeps).toEqual([300]);
@@ -140,7 +111,6 @@ describe('captureFrame — the stability wait', () => {
     const got = await captureFrame(fake, { deadline: performance.now() - 1 });
     expect(fake.screenshots).toHaveLength(1);
     expect(sleeps).toEqual([]);
-    // One capture says nothing about stability — decided here, once: no note for a tool that returns it.
     expect(got).toMatchObject({ stability: 'unjudged', captures: 1 });
     expect(unsettledNote(got)).toBeUndefined();
   });
@@ -153,17 +123,9 @@ describe('captureFrame — the stability wait', () => {
   });
 });
 
-/**
- * Element-region stability: beside a supplied tree, a caller may name the
- * rect it will measure, and two captures that differ only OUTSIDE it are
- * settled. The device here reports the SCREEN's 1000x2000 points and the
- * pngs are 100x200, so the scale is 0.1 and the card (x 100..900, y 200..300
- * in points) lands on png x 10..90, y 20..30 — the region check scales
- * exactly as the measured frame will.
- */
+/** The screen is 1000x2000 points and the pngs 100x200, so the card lands on png x 10..90, y 20..30. */
 describe('captureFrame — stability over the caller\'s region', () => {
   const CARD = SCREEN.children[0].rect;
-  /** A 100x200 png (or as tall as asked) with one pixel painted: (0, 0) is off the card, (50, 25) is inside it. */
   const painted = (x: number, y: number, value: number, height = 200): Buffer => {
     const image = new PNG({ width: 100, height });
     image.data.fill(255);
@@ -172,7 +134,6 @@ describe('captureFrame — stability over the caller\'s region', () => {
   };
   const clock = (tick: number) => painted(0, 0, tick);
   const spinner = (tick: number) => painted(50, 25, tick);
-  /** Seven captures, each changing the one pixel at (x, y). */
   const ticking = (x: number, y: number) => device([1, 2, 3, 4, 5, 6, 7].map((t) => painted(x, y, t)));
 
   it('a clock ticking OUTSIDE the region does not keep the frame moving: settled on the first pair, the later capture returned', async () => {
@@ -180,7 +141,6 @@ describe('captureFrame — stability over the caller\'s region', () => {
     const got = await captureFrame(fake, { tree: SCREEN, region: CARD });
     expect(got).toMatchObject({ stability: 'settled', settledOver: 'region', captures: 2 });
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
-    // The capture that confirmed stability — the later of the pair — is the frame, and it is what gets measured.
     expect(got.shot.equals(Shot.ofPng(clock(2)))).toBe(true);
     expect(got.measured.image?.data[0]).toBe(2);
     expect(got.measured.scale).toMatchObject({ scale: 0.1 });
@@ -193,32 +153,22 @@ describe('captureFrame — stability over the caller\'s region', () => {
     expect(fake.screenshots).toHaveLength(6);
     expect(sleeps).toEqual(Array(5).fill(STABILITY_DELAY_MS));
     expect(got.shot.equals(Shot.ofPng(spinner(6)))).toBe(true);
-    // Only a settled frame says how it settled.
     expect(got.settledOver).toBeUndefined();
   });
 
   it('the deadline counts the region check as part of a re-capture\'s cost: it is measured AFTER the check, not before', async () => {
     useVirtualTime();
-    const fake = ticking(50, 25); // inside the card: every region pair differs
-    // The region check's device read stands in for its decode cost: 200 ms of virtual time per pair.
+    const fake = ticking(50, 25);
     fake.viewport = async () => {
       vi.advanceTimersByTime(200);
       return { width: 1000, height: 2000 };
     };
-    // The first re-capture costs 300 (sleep) + 200 (region check) = 500 and
-    // ends at 500; the next would end at 1000, past a deadline at 900. Timed
-    // before the check (300 ms), it would look like it ends at 800 and be taken.
+    // The first re-capture costs 300 (sleep) + 200 (region check); the next would end at 1000, past 900.
     const got = await captureFrame(fake, { tree: SCREEN, region: CARD, deadline: performance.now() + 900 });
     expect(got).toMatchObject({ stability: 'moving', captures: 2 });
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
   });
 
-  /**
-   * The compare covers EXACTLY the crop the measurement will read, no inset
-   * and no missing edge: the card lands on png x 10..90, y 20..30, half-open,
-   * so (10, 20) is its first pixel, (89, 29) its last, and (90, 29) the first
-   * one past it.
-   */
   it('the region\'s edges: a change on its first or last pixel moves the frame, one pixel past the last does not', async () => {
     const first = await captureFrame(ticking(10, 20), { tree: SCREEN, region: CARD });
     expect(first).toMatchObject({ stability: 'moving', captures: 6 });
@@ -229,9 +179,7 @@ describe('captureFrame — stability over the caller\'s region', () => {
   });
 
   it('the region is scaled from the DEVICE screen first, as the measured frame is — not from the tree', async () => {
-    // The device says 500x1000 points; the tree's root says 1000x2000. The
-    // png scale is 0.2 (device), so the card lands on png x 20..100, y 40..60;
-    // from the tree (0.1) it would land on y 20..30.
+    // By the device (scale 0.2) the card lands on png y 40..60, by the tree (0.1) on y 20..30.
     const insideByDevice = ticking(50, 45);
     insideByDevice.viewportSize = { width: 500, height: 1000 };
     expect(await captureFrame(insideByDevice, { tree: SCREEN, region: CARD })).toMatchObject({ stability: 'moving', captures: 6 });
@@ -250,13 +198,7 @@ describe('captureFrame — stability over the caller\'s region', () => {
     const got = await captureFrame(fake, { tree: SCREEN, region: CARD });
     expect(got).toMatchObject({ stability: 'settled', settledOver: 'screen', captures: 2 });
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
-    // One read, and it is not the wait's: the frame reads the device screen
-    // once AFTER the wait and BEFORE the decode, so a png that does not decode
-    // still carries its window width, witnessed (here the read fails, and the
-    // width is the tree's, saying so). A wait that read the device too would
-    // make this 2 or more.
     expect(viewportReads).toBe(1);
-    // The capture's own decode, after the wait, is the one that words the failure.
     expect(got.measured.error).toMatch(/^screenshot PNG decode failed: /);
     expect(got.measured).toMatchObject({ window: { width: 1000, note: expect.stringMatching(/^window width from the UI tree alone/) } });
   });
@@ -266,10 +208,8 @@ describe('captureFrame — stability over the caller\'s region', () => {
     fake.viewport = async () => {
       throw new Error('no idb');
     };
-    // No device screen and a 0-wide root: the scale error the capture already carries (see "the one scale").
     const unscalable = node({ rect: { x: 0, y: 0, width: 0, height: 0 } });
-    // A region that is on the png and clear of (0, 0) at ANY plausible scale,
-    // so only the scale error — not an off-png landing — can keep this moving.
+    // On the png and clear of (0, 0) at any plausible scale, so only the scale error can keep this moving.
     const got = await captureFrame(fake, { tree: unscalable, region: { x: 10, y: 20, width: 10, height: 5 } });
     expect(got).toMatchObject({ stability: 'moving', captures: 6 });
     expect(sleeps).toEqual(Array(5).fill(STABILITY_DELAY_MS));
@@ -292,7 +232,6 @@ describe('captureFrame — stability over the caller\'s region', () => {
   });
 
   it('two captures of different sizes fall back to whole-screen stability, even when the region\'s bytes agree', async () => {
-    // White everywhere: inside the card's rows (y 20..30) the two sizes hold the same bytes.
     const short = painted(0, 0, 255);
     const tall = painted(0, 0, 255, 300);
     const fake = device([short, tall, short, tall, short, tall, short]);
@@ -306,8 +245,7 @@ describe('captureFrame — stability over the caller\'s region', () => {
     await captureFrame(fake, { readTree: true, region: CARD });
     // @ts-expect-error — the png-only arm has no tree at all
     await captureFrame(fake, { region: CARD });
-    // Options built elsewhere get no excess-property check: the `region?: never`
-    // fields are what refuse these two, not the literal's freshness.
+    // Options built elsewhere get no excess-property check: the types themselves must refuse these two.
     const readTreeOpts = { readTree: true as const, region: CARD };
     const pngOnlyOpts = { readTree: false as const, region: CARD };
     // @ts-expect-error — `region?: never` on the readTree arm
@@ -317,12 +255,7 @@ describe('captureFrame — stability over the caller\'s region', () => {
   });
 });
 
-/**
- * The frame's types hold only the states `stableScreenshot` can produce, so a
- * consumer reading `settledOver` or `measured` has no impossible state to pick
- * a default for. The `@ts-expect-error` lines fail `npm run lint`
- * (tsconfig.test.json) as soon as a type admits the state.
- */
+/** The ts-expect-error lines fail `npm run lint` as soon as a type admits the state. */
 describe('Frame — the types admit only producible states', () => {
   it('`settledOver` is present exactly when the frame settled', () => {
     const shot = Shot.ofPng(frame('a'));
@@ -345,13 +278,6 @@ describe('Frame — the types admit only producible states', () => {
   });
 });
 
-/**
- * Baseline creation's confirmation window: the settled pair is not enough
- * to STORE a frame, because a pair ≈0.95 s apart lands in phase with a ≈1 s
- * caret blink. The criterion the schedule meets is the simulation in
- * baseline-confirmation.test.ts; what is pinned here is the sequence and the
- * frame's report, with the recorded sleeps.
- */
 describe('captureBaselineFrame — the confirmation window a baseline must hold still across', () => {
   it('a still screen: the pair, then four confirmations — six captures, and the only waits are the pair\'s 300 ms and the window\'s 300 ms', async () => {
     const fake = device([frame('a')]);
@@ -359,17 +285,14 @@ describe('captureBaselineFrame — the confirmation window a baseline must hold 
     expect(got).toMatchObject({ stability: 'settled', settledOver: 'screen', confirmed: true, captures: 6 });
     expect(got.shot.equals(Shot.ofPng(frame('a')))).toBe(true);
     expect(fake.screenshots).toHaveLength(6);
-    // A zero in the schedule is no sleep at all, not a recorded sleep(0).
     expect(BASELINE_CONFIRMATION_DELAYS_MS).toEqual([300, 0, 0, 0]);
     expect(sleeps).toEqual([STABILITY_DELAY_MS, 300]);
   });
 
   it('a change inside the window refuses the frame at that capture, keeps the settled shot, and words it as a periodic change — not as "each different from the last"', async () => {
-    // a, a settle; the window sees a, a, then b — the blink's other phase.
     const fake = device(['a', 'a', 'a', 'a', 'b', 'a'].map(frame));
     const got = await captureBaselineFrame(fake);
     expect(got).toMatchObject({ stability: 'settled', confirmed: false, captures: 5 });
-    // Stops at the differing capture: nothing taken after it.
     expect(fake.screenshots).toHaveLength(5);
     expect(sleeps).toEqual([STABILITY_DELAY_MS, 300]);
     expect(got.shot.equals(Shot.ofPng(frame('a')))).toBe(true);
@@ -413,10 +336,7 @@ describe('captureFrame — the tree beside the png', () => {
     };
     const got = await captureFrame(fake);
     expect(got.shot.equals(Shot.ofPng(Buffer.from('not a png')))).toBe(true);
-    // A png-only frame reports nothing about a tree — not even a reason: it
-    // asked for nothing more. It still says whether it settled.
     expect(got.measured).toBeUndefined();
-    // It says HOW it settled — over the whole screen, the only answer without a region.
     expect(Object.keys(got)).toEqual(['shot', 'stability', 'settledOver', 'captures']);
     expect(got).toMatchObject({ stability: 'settled', settledOver: 'screen', captures: 2 });
   });
@@ -432,16 +352,12 @@ describe('captureFrame — the tree beside the png', () => {
     const got = await captureFrame(fake, { readTree: true });
     expectMeasured(got);
     expect(got.measured.tree?.children[0]?.identifier).toBe('card');
-    expect(failures).toBe(-1); // succeeded on the 2nd attempt
-    // The stability wait, then one retry at the tree-read budget's 300 ms —
-    // its own budget, named separately even though the numbers coincide.
+    expect(failures).toBe(-1);
     expect(sleeps).toEqual([300, 300]);
     expect(got.measured.error).toBeUndefined();
     expect(got.measured.scale).toMatchObject({ scale: 1, width: 1000 });
   });
 
-  // D21: a read error no wait cures (idb's wedged accessibility service) is not retried — four more
-  // reads 300 ms apart would only say it again. The frame carries it as any read failure, after the one attempt.
   it('a PersistentReadError is not retried: one attempt, its message on the frame, the png still returned', async () => {
     const fake = device([png(1000, 2000)]);
     let reads = 0;
@@ -454,7 +370,7 @@ describe('captureFrame — the tree beside the png', () => {
     expect(reads).toBe(1);
     expect(got.shot.equals(Shot.ofPng(png(1000, 2000)))).toBe(true);
     expect(got.measured.error).toBe('UI tree read failed: wedged until a reboot\nthe cure');
-    expect(sleeps).toEqual([300]); // the stability wait alone
+    expect(sleeps).toEqual([300]);
   });
 
   it('a tree read that keeps failing lands on the frame as a reason naming the attempt count and the error — the png is still returned, nothing throws', async () => {
@@ -468,7 +384,6 @@ describe('captureFrame — the tree beside the png', () => {
     expect(got.measured.tree).toBeUndefined();
     expect(got.measured.error).toMatch(/^UI tree read failed after 5 attempts: null root node$/);
     expect(got.measured.image).toBeUndefined();
-    // One stability wait, then five attempts with four waits between them, each the tree-read budget's 300 ms.
     expect(sleeps).toEqual([300, 300, 300, 300, 300]);
   });
 
@@ -489,9 +404,7 @@ describe('captureFrame — the tree beside the png', () => {
     expectMeasured(got);
     expect(got.measured.tree).toBeDefined();
     expect(got.measured.image).toBeUndefined();
-    // The frame's one sentence: pngjs's own words, then how to recover.
     expect(got.measured.error).toMatch(/^screenshot PNG decode failed: unrecognised content at end of stream — re-run; if it repeats/);
-    // No adb or simctl here: a non-PNG is the adapter's refusal to word.
     expect(got.measured.error).toContain('a damaged PNG (it starts like one but does not decode)');
     expect(got.measured.error).not.toMatch(/adb|simctl/);
   });
@@ -500,7 +413,7 @@ describe('captureFrame — the tree beside the png', () => {
 describe('captureFrame — the one scale', () => {
   it('derives the scale from the DEVICE screen first, and says so when the tree disagrees', async () => {
     const fake = device([png(1000, 2000)]);
-    fake.viewportSize = { width: 500, height: 1000 }; // the tree reads 1000 wide
+    fake.viewportSize = { width: 500, height: 1000 };
     const got = await captureFrame(fake, { readTree: true });
     expectMeasured(got);
     expect(got.measured.scale).toMatchObject({ scale: 2, width: 500 });
@@ -520,7 +433,6 @@ describe('captureFrame — the one scale', () => {
 
   it('a scale that cannot be derived is carried as the frame\'s one failure reason, not thrown', async () => {
     const fake = device([png(1000, 2000)]);
-    // No device screen, and a tree with a 0-wide root: nothing can answer.
     fake.viewport = async () => {
       throw new Error('no idb');
     };
@@ -530,11 +442,6 @@ describe('captureFrame — the one scale', () => {
 
   it('a tree the geometry walk cannot traverse fails the SCALE, not the frame — the png and the tree survive', async () => {
     const fake = device([png(1000, 2000)]);
-    // A rect-less root — one that is not itself the window, so windowRect
-    // (ui-tree/geometry.ts) scans its children for one — with no `children`
-    // array to scan. The throw comes from that child scan inside
-    // inferScreenSize, before any rect walk. Inside the capture it must stay
-    // contained.
     const malformed = { ...node({ rect: { x: 0, y: 0, width: 0, height: 0 } }), children: undefined as unknown as UiNode[] };
     const got = await captureFrame(fake, { tree: malformed });
     expect(got.shot.equals(Shot.ofPng(png(1000, 2000)))).toBe(true);
@@ -551,9 +458,6 @@ describe('measuredFrameFor — the pure tail captureFrame and the comparator fix
     fake.viewportSize = { width: 500, height: 1000 };
     const got = await captureFrame(fake, { tree: SCREEN });
     const direct = measuredFrameFor(SCREEN, decode(png(1000, 2000)), { width: 500, height: 1000 });
-    // Same tree by identity, same scale (value AND wording), same pixels —
-    // compared field by field: a deep-equal over two pngjs objects is slow
-    // and compares decoder internals nobody reads.
     expect(got.measured.tree).toBe(SCREEN);
     expect(got.measured.scale).toEqual(direct.scale);
     expect(got.measured.scale).toMatchObject({ scale: 2, width: 500 });
@@ -576,9 +480,6 @@ describe('measuredFrameFor — the pure tail captureFrame and the comparator fix
     });
   });
 
-  // A screen changed since the memoized read
-  // is re-read once before a wider-than-screen refusal, and the frame's
-  // scale and window both use what the device says now.
   it('re-reads the device screen once before a wider-than-screen refusal, and measures the frame by the fresh screen', async () => {
     const fake = new FakeAdapter({ s: node({ rect: { x: 0, y: 0, width: 1000, height: 2000 } }) }, 's');
     fake.nextScreenshot = png(1000, 2000);
@@ -625,17 +526,15 @@ describe('pngRegion — the one rect → png mapping', () => {
   const png = { width: 200, height: 200 };
 
   it('clamps to the png and reports the clipped fraction; no inset unless asked', () => {
-    // scale 3: raw region would be x -30 .. 270, y 2400 .. 2700 against a 2622-tall png.
+    // Raw region x -30..270, y 2400..2700 against a 2622-tall png.
     const got = pngRegion({ x: -10, y: 800, width: 100, height: 100 }, 3, { width: 1206, height: 2622 });
     expect(got).toMatchObject({ x0: 0, y0: 2400, x1: 270, y1: 2622 });
-    // (300x300 scaled) → (270x222 on-png): a third of the area fell off.
     expect(got?.clipped).toBeCloseTo(1 - (270 * 222) / (300 * 300), 6);
     expect(pngRegion({ x: 10, y: 10, width: 100, height: 50 }, 1, png)).toEqual({ x0: 10, y0: 10, x1: 110, y1: 60, clipped: 0 });
   });
 
   it('applies the requested inset per edge (the color sampler\'s 12%)', () => {
     const got = pngRegion({ x: 10, y: 10, width: 100, height: 50 }, 1, png, 0.12);
-    // inset: floor(100*0.12)=12 horizontally, floor(50*0.12)=6 vertically
     expect(got).toEqual({ x0: 22, y0: 16, x1: 98, y1: 54, clipped: 0 });
   });
 
@@ -645,12 +544,6 @@ describe('pngRegion — the one rect → png mapping', () => {
   });
 });
 
-/**
- * The wait's floor under the adapter contract: DeviceAdapter.screenshot
- * throws on a failed capture (adapters/screenshot-bytes.ts), and an adapter
- * that returns 0 bytes anyway fails the capture here — two empty buffers are
- * `equals`, and without the floor they would come back `settled`.
- */
 describe('captureFrame — an empty capture is no frame', () => {
   const EMPTY = /^the device adapter returned an empty screenshot \(0 bytes\) — no frame can settle on nothing/;
 

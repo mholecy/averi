@@ -6,10 +6,6 @@ import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { holdsGoldenHeader, LIVE_GOLDEN_HEADER, StepLog, stepWordOf, terminalOf } from '../../../scripts/truth/batch/steps.js';
 import { summaryLines, type Summary } from '../../../scripts/truth/batch/words.js';
 
-// scripts/truth/batch/steps.ts: the run's own output. The runner writes `<name>.out` and steps.log itself — never
-// through `| tee`, whose death with the Ctrl-C took batch-11's output with it — and the terminal gets only the
-// start line and the SUMMARY. Real files in a temp dir; a fixed clock.
-
 let out: string;
 let meta: string;
 let terminal: string[];
@@ -204,7 +200,6 @@ describe('terminalOf — the default terminal: a synchronous write to fd 1, safe
     expect(terminalOf(1, failing('EIO'))('x')).toBe('gone');
   });
 
-  /** A clock the fake fd moves: each write call takes `step` ms. */
   const clocked = (step: number, write: (buf: Buffer) => number) => {
     let t = 0;
     return { now: () => t, write: (_fd: number, buf: Buffer) => ((t += step), write(buf)) };

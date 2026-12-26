@@ -10,10 +10,6 @@ import { SETTLE_FLOOR_MS } from '../../src/ui-tree/read-tree.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
-// What follows a handed read that did not answer (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-
-// positive-verdict.md, amendment A247): a poll for a verdict reads at once; a settle, whose proof is two snapshots
-// apart, keeps the pause; and so does every look with a wipe ahead (wipe-timing.test.ts holds those times).
-
 beforeEach(() => {
   useVirtualTime();
   resetSleeps();
@@ -23,11 +19,9 @@ afterEach(() => {
 });
 
 const READ_MS = 100;
-/** Longer than the poll's 500 ms cadence, so the pause after it is the floor or nothing. */
 const SLOW_READ_MS = 600;
 const part = (id: string, y: number) => node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
 
-/** `go`, and from `lateAt` ms on `late` too; every read costs `readMs`. */
 function device(lateAt: number, readMs = READ_MS) {
   const start = performance.now();
   const fake = new FakeAdapter({ start: screen(part('go', 100)) }, 'start');
@@ -99,8 +93,6 @@ describe('after a handed read that did not answer', () => {
     expect(sleeps).toEqual([0]);
   });
 
-  // Entry read to 100 ms, the rung's wait to 200 and failed; the state shows at 400. One look at 200–300 would hand the
-  // ladder to its wipe; the look after the pause, at 600–700, finds it.
   it('the one look after a failed rung, a wipe behind it, keeps the pause: a state that shows meanwhile is not wiped', async () => {
     const fake = device(400);
     const trace = await run(fake, { state: 'late' });

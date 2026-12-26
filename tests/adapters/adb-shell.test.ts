@@ -12,17 +12,6 @@ import { drawnOverStrip } from '../helpers/android-dumps.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-/**
- * What `adb shell` hands the device is ONE line for its sh (adb-shell.ts).
- * These tests parse that line with a real sh (tests/helpers/device-sh.ts),
- * so "the device command got exactly this argv" is checked by the same
- * parsing the device does — not by joining strings the way adb does, which
- * would miss the injection.
- *
- * The values are the review's measured failures (2026-10-07, emulator-5554:
- * a deep link cut at `&`, an extra split at a space, `$HOME` expanded and
- * `;id` executed — all exiting 0) and the rest of what sh interprets.
- */
 const HOSTILE: Array<[string, string]> = [
   ['a space', 'hello world'],
   ['two spaces and a tab', 'a  b\tc'],
@@ -41,12 +30,10 @@ const HOSTILE: Array<[string, string]> = [
   ['unicode', 'Ľubovoľný text — žltý kôň 🐴'],
   ['a pipe and a redirect', 'a|b>c<d'],
   ['a glob', '*'],
-  // Globs that MATCH on any host (and on the device: /etc is there too) — an
-  // unmatched glob stays literal in sh, so only these catch `?` or `[` passed bare.
+  // These globs match on the host and the device alike: an unmatched one stays literal in sh and would catch nothing.
   ['a ? glob that matches /etc', '/e?c'],
   ['a [ ] glob that matches /etc', '/[e]tc'],
-  // Brace expansion is NOT POSIX: mksh (the device) and bash-as-sh (the macOS
-  // host) expand it, dash does not — so this case only bites on a bash /bin/sh host.
+  // Brace expansion is not POSIX: mksh and bash expand it, dash does not.
   ['a brace list', 'a{x,y}b'],
   ['a leading tilde', '~/x'],
   ['a leading hash (a comment)', '#not-a-comment'],
@@ -60,16 +47,13 @@ describe('shellCommandLine — the device sh receives the argv unchanged', () =>
     expect(runOnDeviceSh(shellCommandLine(['am', 'start', '-d', value]))).toEqual([['am', 'start', '-d', value]]);
   });
 
-  // Each sh special character ALONE between two letters, so the allowlist
-  // cannot pass one of them bare while another character in the same value
-  // forces the quotes (every headline case above holds more than one).
+  // Each character alone, so no neighbour in the same value can force the quotes for it.
   it.each([
     '&', ';', '|', '<', '>', '(', ')', '$', '`', '\\', '"', "'", ' ', '\t', '\n',
     '*', '?', '[', ']', '#', '~', '=', '!', '{', '}',
   ])('a%sb — the character alone, between two letters', (c) => {
     const value = `a${c}b`;
     expect(runOnDeviceSh(shellCommandLine(['am', value]))).toEqual([['am', value]]);
-    // and at the word's start, where `#` and `~` (and `=` in a first word) mean something
     expect(runOnDeviceSh(shellCommandLine(['am', `${c}b`]))).toEqual([['am', `${c}b`]]);
   });
 
@@ -123,8 +107,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
     const { fn, commands } = deviceShExec();
     const url = "app://login?a=1&b=2;echo x $HOME 'q'";
     await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).openDeepLink(url);
-    // Then D55's focus read (android-chooser.ts), every word a constant: the url is in none of it. Its pipe runs on
-    // the device, so only grep's record reaches stdout (dumpsys's went into the pipe), as for the keyboard witness.
     expect(commands).toEqual([
       ['am', 'start', '-a', 'android.intent.action.VIEW', '-d', url],
       ['grep', '-E', 'Display: mDisplayId=|mCurrentFocus=|mFocusedApp='],
@@ -145,7 +127,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
       '-d', 'bank://pay?to=a b&amount=1;id',
       '--es', 'qr payload', 'hello world', '--es', 'note', "it's `x` $(y)",
     ]);
-    // D55b's focus read after the `-p` start: a constant line, no user value in it.
     expect(commands.slice(1)).toEqual([['grep', '-E', 'Display: mDisplayId=|mCurrentFocus=|mFocusedApp=']]);
   });
 
@@ -180,7 +161,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
     ]);
   });
 
-  // The remedy: pressKey('enter') for a newline and a return only; a tab has no key.
   it.each([
     ['a newline', 'ab\ncd', '"\\n"', /pressKey\('enter'\)/],
     ['a return', 'ab\rcd', '"\\r"', /pressKey\('enter'\)/],
@@ -197,7 +177,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
     },
   );
 
-  // Worded as interact/type-text.ts: ENTER for a newline and a return only.
   it.each([
     ['ab\ncd', /\(a newline into ENTER, which submits the form mid-fill\)/],
     ['ab\rcd', /\(a return into ENTER, which submits the form mid-fill\)/],
@@ -216,10 +195,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
     expect(adbArgv).toEqual([['-s', 'e', 'shell', "pidof 'x; echo injected' || true"]]);
   });
 
-  // exec-out is the other way round: the adb CLIENT escapes every word after
-  // the command (escape_arg), so execOut must NOT quote too — that would put
-  // literal quotes into the device command's argument. No caller sends a
-  // non-plain word today; this pins the invariant for the first one that does.
   it('execOut: a non-plain word arrives once-quoted — adb escapes it, the adapter does not', async () => {
     const { fn, commands } = deviceShExec();
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn });
@@ -227,23 +202,15 @@ describe('AndroidAdapter — every user value reaches the device command as one 
     expect(commands).toEqual([['uiautomator', 'dump', "/sdcard/a b&c;'d'.xml"]]);
   });
 
-  // D19: the capture is ONE exec-out word with a pipe in it — adb sends the first word unescaped, so the device's sh
-  // runs `screencap 2>/dev/null | gzip -1` as a pipe, not screencap with `|`, `gzip`, `-1` as its arguments.
   it('the raw capture is a pipe on the device: screencap into gzip -1', async () => {
-    // A 1x1 RGBA_8888 frame, gzipped: what the pipe answers on a device (screenshot-bytes.ts#screencapRaw).
     const head = Buffer.alloc(16);
     [1, 1, 1, 1].forEach((v, i) => head.writeUInt32LE(v, i * 4));
     const raw = gzipSync(Buffer.concat([head, Buffer.from([1, 2, 3, 255])]));
     const { fn, commands } = deviceShExec((argv) => (argv[0] === 'exec-out' ? { stdout: raw } : {}));
     await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).capture();
-    // screencap's own record went into the pipe, so only gzip's reaches stdout — which is what a pipe is. As words,
-    // screencap would be the one command, its arguments `|`, `gzip`, `-1`.
     expect(commands).toEqual([['gzip', '-1']]);
   });
 
-  // screencap's stdout is gzip's input, so a word it printed there would land INSIDE the stream; its
-  // stderr is sent to /dev/null — while the shell's own "gzip: not found" (sh's stderr, merged by exec-out) still
-  // arrives, the one answer that pins `-p` (screenshot-bytes.ts#screencapRaw). Run on the host sh as on the device's.
   it("the raw capture drops screencap's stderr but not the shell's word that gzip is missing", () => {
     const screencap = `screencap() { echo 'Capturing failed.' >&2; printf frame; }`;
     const withGzip = spawnSync('/bin/sh', ['-c', `${screencap}\ngzip() { IFS= read -r line; printf %s "$line"; }\n${RAW_SCREENCAP}`], { env: { PATH: '/nonexistent-averi' } });
@@ -255,7 +222,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
   });
 
   it('the `-p` fallback is screencap with `-p` as its own word', async () => {
-    // The raw path refused for this call (the shell's `Killed`, no gzip stream); `-p` answers a PNG signature.
     const { fn, commands } = deviceShExec((argv) =>
       argv[1] === 'screencap' ? { stdout: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) } : { stdout: Buffer.from('Killed\n') },
     );
@@ -266,8 +232,6 @@ describe('AndroidAdapter — every user value reaches the device command as one 
   it('the keyboard witness stays a rawShell line: its pipe runs on the device, not as words to dumpsys', async () => {
     const { fn, commands } = deviceShExec();
     await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).keyboard?.witness();
-    // dumpsys's own record went into the pipe, so only grep's reaches stdout —
-    // which is what a pipe is. Quoted as words, dumpsys would get `|` and grep's flags.
     expect(commands).toEqual([['grep', '-m1', '-w', 'mInputShown']]);
   });
 });

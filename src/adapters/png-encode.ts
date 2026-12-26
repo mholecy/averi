@@ -1,28 +1,11 @@
-// A namespace import, as in verify/png.ts: `zlib.crc32` is missing before Node 22.2 / 20.15.
+// A namespace import: `zlib.crc32` is missing before Node 22.2 / 20.15.
 import { promisify } from 'node:util';
 import * as zlib from 'node:zlib';
 import type { RgbaImage } from './types.js';
 
 /**
- * THE ONE PNG ENCODER (D19, docs/adr/0035-android-captures-raw-pixels.md): a raw capture (Android's
- * `screencap 2>/dev/null | gzip -1`) becomes a PNG on the host only where a PNG leaves the process (shown, stored or
- * recognized) and in `DeviceAdapter.screenshot()` (types.ts). An 8-bit RGBA PNG (colour type 6), one IDAT:
- * verify/png.ts decodes it on its fast path to the same bytes.
- *
- * Two settings, chosen per image by how it compresses (measured 2026-10-31 on 1080×2220 frames of the lab AVD; the
- * references are the device's own `screencap -p` — zlib level 6, adaptive filters, ~230 ms on the device — and pngjs
- * at zlib level 6 with adaptive filters):
- * - a UI screen (flat colour, text — and a photo region inside one): each row None or Up by its content
- *   (`scanlines`), level 6 — about 18–21 ms on a plain UI frame, 0.76–0.93× the device's PNG (bands 19.4 vs
- *   20.9 KB, text-sample 76 vs 100 KB, form-errors 102 vs 132 KB). With a photo strip, within about 1.1× of the pngjs
- *   reference (0.57–0.99× on three lab frames with 0, 150 and 400 rows of the launcher's photo pasted in; 46–87 ms
- *   with the photo rows); all-None was 16–19 ms but up to 1.30× with a photo strip;
- * - a photo (a wallpaper behind the launcher): Up, `Z_RLE`, level 1 — 41 ms, 1.12× the device's 1.33 MB. No filter at
- *   level 6 is 1.19× but 255 ms, Up at level 6 1.02× but 330 ms: the device's size costs what the raw path saved.
- * Which one: a sample of every 16th row deflated at level 1 (~0.6 ms on a UI screen, ~3 on a photo); under
- * `PHOTO_RATIO` it is a UI screen. Measured: UI screens 0.006–0.019, the launcher's photo 0.248.
- *
- * Async (zlib on the thread pool): the iOS leg of a `verify` run goes on while an Android frame encodes.
+ * Two settings: a photo at level 6 would cost the time the raw capture saves.
+ * docs/adr/0035-android-captures-raw-pixels.md
  */
 export async function encodePng(image: RgbaImage): Promise<Buffer> {
   const { width, height } = image;
@@ -36,11 +19,11 @@ export async function encodePng(image: RgbaImage): Promise<Buffer> {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit, RGBA, deflate, adaptive filtering (method 0), not interlaced
+  ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit, RGBA, deflate, filter method 0, not interlaced
   return Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** At or above this sampled deflate ratio an image is a photo (see `encodePng`): between UI's ≤0.02 and a photo's 0.25. */
+/** Of the sampled rows; measured: UI screens under 0.02, a photo 0.25. */
 export const PHOTO_RATIO = 0.08;
 
 const deflate = promisify(zlib.deflate);
@@ -55,14 +38,8 @@ async function compressedRatio(data: Buffer, width: number, height: number): Pro
 }
 
 /**
- * The scanlines, each with the filter its content wants — None or Up, the two that cost no per-byte arithmetic beyond
- * Up's word subtraction. A photo (`photo`) is Up on every row after the first. A UI screen chooses per row:
- * - a row identical to the one above is Up, all zeros (a flat UI is mostly these);
- * - a "noisy" row — more than a quarter of its pixels differ from their left neighbour: a photo strip, a gradient — is
- *   Up, which turns a smooth image into small numbers deflate folds;
- * - every other row (text, edges, flat runs) is None: deflate finds its runs and repeats as they are, and Up would
- *   only turn them into scattered differences.
- * The first row is None either way (nothing above it). Figures: `encodePng`'s header.
+ * PNG filters 0 (None) and 2 (Up). Up helps identical and noisy rows; on text and flat runs it only scatters what
+ * deflate folds.
  */
 function scanlines(data: Buffer, width: number, height: number, photo: boolean): Buffer {
   const rowBytes = width * 4;
@@ -92,7 +69,6 @@ function scanlines(data: Buffer, width: number, height: number, photo: boolean):
   return out;
 }
 
-/** Above this share of pixels differing from their left neighbour a UI screen's row is Up-filtered (`scanlines`). */
 const NOISY_ROW = 0.25;
 
 function changesInRow(pixels: Uint32Array, y: number, width: number): number {
@@ -101,11 +77,7 @@ function changesInRow(pixels: Uint32Array, y: number, width: number): number {
   return changes;
 }
 
-/**
- * Row `y` (≥ 1) Up-filtered into `row`: each byte minus the one above it, modulo 256, four bytes a step — a pixel is
- * one 32-bit word, its lanes subtracted with the borrows kept out of the neighbouring byte (the inverse of
- * verify/png.ts's Up unfilter). Byte order does not matter, the lanes are independent.
- */
+/** Four bytes a step: the masks keep each byte's borrow out of its neighbour. */
 function upRow(pixels: Uint32Array, row: Uint32Array, y: number, width: number): void {
   for (let x = 0, i = y * width, up = i - width; x < width; x++, i++, up++) {
     const a = pixels[i]!;
@@ -123,12 +95,10 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([head, data, crc]);
 }
 
-/** CRC-32 (PNG's, zlib's), continued from `seed`: Node's own where it has one, a table walk on an older Node 20. */
 function crc32(data: Uint8Array, seed = 0): number {
   return typeof zlib.crc32 === 'function' ? zlib.crc32(data, seed) : tableCrc32(data, seed);
 }
 
-/** The CRC-32 an older Node 20 gets — exported for the test that holds it to `zlib.crc32`. */
 export function tableCrc32(data: Uint8Array, seed = 0): number {
   let c = ~seed;
   for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);

@@ -27,9 +27,6 @@ import { usableOf } from '../helpers/pixels.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// WHAT REACT NATIVE MOUNTS BESIDE A `testID` VIEW, ON REAL PIXELS (ui-tree/listed-beside.ts; ADR 0015 and 0024, their
-// A230 amendments): the lab's rn-wrapper and rn-row on averi_lab, API 33 — a target's own wrapper told under it, a
-// row's own link told its content, and each cell's real covers (K, V, I, S) still covers.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -46,7 +43,6 @@ const pngOf = async (cell: CellId): Promise<Buffer> => readFile(new URL(`${cell}
 const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
 const USABLE = usableOf(PHONE);
 
-/** `png` with each rect painted over it. */
 const painted = (png: Buffer, fills: readonly (readonly [Rect, readonly [number, number, number]])[]): Buffer => {
   const img = PNG.sync.read(png);
   for (const [r, rgb] of fills) for (let y = r.y; y < r.y + r.height; y++) for (let x = r.x; x < r.x + r.width; x++) img.data.set([...rgb, 255], (y * img.width + x) * 4);
@@ -90,8 +86,6 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     expect(told.covers).toEqual([]);
   });
 
-  // An outlined button: the line that sticks out has the title's own colour, yet the title's antialiased pixels, between
-  // that colour and the white, still show it.
   it.each([
     ['at its bottom', [[73, 2143, 291, 3]]],
     ['on all four sides', [[73, 2143, 291, 3], [73, 2025, 291, 3], [73, 2025, 3, 121], [361, 2025, 3, 121]]],
@@ -136,8 +130,6 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
   });
 });
 
-// The lab's chooser: a white card's rows over a dimmed list of white rows. Judged as a wrapper, any childless peer of
-// the overlap's shape would read the card's row as painting nothing, and R, beneath the card, as tappable.
 describe('chooser-over-list under idb: R, beneath the card, is asked no wrapper question', () => {
   it('its pairs carry no wrapper, and no peer is seen under it — refused', async () => {
     const ios = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
@@ -210,7 +202,6 @@ describe('rn-row: a row the dump lists its own link beside', () => {
   });
 });
 
-/** The capture served unchanged by every read, its screenshots counted. */
 const fakeOf = async (cell: CellId, png?: Buffer): Promise<FakeAdapter> => {
   const fake = new FakeAdapter({ s: parseDump(await xmlOf(cell)) }, 's');
   fake.viewportSize = { width: 1080, height: 2220 };
@@ -254,7 +245,6 @@ describe('scroll_until and the pixel asserts over them', () => {
     await expect(scroll(fake, `lab.${cell}.${tag}`, { ...more, eyes: NO_EYES })).rejects.toThrow('lab.');
   });
 
-  // What passed before the eyes were asked anything of these still asks nothing.
   it.each([
     ['rn-row', 'T', {}],
     ['rn-row', 'P', { fully: true }],
@@ -297,8 +287,6 @@ describe('scroll_until and the pixel asserts over them', () => {
   });
 });
 
-// REAL COVERS OF EITHER SHAPE, PAINTED (A230's review): each paints ink where the target or the row lies, so ink alone
-// proves nothing. The wrapper's answer needs the target seen running on under it; the link's, no edge of its own.
 type Colour = readonly [number, number, number];
 type Fill = readonly [readonly [number, number, number, number], Colour];
 const WHITE: Colour = [255, 255, 255];
@@ -308,7 +296,6 @@ const ORANGE: Colour = [251, 140, 0];
 const at = ([x, y, width, height]: readonly [number, number, number, number]): Rect => ({ x, y, width, height });
 const letters = (x: number, y: number, n: number): Fill[] => Array.from({ length: n }, (_, i): Fill => [[x + i * 14, y, 5, 24], INK]);
 
-/** What the eyes see of `tag` in a run of `kids` painted so, and how it then stands. */
 const paintedRun = (kids: UiNode[], tag: string, of: 'tap' | 'fully', fills: readonly Fill[], { ground = WHITE, wda = false } = {}) => {
   const screen = wda ? { x: 0, y: 0, width: 402, height: 874 } : PHONE;
   const t = node({ role: 'application', rect: screen, ...(!wda && { paddedTouchTargets: true as const }), children: [node({ role: 'scrollable', rect: screen, readingOrder: true, children: kids })] });
@@ -360,7 +347,6 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
     expect(paintedRun(run, 't', 'tap', [[target, PURPLE], [cover, WHITE], icon]).seen).toMatchObject([{ seen: 'untold' }]);
   });
 
-  // Its left column and its top row in colours of their own, so that only the line beside each seam matches it.
   it.each<[string, readonly [number, number, number, number]]>([
     ['above', [73, 389, 935, 151]],
     ['below', [73, 391, 935, 151]],
@@ -383,7 +369,6 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
     expect(paintedRun(kids(), 't', 'tap', [[T, PURPLE], [[73, 408, 460, 120], WHITE]]).seen).toMatchObject([{ seen: 'untold' }]);
   });
 
-  // One line past the peer that runs on proves that line alone: what lies further in is asked too (A230's second review).
   describe('the line past the cover running on into it', () => {
     const GREY: Colour = [200, 200, 200];
     const border: Fill = [[73, 526, 935, 3], GREY];
@@ -464,7 +449,6 @@ describe('under WDA the wrapper is not asked about, its visibility tells it; a l
     expect(said(run({ paddedTouchTargets: true }))).toEqual([true]);
     expect(said(run({ unclippedFrames: true }))).toEqual([undefined]);
   });
-  // Five points of the link lie below the row: white there, the screen, it is the row's; orange, a cover's own surface.
   it.each([
     ['the screen past the row: its content', [], 'clear', 'reachable'],
     ['the row\'s colour past the row: a cover', [[[290, 205, 60, 37], ORANGE]], 'under', 'covered'],
@@ -508,7 +492,6 @@ describe('a cover on a row, in the row\'s own colour or most of it', () => {
   });
 });
 
-// K's cover, repainted as a 60 % white scrim over the header drawn there: the tap landed on it (A230's review).
 describe('what the verbs say', () => {
   const scrim = async (): Promise<Buffer> => painted(await pngOf('rn-wrapper'), [[{ x: 73, y: 1777, width: 935, height: 17 }, WHITE], [{ x: 73, y: 1794, width: 935, height: 120 }, [230, 234, 173]]]);
   it('K under a scrim: no tap, no stop', async () => {
@@ -531,7 +514,6 @@ describe('what the verbs say', () => {
     await expect(scroll(fake, 'lab.rn-wrapper.K')).rejects.toThrow();
   });
 
-  // B, as the reports' header is drawn: transparent on the screen's white, its title the only thing that shows.
   const LAID = 'other id:lab.rn-wrapper.B.slot (73,2008 291x137) lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)';
   it('a header in the screen\'s own colour: the tap goes on and names what lies on it', async () => {
     const fake = await fakeOf('rn-wrapper');
@@ -555,7 +537,6 @@ describe('what the verbs say', () => {
     expect(r.detail).toContain(` — ${LAID}`);
   });
   const LAID_ON_F = "container id:f.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View's wrapper beside it)";
-  /** A fill of `f`, a `role` in its own wrapper, once `breaks` has broken the device: its error. */
   const failedFill = async (role: UiNode['role'], breaks: (fake: FakeAdapter, field: UiNode) => void, value = '1', clear = true): Promise<Error> => {
     const field = node({ role, identifier: 'f', rect: at([73, 408, 935, 121]), value: '', children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] });
     const wrapper = node({ role: 'container', identifier: 'f.slot', rect: at([73, 391, 935, 137]) });
@@ -566,7 +547,6 @@ describe('what the verbs say', () => {
     breaks(fake, field);
     return (await fillField(fake, { id: 'f' }, value, { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000, clear }).catch((e: unknown) => e)) as Error;
   };
-  // A fill that did not land says what lay on the field its focus tap went to: a misread there would be why.
   it.each<[string, string, (fake: FakeAdapter, field: UiNode) => void]>([
     ['the text shown is not the text typed', ' but the field shows 5', (fake, field) => void (fake.typeText = async () => void (field.value = 'other'))],
     ['the clear left the text', 'fill: field still shows ', (fake, field) => ((field.value = 'a long text'), void (fake.clearText = async () => void (field.value = field.value!.slice(1))))],
@@ -579,8 +559,6 @@ describe('what the verbs say', () => {
     expect(first!.split(`; ${LAID_ON_F}`)).toEqual([expect.any(String), '']);
     expect(failed.message.split(LAID_ON_F), 'once').toHaveLength(2);
   });
-  // So does the device's own error while it types or clears, and the read that would name the input meant: the class, its
-  // fields and the typed text's mask (ADR 0043) as they came, the sentence its last line, in the stack too.
   it.each<[string, (fake: FakeAdapter, field: UiNode, e: Error) => void]>([
     ['typing', (fake, _field, e) => void (fake.typeText = async () => Promise.reject(e))],
     ['clearing', (fake, field, e) => ((field.value = 'old'), void (fake.clearText = async () => Promise.reject(e)))],
@@ -599,7 +577,6 @@ describe('what the verbs say', () => {
     expect(failed.stack).toContain(`${was}\n${LAID_ON_F}\n`);
     expect(`${failed.message}${failed.stack}`).not.toContain('s3cret');
   });
-  // `1` typed: the read-back finds the wedge; nothing typed: the read that would name the input meant does.
   it.each([['the field', '1'], ['the input meant', '']])('a read of %s that no wait cures: names it, and stays terminal', async (_what, value) => {
     const wedged = new PersistentReadError('idb: the accessibility service is wedged');
     const failed = await failedFill('button', (fake) => void (fake.typeText = async () => void (fake.uiTree = async () => Promise.reject(wedged))), value, false);

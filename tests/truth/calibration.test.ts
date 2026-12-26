@@ -30,15 +30,9 @@ import {
 import type { LoadedRun } from '../../scripts/truth/side-cache.js';
 import { captureOf, isOpenCell, sideRunOf, WORKING_TREE, type SideRun } from '../../scripts/truth/side-run.js';
 
-// The calibration table (scripts/truth/calibration.json) — data, pinned here: its shape, its commits against the git
-// history, and that every bug note is in it, as a note calibrated (or why it cannot be) or as one excluded with its
-// class. The run itself (calibrate.ts) needs git checkouts of old commits and is not a vitest test; its verdicts, the
-// canary that refuses a miswired side, and the wiring of runs to notes are pure and tested below.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const table = JSON.parse(readFileSync(`${ROOT}scripts/truth/calibration.json`, 'utf8')) as Calibration;
 const SHA = /^[0-9a-f]{7}$/;
-/** A stand-in for the history where none is asked: a commit's first parent named after it. */
 const parentNamed: ParentOf = (c) => `${c}^1`;
 const VERBS = new Set<string>(GOLDEN_VERBS);
 const captures = new Set(
@@ -47,8 +41,6 @@ const captures = new Set(
     return manifest.captures.filter((c) => c.truth !== undefined).map((c) => `${run}/${c.file}`);
   }),
 );
-/** The fixes that are not in HEAD: each resolved (`commits`, name → full SHA, undefined when no commit) and looked up in
- * the commits HEAD reaches (`headHistory`) — one that names no commit is not in HEAD either. */
 const notInHead = (fixes: readonly string[], commits: ReadonlyMap<string, string | undefined>, headHistory: ReadonlySet<string>): string[] =>
   fixes.filter((f) => {
     const sha = commits.get(f);
@@ -78,12 +70,9 @@ describe('calibration.json', () => {
         .map((s) => `${e.n}: ${s} is no short SHA`),
       ...(e.after !== undefined && !(e.fix ?? []).includes(e.after) && e.afterNotFix === undefined ? [`${e.n}: after ${e.after} is none of its fix commits, and afterNotFix says not why`] : []),
       ...(e.afterNotFix !== undefined && (e.after === undefined || (e.fix ?? []).includes(e.after)) ? [`${e.n}: afterNotFix, but after ${e.after} is a fix commit`] : []),
-      // a side is calibrate's: only a calibrate note gives one (withSides leaves any other as it is, the report would print it)
       ...(e.status !== 'calibrate' && (e.before !== undefined || e.after !== undefined) ? [`${e.n}: ${e.status} gives a side`] : []),
-      // a side withSides derives is not written down: only an override
       ...(e.after !== undefined && e.after === e.fix?.at(-1) ? [`${e.n}: after ${e.after} is its last fix, which withSides derives — drop it`] : []),
       ...(e.pairs ?? []).flatMap((p) => [
-        // withSides throws on it too; said here with every other problem of the table at once
         ...(p.afterNotFix !== undefined && p.before === undefined ? [`${e.n}: pair after ${p.after} is no fix (afterNotFix) and gives no before`] : []),
         ...(e.status === 'calibrate' ? [] : [`${e.n}: ${e.status} has pairs`]),
         ...((e.fix ?? []).length === 0 ? [`${e.n}: pairs, but no fix of its own (no pair of its own)`] : []),
@@ -124,9 +113,6 @@ describe('calibration.json', () => {
     for (const e of table.notes.flatMap(pairsOf)) if (e.defect !== undefined) expect(() => new RegExp(e.defect!)).not.toThrow();
   });
 
-  // The commits against the history: each exists and each fix is in this branch — a typo'd SHA is caught here, not by a
-  // run that reads green. The sides withSides derives from it are the first parents, in the table's short form; a
-  // `before` the table gives is an override, never the parent it would derive anyway.
   const git = (...args: string[]): string | undefined => {
     try {
       return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -135,20 +121,16 @@ describe('calibration.json', () => {
     }
   };
   const history = git('rev-parse', '--verify', 'HEAD') !== undefined && git('cat-file', '-e', 'b7c44de^{commit}') !== undefined;
-  // A fixed number of git processes for the whole table, not one per commit (a process each timed the test out under
-  // load, D16): every name resolved in one `cat-file --batch-check`, HEAD's history read once by `rev-list`.
-  /** Each name's commit as a full SHA — undefined when it names none (missing, ambiguous) — as `cat-file -e <name>^{commit}` decides. */
+  // One git process for the whole table: one per commit timed out under load.
   const commitsOf = (names: Iterable<string>, repo = ROOT): Map<string, string | undefined> => {
     const asked = [...new Set(names)].filter((n) => !n.includes('\n'));
     const out = asked.length === 0 ? '' : execFileSync('git', ['-C', repo, 'cat-file', '--batch-check=%(objectname)'], { encoding: 'utf8', input: asked.map((n) => `${n}^{commit}\n`).join(''), stdio: ['pipe', 'pipe', 'ignore'] });
     const lines = out.split('\n');
     return new Map(asked.map((n, i) => [n, /^[0-9a-f]{40,64}$/.exec(lines[i])?.[0]]));
   };
-  /** Every commit HEAD reaches, as full SHAs: an ancestor of HEAD (or HEAD itself) is in it, as `merge-base --is-ancestor` decides. */
   const reachableFromHead = (repo = ROOT): Set<string> =>
-    // throws, never an empty Set: a failed rev-list (or one past its buffer, ENOBUFS) must not read as "no fix in HEAD"
+    // Must throw: an empty set would read as "no fix in HEAD".
     new Set(execFileSync('git', ['-C', repo, 'rev-list', 'HEAD'], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n'));
-  /** One first-parent cache for the tests below: each commit's parent asked of git once, not once per test. */
   const parentOf = history ? gitParentOf(ROOT) : parentNamed;
 
   it('notInHead: a fix that is no commit, or a commit off HEAD, is not in HEAD; an ancestor is', () => {
@@ -159,7 +141,6 @@ describe('calibration.json', () => {
   });
   it.skipIf(!history)('commitsOf and reachableFromHead: an abbreviation resolves to its full SHA, a name of no commit to none; HEAD reaches its parent, not a commit it lacks', () => {
     const full = git('rev-parse', 'HEAD^')!;
-    // a name with a newline would be two lines of the batch: it is none, and the names after it stay aligned
     const commits = commitsOf([full.slice(0, 7), 'a\nb', 'HEAD^', '0000000', 'no-such-ref', 'HEAD^{tree}']);
     expect(commits.get('a\nb')).toBeUndefined();
     expect([...commits].filter(([n]) => n !== 'a\nb')).toEqual([[full.slice(0, 7), full], ['HEAD^', full], ['0000000', undefined], ['no-such-ref', undefined], ['HEAD^{tree}', undefined]]);
@@ -172,7 +153,6 @@ describe('calibration.json', () => {
   it('commitsOf and reachableFromHead on a repo with a side branch: its commit exists and is not in HEAD', () => {
     const repo = mkdtempSync(join(tmpdir(), 'averi-cal-git-'));
     try {
-      // throws: a failed init or commit fails the test here, not as a wrong answer below
       const g = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       const commit = (msg: string) => g('commit', '-q', '--allow-empty', '-m', msg);
       g('init', '-q', '-b', 'main');
@@ -210,9 +190,7 @@ describe('calibration.json', () => {
     expect(bad).toEqual([]);
   });
 
-  // Each side withSides derives from git — and only those: a side the table gives is an override it keeps (above).
   it.skipIf(!history)("withSides from git: a side the table leaves out is the first parent of the first fix (a further pair's: of its after), as a short SHA", () => {
-    // each side withSides derived: what it is, the side, and the commit whose first parent it must be
     const derived = table.notes.flatMap((e) => {
       const sides = withSides(e, parentOf);
       if (sides === e) return [];
@@ -229,9 +207,6 @@ describe('calibration.json', () => {
     expect(() => gitParentOf(ROOT)('0000000')).toThrow(`calibrate: 0000000 is no commit with a first parent in ${ROOT}`);
   });
 
-  // The anchor a derived side has outside the table: the committed report (docs/truth/calibration.md, which the
-  // calibrate run writes) names the sides it judged. A `fix` reordered, or an `after` changed, after that run moves a
-  // side — the red side follows `fix[0]` — and is caught here until calibrate is run again and its report committed.
   it.skipIf(!history)('the committed report judged the sides the table now gives: each pair\'s before → after as calibration.md prints it', () => {
     const report = new Map(
       readFileSync(`${ROOT}docs/truth/calibration.md`, 'utf8')
@@ -247,8 +222,6 @@ describe('calibration.json', () => {
   });
 });
 
-// --- the verdicts ---
-
 const K1 = 'ios-iphone17-ios27/form-keyboard.wda.json vs tap';
 const K2 = 'ios-iphone17-ios27/form-keyboard.wda.json ks tap';
 const KX = 'ios-iphone17-ios27/sheet-medium.wda.json S tap';
@@ -257,7 +230,6 @@ const check = (key: string, mismatch: string | undefined, more: Partial<GoldenCh
   const [recording, target, verb] = key.split(' ');
   return { recording, target, verb: verb as GoldenCheck['verb'], says: '', reply: `reply of ${key}`, kind: 'other', calls: [], ...(mismatch !== undefined && { mismatch }), ...more };
 };
-/** A side whose rows are `rows` (key → mismatch, undefined green). */
 const side = (rows: Record<string, string | undefined>): SideRun => ({ checks: new Map(Object.entries(rows).map(([k, m]) => [k, check(k, m)])) });
 const entry = (more: Partial<CalibrationEntry> = {}): CalibrationEntry => ({ n: 'x', note: 'x.md', status: 'calibrate', fix: ['bbbbbbb'], before: 'aaaaaaa', after: 'bbbbbbb', checks: [K1], ...more });
 const two = (more: Partial<CalibrationEntry> = {}) => entry({ checks: [K1, K2], ...more });
@@ -277,7 +249,6 @@ describe('calibrate.ts — the verdicts', () => {
     ['a row not asked after', entry(), side({ [K1]: 'Tapped' }), side({}), 'NOT-ASKED'],
     ['a before side that did not load', entry(), { error: 'boom' }, side({ [K1]: undefined }), 'SIDE-DOES-NOT-LOAD'],
     ['an after side that did not load', entry(), side({ [K1]: 'Tapped' }), { error: 'boom' }, 'SIDE-DOES-NOT-LOAD'],
-    // two rows, one red and one green: every row must hold, on each side
     ['two rows, one green before', two(), side({ [K1]: 'Tapped', [K2]: undefined }), side({ [K1]: undefined, [K2]: undefined }), 'DOES-NOT-FAIL'],
     ['two rows, the other green before', two(), side({ [K1]: undefined, [K2]: 'Tapped' }), side({ [K1]: undefined, [K2]: undefined }), 'DOES-NOT-FAIL'],
     ['two rows, one red after', two(), side({ [K1]: 'Tapped', [K2]: 'Tapped' }), side({ [K1]: undefined, [K2]: 'Tapped' }), 'STILL-RED-AFTER'],
@@ -323,7 +294,6 @@ describe('calibrate.ts — the wiring of runs to notes (results)', () => {
     expect(rs.map((r) => r.verdict)).toEqual(['CALIBRATED', 'OPEN-RED', undefined]);
     expect(rs[0].before).toBe(runs.get('aaaaaaa'));
     expect(rs[0].after).toBe(runs.get('bbbbbbb'));
-    // swapped, the same runs would read green before: not calibrated
     expect(results([entry({ before: 'bbbbbbb', after: 'aaaaaaa', fix: ['aaaaaaa'] })], runs)[0].verdict).toBe('DOES-NOT-FAIL');
   });
 
@@ -335,14 +305,11 @@ describe('calibrate.ts — the wiring of runs to notes (results)', () => {
     const before = side({ [K1]: 'Tapped', [KX]: undefined, [K2]: 'red both' });
     const after = side({ [K1]: undefined, [KX]: 'not tapped: under container', [K2]: 'red both' });
     expect(regressedElsewhere(entry(), before, after)).toEqual([KX]);
-    // a row the before side did not ask (a new capture or target) is no regression, red as it is after
     expect(regressedElsewhere(entry(), side({ [K1]: 'Tapped' }), side({ [K1]: undefined, [KX]: 'not tapped' }))).toEqual([]);
-    // nor is one the before side skipped (no recognizer in its process): it was not green, it was not asked
     const skippedBefore = side({ [K1]: 'Tapped', [KX]: undefined });
     if ('error' in skippedBefore) throw new Error(skippedBefore.error);
     skippedBefore.checks.set(KX, { ...skippedBefore.checks.get(KX)!, skipped: 'Vision answers nilError' });
     expect(regressedElsewhere(entry(), skippedBefore, side({ [K1]: undefined, [KX]: 'read otherwise' }))).toEqual([]);
-    // the note's own rows are its verdict's business, never "elsewhere"
     expect(regressedElsewhere(entry(), side({ [K1]: undefined }), side({ [K1]: 'Tapped' }))).toEqual([]);
     const runs = new Map([['aaaaaaa', before], ['bbbbbbb', after]]);
     const [loose] = results([entry()], runs);
@@ -353,7 +320,6 @@ describe('calibrate.ts — the wiring of runs to notes (results)', () => {
     const recorded = results([entry({ regressions: [{ rows: [KX], broke: 'bbbbbbb', why: 'w' }] })], runs)[0];
     expect(verdictCell(recorded)).toBe('CALIBRATED, regressed elsewhere: 1 row (recorded)');
     expect(failing([recorded])).toEqual([]);
-    // recorded at another commit: not this fix's
     expect(failing(results([entry({ regressions: [{ rows: [KX], broke: 'ccccccc', why: 'w' }] })], runs))).toHaveLength(1);
     const report = calibrationReport([recorded]);
     expect(report).toContain('Regressed elsewhere at bbbbbbb (green at aaaaaaa):');
@@ -417,7 +383,6 @@ describe('calibrate.ts — several fixes, one pair each (pairsOf)', () => {
     expect(own.live).toEqual([live('aaaaaaa', 'bbbbbbb'), live('aaaaaaa', 'eeeeeee', 1)]);
     expect(second.live).toEqual([live('ccccccc', 'ddddddd', 2)]);
     expect('live' in pairsOf(note)[1]).toBe(false);
-    // sharing a further pair's after is no claim on it: unnamed, it is the note's own pair's
     expect(pairsOf({ ...note, live: [live('bbbbbbb', 'ddddddd')] })[0].live).toEqual([live('bbbbbbb', 'ddddddd')]);
     expect(pairsOf(entry({ live: [live('aaaaaaa', 'bbbbbbb')] }))[0].live).toEqual([live('aaaaaaa', 'bbbbbbb')]);
     expect(() => pairsOf({ ...note, live: [live('ccccccc', 'ddddddd', 3)] })).toThrow(/#7: a live calibration \(ccccccc → ddddddd\) names pair 3; the note has pairs 1–2/);
@@ -436,10 +401,8 @@ describe('calibrate.ts — several fixes, one pair each (pairsOf)', () => {
     expect(rs.map((r) => [r.entry.n, r.verdict])).toEqual([['7.1', 'CALIBRATED'], ['7.2', 'CALIBRATED']]);
     expect(rs[1].elsewhere).toEqual([KX]);
     expect(failing(rs)).toEqual([]);
-    // the second fix's before red for the first fix's symptom only: not this pair's defect
     const only = new Map(runs).set('ccccccc', side({ [K1]: undefined, [K3]: 'covered by toolbar', [KX]: undefined }));
     expect(results(pairsOf(note), only).map((r) => r.verdict)).toEqual(['CALIBRATED', 'DOES-NOT-FAIL']);
-    // a pair's expect is its own
     expect(failing(results(pairsOf(note), runs)).map((r) => r.entry.n)).toEqual(['7.2']);
     const report = calibrationReport(rs);
     expect(report).toContain('| 7.1 | x | calibrate | aaaaaaa → bbbbbbb | CALIBRATED (partial: first) |');
@@ -537,13 +500,10 @@ describe('calibrate.ts — the canary (sideRunOf)', () => {
   });
 });
 
-// A side that fails to load says why — on the console and in the report — and a failed run never overwrites the
-// committed report. golden runs as a process (SideDeps.golden): faked here, as execFile rejects.
 describe('calibrate.ts — a side that fails (runSide, failureOf, disposition)', () => {
   const GOOD = JSON.stringify({ side: '/x', results: [{ recording: 'r', checks: [check(OPEN, undefined), check(K1, 'Tapped')], broken: [] }] } satisfies GoldenJson);
   const killed: ProcessError = { code: null, signal: 'SIGKILL', stdout: '', stderr: 'fork: Resource temporarily unavailable\n', message: 'Command failed: node --import tsx golden.ts' };
   const exited: ProcessError = { code: 1, signal: null, stdout: 'progress\n', stderr: 'a\nb\nTypeError: x is not iterable\n    at golden.ts:12\n    at main\n', message: 'Command failed: node golden.ts\nTypeError …' };
-  /** Fake deps: golden answers each call with the next of `answers` (a stdout, or an error to reject with). */
   const deps = (answers: (string | ProcessError)[], checkout: SideDeps['checkout'] = (sha) => ({ root: `/wt/${sha}` })) => {
     const calls: string[][] = [];
     const d: SideDeps = {
@@ -626,7 +586,6 @@ describe('calibrate.ts — a side that fails (runSide, failureOf, disposition)',
     expect(calls).toEqual([]);
     expect(o.run).toEqual({ error: "no checkout: git -C /repo rev-parse zzzzzzz^{commit}: fatal: ambiguous argument 'zzzzzzz^{commit}': unknown revision" });
     expect(sideLine('zzzzzzz', o, 0)).toContain('DID NOT LOAD — no checkout: git -C /repo rev-parse');
-    // a checkout this run created is handed back for --remove
     expect((await runSide('aaaaaaa', '/repo', deps([GOOD], () => ({ root: '/wt', cleanup })).d)).cleanup).toBe(cleanup);
   });
 
@@ -636,7 +595,6 @@ describe('calibrate.ts — a side that fails (runSide, failureOf, disposition)',
     const lost = results([entry()], runs({ error: 'killed by SIGKILL; no stderr' }));
     const meant = results([entry({ expect: 'SIDE-DOES-NOT-LOAD' })], runs({ error: 'x' }));
     const red = results([entry()], runs(side({ [K1]: undefined })));
-    // a clean full run: the report written, a stale <out>.failed of an earlier run deleted
     expect(disposition(ok, '/d/c.md')).toEqual({ path: '/d/c.md', stale: '/d/c.md.failed', code: 0 });
     expect(disposition(ok)).toEqual({ code: 0 });
     expect(disposition(lost, '/d/c.md')).toEqual({ path: '/d/c.md.failed', code: 1 });
@@ -655,7 +613,6 @@ describe('calibrate.ts — a side that fails (runSide, failureOf, disposition)',
 });
 
 describe('calibrate-run.ts — the sides several at once, from the cache where kept (pool, runSides)', () => {
-  /** A task that waits for its own release: how many run at once, and in what order they start. */
   const gated = () => {
     let running = 0;
     let most = 0;
@@ -698,7 +655,6 @@ describe('calibrate-run.ts — the sides several at once, from the cache where k
   });
 
   const loaded = (n: number): LoadedRun => side({ [K1]: n === 0 ? undefined : `red ${n}` }) as LoadedRun;
-  /** Sides over a fake run and an in-memory cache: what was run, kept and logged. */
   const sides = (over: Partial<Sides> = {}, kept = new Map<string, LoadedRun>()) => {
     const ran: string[] = [];
     const puts: string[] = [];
@@ -808,7 +764,6 @@ describe('calibrate-run.ts — the sides several at once, from the cache where k
     const all = runSides(['1', '2', '3'], t.s);
     await tick();
     expect(g.started).toEqual([1, 2]);
-    // finished out of order: 2, then 3 (started in its place), then 1
     for (const i of [2, 3, 1]) {
       await tick();
       g.release.get(i)!();

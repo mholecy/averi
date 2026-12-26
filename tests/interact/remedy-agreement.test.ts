@@ -22,16 +22,7 @@ import { stackedLayers } from '../helpers/stacked-layers.js';
 import { node } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// ONE remedy for a target that is not reachable itself (ui-tree/standing.ts#Remedy), decided once by the standing with
-// one precedence — a screen presented over the target first (docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md),
-// then the rest — and only rendered by the verbs: the tap's refusal (interact/tap-judgement.ts), the pixel assert's miss
-// (verify/pixel-poll.ts) and scroll_until's stop (interact/scroll-rounds.ts, worded by interact/scroll-text.ts). A
-// table over the trees with a presented screen: each verb's answer for the same target names the same remedy.
-
-// The tap and the pixel assert read idb's band from the look's keyboard position (ui-tree/look.ts#Look.keyboard, over
-// ui-tree/keyboard-position.ts#keyboardPosition), which finds one only in idb's flat list, where no screen reads as
-// presented over another: `idbLine` stands in for that band, so either verb's keyboard branch beneath a presented
-// screen can be asked at all.
+// idb's flat list never reads as presented over another screen, so `idbLine` stands in for its keyboard band.
 const { idbLine } = vi.hoisted(() => ({ idbLine: { value: undefined as { y: number; witnessed: boolean } | undefined } }));
 vi.mock('../../src/ui-tree/keyboard-position.js', async (orig) => {
   const real = await orig<typeof import('../../src/ui-tree/keyboard-position.js')>();
@@ -49,12 +40,6 @@ const BOX: Rect = { x: 0, y: 0, width: 402, height: 874 };
 const USABLE: UsableScreen = { box: BOX, boxes: [BOX], oriented: BOX, from: 'device', statusBand: 62 };
 const NONE = { dismissal: 'none', advice: 'ADV' } as const;
 
-/**
- * A row at the top of a scroll view, its centre (201,50) in the 62-pt status band, beneath a React Native transparent
- * modal: a screen-filling dimming leaf laid on a later screen-sized layer, the card beside it. Two remedies hold of it
- * at once — a scroll out from under the status bar, and closing the screen presented over it — so it is where the three
- * verbs would part if each picked its own.
- */
 function probe(): { tree: UiNode; target: UiNode } {
   const target = node({ role: 'text', identifier: 't', label: 'Top row', rect: { x: 0, y: 10, width: 402, height: 80 } });
   const full = (children: UiNode[], extra: Partial<UiNode> = {}) => node({ role: 'container', rect: { ...BOX }, children, ...extra });
@@ -78,7 +63,6 @@ const stacked = stackedLayers;
 const byRect = (tree: UiNode, r: Rect): UiNode =>
   [...everyNode(tree)].find((n) => n.rect.x === r.x && n.rect.y === r.y && n.rect.width === r.width && n.rect.height === r.height)!;
 
-/** A device and the usable screen it gives — the iPhone, unless a row says otherwise. */
 interface On {
   readonly device: DeviceScreen;
   readonly usable: UsableScreen;
@@ -90,10 +74,6 @@ const ON_PIXEL: On = {
   usable: { box: PIXEL_BOX, boxes: [PIXEL_BOX], oriented: PIXEL_BOX, from: 'device', statusBand: 66, navigationBand: 2154 },
 };
 
-/**
- * The tap's refusal of `target` on `tree` (or its point), as the guard's clear path judges it: the look of the tree
- * over a reading that sees no keyboard, its position the tree's own (or `idbLine`'s).
- */
 async function tapSaid(tree: UiNode, target: UiNode, { device, usable }: On = ON_IPHONE, order?: Order): Promise<string> {
   const look = lookAt(tree, { ofKeyboard: () => false, cover: async () => undefined, corroborated: async () => false, remedy: NONE });
   try {
@@ -104,24 +84,19 @@ async function tapSaid(tree: UiNode, target: UiNode, { device, usable }: On = ON
   }
 }
 
-/** The pixel assert's miss for `target` (an ocr assert: the whole rect read). */
 const pixelSaid = async (tree: UiNode, target: UiNode, { device }: On = ON_IPHONE): Promise<string | undefined> =>
   overElement({ viewport: async () => device }, lookOn({ keyboard: undefined, keyboardAdvice: 'ADV' }, tree), target, { glyphs: true });
 
-/** The pixel assert's miss for `target` as a colour assert reads it: the sample rect (verify/color-parity.ts#colorSampleRect). */
 const colourSaid = async (tree: UiNode, target: UiNode, { device }: On = ON_IPHONE, order?: Order): Promise<string | undefined> =>
   overElement({ viewport: async () => device }, lookOn({ keyboard: undefined, keyboardAdvice: 'ADV' }, tree), target, { reads: colorSampleRect, glyphs: false, ...(order !== undefined && { eyes: { order } }) });
 
-/** The eyes' order question, as a verb asks it (ui-tree/eyes.ts#Eyes.order). */
 type Order = (question: PairQuestion) => Promise<readonly OrderSeen[]>;
 
-/** scroll_until's outcome for `target`: two reads of the same tree, the status band known. */
 function stopOf(tree: UiNode, target: UiNode, { device, usable }: On = ON_IPHONE) {
   const row: Row = { tree, found: [target], screen: usable };
   return play({ direction: 'down', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: device }, [row, row]);
 }
 
-/** `content`'s screen in a screen-sized layer, and — `dimmed` — a later screen-sized layer holding only a dimming leaf: an RN transparent modal's shape. */
 function beneathDim(box: Rect, content: UiNode[], dimmed = true): UiNode {
   const full = (children: UiNode[], extra: Partial<UiNode> = {}) => node({ role: 'container', rect: { ...box }, children, ...extra });
   return full([full([full(content), ...(dimmed ? [full([full([], { identifier: 'dim' })])] : [])])]);
@@ -131,7 +106,6 @@ const PRESENTED_FOR_THE_ELEMENT = presentedRemedy('pixel');
 const PRESENTED_OVER = presentedRemedy('touch');
 
 describe('one remedy for a target beneath a presented screen — the tap, the pixel assert and scroll_until agree', () => {
-  /** The cases: the probe, and the real ui_snapshots' targets on which the verbs disagreed. */
   const cases = async (): Promise<[string, UiNode, UiNode, MarkedLayer?][]> => {
     const screens = await stacked();
     const { tree, target } = probe();
@@ -213,13 +187,7 @@ describe('one remedy for a target beneath a presented screen — the tap, the pi
   });
 });
 
-/**
- * Presented first whatever else keeps the target from reach — a cut, the soft keyboard — for every verb that judges
- * it: closing the screen presented over the target is the first step, whatever lies beneath it. Synthetic shapes,
- * since no measured tree holds a presented screen over a sliver, a navigation-bar cut or a keyboard band.
- */
 describe('presented first over a cut and over the soft keyboard — each verb\'s words', () => {
-  /** Android's SWIFT toggle cut to a 948x30 sliver at its clipping form's bottom edge (ADR 0013), beneath a dim or not. */
   const sliver = (dimmed: boolean) => {
     const target = node({ identifier: 't', rect: { x: 66, y: 1949, width: 948, height: 30 }, children: [node({ role: 'text', label: 'Payment details', rect: { x: 66, y: 1961, width: 948, height: 17 } })] });
     const form = node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 242, width: 1080, height: 1736 }, children: [node({ identifier: 'filler', rect: { x: 66, y: 900, width: 948, height: 100 } }), target] });
@@ -238,7 +206,6 @@ describe('presented first over a cut and over the soft keyboard — each verb\'s
     expect(await tapSaid(tree, target, ON_PIXEL)).toMatch(new RegExp(`^${CUT.replace(/[()]/g, '\\$&')} — scroll_until it first \\(`));
   });
 
-  /** A settings title flush with the navigation bar's top inside a list ending there (ADR 0009's possible cut), beneath a dim or not. */
   const flushTitle = (dimmed: boolean) => {
     const target = node({ role: 'text', identifier: 't', label: 'Sound', rect: { x: 198, y: 2105, width: 428, height: 49 } });
     const list = node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 596, width: 1080, height: 1558 }, children: [node({ identifier: 'row', rect: { x: 0, y: 2072, width: 1080, height: 82 }, children: [target] })] });
@@ -257,13 +224,11 @@ describe('presented first over a cut and over the soft keyboard — each verb\'s
     expect(await pixelSaid(tree, target, ON_PIXEL)).toBe(`${NAV_CUT} — scroll it up: scroll_until the element with \`fully: true\` first and re-run`);
   });
 
-  /** A row from y 480 to 580 beneath a dim, its centre (201,530) under idb's band from y 524 (a line no guard acts on). */
   const underBand = (dimmed: boolean) => {
     const target = node({ role: 'button', identifier: 't', rect: { x: 20, y: 480, width: 362, height: 100 } });
     return { tree: beneathDim(BOX, [node({ role: 'scrollable', rect: { ...BOX }, children: [target] })], dimmed), target };
   };
   const BAND: KeyboardLine = { y: 524, witnessed: false };
-  /** The tap's refusal with idb's band standing in at `BAND` (`idbLine`). */
   const tapUnderBand = async (tree: UiNode, target: UiNode): Promise<string> => {
     idbLine.value = BAND;
     try {
@@ -297,17 +262,8 @@ describe('presented first over a cut and over the soft keyboard — each verb\'s
   });
 });
 
-/**
- * A target NOTHING of which lies in the frame a verb judges — wholly below the screen, or wholly inside the status band
- * — beneath a presented screen: the presented fact is judged of the node itself, geometry-free
- * (ui-tree/draw-order.ts#DrawOrder.presentedOver, the rule `scroll_until`'s stroke asks at its touch-down less the
- * point), so the tap, the colour and ocr asserts and `scroll_until` all say "close it first".
- * docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md
- */
 describe('a target wholly out of the judged frame beneath a presented screen — presented judged of the node', () => {
-  /** Contacts' discard popover with the keyboard down: the raw /source capture, its `add instant message` row wholly below the screen. */
   const popover = async (): Promise<UiNode> => parseWdaSource(await readFile(new URL('../fixtures/wda-capture-contacts-discard-popover.json', import.meta.url), 'utf8'));
-  /** The Fees sheet's tree with `priority_select` (and its label) moved to `24,-20 354x52`, wholly inside the 62-pt status band — as one stroke flung it on the device. */
   const inStatusBand = (tree: UiNode): { tree: UiNode; target: UiNode } => {
     let target: UiNode | undefined;
     const moved = (n: UiNode, dy?: number): UiNode => {
@@ -319,7 +275,6 @@ describe('a target wholly out of the judged frame beneath a presented screen —
     const copy = moved(tree);
     return { tree: copy, target: target! };
   };
-  /** The action sheet WDA types in the discard popover's layer, as the remedy names it. */
   const DISCARD_SHEET: MarkedLayer = { kind: 'actionSheet', label: 'Are you sure you want to discard this new contact?' };
   const cases = async (): Promise<[string, UiNode, UiNode, MarkedLayer?][]> => {
     const screens = await stacked();
@@ -386,13 +341,6 @@ describe('a target wholly out of the judged frame beneath a presented screen —
   });
 });
 
-/**
- * A sliver of the element on the screen no thicker than the pixel slack (geometry.ts#PIXEL_OVERLAP_SLACK, 2 units):
- * what a neighbour's edge may share without counting as over it is too thin to measure, so the pixel assert fails
- * closed as for an element off the screen — the same remedy decision, presented first. Measured:
- * `payee_street_input` moved to y 872–873.7 beneath the Fees dim passed a colour assert on ~6 px rows of the dim
- * ("clipped 96% off-png"), while the tap on the same tree said close it first.
- */
 describe('a sliver of the element on the screen thinner than the slack fails closed — never measured', () => {
   const movedTo = (tree: UiNode, id: string, y: number): { tree: UiNode; target: UiNode } => {
     let target: UiNode | undefined;
@@ -406,7 +354,6 @@ describe('a sliver of the element on the screen thinner than the slack fails clo
     return { tree: copy, target: target! };
   };
 
-  /** The Fees sheet's tree with its form laid out to the screen's bottom (`0,0 402x874`), so the screen's edge alone cuts the row moved to `y`. */
   const toTheBottom = async (y: number) => {
     const moved = movedTo((await stacked()).swiftFeesSheet, 'swift_payment.form.payee_street_input', y);
     const grow = (n: UiNode): UiNode => ({ ...n, rect: n.role === 'scrollable' && n.rect.height === 780 ? { ...n.rect, height: 874 } : n.rect, children: n.children.map(grow) });
@@ -466,15 +413,6 @@ describe('a sliver of the element on the screen thinner than the slack fails clo
   });
 });
 
-/**
- * RESIDUAL (ADR 0018 residual 11, closed for WDA's marked layers, open for a tree that marks none, as here): beneath an
- * UNDIMMED partial presented surface — a later screen-sized layer holding only a sheet's scroll view over the screen's
- * lower part, no dimming view — a target the sheet does not lie over (wholly above the screen, or under the status bar)
- * is told "close it first" by the tap and the pixel assert, which judge the presented fact of the node
- * (draw-order.ts#DrawOrder.presentedOver), while `scroll_until` strokes: it stops only on a surface in its read's frame
- * or at its stroke's touch-down (draw-order.ts#DrawOrder.presentedAt), and the touch-down misses the sheet. The verbs'
- * wording agrees; their behaviour does not, and this pins it.
- */
 describe('residual: an undimmed partial sheet — the tap and the pixel assert say close it first, scroll_until strokes', () => {
   const undimmed = (y: number): { tree: UiNode; target: UiNode } => {
     const target = node({ role: 'button', identifier: 't', rect: { x: 24, y, width: 354, height: 52 } });
@@ -497,20 +435,11 @@ describe('residual: an undimmed partial sheet — the tap and the pixel assert s
   });
 });
 
-/**
- * A target listed in its scroll view but outside the scroll view's frame, on a tree of unclipped frames (WDA's): its
- * scroll view draws none of it there, or not its centre (ui-tree/standing.ts, the drawn frame; scroll-clips.ts
- * #Clips.drawnIn). One standing for every verb, its remedy the off-screen one: the tap refuses naming the scroll view,
- * the colour and ocr asserts fail closed naming it, `scroll_until` strokes — and beneath a presented screen each says
- * close it first. The at-rest SWIFT form's shape, synthetic: its form `0,0 402x780`, CONTINUE pinned below it,
- * `payee_name_input` `24,801 354x52` and `payee_street_input` `24,869 354x52` listed below the form.
- */
 describe('a target outside what its scroll view draws — the tap, the pixel assert and scroll_until agree', () => {
   const atRest = (dimmed: boolean, ...more: UiNode[]) => {
     const name = node({ role: 'textfield', identifier: 't', rect: { x: 24, y: 801, width: 354, height: 52 } });
     const street = node({ role: 'textfield', identifier: 'street', rect: { x: 24, y: 869, width: 354, height: 52 } });
     const form = node({ role: 'scrollable', identifier: 'form', rect: { x: 0, y: 0, width: 402, height: 780 }, children: [node({ role: 'button', identifier: 'top', rect: { x: 24, y: 300, width: 354, height: 52 } }), name, street, ...more] });
-    // A WDA screen: its source's mark, every frame unclipped (UiNode.unclippedFrames).
     const tree: UiNode = { ...beneathDim(BOX, [form, node({ role: 'button', label: 'Continue to summary', rect: { x: 24, y: 780, width: 354, height: 44 } })], dimmed), unclippedFrames: true };
     return { tree, name, street };
   };
@@ -553,15 +482,9 @@ describe('a target outside what its scroll view draws — the tap, the pixel ass
   });
 });
 
-/**
- * A form beneath an ALERT (tests/fixtures/wda-synthetic-alert-over-form.json, the measured shape of a SwiftUI alert over
- * a pushed form): the alert's layer covers the whole screen (UiNode.presentation, the WDA parser's mark), so every verb
- * refuses the form's targets — no tap, no measurement, no swipe — naming the alert, and reaches the alert's own buttons.
- */
 describe('a target beneath an alert — the tap, the pixel assert and scroll_until name the alert', () => {
   const alertForm = async () => parseWdaSource(await readFile(new URL('../fixtures/wda-synthetic-alert-over-form.json', import.meta.url), 'utf8'));
   const ofId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
-  // Named with its reach, the whole screen: the point a sentence names lies on the reach, not always on the card.
   const ALERT = 'container "Leave the form" (41,365 320x172, reaching 0,0 402x874)';
   const CLOSE_IT = 'an alert is presented over it ("Leave the form") — close it first';
 
@@ -629,13 +552,6 @@ describe('a target beneath an alert — the tap, the pixel assert and scroll_unt
 });
 
 
-/**
- * A screen beneath a layer the tree source marks `screen` (UiNode.presentation): a list screen whose list fills the
- * screen, and over it a sheet — its nav bar with Cancel, then either a form with no scroll view of its own, or its own
- * list over the lower part of the screen. A stroke for a target not in the tree goes over the screen's own scroll view
- * (interact/scroll-read.ts#mainScrollerOf): the sheet's own list when it has one; with none, not the list beneath,
- * which the sheet covers — the screen box, touching down at (201,699) on the sheet.
- */
 describe('a target not in the tree beneath a marked presented screen — scroll_until stops unless it strokes the sheet\'s own list', () => {
   const sheetOver = (own: 'form' | 'list'): UiNode => {
     const rows = Array.from({ length: 12 }, (_, i) => node({ role: 'text', label: `Row ${i}`, rect: { x: 0, y: 100 + 70 * i, width: 402, height: 60 } }));
@@ -674,10 +590,6 @@ describe('a target not in the tree beneath a marked presented screen — scroll_
   });
 });
 
-// A cover whose order against the target the tree does not tell (ui-tree/cover.ts#CoverOrder's `untold`: the lab's in-screen
-// menu row W, listed before the row C it is drawn over, in reading order) is said as overlapping it, and no verb
-// advises a scroll for it — one stroke beside the menu lands on its backdrop, which closes it (Remedy's `unordered`).
-// docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
 describe('one remedy for a target under a cover whose order is not told — the tap, the pixel assert and scroll_until agree', () => {
   const lab = async (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
   const trees = async (): Promise<[string, UiNode][]> => [
@@ -730,11 +642,6 @@ describe('one remedy for a target under a cover whose order is not told — the 
   });
 });
 
-// The part of a target a moved tap may be aimed at is clear, too, of the controls listed before it in reading order
-// that overlap it (draw-order.ts#Exposure.largest) — which are no covers of it when they hold no part of its centre, so
-// what shows of it (`shows`, scroll_until's "N% of it shows") counts what lies under them. The refusal says the part
-// it quotes is clear of them, so its WxH and scroll_until's percentage agree.
-// docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
 describe('a refused tap on a target its moved tap keeps clear of a control listed before it, in reading order — the part it quotes says so', () => {
   const w = node({ role: 'button', label: 'W', rect: { x: 51, y: 390, width: 300, height: 40 } });
   const c = node({ role: 'button', label: 'C', identifier: 't', rect: { x: 51, y: 400, width: 300, height: 120 } });
@@ -742,23 +649,16 @@ describe('a refused tap on a target its moved tap keeps clear of a control liste
   const tree = node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 874 }, readingOrder: true, children: [w, c, banner] })] });
 
   it('the tap names the control the 300x10 part is clear of; scroll_until counts the 300x40 showing', async () => {
-    // The Banner, listed after C in the reading-order run, is a cover whose order is not told (D84: a later-listed
-    // sibling of any kind, ADR 0015's D84 amendment) — no scroll separates two siblings of one run, none advised.
     expect(await tapSaid(tree, c)).toBe(
       'id:t is overlapped by image "Banner" (0,440 402x100) at its centre (201,460), the two listed in reading order: which is drawn on top is not told; ' +
         `only a 300x10 part of it shows clear of button "W" (51,390 300x40), listed before it in reading order, under the 24x24 a tap may be moved to — ${orderRemedyText({ of: 'unordered' }, 'touch')}; nothing was tapped`,
     );
     const row: Row = { tree, found: [c], screen: USABLE };
-    // The order not told, scroll_until stops before any swipe.
     const failure = failureOf(play({ direction: 'down', fully: false, maxSwipes: 1, timeoutMs: 30_000, screen: IPHONE }, [row]), 'id:t').message;
     expect(failure).toMatch(/^scroll_until id:t stopped before any swipe — .* 33% of it shows; no swipe was sent — /);
   });
 });
 
-// THE ORDER SEEN (ADR 0024): the eyes, asked once of a target under a cover the listing does not order, tell the lab's
-// menu row W drawn over C from the screenshot (the committed blur-menu.png, judged by verify/eyes.ts#judgeOrder) — W is
-// reached by every verb, C refused by every verb as under W, seen so, with one remedy: close a menu first, no scroll.
-// docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
 describe('one remedy for a target under a cover a screenshot saw drawn over it — and none for the one on top', () => {
   const lab = async (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url));
   const trees = async (): Promise<[string, UiNode][]> => [
@@ -766,7 +666,6 @@ describe('one remedy for a target under a cover a screenshot saw drawn over it �
     ['wda', parseWdaSource((await lab('blur-menu.wda.json')).toString('utf8'))],
   ];
   const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
-  /** The eyes over the committed screenshot, counting the questions. */
   const eyesOver = async () => {
     const png = PNG.sync.read(await lab('blur-menu.png'));
     const asked: PairQuestion[] = [];
@@ -832,15 +731,6 @@ describe('one remedy for a target under a cover a screenshot saw drawn over it �
   });
 });
 
-// D87: a cover the draw order puts over the target (`drawn`), where neither lies in a scroll view as the tree says —
-// siblings with no scroll view above them, as the lab's pinned-bar P and text-under-bar P under Continue (WDA, Compose)
-// and rn-banner's "Saved" — is one no scroll moves the target out from under (ui-tree/standing.ts#Remedy's
-// `bothPinned`): every verb says so, and scroll_until stops before any swipe instead of stroking until exhausted and
-// blaming "a layout defect" (pinned-bar P: 3 swipes; views-drawn-over's A, before D84, too). Where
-// either lies in a scroll view a stroke may separate them, though no scroll view lies between the two: a pinned section
-// header in its scroll view's one content container beside its rows (scroll-sticky.wda's SwiftUI shape), a sticky
-// header and a row both children of the scroll view, a FAB outside the scroll view. And idb's flat list tells no
-// ancestry. Those keep the scroll.
 describe('one remedy for a target under a drawn cover where neither lies in a scroll view (D87) — the tap, the pixel assert and scroll_until agree', () => {
   const r = (y: number, height: number): Rect => ({ x: 0, y, width: 402, height });
   const target = () => node({ role: 'button', label: 'T', identifier: 't', rect: r(400, 100) });
@@ -896,7 +786,6 @@ describe('one remedy for a target under a drawn cover where neither lies in a sc
       ["idb's flat list", shape((t, c) => app([t, c], { flatList: true }))],
     ] as const;
     for (const [name, { tree, t }] of shapes) {
-      // The touch purposes scroll; the pixel assert is `stuck`, the card's reach holding the element whole.
       expect({ name, remedies: remedies(tree, t) }).toEqual({ name, remedies: ['scroll', 'scroll', 'scroll', 'stuck'] });
       const row: Row = { tree, found: [t], screen: USABLE };
       const played = play(RULES, [row, row]);
@@ -904,9 +793,6 @@ describe('one remedy for a target under a drawn cover where neither lies in a sc
     }
   });
 
-  // The spec's own shape (D87), uiautomator's: an unmarked Compose run, T and the card listed after it (drawn over its
-  // centre) siblings in one View, no scroll container above either — every verb `bothPinned`, scroll_until no stroke.
-  // Its twin, the same run inside a scroll container (`scrollable="true"`, a LazyColumn), keeps the scroll.
   const dumpNode = (id: string, bounds: string, kids = '', extra = '') =>
     `<node index="0" text="" resource-id="${id}" class="android.view.View" package="dev.averi.lab" content-desc="" clickable="${id === '' ? 'false' : 'true'}" enabled="true" ${extra}scrollable="${extra === '' ? 'false' : 'true'}" bounds="${bounds}">${kids}</node>`;
   const composeRun = (scrolled: boolean): UiNode => {
@@ -937,23 +823,9 @@ describe('one remedy for a target under a drawn cover where neither lies in a sc
   });
 });
 
-// D88: a target CUT to a sliver by a node drawn after it (scroll-clips.ts#Cut.by), where neither lies in a scroll view as the
-// tree says — the lab's text-under-bar P on Android (Compose), cut to 825x22 by the later sibling Continue — takes
-// `bothPinned` too (ui-tree/standing.ts#Remedy, 5.): the pixel assert judges that target `covered` by the same node and
-// already said so (D87), so the tap, both stops and the pixel assert agree, and scroll_until stops before any swipe
-// instead of stroking until exhausted. The cut stays ambiguous — the dump cannot tell it from a control only that thin
-// laid flush against that node — and the words keep that way past; neither case is one a scroll changes. A cut by its
-// clipping container, or the same pair inside a scroll view, keeps the scroll. (idb's flat list, whose ancestry is untold,
-// never reads a cut by a later node: that evidence is Compose's, later-edges.ts#laterEdgesIn's `cutsAtLater`.)
 describe('one remedy for a target cut by a later node where neither lies in a scroll view (D88) — the tap, the stops and the pixel assert agree', () => {
   const view = (id: string, bounds: string, kids = '', scrollable = false, cls = 'android.view.View') =>
     `<node index="0" text="" resource-id="${id}" class="${cls}" package="dev.averi.lab" content-desc="" clickable="${id === '' ? 'false' : 'true'}" enabled="true" ${scrollable ? 'focusable="true" ' : ''}scrollable="${scrollable}" bounds="${bounds}">${kids}</node>`;
-  /**
-   * text-under-bar.xml's run: W, P cut to 825x22 at its bottom by `continue` (listed after it) — `scrolled`: in no
-   * scroll container, both in one (the run inside it), or P alone (W and P in it, `continue` pinned after it); `cls`,
-   * P's class: the dump's role-less View (a sliver on the overlay's evidence alone, never in a scroll view) or a Button
-   * (a sliver at any flush later node, in a scroll view too).
-   */
   const textUnderBar = (scrolled: 'none' | 'both' | 'target', cls = 'android.view.View'): { tree: UiNode; t: UiNode } => {
     const label = '<node index="0" text="Continue" resource-id="" class="android.widget.TextView" package="dev.averi.lab" content-desc="" clickable="false" enabled="true" scrollable="false" bounds="[447,2000][633,2066]" />';
     const rows = view('lab.w', '[127,692][952,868]') + view('lab.t', '[127,1934][952,1956]', '', false, cls);
@@ -969,7 +841,6 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
     return (['tap', 'stop', 'fully'] as const).map((p) => of(scene.standing(t, usable, { of: p }))).concat(of(scene.standing(t, usable, { of: 'pixel', reads: colorSampleRect, glyphs: false })));
   };
   const rules = ({ device }: On, fully = false) => ({ direction: 'down', fully, maxSwipes: 1, timeoutMs: 30_000, screen: device }) as const;
-  /** scroll_until over `reads` reads of the same tree (a replayed tree never moves). */
   const strokes = (tree: UiNode, t: UiNode, on: On, fully = false, reads = 2) => {
     const row: Row = { tree, found: [t], screen: on.usable };
     return play(rules(on, fully), Array.from({ length: reads }, () => row));
@@ -986,8 +857,6 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
     }
   });
 
-  // A26: a no-scroll standing carries what it is pinned under — the node a cut is cut by, as a cover's names its cover —
-  // so scroll_until asks one question of either kind (ui-tree/standing.ts#noScrollStanding).
   it('the cut\'s `bothPinned` remedy carries the node it is pinned under, Continue — and scroll_until\'s one question holds for it', () => {
     const { tree, t } = textUnderBar('none');
     const scene = sceneOf(tree);
@@ -1000,10 +869,8 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
         noScroll: true,
       });
     }
-    // Either in a scroll view: the scroll, no stop.
     const scrolled = textUnderBar('both', 'android.widget.Button');
     expect(noScrollStanding(sceneOf(scrolled.tree).standing(scrolled.t, ON_PIXEL.usable, { of: 'stop' }))).toBe(false);
-    // A reachable standing carries no remedy: asked of one, the answer is no — never a read of a remedy it does not have.
     const w = [...everyNode(tree)].find((n) => n.identifier === 'lab.w')!;
     const reached = scene.standing(w, ON_PIXEL.usable, { of: 'stop' });
     expect({ kind: reached.kind, noScroll: noScrollStanding(reached) }).toEqual({ kind: 'reachable', noScroll: false });
@@ -1032,10 +899,6 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
     }
   });
 
-  /**
-   * A field `55,y 970x42` laid flush under a bar laid after it (the field's top at `barBottom`, where the bar ends),
-   * neither in a scroll view; scroll_until with the keyboard's line at 1398.
-   */
   const underBar = (barBottom: number) => {
     const field = node({ role: 'textfield', identifier: 't', rect: { x: 55, y: barBottom, width: 970, height: 42 } });
     const tree = node({ role: 'container', rect: { ...PIXEL_BOX }, children: [field, node({ role: 'button', identifier: 'bar', rect: { x: 0, y: barBottom - 132, width: 1080, height: 132 } })] });
@@ -1059,10 +922,7 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
     );
   });
 
-  // The `overlapped` stop after strokes (scroll-text.ts: "no further swipe"): a target the strokes brought up from below
-  // the fold, then read under a cover — or cut by a node — where neither lies in a scroll view. Each read is its own tree.
   it('reached by a stroke, then found `bothPinned` — under a drawn cover, or cut by a later node: "no further swipe was sent"', () => {
-    // Below the fold in a scroll view, under the role and identifier the next read lists it by (else the screen reads changed).
     const below = ({ role, identifier }: UiNode): { tree: UiNode; t: UiNode } => {
       const t = node({ role, label: 'T', identifier, rect: { x: 0, y: 2400, width: 1080, height: 100 } });
       const scroller = node({ role: 'scrollable', rect: { x: 0, y: 100, width: 1080, height: 2000 }, children: [node({ role: 'other', rect: { x: 0, y: 100, width: 1080, height: 3000 }, children: [t] })] });
@@ -1088,8 +948,6 @@ describe('one remedy for a target cut by a later node where neither lies in a sc
     }
   });
 
-  // A container that clips scrolls (scroll-containers.ts#scrolls): a node it cuts lies in a scroll view, so the explicit
-  // `Cut.by` guard in standing.ts#remedied only says what the ancestry already does.
   it('a cut by its clipping container keeps the scroll — the rest lies past that edge, not under a node', () => {
     const t = node({ role: 'button', identifier: 't', label: 'T', rect: { x: 0, y: 500, width: 402, height: 10 }, children: [node({ role: 'text', label: 'T', rect: { x: 0, y: 500, width: 402, height: 30 } })] });
     const clip = node({ role: 'other', clipsDescendants: true, rect: { x: 0, y: 100, width: 402, height: 410 }, children: [t] });

@@ -6,10 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { blockName, layoutOf, newRunId, openRun, plainSegment, refusals, refusalLines, stateOf, writeRestore, type Stateful } from '../../../scripts/truth/batch/run-dir.js';
 
-// scripts/truth/batch/run-dir.ts: where a run writes (one fresh `run-<RUN_ID>` folder per block, never emptied or
-// reused) and when it must not start at all (a RESTORE file left, an earlier run's state not clean). Real files in a
-// temp dir; every assertion is on paths relative to it.
-
 let out: string;
 const put = (rel: string, text: string) => {
   mkdirSync(dirname(join(out, rel)), { recursive: true });
@@ -23,7 +19,6 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(out, { recursive: true, force: true }));
 
-/** Whether the temp dir's filesystem folds case (APFS's default): a file found again under another case. */
 function caseInsensitive(): boolean {
   const probe = mkdtempSync(join(tmpdir(), 'batch-case-'));
   try {
@@ -235,7 +230,6 @@ describe('openRun — one fresh run-<RUN_ID> folder per block, never emptied or 
       ok: false,
       error: `ERROR the run folder ${join(out, 'kf/run-Y')} cannot be made (EPERM); made before it: ${join(out, 'meta/run-Y')}, ${join(out, 'lab/run-Y')} — nothing was done`,
     });
-    // No code: the error's first line; a thrown non-Error: as a string.
     expect(openRun(deniedAt(1, new Error('denied\nmore')), { out, runId: 'Z', blocks: BLOCKS, wanted: BLOCKS })).toMatchObject({ error: expect.stringContaining('cannot be made (denied); made before it: none') });
     expect(openRun(deniedAt(1, 'no'), { out, runId: 'W', blocks: BLOCKS, wanted: BLOCKS })).toMatchObject({ error: expect.stringContaining('cannot be made (no);') });
   });

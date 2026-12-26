@@ -20,13 +20,6 @@ import {
   subtract,
 } from '../../src/ui-tree/geometry.js';
 
-/**
- * Regression cover for docs/bugs/2026-08-26-ios-ocr-crop-scale.md: with a
- * modal sheet presented, the WDA tree carries off-viewport siblings, and the
- * old widest-rect derivation turned one of them into the screen width —
- * halving every png scale and cropping the wrong band of the screenshot.
- */
-
 const node = (rect: UiNode['rect'], identifier: string | null = null, children: UiNode[] = []): UiNode => ({
   role: 'other',
   label: null,
@@ -36,12 +29,9 @@ const node = (rect: UiNode['rect'], identifier: string | null = null, children: 
   children,
 });
 
-// iPhone 17 simulator: 402x874pt window (its 3x png scale is verify/scale.ts#pngScale's, pinned in tests/verify/scale.test.ts).
 const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
-/** transactions.filter.apply_button — bottom of the sheet, ~90% down. */
 const APPLY = { x: 208, y: 791, width: 176, height: 44 };
 
-/** The sheet's buttons plus whatever else iOS left in the tree. */
 const treeWith = (...extra: UiNode[]): UiNode =>
   node(SCREEN, null, [node(APPLY, 'transactions.filter.apply_button'), ...extra]);
 
@@ -56,10 +46,8 @@ describe('inferScreenSize', () => {
     });
   });
 
-  // Both of these assert the WHOLE answer on purpose. Asserting `.width` alone
-  // let a later change turn "ignored" into "refused" without a test noticing:
-  // the width was still 402, but `reliable` had gone false and every png scale
-  // on the shape failed closed.
+  // The whole answer is asserted: `width` alone still passes when `reliable` goes false, which fails every png scale
+  // closed.
   it('ignores an off-viewport sibling parked at x = screen width', () => {
     const tree = treeWith(node({ x: 402, y: 0, width: 402, height: 874 }));
     expect(inferScreenSize(tree)).toEqual({ width: 402, height: 874, reliable: true, trustworthyHeight: true, windowLeg: 'root' });
@@ -70,23 +58,11 @@ describe('inferScreenSize', () => {
     expect(inferScreenSize(tree)).toEqual({ width: 402, height: 874, reliable: true, trustworthyHeight: true, windowLeg: 'root' });
   });
 
-  /**
-   * A ROOT is the window by construction, so its own layout may straddle the
-   * edge: horizontally scrollable content does exactly that, and iOS reports
-   * the full frame of a partly visible cell. The child-leg contradiction test,
-   * applied here too, would refuse every such screen.
-   */
   it('lets a root keep its window when content straddles the edge (carousel, list cell mid-swipe)', () => {
     const tree = treeWith(node({ x: 364, y: 200, width: 340, height: 300 }));
     expect(inferScreenSize(tree)).toMatchObject({ width: 402, reliable: true });
   });
 
-  /**
-   * The shape gate keeps a bar from being CROWNED, but a bar that is never a
-   * candidate still reaches the walk — which, unchecked, would hand `reliable`
-   * to any origin-anchored maximum. Pixel-scale junk in a point tree would then
-   * read as an 804pt screen, in silence.
-   */
   it('refuses a walked width that the tree\'s own screen-shaped rects contradict', () => {
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [
       node({ x: 0, y: 0, width: 804, height: 150 }),
@@ -117,8 +93,6 @@ describe('inferScreenSize', () => {
   });
 
   it('marks a WALKED height untrustworthy — it is the CONTENT height', () => {
-    // Nothing here is origin-anchored, so no node can be read as a window and
-    // the walk is all that is left.
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [node({ x: 16, y: 0, width: 370, height: 6000 })]);
     expect(inferScreenSize(tree)).toMatchObject({ height: 6000, trustworthyHeight: false });
   });
@@ -129,9 +103,6 @@ describe('inferScreenSize', () => {
   });
 
   it('keeps a tall scroll container out of the running — a screen is not that shape', () => {
-    // In the running it would win the tie on height and hand back a CONTENT
-    // height wearing the trustworthy flag; worse, it would make the tree read
-    // "portrait" for a landscape run and defeat the rotation rule.
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [
       node(SCREEN),
       node({ x: 0, y: 0, width: 402, height: 6000 }),
@@ -139,19 +110,11 @@ describe('inferScreenSize', () => {
     expect(inferScreenSize(tree)).toMatchObject({ width: 402, height: 874, trustworthyHeight: true });
   });
 
-  /**
-   * Widest-wins alone would crown a small origin-anchored sub-view whose
-   * aspect looked like a screen, and the png scale would then read 6.0 in
-   * silence — the very failure this file exists to prevent. A child is only
-   * the window if it CONTAINS the on-layout content.
-   */
   it('refuses to resolve a child the layout inside it contradicts, rather than crowning a sub-view', () => {
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [
       node({ x: 0, y: 0, width: 201, height: 437 }),
       node({ x: 16, y: 0, width: 370, height: 800 }),
     ]);
-    // Unreliable, so the png scale fails closed — the tree cannot say which of
-    // the two rects is the screen, and 0.5.0 refused this shape too.
     expect(inferScreenSize(tree)).toMatchObject({ reliable: false, trustworthyHeight: false });
   });
 
@@ -171,12 +134,6 @@ describe('inferScreenSize', () => {
     expect(inferScreenSize(tree)).toMatchObject({ width: 402, reliable: true, trustworthyHeight: true });
   });
 
-  /**
-   * The other direction: a non-edge-to-edge uiautomator dump
-   * whose app window starts BELOW the status bar leaves the bar as the only
-   * origin-anchored root. Crowning it would scale a 2400px capture by 30x down
-   * and fail closed on a capture 0.5.0 read correctly.
-   */
   it('refuses a BAR — a candidate the content towers over — and walks instead', () => {
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [
       node({ x: 0, y: 0, width: 1080, height: 80 }),
@@ -200,8 +157,6 @@ describe('inferScreenSize', () => {
   });
 
   it('skips off-screen scrims in the walk — they are hit regions, not layout', () => {
-    // The 2026-08-26 inflators: a pixel-scale rect at a negative origin inside
-    // a point-scale tree. Nothing here is origin-anchored, so the walk runs.
     const tree = node({ x: 0, y: 0, width: 0, height: 0 }, null, [
       node({ x: 16, y: 0, width: 370, height: 800 }),
       node({ x: -402, y: -874, width: 1206, height: 2622 }),
@@ -237,16 +192,12 @@ describe('inferScreenSize on the real iOS filter-sheet shape', () => {
   });
 });
 
-// ─── Viewport predicates ────
-
-
 describe('absentFromViewport — the one meaning of "gone", shared by state detects and absent asserts', () => {
   const vp = { width: 400, height: 800 };
   it('nothing matched is absent; a match on screen is not; a match pushed off-viewport (iOS keeps it) is', () => {
     expect(absentFromViewport([], vp)).toBe(true);
     expect(absentFromViewport([node({ x: 10, y: 10, width: 50, height: 50 })], vp)).toBe(false);
     expect(absentFromViewport([node({ x: 0, y: -300, width: 100, height: 100 })], vp)).toBe(true);
-    // One visible match among off-screen ones is enough to be present.
     expect(
       absentFromViewport(
         [node({ x: 0, y: -300, width: 100, height: 100 }), node({ x: 10, y: 10, width: 50, height: 50 })],
@@ -260,13 +211,13 @@ describe('intersectsViewport', () => {
   const vp = { width: 400, height: 800 };
   it('true for on-screen rects, false for off-viewport and zero-area rects', () => {
     expect(intersectsViewport({ x: 10, y: 10, width: 50, height: 50 }, vp)).toBe(true);
-    expect(intersectsViewport({ x: 390, y: 790, width: 50, height: 50 }, vp)).toBe(true); // partial
-    expect(intersectsViewport({ x: 0, y: 900, width: 50, height: 50 }, vp)).toBe(false); // below
-    expect(intersectsViewport({ x: -60, y: 10, width: 50, height: 50 }, vp)).toBe(false); // left
-    expect(intersectsViewport({ x: 0, y: -100, width: 400, height: 100 }, vp)).toBe(false); // edge-touching
-    expect(intersectsViewport({ x: 10, y: 10, width: 0, height: 0 }, vp)).toBe(false); // zero-area
-    expect(intersectsViewport({ x: 500, y: 10, width: 50, height: 50 }, vp)).toBe(false); // right
-    expect(intersectsViewport({ x: 400, y: 10, width: 50, height: 50 }, vp)).toBe(false); // edge-touching, at the right
+    expect(intersectsViewport({ x: 390, y: 790, width: 50, height: 50 }, vp)).toBe(true);
+    expect(intersectsViewport({ x: 0, y: 900, width: 50, height: 50 }, vp)).toBe(false);
+    expect(intersectsViewport({ x: -60, y: 10, width: 50, height: 50 }, vp)).toBe(false);
+    expect(intersectsViewport({ x: 0, y: -100, width: 400, height: 100 }, vp)).toBe(false);
+    expect(intersectsViewport({ x: 10, y: 10, width: 0, height: 0 }, vp)).toBe(false);
+    expect(intersectsViewport({ x: 500, y: 10, width: 50, height: 50 }, vp)).toBe(false);
+    expect(intersectsViewport({ x: 400, y: 10, width: 50, height: 50 }, vp)).toBe(false);
   });
 });
 
@@ -283,24 +234,24 @@ describe('rectArea', () => {
 describe('rectsOverlap — positive-area overlap only (the pixel poll\'s soft-keyboard check, 2026-10-06)', () => {
   const card = { x: 66, y: 1979, width: 948, height: 132 };
   it('true for any shared area, in either order, including containment', () => {
-    const keyboard = { x: 0, y: 1285, width: 1080, height: 935 }; // the 2026-10-06 device case
+    const keyboard = { x: 0, y: 1285, width: 1080, height: 935 };
     expect(rectsOverlap(card, keyboard)).toBe(true);
     expect(rectsOverlap(keyboard, card)).toBe(true);
-    expect(rectsOverlap(card, { x: 1013, y: 2110, width: 10, height: 10 })).toBe(true); // a 1x1 corner
+    expect(rectsOverlap(card, { x: 1013, y: 2110, width: 10, height: 10 })).toBe(true);
   });
   it('false for disjoint, edge-touching, corner-touching and zero-area rects', () => {
-    expect(rectsOverlap(card, { x: 0, y: 2200, width: 1080, height: 20 })).toBe(false); // below
-    expect(rectsOverlap(card, { x: 0, y: 2111, width: 1080, height: 109 })).toBe(false); // flush with the bottom edge
-    expect(rectsOverlap(card, { x: 1014, y: 1979, width: 66, height: 132 })).toBe(false); // flush with the right edge
-    expect(rectsOverlap(card, { x: 1014, y: 2111, width: 10, height: 10 })).toBe(false); // corner only
-    expect(rectsOverlap(card, { x: 100, y: 2000, width: 0, height: 50 })).toBe(false); // zero-area, inside
+    expect(rectsOverlap(card, { x: 0, y: 2200, width: 1080, height: 20 })).toBe(false);
+    expect(rectsOverlap(card, { x: 0, y: 2111, width: 1080, height: 109 })).toBe(false);
+    expect(rectsOverlap(card, { x: 1014, y: 1979, width: 66, height: 132 })).toBe(false);
+    expect(rectsOverlap(card, { x: 1014, y: 2111, width: 10, height: 10 })).toBe(false);
+    expect(rectsOverlap(card, { x: 100, y: 2000, width: 0, height: 50 })).toBe(false);
   });
 });
 
 describe('rectIntersection — the rect two rects share', () => {
   const list = { x: 0, y: 200, width: 1080, height: 1800 };
   it('the shared rect, in either order; containment gives the inner rect', () => {
-    const carousel = { x: -100, y: 1900, width: 1300, height: 400 }; // cut by the list's bottom and both sides
+    const carousel = { x: -100, y: 1900, width: 1300, height: 400 };
     expect(rectIntersection(list, carousel)).toEqual({ x: 0, y: 1900, width: 1080, height: 100 });
     expect(rectIntersection(carousel, list)).toEqual({ x: 0, y: 1900, width: 1080, height: 100 });
     const row = { x: 20, y: 300, width: 500, height: 80 };
@@ -308,9 +259,9 @@ describe('rectIntersection — the rect two rects share', () => {
   });
   it('undefined for disjoint, edge-touching and corner-touching rects — no area shared', () => {
     expect(rectIntersection(list, { x: 0, y: 2100, width: 1080, height: 50 })).toBeUndefined();
-    expect(rectIntersection(list, { x: 0, y: 2000, width: 1080, height: 50 })).toBeUndefined(); // flush with the bottom edge
-    expect(rectIntersection(list, { x: 1080, y: 200, width: 10, height: 10 })).toBeUndefined(); // flush with the right edge
-    expect(rectIntersection(list, { x: 1080, y: 2000, width: 10, height: 10 })).toBeUndefined(); // corner only
+    expect(rectIntersection(list, { x: 0, y: 2000, width: 1080, height: 50 })).toBeUndefined();
+    expect(rectIntersection(list, { x: 1080, y: 200, width: 10, height: 10 })).toBeUndefined();
+    expect(rectIntersection(list, { x: 1080, y: 2000, width: 10, height: 10 })).toBeUndefined();
   });
 });
 
@@ -328,15 +279,15 @@ describe('rectWithin — rect-in-rect, edges included (touchedOn\'s wrapper rule
 });
 
 describe('containsPoint — the tap guard\'s point-in-rect', () => {
-  const rect = { x: 10, y: 20, width: 30, height: 40 }; // x 10..39, y 20..59
+  const rect = { x: 10, y: 20, width: 30, height: 40 };
   it('left and top edges inclusive, right and bottom exclusive', () => {
-    expect(containsPoint(rect, { x: 10, y: 20 })).toBe(true); // top-left corner
-    expect(containsPoint(rect, { x: 39, y: 59 })).toBe(true); // last point inside
+    expect(containsPoint(rect, { x: 10, y: 20 })).toBe(true);
+    expect(containsPoint(rect, { x: 39, y: 59 })).toBe(true);
     expect(containsPoint(rect, { x: 25, y: 40 })).toBe(true);
-    expect(containsPoint(rect, { x: 40, y: 40 })).toBe(false); // right edge
-    expect(containsPoint(rect, { x: 25, y: 60 })).toBe(false); // bottom edge
-    expect(containsPoint(rect, { x: 9, y: 40 })).toBe(false); // one left of the left edge
-    expect(containsPoint(rect, { x: 25, y: 19 })).toBe(false); // one above the top edge
+    expect(containsPoint(rect, { x: 40, y: 40 })).toBe(false);
+    expect(containsPoint(rect, { x: 25, y: 60 })).toBe(false);
+    expect(containsPoint(rect, { x: 9, y: 40 })).toBe(false);
+    expect(containsPoint(rect, { x: 25, y: 19 })).toBe(false);
   });
   it('false for a NaN coordinate or rect side, and for a zero-area rect even at its own origin', () => {
     expect(containsPoint(rect, { x: Number.NaN, y: 40 })).toBe(false);
@@ -367,13 +318,13 @@ describe('rect equality — one owner, two questions', () => {
 describe('flushEdges — a rect\'s edges on its container\'s, within a pixel', () => {
   const form = { x: 0, y: 242, width: 1080, height: 1736 };
   it('both axes by default, in clippedEdges\' order; one axis when asked; none for a container of no area', () => {
-    expect(flushEdges({ x: 66, y: 1924, width: 948, height: 55 }, form)).toEqual(['bottom']); // 1979 against 1978: within a pixel
+    expect(flushEdges({ x: 66, y: 1924, width: 948, height: 55 }, form)).toEqual(['bottom']);
     expect(flushEdges({ x: 0, y: 242, width: 1080, height: 100 }, form)).toEqual(['top', 'left', 'right']);
     expect(flushEdges({ x: 0, y: 242, width: 1080, height: 100 }, form, 'vertical')).toEqual(['top']);
     expect(flushEdges({ x: 0, y: 242, width: 1080, height: 100 }, form, 'horizontal')).toEqual(['left', 'right']);
     expect(flushEdges({ x: 0, y: 1878, width: 1080, height: 100 }, form, 'horizontal')).toEqual(['left', 'right']);
     expect(flushEdges({ x: 0, y: 1878, width: 1080, height: 100 }, form, 'vertical')).toEqual(['bottom']);
-    expect(flushEdges({ x: 66, y: 1920, width: 948, height: 56 }, form)).toEqual([]); // 2 px short
+    expect(flushEdges({ x: 66, y: 1920, width: 948, height: 56 }, form)).toEqual([]);
     expect(flushEdges({ x: 0, y: 0, width: 0, height: 0 }, { x: 0, y: 0, width: 0, height: 0 })).toEqual([]);
   });
 });

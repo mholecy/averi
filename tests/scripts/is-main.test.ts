@@ -6,10 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isMain } from '../../scripts/is-main.js';
 
-// scripts/is-main.ts: the one entry guard every script runs `main` behind (D46; why real paths: its doc comment).
-
 const SCRIPTS = fileURLToPath(new URL('../../scripts/', import.meta.url));
-/** isMain as the module at path `p` calls it: with its import.meta.url. */
 const mainAt = (p: string): boolean => isMain(pathToFileURL(p).href);
 
 describe('isMain — is this module the script node was started with?', () => {

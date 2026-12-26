@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headerWithRule, row, type Column } from '../../src/verify/table.js';
 
-/**
- * The whole purpose of this module is that two tables printed into the same
- * report stay aligned with each other. Alignment is exactly what substring
- * assertions in the formatter tests cannot see, so it is asserted here on
- * whole lines.
- */
-
 const COLUMNS: Column[] = [
   { title: 'anchor', width: 10, align: 'left' },
   { title: 'figma', width: 6 },
@@ -39,7 +32,6 @@ describe('row', () => {
     const line = row(COLUMNS, ['card', '345', '948.1']);
     expect(line).toBe('card          345    948.1');
     expect(line.length).toBe(header.length);
-    // The right-aligned columns must end where their titles end.
     expect(line.indexOf('345') + 3).toBe(header.indexOf('figma') + 'figma'.length);
   });
 
@@ -50,7 +42,6 @@ describe('row', () => {
   });
 
   it('ends the row at the last supplied cell rather than padding empty columns', () => {
-    // The aspect row on a single-platform run supplies no delta cells.
     expect(row(COLUMNS, ['card', '345'], '  <-- ASPECT')).toBe('card          345  <-- ASPECT');
   });
 

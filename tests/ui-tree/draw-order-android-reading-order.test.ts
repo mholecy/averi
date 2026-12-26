@@ -6,21 +6,11 @@ import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { tagged } from '../helpers/covers.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-/**
- * Guards of the location mark (adapters/android-accessibility-order.ts, lab note LR4): a form's own parts — the title
- * above its field, the error text whose top lies a few pixels inside the field's bottom — stay clear of each other
- * where the run is marked `readingOrder`, as where it is not. A sibling listed before a target that draws there covers
- * it only where a peer holds its centre (reading-order.ts#peersOf).
- */
 const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
 const byLabel = (t: UiNode, label: string): UiNode => [...everyNode(t)].find((n) => n.label === label)!;
 const byClass = (t: UiNode, role: string): UiNode => [...everyNode(t)].find((n) => n.role === role)!;
 
-/**
- * A classic-Views twin of the lab's form-errors name field (SYNTHETIC, its geometry the capture's: title `55,314`,
- * EditText `55,370 970x132`, error `55,491`, 11 px inside the field's bottom), in AOSP's location order (title,
- * field, error: one left edge, the higher top first) — so marked.
- */
+/** SYNTHETIC: a classic-Views twin of the lab's form-errors name field, in AOSP's location order. */
 const VIEWS_FORM = `<hierarchy rotation="0">
   <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
     <node class="android.widget.LinearLayout" resource-id="app:id/form" bounds="[0,220][1080,2220]">
@@ -65,13 +55,6 @@ describe('the lab\'s form-shared-id (Compose, in location order by chance, unmar
   });
 });
 
-/**
- * D75: marking is not monotone-cautious. A control listed AFTER the target in a classic
- * run, over its centre, was a cover by the draw order (`drawn`: the tap refused); in a marked run it is a peer whose
- * order is untold — still a cover with no screenshot, but LIFTED when the eyes see the target on top (ADR 0024's
- * judgement, on Android frames). Measured live in that direction by backlog D84 (ADR 0015's D84 amendment; the cell
- * is pinned in tests/verify/eyes-views-drawn-over.test.ts).
- */
 describe('a later-listed control over the target\'s centre in a classic run: drawn unmarked, untold marked, lifted by the eyes', () => {
   const OVERLAP = `<hierarchy rotation="0">
   <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
@@ -105,11 +88,6 @@ describe('a later-listed control over the target\'s centre in a classic run: dra
   });
 });
 
-/**
- * D75's spec pin: a real form the mark reaches — rn-field on Android, React Native's screen view
- * listing its three field boxes, each label and each EditText as siblings in location order, marked — judges every
- * field and label exactly as the unmarked tree did: the same covers, the same share shown, the same tap point.
- */
 describe('rn-field under uiautomator: the mark reaches its run and changes nothing of its fields and labels', () => {
   const dump = async () => parseDump(await readFile(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-field.xml', import.meta.url), 'utf8'));
   const byId = (t: UiNode, id: string): UiNode => [...everyNode(t)].find((n) => n.identifier === id)!;

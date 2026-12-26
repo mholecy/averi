@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shellQuote, singleQuoted } from '../../../scripts/truth/batch/shell.js';
 
-// scripts/truth/batch/shell.ts: the batches' one host-shell quoter (A21, TL8) — a word in a hand line a person pastes.
-
 describe('shellQuote — a hand line a person pastes', () => {
   it('a plain word as given; anything else single-quoted, a quote in it as \'\\\'\'', () => {
     expect(shellQuote('com.apple.Accessibility')).toBe('com.apple.Accessibility');

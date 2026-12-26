@@ -6,19 +6,13 @@ import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { byId, tagged } from '../helpers/covers.js';
 
-/**
- * Backlog A232's lab cell rn-rtl (fixtures/apps/rn, Rtl.tsx) as captured on averi_lab. AOSP's ViewGroup.ViewLocationHolder
- * sorts each slot's children under the slot's own direction: right to left the larger right edge first, so K's and N's
- * panel (right 1008) before its target (right 953); left to right the smaller left edge, so C (128) before its panel
- * (183). These expectations were pinned on a synthetic dump before the capture, which gave the same order and bounds.
- */
+/** AOSP sorts each slot's children under the slot's own direction: right to left, the larger right edge comes first. */
 const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
 const ID = 'lab.rn-rtl';
 const DUMP = readFileSync(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-rtl.xml', import.meta.url), 'utf8');
 
 const node = (t: UiNode, tag: string) => byId(t, `${ID}.${tag}`);
 
-/** The eyes' answer for `tag` against its panel, from the target's side. */
 const seen = (t: UiNode, tag: string, panel: string, as: 'over' | 'under') => seenOrderOf(node(t, tag), [{ peer: node(t, panel), as: 'order', seen: as, overlap: '#000001', own: '#000001', other: '#263238' }]);
 
 describe('rn-rtl: each slot is sorted by its own direction, so each is marked and its panel asked about', () => {

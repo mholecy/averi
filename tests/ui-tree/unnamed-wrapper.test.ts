@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { emptyFrame, isUnnamedWrapper } from '../../src/ui-tree/placed.js';
 import { node } from '../helpers/fake.js';
 
-// AN UNNAMED WRAPPER (ui-tree/placed.ts#isUnnamedWrapper): a structural role with no label, identifier or value — each
-// of the three names it. No truth capture lists a structural node named by its value alone, so the shapes are built.
 describe('isUnnamedWrapper — a structural role with nothing of its own', () => {
   it('a bare container and a bare other are unnamed wrappers; a bare button is no wrapper', () => {
     expect(isUnnamedWrapper(node({ role: 'container' }))).toBe(true);

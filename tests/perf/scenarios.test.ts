@@ -8,9 +8,6 @@ import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { appOf, LAB_APPS, type CatalogCell } from '../../scripts/truth/schema.js';
 import { listedSurface, type ListedTool } from '../helpers/listed-tools.js';
 
-// scenarios.ts: what the baseline runs, held to the catalog of lab cells, the tools' own schemas and averi.yaml's. What
-// each scenario's call does on a captured screen is scenarios-replay.test.ts's.
-
 const TARGETS: Target[] = LAB_APPS.flatMap((app) => [
   { platform: 'android' as const, app, treeSource: 'auto' as const },
   ...(['auto', 'idb', 'wda'] as const).map((treeSource) => ({ platform: 'ios' as const, app, treeSource })),
@@ -58,20 +55,18 @@ describe('every scenario\'s call is one the tools take and the lab apps can show
   });
   afterAll(async () => close());
 
-  /** What a cell gives an identifier to: its targets (a React Native field's its `.field` too), its form's fields and submit, its picker's rows. */
   const tagsOf = ({ targets, form }: CatalogCell) => [
     ...targets.flatMap((t) => [t.tag, `${t.tag}.field`]),
     ...(form === undefined ? [] : [...form.fields, form.submit].map((f) => f.tag)),
     ...(form?.picker?.rows ?? []).map((row) => `${form!.picker!.field}.${row.code}`),
   ];
-  /** Every `lab.<cell>.<tag>` in a call or a config, a pattern's `{digit}` left out. */
   const labIds = (value: unknown) => [...JSON.stringify(value).matchAll(/lab\.([a-z][a-z0-9-]*)\.([A-Za-z]+(?:\.[A-Za-z]+)?)/g)].map(([, cell, tag]) => ({ cell, tag }));
 
   it.each(TARGETS)('$platform, $app, $treeSource: only arguments the tool declares, each required one given', (target) => {
     for (const s of [...scenariosFor(target), { id: 'preflight', tool: 'assert', args: PREFLIGHT[target.app].args }]) {
       const { properties = {}, required = [] } = tools.get(s.tool)!.inputSchema;
       const args = toolArgs(target.platform, 'averi.yaml', s.tool, s.args);
-      // A key the schema does not declare is dropped in silence by the server, so the schema's refusal would not show it.
+      // The server drops an undeclared key in silence.
       expect([s.id, Object.keys(args).filter((k) => !Object.hasOwn(properties, k))]).toEqual([s.id, []]);
       expect([s.id, required.filter((k) => !Object.hasOwn(args, k))]).toEqual([s.id, []]);
       for (const spec of (s.args.asserts as unknown[] | undefined) ?? []) expect(assertSpecSchema.parse(spec)).toEqual(spec);

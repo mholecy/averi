@@ -4,43 +4,19 @@ import { readTreeOrMiss, type TreeRead } from '../ui-tree/read-tree.js';
 import type { Direction } from '../ui-tree/sides.js';
 import { usableScreenOf, type UsableScreen } from '../ui-tree/usable-screen.js';
 
-// The four ways live with the four sides' words (ui-tree/sides.ts: a miss words them too, and ui-tree imports no verb);
-// the stroke and its sentences read the way from here, the words (`SIDES`) from there.
 export type { Direction } from '../ui-tree/sides.js';
 
-/** Each direction's opposite. One map, read by every module that turns a direction round. */
 export const OPPOSITE: Readonly<Record<Direction, Direction>> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
-/**
- * The edge past which lies the content a scroll toward `direction` (where the content lies) brings in — its top for
- * `up`: `SIDES[…].reveals` read the other way (pinned against it in tests/interact/swipe.test.ts).
- */
 export const EDGE_TOWARD: Readonly<Record<Direction, Edge>> = { up: 'top', down: 'bottom', left: 'left', right: 'right' };
 
-/** The axis a scroll toward `direction` moves the content along — the axis of the edge it brings content in through (ui-tree/geometry.ts#axisOfEdge). */
 export const axisOf = (direction: Direction): ScrollAxis => axisOfEdge(EDGE_TOWARD[direction]);
 
-/** The axis across `axis`: what a stroke along one does not move of a scroll view told on the other. */
 export const OTHER_AXIS: Readonly<Record<ScrollAxis, ScrollAxis>> = { vertical: 'horizontal', horizontal: 'vertical' };
 
-/**
- * Which thing `direction` names. A `swipe:` step names the FINGER's movement
- * (swipe up = finger travels up, revealing content below), and so does the
- * MCP `swipe` tool's `direction` (its raw from/to
- * coordinates never come through here). A
- * `scroll_until:` names where the CONTENT lies (content below the
- * fold is reached by a finger travelling up). Spelled out at every call site
- * because the two tables read as copies of each other with the rows swapped,
- * and the next person to correct one would have broken the other.
- */
 export type SwipeMeaning = 'finger' | 'content';
 
-/**
- * How far a swipe reaches from the box's centre, either side, as a fraction
- * of the box's side along the stroke — 0.3, a stroke over the middle 60%.
- * Exported so the MCP `swipe` tool's description quotes it rather than
- * restating it.
- */
+/** Of the box's side, either way of its centre. */
 export const SWIPE_REACH_FRACTION = 0.3;
 
 export function swipeVector(box: Rect, direction: Direction, meaning: SwipeMeaning): Stroke {
@@ -58,65 +34,10 @@ export function swipeVector(box: Rect, direction: Direction, meaning: SwipeMeani
 }
 
 /**
- * `swipeVector` over `box` with a soft keyboard whose top edge lies at
- * `keyboardTop` — the stroke `scroll_until` draws while a keyboard covers
- * the bottom of the screen (interact/scroll.ts), or anything taken as such
- * a cover: a node drawn over the scroll view, or iOS's gesture band's line,
- * so no stroke touches down in the home indicator zone
- * (interact/stroke-plan.ts#aboveGestureLine). Two facts, one owner each:
- *
- * (a) THE TOUCH-DOWN — here. A gesture belongs to the view the finger
- *     first touches; where it ends does not matter (the scroll view keeps a
- *     drag that leaves it). So only the touch-down is placed, by two rules:
- *     never inside the keyboard clearance (`keyboardClearance`: the lower
- *     point of `swipeVector`'s vertical stroke over the box the keyboard
- *     leaves — y 458 of the 572 above the WDA pad, 1118 of the 1398 above
- *     the Android IME, the touch-downs both device checks measured landing
- *     on the content), and never higher than the keyboard-less stroke's
- *     touch-down. The second rule is the iOS device check of the note below:
- *     docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md
- *     The stroke over the box above the pad touched down for a content-UP
- *     scroll at 0.2 of 572 — y 114, in the app's top bar (≈ y 0–116) — and
- *     six swipes moved nothing; by hand `(201,114) → (201,458)` moved
- *     nothing, `(201,160) → (201,458)` moved the row. Keyboard-less it
- *     touches down at 0.2 of 874, y 175, below the bar. The clearance is
- *     also why not "just above the keyboard's edge": the measured form pins
- *     its CONTINUE bar at y 512–556 over the pad's 572, and a touch-down
- *     there drags a button.
- * (b) THE LENGTH — none of this function's business: the stroke is the one
- *     over the uncovered box (`swipeVector`), its touch-down moved by (a).
- *     The first fix's content-down stroke over that box (458 → 114 under
- *     WDA, 344 pt) flung the SwiftUI form ~730–800 pt, past its target; that
- *     is answered where it is seen — scroll-rounds.ts confirms a stop on a settled
- *     read, turns the stroke round after a fling past the target and halves
- *     its reach on every turn (`shortenStroke`) — not by a shorter first
- *     stroke here, which would be one app's fling tuned into every app's
- *     gesture (Android's 838-px stroke moved the Compose form 637 px a
- *     swipe and needed no cut).
- *
- * The strokes this gives (as the tests measure them):
- * content down (finger up) is the uncovered box's own — iOS 458 → 114,
- * Android 1118 → 280, both as the device checks ran them; content up
- * (finger down) touches down where it would without a keyboard — iOS
- * 175 → 458, Android 444 → 1118; left/right run along the keyboard-less
- * centre line (y 437 / 1110) unless that lies inside the clearance (a
- * keyboard over more than ~37 % of the screen, unmeasured), then along the
- * clearance line.
- *
- * Fallback: when (a) leaves a vertical stroke shorter than half the
- * uncovered box's own — a content-up stroke under a keyboard over 60 % of
- * the screen or more (landscape, unmeasured), where the keyboard-less
- * touch-down comes near the clearance — the uncovered box's stroke as it
- * is: a near-zero drag is a tap, and a tap is never what a scroll should
- * send. Only `keyboardTop` — the covered area's top edge — is read, never
- * the covered rect's width or height: a floating panel need not span the
- * screen nor reach its bottom, and everything below its top is treated as
- * covered. A top near the screen's top (a floating panel dragged up,
- * unmeasured) leaves a short uncovered box, and the stroke is then that
- * box's own, as short as the box: a short drag on the content rather than
- * a stroke on the panel. `keyboardTop` must lie inside the box (the caller
- * fails before stroking when a keyboard leaves nothing above it;
- * scroll-read.ts#offeredKeyboard). Pure.
+ * Only the touch-down is placed: a gesture belongs to the view the finger first touches. It lies as low as without a
+ * keyboard, as far as the keyboard leaves room: over the uncovered box alone a downward drag began in an app's top bar
+ * and moved nothing. A stroke cut under half its length is near a tap, hence the fallback.
+ * docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md
  */
 export function swipeVectorAbove(box: Rect, keyboardTop: number, direction: Direction, meaning: SwipeMeaning): Stroke {
   const uncovered = { ...box, height: Math.min(box.height, keyboardTop - box.y) };
@@ -132,37 +53,18 @@ export function swipeVectorAbove(box: Rect, keyboardTop: number, direction: Dire
 }
 
 /**
- * The distance a finger must travel before a scroll view takes the touch as
- * a drag rather than a tap, in tree units — ASSUMED, not measured on either
- * platform: Android's ViewConfiguration touch slop is 8 dp (22 px at the
- * Pixel_3a's 2.75 density), a UIScrollView's pan starts after ~10 pt. 24
- * covers both units with room. `shortenStroke` never draws a stroke shorter
- * than twice this, so a shortened stroke is still a drag, never a tap.
+ * Tree units (points on iOS, pixels on Android). Assumed, not measured: Android's slop is 8 dp, 22 px at density 2.75;
+ * a UIScrollView's is about 10 pt.
  */
 export const TOUCH_SLOP = 24;
 
 /**
- * The other floor on a shortened stroke, as a fraction of the box's side
- * along it: TOUCH_SLOP is a fixed number in tree units,
- * points on iOS and pixels on Android, so on a dense Android panel twice it
- * is a smaller finger travel than on iOS. 3 % of the side scales with the
- * screen whatever its units: 26 pt of an 874-pt iPhone height (below the
- * 48 of the slop floor, which stands), 67 px of a 2220-px Pixel_3a height.
+ * TOUCH_SLOP is a fixed number of tree units, so on a dense Android panel it is a shorter finger travel; this scales
+ * with the screen.
  */
 export const MIN_STROKE_FRACTION = 0.03;
 
-/**
- * `stroke` with its reach scaled by `factor` (0 < factor ≤ 1), its
- * touch-down kept: the end moves along the stroke toward the touch-down,
- * so whatever placed the touch-down (`swipeVectorAbove`'s rules: never in
- * the keyboard clearance, never higher than without a keyboard) still
- * holds, and the stroke still runs the same way. Never shorter than twice
- * TOUCH_SLOP nor than MIN_STROKE_FRACTION of `side` — the gesture box's
- * side along the stroke (its height for up/down, its width for
- * left/right) — and never longer than the stroke given. Applied on each turn
- * round a target a fling carried past, so the distance left shrinks however
- * far the app flings. Pure.
- */
+/** Keeps the touch-down: `swipeVectorAbove` placed it clear of the keyboard. */
 export function shortenStroke(stroke: Stroke, factor: number, side: number): Stroke {
   const dx = stroke.to.x - stroke.from.x;
   const dy = stroke.to.y - stroke.from.y;
@@ -173,90 +75,32 @@ export function shortenStroke(stroke: Stroke, factor: number, side: number): Str
   return { from: stroke.from, to: { x: Math.round(stroke.from.x + dx * k), y: Math.round(stroke.from.y + dy * k) } };
 }
 
-/** How far a stroke's finger travels, touch-down to lift-off. */
 export const strokeLength = ({ from, to }: Stroke): number => Math.hypot(to.x - from.x, to.y - from.y);
 
-/**
- * The floor on a `dragMs` duration: the adapters' own swipe default
- * (adapters/types.ts#SWIPE_DEFAULT_MS), so a short stroke — a probe, a
- * halved one — is never sent faster than an undragged stroke.
- * src/mcp/tools.ts quotes it as the swipe tool's `durationMs` default.
- */
 export const MIN_DRAG_MS = SWIPE_DEFAULT_MS;
 
-/**
- * How long `stroke` must take for the finger to move at `speed` screens a
- * second (the adapter's `dragSpeed`, adapters/types.ts) over `screen`'s
- * long side — never under MIN_DRAG_MS; whole ms, rounded up. `scroll_until`
- * hands it to every stroke on an adapter that has a `dragSpeed` (1332 px in
- * 300 ms flung a RecyclerView past the row between two reads). Pure.
- * docs/bugs/2026-10-09-scroll-until-fling-skips-target-in-lazy-list.md
- */
+/** `speed` is in long sides of the screen per second. */
 export function dragMs(stroke: Stroke, speed: number, screen: { width: number; height: number }): number {
   const pxPerSecond = speed * Math.max(screen.width, screen.height);
   return Math.max(MIN_DRAG_MS, Math.ceil((strokeLength(stroke) / pxPerSecond) * 1000));
 }
 
-/**
- * Compares points, not the strokes' spelling (a `JSON.stringify` comparison would read key order too), for
- * `scroll_until`'s "the same stroke twice" (interact/scroll-rounds.ts#UNMOVED_STROKES_EXHAUST).
- */
 export const sameStroke = (a: Stroke, b: Stroke): boolean =>
   a.from.x === b.from.x && a.from.y === b.from.y && a.to.x === b.to.x && a.to.y === b.to.y;
 
-/** The lowest y a touch-down over a keyboard may take (`swipeVectorAbove` (a)): the lower point of `swipeVector`'s vertical stroke over the box the keyboard leaves — read off it, so a change to SWIPE_REACH_FRACTION moves both together. */
 function keyboardClearance(uncovered: Rect): number {
   const { from, to } = swipeVector(uncovered, 'up', 'finger');
   return Math.max(from.y, to.y);
 }
 
-/**
- * The box a screen gesture swipes in: the usable screen
- * (ui-tree/usable-screen.ts#UsableScreen), whose `oriented` box is the one
- * stroked in, and what the caller should say about where it came from.
- * The screen is a member, not the gesture's own shape: its `box` is the
- * box a JUDGEMENT quotes (the panel as built when a turn is no evidence),
- * and a gesture that read it would stroke over the wrong box.
- */
 export interface ScreenBox {
-  /** The usable screen the gesture was worked out over: `usable.oriented` is the box stroked in. */
   usable: UsableScreen;
-  /**
-   * Set when the box is not WITNESSED as the screen held the way it is now:
-   * the tree's window stood in for a device size that could not be read, or
-   * the tree could not be read and the device's size is used as built (no
-   * orientation witness). One sentence, for the flow trace and the MCP
-   * reply; absent on the ordinary path — a device size and a read tree.
-   */
   note?: string;
 }
 
 /**
- * The screen box a gesture swipes in — the ONE owner, read by `swipeScreen`
- * (the flow's `swipe:` step and the MCP `swipe` tool's `direction`) and by
- * the scroll loop (interact/scroll.ts), so a `swipe: up` and a
- * `scroll_until` to content below draw the same vector on the same screen.
- * It judges nothing: the box is ui-tree/usable-screen.ts#usableScreenOf's
- * (`oriented` — the device's screen turned as the tree's window says, else
- * a window the tree vouches for; the rules are there), and what this adds
- * is the gesture's own: the note and the throw.
- *
- * Why the device's size and not the tree's: a box taken from the tree
- * (`inferScreenSize`, its `reliable` flag ignored) beside the scroll loop's
- * device box made two owners of one box; the tree's had been wrong (the
- * union-of-children rule read a WDA sheet as 804x1748), and a tree with no
- * geometry gave a 0×0 box — a swipe from (0,0) to (0,0) reported as done. The window fallback is kept, rather than
- * refusing whenever the device is silent, because the gesture's own input
- * path (`adb shell input`, `idb ui`) can be healthy when the size read is
- * not — `wm size` output that does not parse, `idb describe` with no
- * screen_dimensions. Whatever coordinate space the platform's tree uses,
- * its input uses the same one (taps land on tree rects), so a box oriented
- * like the window is in the gesture's space. Not measured on a device in
- * landscape. A tree that could not be read leaves the box as built, with a
- * note saying so.
- *
- * With no usable screen it THROWS, naming both causes; nothing is swiped.
- * `read` is the read the caller already made.
+ * The tree's window stands in for a silent device: input can be healthy when the size read is not (`wm size` output
+ * that does not parse).
  */
 export async function screenBox(adapter: Pick<DeviceAdapter, 'viewport'>, read: TreeRead): Promise<ScreenBox> {
   let device: DeviceScreen | undefined;
@@ -297,30 +141,19 @@ export async function screenBox(adapter: Pick<DeviceAdapter, 'viewport'>, read: 
 export interface SwipeOptions {
   direction: Direction;
   meaning: SwipeMeaning;
-  /** Repeat the same gesture. Default 1. */
   times?: number;
-  /** Handed to the adapter's swipe; its own default when absent. */
   durationMs?: number;
 }
 
 export interface ScreenSwipe extends Stroke {
-  /** `ScreenBox.note` — set only when the box was not witnessed as the screen. */
   note?: string;
 }
 
-/**
- * Swipe across the screen, `times` times, over `screenBox` — the device's
- * screen, oriented by one tree read (a failed read only loses the
- * orientation witness and the fallback, and the note says so; the device box
- * still stands). The gesture does not care what moved, so the box is worked
- * out once and the same vector repeated. Throws, swiping nothing, when there
- * is no usable box.
- */
 export async function swipeScreen(
   adapter: Pick<DeviceAdapter, 'uiTree' | 'viewport' | 'swipe'>,
   opts: SwipeOptions,
 ): Promise<ScreenSwipe> {
-  // Opts out of the seam's throw: a failure no wait cures loses only the orientation witness (ADR 0036).
+  // Not thrown: a failed read loses only the orientation witness (ADR 0036).
   const read = await readTreeOrMiss(adapter).catch((e: unknown) => ({ error: e instanceof Error ? e : new Error(String(e)) }));
   const { usable, note } = await screenBox(adapter, read);
   const { from, to } = swipeVector(usable.oriented, opts.direction, opts.meaning);

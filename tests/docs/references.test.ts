@@ -4,48 +4,19 @@ import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { corpus, LEAD, linePointers, logicalLines, ROOT } from '../helpers/comments.js';
 
-/**
- * The prose of this repo points at its owners by name — `file.ts#symbol`
- * (or `file.ts#Type.member`) and `docs/bugs/<note>.md` — instead of
- * restating their rules. A pointer whose target was renamed, deleted or
- * never written sends the next reader nowhere, and nothing else notices:
- * the compiler does not read comments. This test resolves every such
- * reference in PROSE (src/, scripts/, tests/, the top-level
- * guides, docs/release.md, docs/verification.md, the skill docs and the ADRs)
- * and names each dangling one — an ADR named by its path
- * (`docs/adr/<n>-<title>.md`) included, and a file named with one of its
- * words (`path.ts's camelName`, ``path.ts's `name` ``, "`name` (path.ts)";
- * the file in backticks or not, the name with its arguments or not, on one line
- * or across a line break: acrossBreak).
- * Its markdown points at no line either, as comments.test.ts's rule (b)
- * holds the comments to (tests/helpers/comments.ts#linePointers).
- *
- * A file part resolves when some file of the pool `resolves` picks (by the
- * pointer's prefix and where it is written) ends with it (`capture.ts`,
- * `verify/capture.ts` and `src/verify/capture.ts` all name the same file;
- * `../x.ts` is taken from where it is written); a symbol resolves when one of
- * those files declares its first segment and every further segment inside
- * that declaration. A bug note
- * resolves when git tracks it — a note that exists only in one checkout is
- * as dangling as a missing one for everyone else.
- */
+/** The compiler does not read comments: a pointer whose target was renamed would dangle unnoticed. */
 
-/**
- * Bug notes the source cites that git does not track yet: exactly these paths are let through, and a NEW untracked
- * reference still fails. Remove a line once its note is tracked (the test then says so) or its references are gone.
- */
+/** Let through by exact path; remove a line once its note is tracked. */
 const UNDECIDED_BUG_NOTES: ReadonlySet<string> = new Set<string>([]);
 
-// The checkout's files as the comment guard sees them (tests/helpers/comments.ts#repoFiles): what git tracks or would.
 const { files: FILES, codeWords: CODE_WORDS } = corpus();
 const filesUnder = (dir: string): string[] => FILES.filter((f) => f.startsWith(`${dir}/`));
 
 const SRC = filesUnder('src').filter((f) => f.endsWith('.ts'));
 const TESTS = filesUnder('tests').filter((f) => f.endsWith('.ts'));
 const SCRIPTS = filesUnder('scripts').filter((f) => f.endsWith('.ts'));
-/** Every source a possessive may name. */
 const SOURCES = [...SRC, ...SCRIPTS, ...TESTS];
-// The scripts' and the tests' prose too, except this file's own, whose examples (`a.ts#x`) name nothing.
+// This file's own examples name nothing.
 const PROSE = [...SRC, ...SCRIPTS, ...TESTS.filter((f) => f !== 'tests/docs/references.test.ts'), 'ARCHITECTURE.md', 'README.md', 'SETUP.md', 'AGENTS.md', 'CLAUDE.md', 'docs/release.md', 'docs/verification.md', ...filesUnder('skill').filter((f) => f.endsWith('.md')), ...filesUnder('docs/adr').filter((f) => f.endsWith('.md'))];
 
 const text = new Map<string, string>();
@@ -56,9 +27,7 @@ const read = (file: string): string => {
 };
 
 const escape = (s: string): string => s.replace(/[$]/g, '\\$');
-/** A member (method, property, field, object-literal key) declared at the start of its line. */
 const MEMBER = (name: string): string => `^\\s*(?:(?:private|protected|public|static|readonly|async|get|set|override)\\s+)*\\*?${escape(name)}\\??\\s*[(:<=]`;
-/** Where `source` declares `name` — top level, re-exported, or a member at the start of its line — or -1. */
 const declaredAt = (source: string, name: string): number =>
   source.search(
     new RegExp(
@@ -66,21 +35,11 @@ const declaredAt = (source: string, name: string): number =>
       'm',
     ),
   );
-/** A member of a one-line object (`EXIT = { ok: 0, nothingDone: 2 }`): a key after a `{` or a `,` on the declaration's own line. */
 const inFirstLine = (body: string, name: string): boolean => new RegExp(`[{,]\\s*${escape(name)}\\??\\s*:`).test(body.split('\n')[0]);
 
-/**
- * `source` with its import statements blanked (same length, so offsets hold):
- * `import { type X } from …` names X, it does not declare it.
- */
+/** Blanked at the same length, so offsets hold. */
 const withoutImports = (source: string): string => source.replace(/^import\b[^;]*;/gm, (m) => m.replace(/[^\n]/g, ' '));
 
-/**
- * A reference into tests/ resolves against the tests, one into scripts/ against the scripts (a doc names a script's
- * symbol as `scripts/….ts#name`), any other against src/ — and, written in a test or a script (`from`), against the
- * tests and the scripts too (a test's prose names its siblings by their bare names, `scroll.test.ts#wdaForm`,
- * `rounds.ts#treeOf`, and the scripts it tests, `golden.ts#…`).
- */
 function resolves(file: string, symbol: string, from: string): boolean {
   const [head, ...members] = symbol.split('.');
   const pool = file.startsWith('tests/')
@@ -91,7 +50,6 @@ function resolves(file: string, symbol: string, from: string): boolean {
         ? [...SRC, ...TESTS, ...SCRIPTS]
         : SRC;
   const names = owners(file, from);
-  // Each member is declared inside what it is a member of: after it, before the next top-level declaration.
   return pool.some((f) => {
     if (!names(f)) return false;
     const source = withoutImports(read(f));
@@ -104,7 +62,6 @@ function resolves(file: string, symbol: string, from: string): boolean {
   });
 }
 
-/** Whether a file is the one a pointer's file part names, written in `from`: `../x.ts` from where it is written, else by its tail. */
 const owners = (file: string, from: string) => {
   if (file.startsWith('../') || file.startsWith('./')) {
     const exact = normalize(join(dirname(from), file));
@@ -113,36 +70,28 @@ const owners = (file: string, from: string) => {
   return (f: string) => f === file || f.endsWith(`/${file}`);
 };
 
-/** A name after a file's possessive: camelCase or PascalCase with an inner word — an acronym (iOS, WDA) or a plain word is none. */
+/** An acronym (iOS, WDA) or a plain word is no name. */
 const CAMEL = /^(?:[a-z]+|[A-Z][a-z]+)[A-Z][\w$]*$/;
 const camelName = (name: string): boolean => CAMEL.test(name) && /.[A-Z][a-z]/.test(name);
 
-/** A backticked identifier, dotted or not, its call parentheses and the arguments in them dropped (`askedOf(group)`). */
 const IDENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const identOf = (quoted: string): string | undefined => {
   const name = quoted.replace(/\([^()]*\)$/, '');
   return IDENT.test(name) ? name : undefined;
 };
 
-/** Whether a source of src/, scripts/ or tests/ that `file` names, written in `from`, holds every dotted part of `name` in its code (strings included). */
 const holds = (file: string, name: string, from: string): boolean => {
   const names = owners(file, from);
   return SOURCES.filter(names).some((f) => name.split('.').every((part) => CODE_WORDS.get(f)?.has(part)));
 };
 
-/** A pointer a finder names in a text: where it starts and ends there, and how a report names it. */
 interface Named {
   at: number;
   end: number;
   ref: string;
 }
 
-/**
- * The possessives in a text of `from` that name nothing: `path.ts's camelName`, or ``path.ts's `name` `` (the
- * backticks make it a name, whatever its case), the file in backticks or not, whose file is no source of src/, scripts/
- * or tests/, or whose code holds no such word (holds). The file is matched from the start of its run of path characters
- * only: a match from inside the run is one from its start too, and trying every start of a long run is quadratic.
- */
+/** Matched from the start of a run of path characters only: trying every start of a long run is quadratic. */
 function possessives(text: string, from: string): Named[] {
   const out: Named[] = [];
   for (const m of text.matchAll(/(?<![\w./-])([\w./-]+\.m?ts)`?(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
@@ -153,7 +102,6 @@ function possessives(text: string, from: string): Named[] {
   return out;
 }
 
-/** The parenthesised pointers in a text of `from` that name nothing: "`name` (path.ts)", the file in backticks or not, whose file's code holds no such word (holds). */
 function parentheticals(text: string, from: string): Named[] {
   const out: Named[] = [];
   for (const m of text.matchAll(/`([^`\n]+)` \(`?([\w./-]+\.m?ts)`?\)/g)) {
@@ -163,12 +111,7 @@ function parentheticals(text: string, from: string): Named[] {
   return out;
 }
 
-/**
- * What `find` names across a line break of a source read as `lines` (logicalLines, as namedIn reads them): each line
- * joined to the next by one space, the next's lead (tests/helpers/comments.ts#LEAD) dropped, and only a pointer that
- * straddles the join kept — one on a single line is left to the pass over the lines — named at the line it starts on. logicalLines joins only a cut path
- * (tests/helpers/comments.ts#wrapped), and comments.test.ts reads its lines too: this pass widens this guard alone.
- */
+/** A pointer on a single line is the line pass's; only one straddling the join counts here. */
 function acrossBreak(lines: readonly { line: number; text: string }[], find: (text: string) => Named[]): { line: number; ref: string }[] {
   return lines.slice(0, -1).flatMap(({ line, text }, i) => {
     const head = text.trimEnd();
@@ -179,14 +122,12 @@ function acrossBreak(lines: readonly { line: number; text: string }[], find: (te
   });
 }
 
-/** What `find` names in `source`, the text of `file`, on one line or across a line break (acrossBreak), each as `file:line  ref`. */
 function namedIn(source: string, file: string, find: (text: string, from: string) => Named[]): string[] {
   const lines = logicalLines(source);
   const onLines = lines.flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
   return [...onLines, ...acrossBreak(lines, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
 }
 
-/** Every reference in the prose, with where it starts. */
 function references(pattern: RegExp): { where: string; ref: string; groups: string[] }[] {
   return PROSE.flatMap((file) =>
     logicalLines(read(file)).flatMap(({ line, text }) => [...text.matchAll(pattern)].map((m) => ({ where: `${file}:${line}`, ref: m[0], groups: m.slice(1) }))),
@@ -264,8 +205,7 @@ describe('how a reference resolves', () => {
 
 describe('references in the prose', () => {
   it('every file.ts#symbol names a symbol its file declares — and every bare #symbol continuing a list after one (`a.ts#x`, `#y`)', () => {
-    // A trailing dot ends the sentence, not the symbol. A bare `#y` resolves against the last file named before it on its line;
-    // one after `](` or `(` is an anchor or an aside, and one with no file before it on the line is not a reference.
+    // A trailing dot ends the sentence, not the symbol; after ( or ]( a # is an anchor or an aside.
     const dangling = PROSE.flatMap((file) =>
       logicalLines(read(file)).flatMap(({ line, text }) => {
         let last: string | undefined;
@@ -275,7 +215,7 @@ describe('references in the prose', () => {
           if (bare && (last === undefined || !/[\s`/,]/.test(text[m.index - 1] ?? ''))) continue;
           const owner = m[1] ?? last!;
           last = owner;
-          // CLAUDE.md's own example of the spelling (`path.ts#symbol`) names nothing.
+          // CLAUDE.md's own example of the spelling.
           if (file === 'CLAUDE.md' && m[0] === 'path.ts#symbol') continue;
           if (!resolves(owner, m[2], file)) out.push(`${file}:${line}  ${bare ? `${owner} … ${m[0]}` : m[0]}`);
         }
@@ -285,7 +225,6 @@ describe('references in the prose', () => {
     expect(dangling).toEqual([]);
   });
 
-  /** What `find` names in every file of the prose (namedIn). */
   const namedInProse = (find: (text: string, from: string) => Named[]): string[] => PROSE.flatMap((file) => namedIn(read(file), file, find));
 
   it("every `path.ts's camelName` and ``path.ts's `name` `` names a file that exists and a word of its code", () => {
@@ -306,7 +245,6 @@ describe('references in the prose', () => {
     const cited = references(/docs\/bugs\/[\w.-]+?\.md/g);
     const dangling = cited.filter(({ ref }) => !tracked.has(ref) && !UNDECIDED_BUG_NOTES.has(ref)).map(({ where, ref }) => `${where}  ${ref}`);
     expect(dangling).toEqual([]);
-    // An allow-listed note that is tracked now, or cited nowhere, is a stale line.
     const stale = [...UNDECIDED_BUG_NOTES].filter((note) => tracked.has(note) || !cited.some(({ ref }) => ref === note));
     expect(stale).toEqual([]);
   });

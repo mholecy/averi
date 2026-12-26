@@ -5,24 +5,12 @@ import { SEPARATORS } from '../../src/interact/fill-reformat.js';
 import { caveatText, fillFailureText, fillReply, fillStepText, FOCUS_TEXT_NOT_READ, wordingOf } from '../../src/interact/fill-text.js';
 import { charactersText } from '../../src/util/count.js';
 
-/**
- * Both media of one fill, side by side — the MCP reply and the flow trace
- * lines — from the same facts, each judged by its renderer, so a layout change that
- * makes the two say different things fails here in one place (df8a91a: a
- * clear alone read `(N deletes sent)` in the reply and `cleared N characters
- * first` on the flow line). The judgement itself (codes) is fill-verdict.test.ts's;
- * the end-to-end agreement through a fake device stays with tests/mcp/tools.test.ts
- * and tests/flow/engine.test.ts.
- */
 const fact = (f: Partial<FillResult> & Pick<FillResult, 'readBack' | 'typed'>): FillResult => ({ role: 'textfield', ...f });
 const landed = { kind: 'landed' } as const;
-/** A clear seen to end empty (fill-facts.ts#ClearFacts), every character it held one delete. */
 const seen = (cleared: number): ClearFacts => ({ cleared, deletes: cleared, end: { kind: 'empty' } });
-/** A clear nothing saw end empty: no characters, `deletes` all it sent. */
 const unseen = (deletes: number, end: ClearFacts['end']): ClearFacts => ({ cleared: 0, deletes, end });
 const lostEnd = { kind: 'lost', why: 'unmatched' } as const;
 
-/** The reply for `sel`, and the flow lines for the step `sel` showing `shown`, as `[action, text]` in log order (caveats, then the line). */
 const both = (sel: string, f: FillResult, shown = 'x'.repeat(f.typed)) => {
   const step = fillStepText(f, { step: sel, shown });
   return { reply: fillReply(f, sel), flow: [...step.caveats, step.line].map((l) => [l.action, l.text]) };
@@ -59,7 +47,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     );
   });
 
-  // D18: a field that reformats as it is typed passes, its reformat said in the aside — counts, never content.
   it('a reformatted read-back is said last in the aside, on both media: the separators added, the spaces respaced', () => {
     expect(both('id:iban', fact({ typed: 12, readBack: landed, clear: seen(14), reformatted: { added: 2, respaced: 0 } }), 'SK3112000000')).toEqual({
       reply: 'Filled id:iban (12 characters, cleared 14 characters first, the field shows them reformatted: 2 separators added)',
@@ -102,7 +89,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
       reply: 'Filled id:amount (4 characters)',
       flow: [['fill', 'id:amount = 2.50']],
     });
-    // A clear whose read-back LANDED needs no caveat: the field shows exactly the value.
     expect(both('id:search', fact({ typed: 4, role: 'other', readBack: landed, clear: 'unmeasured' }), 'beer')).toEqual({
       reply: 'Filled id:search (4 characters)',
       flow: [['fill', 'id:search = beer']],
@@ -124,8 +110,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     });
   });
 
-  // docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md:
-  // the reply printed the REQUESTED clear and passed an unreadable read-back.
   it('typed, not verified: "Typed … into" in the reply, a ⚠ fill line in the flow, the same reasons on both', () => {
     expect(both('id:pw', fact({ typed: 6, role: 'text', readBack: { kind: 'no-value' }, clear: 'unmeasured' }), '***')).toEqual({
       reply:
@@ -169,7 +153,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     );
   });
 
-  // A104: 5 of 7 deletes landed, the field was lost, the typing followed — nobody saw the clear end empty.
   it('a clear nobody saw end empty is said in the deletes it sent on both media when the fill is not verified, and not at all when it is', () => {
     expect(both('role:textfield value:"XX12345"', fact({ typed: 4, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(7, lostEnd) }), 'DE89')).toEqual({
       reply: 'Typed 4 characters into role:textfield value:"XX12345" (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
@@ -181,8 +164,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     });
   });
 
-  // df8a91a: a clear alone
-  // whose read after the delete lost the field — deletes on BOTH media.
   it('a clear alone: "Cleared … (N deletes sent)" in the reply and `=  (N deletes sent)` on the line; verified keeps "Filled" and characters', () => {
     expect(both('role:textfield value:"XX12345"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(7, lostEnd) }))).toEqual({
       reply:
@@ -199,9 +180,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     });
   });
 
-  // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md: a
-  // clear alone that stopped on deletes that changed nothing — the field was
-  // never seen empty.
   it('a clear alone whose deletes changed nothing: "Cleared … (N deletes sent)" and the hint-or-deaf-field reason, on both media', () => {
     const tail =
       'NOT verified: the field still shows 15 characters that the deletes did not change — its hint or placeholder (shown while empty), or a field that ignores deletes';
@@ -212,16 +190,13 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   });
 
   it('focused: nothing typed, no delete sent, not verified — never "Cleared", never "Typed 0 characters"', () => {
-    // Unguarded, a clear ALONE on a label would read "Filled … (0 characters)".
     expect(both('text:"IBAN*"', fact({ typed: 0, role: 'text', readBack: { kind: 'nothing-typed' }, clear: 'unmeasured' }))).toEqual({
       reply: 'Focused text:"IBAN*" — NOT verified: clear sent no delete — a role text node\'s length is not the field\'s',
       flow: [['⚠ fill', 'text:"IBAN*" =  — NOT verified: clear sent no delete — a role text node\'s length is not the field\'s']],
     });
-    // Not produced by fillField (a lost clear has deleted).
     expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(0, lostEnd) })).reply).toBe(
       'Focused id:x — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
-    // Not produced by fillField either (no clear: an empty value is `nothing-typed`, verified).
     expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' } })).reply).toBe(
       'Focused id:x — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
@@ -256,12 +231,6 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   });
 });
 
-/**
- * Every row of the three sentence tables, byte for byte — the wording of
- * the MCP reply and the flow line alike (their layout is pinned
- * above). Built from literal verdicts: the tables are total over
- * the codes, so each code is one case.
- */
 describe('wordingOf — every sentence', () => {
   const verdict = (v: Partial<FillVerdict>): FillVerdict => ({ did: 'typed', typed: 3, reasons: [], caveats: [], ...v });
   const unverified = (...reasons: Reason[]) => wordingOf(verdict({ reasons })).unverified;
@@ -319,11 +288,6 @@ describe('wordingOf — every sentence', () => {
   });
 });
 
-/**
- * The errors fillField throws, worded here. Every row takes lengths and
- * counts only; the end-to-end shapes through a fake device are
- * fill.test.ts's.
- */
 describe('fillFailureText — every error a fill throws', () => {
   const mismatch = (differs: Extract<FillFailure, { code: 'mismatch' }>['differs'], typed = 5, shows = 5) =>
     fillFailureText({ code: 'mismatch', typed, shows, differs });
@@ -376,7 +340,6 @@ describe('fillFailureText — every error a fill throws', () => {
     expect(mismatch({ kind: 'length' }, 1, 4)).toBe('fill: typed 1 character but the field shows 4 (content withheld from this error)');
   });
 
-  // D28: iOS React Native's rf2 held `1 234 567,` for `1234567,89` and was told "the app transformed the input".
   it('a mismatch on a reformatted prefix says the tail dropped, not that the input was transformed', () => {
     expect(fillFailureText({ code: 'mismatch', typed: 10, shows: 10, differs: { kind: 'dropped-tail', landed: 8, dropped: 2, grouped: true }, again: [{ kind: 'whole', wiped: true }] })).toBe(
       'fill: typed 10 characters (after one wipe and retype) but the field shows 10 — the first 8 typed characters are there, grouped by the field ' +
@@ -384,15 +347,12 @@ describe('fillFailureText — every error a fill throws', () => {
         'not a transformed input; content withheld from this error',
     );
     expect(mismatch({ kind: 'dropped-tail', landed: 1, dropped: 1, grouped: true }, 2, 2)).toMatch(/the first 1 typed character is there, .* the last 1 did not land/);
-    // D28: nothing added, only a typed space shown as another space — never "grouped".
     expect(mismatch({ kind: 'dropped-tail', landed: 4, dropped: 5, grouped: false }, 9, 4)).toBe(
       'fill: typed 9 characters but the field shows 4 — the first 4 typed characters are there, its spaces shown as another kind of space, ' +
         'the last 5 did not land: dropped, or refused by the field (a length cap, a character it does not take) — not a transformed input; content withheld from this error',
     );
   });
 
-  // D64: a dropped tail that is a whole landing too (fill-landing.ts#wholeLandingToo: `11 ` for
-  // `11` after `1`) was typed nothing again; the reply says the other reading and its remedy
   it('a dropped tail that is a whole landing too adds the select-all reading and `clear: true`', () => {
     expect(mismatch({ kind: 'dropped-tail', landed: 1, dropped: 1, grouped: true, wholeToo: true }, 2, 3)).toBe(
       'fill: typed 2 characters but the field shows 3 — the first 1 typed character is there, grouped by the field (separators of its own added), ' +
@@ -401,7 +361,6 @@ describe('fillFailureText — every error a fill throws', () => {
     );
   });
 
-  // D64: the same for a plain length (an exact prefix: `-5-` for `-5` after `-5`, `xaa` for `aa` after `xa`)
   it('a length that is a whole landing too says the field may have replaced its text, and `clear: true`', () => {
     expect(mismatch({ kind: 'length', wholeToo: true }, 2, 3)).toBe(
       'fill: typed 2 characters but the field shows 3 — the field may have replaced its text (select-all): fill with `clear: true` (content withheld from this error)',
@@ -409,20 +368,16 @@ describe('fillFailureText — every error a fill throws', () => {
     expect(mismatch({ kind: 'length' }, 2, 3)).toBe('fill: typed 2 characters but the field shows 3 (content withheld from this error)');
   });
 
-  // D79: D71's refusal of the value itself read "typed 2 characters but the field shows 2" — equal counts read as a
-  // match. It says the count an append would have shown instead, the field's own count left out (it is the typed one).
   it('a length that is the value itself says what an append would show, never two equal counts', () => {
     expect(mismatch({ kind: 'length', wholeToo: true, equal: { why: 'value-itself', appendWouldShow: 3 } }, 2, 2)).toBe(
       'fill: typed 2 characters but the field shows only the typed text, where an append would show 3 — ' +
         'the field may have replaced its text (select-all): fill with `clear: true` (content withheld from this error)',
     );
-    // without the hedge (keys proven typed elsewhere: fill-landing.ts#withoutWholeToo keeps the count)
     expect(mismatch({ kind: 'length', equal: { why: 'value-itself', appendWouldShow: 6 } }, 4, 4)).toBe(
       'fill: typed 4 characters but the field shows only the typed text, where an append would show 6 (content withheld from this error)',
     );
   });
 
-  // D79: the rest of the class — a `length` whose field count is the typed one
   it('a length of as many characters as typed says how many are the typing, or that some are bullets', () => {
     expect(mismatch({ kind: 'length', equal: { why: 'padded', typedPart: 1 } }, 2, 2)).toBe('fill: typed 2 characters but the field shows 2, only 1 of them past its earlier text (content withheld from this error)');
     expect(mismatch({ kind: 'length', equal: { why: 'placeholder' } }, 7, 7)).toBe(
@@ -436,8 +391,6 @@ describe('fillFailureText — every error a fill throws', () => {
     );
   });
 
-  // D64: keys proven typed elsewhere are no select-all — fill-type.ts takes the hedge off first
-  // (fill-landing.ts#withoutWholeToo; pinned there, in fill-type.test.ts, and in bytes in fill.test.ts); here, the clause
   it('a typing that left the field says where it went, after what the Difference says', () => {
     const elsewhere = { role: 'textfield', identifier: 'o', rect: { x: 0, y: 40, width: 100, height: 20 } };
     const LEFT = '; the typing left the field: textfield id:"o" (0,40 100x20) changed while it typed (the focus moved), so nothing was typed again';
@@ -451,7 +404,6 @@ describe('fillFailureText — every error a fill throws', () => {
     );
   });
 
-  // D53: every typed character in order, with separators ADR 0034's rules refuse as grouping — the check, the remedy.
   it('a mismatch on a separated reading names the check and the remedy, counts only', () => {
     const SEPARATED =
       "that the fill does not take for the field's grouping (a decimal point or a sign, mixed or trailing marks, groups of one, a word split by autocorrect): " +

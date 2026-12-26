@@ -7,10 +7,6 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 
-// THE OCR ASSERT ON A FIELD UNDER A TEXT IN ITS TOUCH MARGIN (ui-tree/cover.ts#marginText, ADR 0026): after `back` on
-// the lab's form-keyboard, phone's dumped touch target reaches 6 px under the next field's title. The tree alone fails it
-// closed; the eyes, asked on the frame the assert captures anyway, read the overlap — clear, the field is read.
-// docs/bugs/2026-10-19-lab-android-fully-true-on-phone-after-back-refused-under-the-next-fields-title-its-touch-target-overlaps.md
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -20,7 +16,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A white 1080x2220 png, `ink` painted dark (x0, y0, x1, y1). */
 const pngWith = (ink?: readonly [number, number, number, number]): Buffer => {
   const png = new PNG({ width: 1080, height: 2220 });
   png.data.fill(255);
@@ -29,7 +24,6 @@ const pngWith = (ink?: readonly [number, number, number, number]): Buffer => {
 };
 const PHONE_TEXT = '+421 900 123 456';
 const reading = (text: string) => ({ id: 'element', lines: [{ text, confidence: 1, x: 0, y: 0, w: 400, h: 50 }] });
-/** The ocr assert on phone, the screenshots `pngs` in turn (the last one from then on), the recognizer reading `texts` in turn likewise. */
 const ocrOnPhone = async (pngs: readonly Buffer[], texts: readonly string[] = [PHONE_TEXT]) => {
   const fake = new FakeAdapter({ s: parseDump(readFileSync(new URL('../fixtures/android-lab-form-keyboard-after-back.xml', import.meta.url), 'utf8')) }, 's');
   fake.viewportSize = { width: 1080, height: 2220 };
@@ -60,7 +54,6 @@ describe('the ocr assert on phone after back', () => {
   });
 
   it('a clear answer unlocks only the round it was judged on: the next round of the same tree looks at its own frame', async () => {
-    // Round 1's settled pair clear, its reading wrong; from round 2 on the band inked — and read right.
     const clear = pngWith();
     const { r } = await ocrOnPhone([clear, clear, pngWith([60, 1406, 300, 1412])], ['+421 900', PHONE_TEXT]);
     expect(r.pass).toBe(false);

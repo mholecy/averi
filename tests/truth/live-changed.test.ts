@@ -8,10 +8,6 @@ import { selectCases } from '../../scripts/truth/live-cases.js';
 import { CHANGED_CELLS, SCROLLED_CELLS, changedCases, judgeChangedScroll, judgeScrolled, scrolledCases } from '../../scripts/truth/live-changed.js';
 import type { LabState, ProbeEvent } from '../../scripts/truth/schema.js';
 
-// The changed cases (scripts/truth/live-changed.ts, backlog A136; ADR 0018 residual 22): scroll_until for a goal that
-// only the screen a drag puts in place shows (Views.kt#swapScreen) — averi must say its swipe changed the screen, never
-// claim the goal found.
-
 const state = (events: ProbeEvent[]): LabState =>
   ({ cell: 'views-swap', ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: events.map((e) => ({ ...e, at: 0 })) }) as LabState;
 const launched = state([]);
@@ -21,10 +17,8 @@ const touchedOnly = state([{ kind: 'touch', tag: '540,1300' }]);
 const CHANGED =
   'ERROR scroll_until id:"lab.views-swap.goal" stopped after 1 swipe — the swipe CHANGED THE SCREEN: none of the 12 elements the read before it listed by id (id:"lab.views-swap.page1", id:"lab.views-swap.list", id:"lab.views-swap.row1", …) is in the tree after it, and nothing it touched down on at (540,1300) is still listed — it most likely dismissed a sheet or a modal presented over the screen, or the app left the screen. The element is in the tree only after that change, on the new screen: not judged, not claimed visible, and no further swipe was sent.';
 const VISIBLE = 'Element id:"lab.views-actionbar-swap.goal" visible after 1 swipe. Rect {"x":127,"y":800,"width":825,"height":176}';
-// averi's own stops: the goal absent or out of reach, said of the screen its swipe put in place.
 const MAX_SWIPES = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 30 swipes (maxSwipes) — the element never appeared in the tree.';
 const EXHAUSTED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 3 swipes — the content is exhausted: swiping up no longer changes the screen.';
-// No averi verdict: the client threw (a timeout), the device failed its tree read, the arguments were refused.
 const THROWN = 'ERROR (thrown) MCP error -32001: Request timed out';
 const TREE_FAILED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 0 swipes — last UI tree read failed: adb exited 1';
 const ARGS_REFUSED = 'ERROR scroll_until: maxSwipes must be a positive integer';
@@ -53,8 +47,6 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
     expect(one.filter((c) => c.id.startsWith('changed:')).map((c) => c.id)).toEqual(['changed:views-swap']);
   });
 
-  // The AppCompat-activity pair (backlog A143) has twins but no live case: its dump pairs alone are read
-  // (tests/ui-tree/screen-identity.test.ts).
   const DUMP_ONLY = ['views-appcompat-toolbar', 'views-appcompat-actionmode'];
 
   it('CHANGED_CELLS and SCROLLED_CELLS are the views family\'s cells with a `-two` twin, but the dump-only ones, each in the catalog\'s order', async () => {
@@ -100,8 +92,6 @@ describe('judgeChangedScroll — the swap logged is the premise, the changed sto
   });
 });
 
-// A141 (ADR 0018 residual 22): the kept-chrome scroll cells (ViewsChromeSwap.kt#chromeScrollScreen), whose first drag
-// carries every row the list showed out of the tree and leaves the screen — the goal whole after it, found by a scroll.
 const jumped = state([{ kind: 'touch', tag: '540,1635' }, { kind: 'jump', tag: 'list' }]);
 const FOUND = 'Element id:"lab.views-chrome-fling.goal" fully visible after 1 swipe';
 
@@ -150,9 +140,6 @@ describe('the scrolled cases: scroll_until for the goal on each scroll cell, And
   });
 });
 
-// A141: the counter pairs as the emulator dumped them. Inside `fragment_container` (the scope a container-scoped rule
-// would compare) the pair shares no own id — every row the list showed is gone; the chrome around it is shared as
-// views-chrome-swap's is; the list (the one scrolling node) keeps its rect where no header collapses.
 describe('A141: the kept-chrome scroll pairs, as their dumps give them', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const tree = (dump: string) => parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
@@ -178,11 +165,6 @@ describe('A141: the kept-chrome scroll pairs, as their dumps give them', () => {
   }
 });
 
-// A145 (ADR 0018, beside residual 22: "Told where it should not be"): the edge-to-edge pairs as the emulator dumped
-// them — no id of the app's package, no own id shared, one scrolling node in each read under the live touch-down
-// (android-changed-a145-1…3.json). views-edge-collapse's list grows on its top alone; views-list-swap's list after is
-// another, its rect differing on the top and both sides — what a rule excusing a scroll view under the touch-down
-// tells apart by its edges.
 describe('A145: the edge-to-edge pairs, as their dumps give them', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const tree = (dump: string) => parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
@@ -208,11 +190,6 @@ describe('A145: the edge-to-edge pairs, as their dumps give them', () => {
   }
 });
 
-// A139 (ADR 0018, the amendment "AppCompat's decor id names no screen", and residual 22): the two pairs whose pages
-// list ids in the app's own package on both, as the emulator dumped them (tests/fixtures/truth/android-averi_lab-api33,
-// page one and its `-two` twin) — the ids each page lists as its own (screen-identity.ts#screenIdentity: a screen frame's,
-// the platform's and AppCompat's sub-decor's left out) that the other lists too. While one is shared,
-// screen-identity.ts#anotherScreen tells no change.
 describe('A139: the own ids page one and page two share, as their dumps give them', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const ownIds = (dump: string) => screenIdentity(parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'))).ownIds;
@@ -221,16 +198,10 @@ describe('A139: the own ids page one and page two share, as their dumps give the
     return [...one].filter((id) => two.has(id)).sort();
   };
 
-  // Under Theme.AppCompat.Light.DarkActionBar the sub-decor's root is `decor_content_parent` (no `action_bar_root`,
-  // which only a NoActionBar theme's sub-decor has), and it reaches from the status bar to the navigation bar, a screen
-  // frame; the bar's container and the bar itself, 154 px tall above `android:id/content`, are AppCompat's sub-decor ids
-  // (android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES): in the app's package, and neither page's own.
   it('views-appcompat-swap: none — the sub-decor ids both pages list are no own id of either', () => {
     expect(shared('views-appcompat-swap')).toEqual([]);
   });
 
-  // Material's BottomNavigationView gives each item view its menu id (nav_home, …) and the item's parts its own ids,
-  // all in the app's package: the toolbar, the container and the bottom navigation are not alone.
   it("views-chrome-swap: the app's toolbar, container and bottom navigation, and every navigation item's ids", () => {
     expect(shared('views-chrome-swap')).toEqual([
       'container:bottom_navigation',

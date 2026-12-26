@@ -50,49 +50,19 @@ import {
 import { exitText, failedCall, firstLineOf, messageOf, nameInLine, verdictLine, type Verdict } from './words.js';
 import type { Point } from '../../../src/adapters/types.js';
 
-/**
- * The lab emulator around a block that may leave the chooser up or a preferred activity behind (D55, E5), over the
- * emulator: --check's reads, the chooser dismissed, the one guarded tap, the install read (`adb get-state` first), the
- * abort-safe reinstall that clears a lab default, the cleanup that branches on --check's exit, and the chooser's dirty
- * window for the abort. What is decided and said is lab-chooser.ts's; here are the calls, through the injected Run, and
- * the files, through io.ts.
- *
- * Every call goes to the lab AVD only: a `LabEmu` is had only through lab-device.ts's Android guard (`adb -s <serial>
- * emu avd name` says `averi_lab`), and every adb call names its serial first. Nothing here taps but `tapSafely`, at the
- * point safeTap gives, never inside an "Always" node; nothing writes a setting, a role or a preferred activity; the
- * only writes are the reinstall's own uninstall and install, after the state file is marked dirty. Files are never
- * overwritten: a pulled APK is a fresh file.
- *
- * What S6 adds around it: the block's steps, its `.cases`, the SUMMARY assembly, the probe's own state put back (its
- * `--restore`, handed in as a `StateRestore`).
- */
-
-/** `unzip -p`'s bound (a host read of the pulled APK, no device call). */
 export const UNZIP_SECS = 30;
-/** The wait after a key event before the next read. */
 export const SETTLE_MS = 1000;
-/** How many BACKs a dismissal presses at most while a chooser is in front. */
 export const MAX_BACKS = 3;
-/** The catalog's copy inside the lab APK, read by `unzip -p`. */
 export const CELLS_ENTRY = 'assets/cells.json';
 
-// ----------------------------------------------------------------------------------------- the lab emulator
-
-/**
- * The lab emulator, guarded: had only through `LabEmu.open`, which runs lab-device.ts's Android guard (`emu avd name`
- * must say `averi_lab`). `using` gives the same guarded emulator over another Run (an abort's detached runner).
- */
 export class LabEmu {
   private constructor(
     readonly serial: string,
-    /** The Run its calls go through: a `StateRestore` is handed this one. */
     readonly run: Run,
     readonly fs: BatchFs,
-    /** The wait after a key event (tests pass none). */
     readonly settle: (ms: number) => Promise<unknown>,
   ) {}
 
-  /** The lab emulator `serial`, or why it is refused (nothing was done to it). */
   static async open(
     serial: string,
     run: Run,
@@ -110,17 +80,15 @@ export class LabEmu {
     return new LabEmu(this.serial, run, this.fs, this.settle);
   }
 
-  /** `adb -s <serial> <words…>`, bounded by boundFor (install and uninstall the install bound, else 120 s). */
   adb(words: readonly string[], call?: Call): Promise<CallResult> {
     return this.run('adb', ['-s', this.serial, ...words], call);
   }
 
-  /** `adb shell <argv>`, each word quoted for the device's sh (adb-shell.ts#adbShellArgv). */
   shell(argv: readonly string[]): Promise<CallResult> {
     return this.run('adb', adbShellArgv(this.serial, argv));
   }
 
-  /** `adb shell <command line>` as one word: a pipe in it reaches the device's sh (CHOOSER_FOCUS_COMMAND). */
+  /** One word: a pipe in it reaches the device's sh. */
   rawShell(command: string): Promise<CallResult> {
     return this.run('adb', ['-s', this.serial, 'shell', command]);
   }
@@ -131,9 +99,6 @@ export class LabEmu {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- the reads
-
-/** --check's reads, its exit and its line. */
 export interface Check {
   exit: CheckExit;
   focus: FocusRead;
@@ -141,14 +106,12 @@ export interface Check {
   line: string;
 }
 
-/** --check: the focus (CHOOSER_FOCUS_COMMAND) and the preferred block, read only. */
 export async function readCheck(emu: LabEmu, accepted: readonly AcceptedEntry[]): Promise<Check> {
   const focus = focusOf(await emu.rawShell(CHOOSER_FOCUS_COMMAND));
   const preferred = preferredOf(await emu.shell(PREFERRED_ARGV));
   return { exit: checkExit(focus, preferred, accepted), focus, preferred, line: checkLine(focus, preferred, accepted) };
 }
 
-/** --check, and when a chooser is in front, BACK and HOME and --check once more. */
 async function checkAfterDismissal(emu: LabEmu, accepted: readonly AcceptedEntry[]): Promise<Check> {
   const first = await readCheck(emu, accepted);
   if (first.exit !== CHECK_EXIT.chooser) return first;
@@ -156,7 +119,6 @@ async function checkAfterDismissal(emu: LabEmu, accepted: readonly AcceptedEntry
   return readCheck(emu, accepted);
 }
 
-/** BACK while a chooser is in front (MAX_BACKS at most), then HOME: how many BACKs it took. */
 export async function dismissChooser(emu: LabEmu): Promise<{ backs: number }> {
   let backs = 0;
   const chooserUp = async () => chooserOf(focusOf(await emu.rawShell(CHOOSER_FOCUS_COMMAND))) !== undefined;
@@ -168,45 +130,35 @@ export async function dismissChooser(emu: LabEmu): Promise<{ backs: number }> {
   return { backs };
 }
 
-/** Why `adb get-state` says the emulator cannot be asked, or undefined when it says `device`. */
 export async function unreachable(emu: LabEmu): Promise<string | undefined> {
   return unreachableOf(await emu.adb(['get-state']));
 }
 
-/** The lab installed, missing or unknown: `adb get-state` first — unreachable is unknown, and `pm path` is not asked. */
 export async function labInstalled(emu: LabEmu, pkg = LAB_PACKAGE): Promise<Installed> {
   const why = await unreachable(emu);
   if (why !== undefined) return { state: 'unknown', why };
   return installedOf(await emu.shell(['pm', 'path', pkg]));
 }
 
-/** The browser role holder (batch-9's read): API 33 says `Unknown command`, which is unread. */
+/** API 33 answers `Unknown command`, which reads as unread. */
 export async function readRoleHolders(emu: LabEmu): Promise<ShellRead> {
   return shellReadOf(await emu.shell(ROLE_HOLDERS_ARGV));
 }
 
 /**
- * The clipboard (batch-9's D43 read): API 33's clipboard service has no shell implementation (`cmd clipboard help`
- * says `No shell command implementation.`, exit 0), so the read is unread there — never "unchanged". The help is the
- * read: a release with a getter answers it with its commands, which batch-13 records before any getter is trusted.
+ * API 33's clipboard service has no shell implementation (its help says so and exits 0): unread there, never unchanged.
  */
 export async function readClipboard(emu: LabEmu): Promise<ShellRead> {
   return shellReadOf(await emu.shell(CLIPBOARD_ARGV));
 }
 
-/** The activities handling `url` (on main's lab: shared 2, cell 1), or why not. */
 export async function handlers(emu: LabEmu, url: string): Promise<number | { why: string }> {
   return handlersOf(await emu.shell(handlersArgv(url)));
 }
 
-// ------------------------------------------------------------------------------------------------- the tap
-
 export type Tapped = { tapped: true; point: Point; why: string } | { tapped: false; refusal: TapRefusal | 'no-tree' | 'not-sent'; why: string };
 
-/**
- * The one guarded tap: a fresh `uiautomator dump /dev/tty`, safeTap over it, and `input tap` at its point only when it
- * allows one — never "Always" (the recorder's invariant). A dump that fails or does not parse taps nothing.
- */
+/** Taps only where safeTap allows: a tap on "Always" would leave a default on the device. */
 export async function tapSafely(emu: LabEmu, target: TapTarget, at?: Point): Promise<Tapped> {
   const dump = await emu.adb(['exec-out', 'uiautomator', 'dump', '/dev/tty']);
   if (failedCall(dump)) return { tapped: false, refusal: 'no-tree', why: `uiautomator dump: ${exitText(dump)}` };
@@ -219,33 +171,20 @@ export async function tapSafely(emu: LabEmu, target: TapTarget, at?: Point): Pro
   return { tapped: true, point: guard.point, why: guard.why };
 }
 
-// ------------------------------------------------------------------------------------------- the reinstall
-
-/** How far a reinstall got, for the abort: from its uninstall until its proof. */
 export interface ReinstallProgress {
   step: 'not started' | 'started' | 'proven';
 }
 export const reinstallProgress = (): ReinstallProgress => ({ step: 'not started' });
 
-/**
- * The probe's own state put back onto the lab (its `--restore`: the reinstall wipes the lab's data), through the Run it
- * is given; when it succeeds it leaves its state file clean. `command` is how a person runs it by hand: a RESTORE line
- * names it when the restore fails with no hand line of its own.
- */
 export interface StateRestore {
   restore(run: Run): Promise<Putback>;
   command: string;
-  /** The probe's run that writes its state file (`--state`), for a hand line when there is none to mark dirty. */
   stateCommand?: string;
 }
 
-/** What the reinstall and the chooser's window share. */
 export interface LabOptions {
-  /** The APK pulled at the lab check (`lab/run-<id>/installed.apk`): the one reinstalled. */
   apk: string;
-  /** main's catalog (fixtures/apps/cells.json): an installed APK's `assets/cells.json` must equal it byte for byte. */
   catalog: string;
-  /** Where an installed APK is pulled to for that proof (a fresh `reinstalled[-n].apk`, never overwritten). */
   dir: string;
   accepted: readonly AcceptedEntry[];
   progress: ReinstallProgress;
@@ -253,22 +192,18 @@ export interface LabOptions {
 }
 
 export interface ReinstallOptions extends LabOptions {
-  /** The probe's state file: marked dirty before the uninstall, or no uninstall. */
   stateFile: string;
 }
 
 export type Reinstalled = { ok: true; how: string; check: Check } | { ok: false; why: string; hand: string[] };
 
-/** What a hand line is built from: the serial, the pulled APK, and after it the probe's restore or the preferred read. */
 const handBaseOf = (emu: LabEmu, o: LabOptions): HandBase => ({ serial: emu.serial, apk: o.apk, then: o.putBack?.command ?? adbLine(emu.serial, ['shell', ...PREFERRED_ARGV]) });
 
-/** A failed state restore's hand lines: its own, else its command. */
 const stateHandOf = (p: Putback & { ok: false }, putBack: StateRestore): string[] => {
   const own = p.hand ?? [];
   return own.length > 0 ? [...own] : [stateHand(putBack.command)];
 };
 
-/** A fresh path for the reinstalled APK: `reinstalled.apk`, or `reinstalled-2.apk`, … — the first not there. */
 export function freshApkOf(fs: BatchFs, dir: string): string {
   if (!fs.exists(join(dir, 'reinstalled.apk'))) return join(dir, 'reinstalled.apk');
   let n = 2;
@@ -277,14 +212,8 @@ export function freshApkOf(fs: BatchFs, dir: string): string {
 }
 
 /**
- * Clear a lab default by reinstalling the pulled APK: the probe's state file marked dirty first — none there, or one
- * that cannot be marked, and nothing is uninstalled (the protocol needs its dirty mark) — the chooser dismissed, then
- * uninstall and install (`progress` started — an abort from here asks `adb get-state` and `pm path` before anything
- * else); proven by `pm path`, the reinstalled APK's cells.json equal to main's catalog and --check after with an exit
- * that proves the lab put back (CHECK_OUTCOME: 0, 5 or 6 — a chooser up or a read that failed proves nothing), only
- * then `progress` proven and the probe's state put back (`putBack`), so its state is written clean only after the
- * proof. Refused, nothing done, with no pulled APK or no catalog to compare with too. Each step that fails gets its own
- * hand line. A last-chosen entry is never reinstalled for: no reinstall clears it (batch-11 measured).
+ * The state file is marked dirty before the uninstall, and the state put back only once the installed APK's cells.json
+ * and --check are proven: it never reads clean before the proof.
  */
 export async function clearLabEntry(emu: LabEmu, o: ReinstallOptions): Promise<Reinstalled> {
   const { fs } = emu;
@@ -324,14 +253,11 @@ export async function clearLabEntry(emu: LabEmu, o: ReinstallOptions): Promise<R
   return { ok: true, how: `${how}; ${back.how}`, check };
 }
 
-/** The install read in words. */
 const installedText = (i: Installed): string =>
   i.state === 'unknown' ? `whether the lab is installed is unknown (${i.why})` : i.state === 'missing' ? 'the lab is NOT installed' : 'the lab is installed';
 
-/** The hand line for a lab not proven installed: unknown (never "missing"), or missing. */
 const installHandOf = (b: HandBase, i: Exclude<Installed, { state: 'installed' }>): string => (i.state === 'unknown' ? unknownInstallHand(b) : missingHand(b));
 
-/** Why the installed APK is not proven the catalog's — not pulled, its cells.json not read, or another — or undefined. */
 async function provenCells(emu: LabEmu, devicePath: string, catalog: string, o: { catalog: string; dir: string }): Promise<string | undefined> {
   const local = freshApkOf(emu.fs, o.dir);
   const pulled = await emu.adb(['pull', devicePath, local]);
@@ -341,23 +267,16 @@ async function provenCells(emu: LabEmu, devicePath: string, catalog: string, o: 
   return cells.out === catalog ? undefined : `the reinstalled APK's ${CELLS_ENTRY} is not the catalog's ${nameInLine(o.catalog)}`;
 }
 
-// ------------------------------------------------------------------------------------------------- the cleanup
-
 export interface Cleanup {
   verdict: Verdict;
-  /** `<label>: <verdict> — <why>`, `D55 cleanup` unless a label is given. */
   line: string;
-  /** RESTORE lines: none when nothing is left to do by hand. */
   hand: string[];
   check: Check;
 }
 
 /**
- * The block's cleanup: --check, BACK and HOME and --check again when a chooser is in front; then by its exit,
- * CHECK_OUTCOME's word, words and hand lines — 0 and 5 OK; 6 a WARN, no RESTORE (no reinstall clears a last-chosen
- * entry, so none is tried); 3 and 4 ERROR; 1, a lab default, FAIL even when the reinstall clears it ("Always" is never
- * tapped, so a default predates the batch or is a defect), the reinstall's hand lines when it does not. Its line's
- * label `o.label`, CLEANUP_LABEL unless given (T2b, batch-13 gap 2).
+ * A lab default is a FAIL even when the reinstall clears it: "Always" is never tapped, so it predates the batch or is a
+ * defect.
  */
 export async function cleanUp(emu: LabEmu, o: ReinstallOptions & { label?: string }): Promise<Cleanup> {
   const check = await checkAfterDismissal(emu, o.accepted);
@@ -369,29 +288,16 @@ export async function cleanUp(emu: LabEmu, o: ReinstallOptions & { label?: strin
   return r.ok ? done(`${words}; cleared: ${r.how}`, []) : done(`${words}; NOT cleared: ${r.why}`, r.hand);
 }
 
-// ------------------------------------------------------------------------------------------------ the window
-
 export interface ChooserWindowOptions extends LabOptions {
-  /** The probe's state file: the abort puts the window back only when it reads clean after (abort.ts). */
   stateFile?: string;
   block?: string;
   cleanup?: string;
   secs?: number;
 }
 
-/** Interrupted inside the reinstall with the install not known: never "missing", never "put back". */
 const unknownDuringReinstall = (b: HandBase, why: string): Putback => ({ ok: false, why: `interrupted during the reinstall: whether the lab is installed is unknown (${why})`, hand: [unknownInstallHand(b)] });
 
-/**
- * The chooser's dirty window (abort.ts): its restore this module's, over the abort's detached runner — `adb get-state`
- * first (unreachable: nothing pressed; if the reinstall had started, the install is unknown, never "missing" and never
- * "put back"; if not, nothing could be read or put back, with the check hand line); BACK and HOME; when interrupted
- * inside the reinstall, the install read: missing is installed again from the pulled APK, and the lab installed — again
- * or found so — is proven by its cells.json as the reinstall proves it, or not put back; the probe's state put back
- * (`putBack`) whenever its state file is not clean; then --check (BACK and HOME again on a chooser), judged by
- * CHECK_OUTCOME: the cleanup's word and words, exit by exit, a WARN put back for 6. Its hand lines name the exact step,
- * and an uninstall only for a default measured.
- */
+/** Its restore runs over the abort's detached Run, never the emulator's own: the abort has stopped that one. */
 export function chooserWindow(emu: LabEmu, o: ChooserWindowOptions): WindowSpec {
   const base = handBaseOf(emu, o);
   return {
@@ -404,9 +310,7 @@ export function chooserWindow(emu: LabEmu, o: ChooserWindowOptions): WindowSpec 
         const proof = await reinstalledProof(lab, o, base);
         if (proof !== undefined) return proof;
       }
-      // The probe's restore whenever its state file is not clean: it also undoes what the probe changed itself (it
-      // force-stops the lab, puts its state file back), whatever the reinstall did; a note, after it verified, when no
-      // reinstall started: nothing was wiped, the state put back.
+      // Also when no reinstall started: the probe's restore undoes what the probe itself changed.
       let kept = '';
       if (o.putBack !== undefined) {
         if (o.stateFile !== undefined && stateOf(lab.fs, o.stateFile) === 'clean') kept = "; the probe's state file is clean: nothing to put back";
@@ -422,7 +326,7 @@ export function chooserWindow(emu: LabEmu, o: ChooserWindowOptions): WindowSpec 
       if (outcome.proven) return { ok: true, how: `${words}${kept}`, ...(outcome.word === 'WARN' && { verdict: 'WARN' as const }) };
       return { ok: false, why: words, hand: outcome.hand(base), ...(outcome.word === 'FAIL' && { verdict: 'FAIL' as const }) };
     },
-    // Read when asked (the abort writes it): inside the reinstall, the install line first; the state restore's command.
+    // A getter: what is owed depends on how far the reinstall got when the abort reads it.
     get hand() {
       return [...(o.progress.step === 'started' ? [unknownInstallHand(base)] : []), checkHand(base.serial), ...(o.putBack === undefined ? [] : [stateHand(o.putBack.command)])];
     },
@@ -433,10 +337,6 @@ export function chooserWindow(emu: LabEmu, o: ChooserWindowOptions): WindowSpec 
   };
 }
 
-/**
- * Interrupted inside the reinstall: the lab installed again when missing, then proven the pulled APK by its cells.json;
- * undefined when it is, else the window's outcome, not put back.
- */
 async function reinstalledProof(lab: LabEmu, o: ChooserWindowOptions, base: HandBase): Promise<Putback | undefined> {
   let installed = await labInstalled(lab);
   if (installed.state === 'unknown') return unknownDuringReinstall(base, installed.why);

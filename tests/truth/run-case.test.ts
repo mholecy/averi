@@ -7,11 +7,6 @@ import { runCase, type CaseRig } from '../../scripts/truth/run-case.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 import { FakeAndroidLab, FakeLab } from '../helpers/fake-lab.js';
 
-/**
- * One case on one tree source (scripts/truth/run-case.ts), through its interface: a fake lab, a fake tool call, a fake
- * pause, all logging into one list, so a test reads the case's whole cycle in order. No real sleeps, no device.
- */
-
 const read = (focus: string, extra: Partial<LabState> = {}): LabState => ({ cell: 'c', ready: true, screen: { x: 0, y: 0, width: 402, height: 874 }, scale: 3, frames: {}, events: [], focus, ...extra });
 const OK: LiveVerdict = { outcome: 'ok', why: 'held' };
 
@@ -25,7 +20,6 @@ const aCase = (over: Partial<Case> = {}): Case => ({
   ...over,
 });
 
-/** The rest of a rig around a lab: its tool call answers `replies` in turn, and the clock starts at 1000 s. */
 function rigOver(lab: FakeLab | FakeAndroidLab, replies: readonly string[] = ['Tapped a'], over: Partial<CaseRig> = {}): CaseRig {
   let answered = 0;
   return {
@@ -354,7 +348,6 @@ describe('runCase: after the calls', () => {
 });
 describe('runCase: no first state, the app wrote none (T10)', () => {
   const NO_STATE: LiveVerdict = { outcome: 'LOUD', cls: 'no-state', why: 'no first state for x1: the app wrote none after the calls' };
-  /** A judge that reads its state, as every judge does: handed none, it would throw a TypeError. */
   const reads: Case['judge'] = (s) => (s.events.length === 0 ? OK : { outcome: 'MISMATCH', why: 'fired' });
 
   it('a LOUD failure named with the case\'s id, the judge never asked, no late read, the record with no state', async () => {
@@ -407,14 +400,12 @@ describe('runCase: no first state, the app wrote none (T10)', () => {
     const run = await runCase(b1, 'idb', rigOver(lab, ['Tapped']));
     const why = 'no first state for b1: the app wrote none after the calls';
     expect(run.verdict).toEqual({ outcome: 'LOUD', cls: 'no-state', why });
-    // A skipped case beside it, which fails nothing: the exit code is the missing state's.
     const skipped = { verdict: { outcome: 'SKIP', why: 'no IME at launch' } as LiveVerdict, record: { source: 'idb' as const, id: 'b3', skip: 'no IME at launch', replies: [], launched: read('launch'), after: [], state: undefined } };
     const live = summarize({ platform: 'ios', sources: ['idb'], side: THIS_CHECKOUT, results: [{ source: 'idb', c: b1, verdict: run.verdict, replies: run.record.replies }, { source: 'idb', c: b3, verdict: skipped.verdict, replies: [] }] });
     expect(live.lines[1]).toBe('# Live golden: 2 cases, 0 ok, 1 loud, 0 mismatches (0 not known), 1 skipped');
     expect(live.lines).toContain(`- LOUD (no-state) b1 ${b1.cell}: ${b1.says} — ${why}`);
     expect(live.lines).toContain('NO FIRST STATE — the app wrote none, the run fails: idb b1');
     expect(live.exitCode).toBe(1);
-    // The record as --record writes it (JSON drops the undefined state), judged again: the same verdict, no throw.
     const record: RunRecord = JSON.parse(JSON.stringify({ platform: 'ios', side: THIS_CHECKOUT, results: [run.record, skipped.record] }));
     const again = await rejudge(record, 'r.json', { groups: ['forms'] });
     expect(again.lines.slice(1)).toEqual(live.lines.slice(1));
@@ -456,7 +447,6 @@ describe('runCase: no first state, the app wrote none (T10)', () => {
 });
 
 describe('runCase: the focus reads and the launcher start (the chooser group, T7b)', () => {
-  /** A focus read naming `focused` in front, its records the stack. */
   const front = (focused: string, ...below: string[]): FocusRead => ({
     window: `  mFocusedApp=ActivityRecord{1 u0 ${focused}} t1}\n`,
     activities: [focused, ...below].map((c) => `    * Hist  #0: ActivityRecord{1 u0 ${c}} t1}\n`).join(''),

@@ -12,34 +12,19 @@ import { lookAt, lookOn } from '../../src/ui-tree/look.js';
 import { GBOARD, GBOARD_STRIP, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, screen, type FakeKeyboard } from '../helpers/fake.js';
 
-// Where the soft keyboard lies on one look (ui-tree/keyboard-position.ts), through its interface: a position over a draw
-// order — synthetic, or a parsed tree's — and a reading (keyboard-cover.ts#readKeyboard over a FakeAdapter, the
-// oracle's calls counted on the fake, or a hand-made reading that counts its own). One table per member: `line` per
-// source combination and subject, `owns` per mark, `readingLine` per reading state and how often it asks.
-
 type Order = Pick<DrawOrder, 'keyboardBandTop' | 'ofKeyboardBand'>;
-/** No band: an order with no idb band and no node of one. */
 const NO_BAND: Order = { keyboardBandTop: undefined, ofKeyboardBand: () => false };
-/** The merge over `order`, as a look with no reading of its own asks it. */
 const edge = (reading: KeyboardLine | undefined, order: Order, subject?: UiNode): KeyboardLine | undefined => keyboardPosition(order).line(subject, reading);
-/** A reading's line through a position (on an order with no band). */
 const readingLineOf = (reading: KeyboardReading): Promise<KeyboardLine | undefined> => keyboardPosition(NO_BAND, reading).readingLine();
-/** An adapter with the oracle (the window model), its window state and witness scripted; the tree is never read. */
 function withOracle(window: SoftKeyboard, witness: KeyboardWitness = 'unknown'): { fake: FakeAdapter; oracle: FakeKeyboard } {
   const fake = new FakeAdapter({ s: screen() }, 's');
   return { fake, oracle: fake.attachKeyboard(window, witness) };
 }
-/** The three oracle calls a reading made: state(), panels(), witness(). */
 const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.panelsAnswers.queries, oracle.witnessAnswers.queries];
 
-/**
- * THE merge (`line`): the top edge nothing may be aimed or stroked under — a corroborated reading's cover top
- * (`readingLine`), idb's band line (`DrawOrder.keyboardBandTop`), or the higher of the two — witnessed when a reading stands by it.
- */
 describe('line — a corroborated reading, idb\'s band, both, neither', () => {
   const window = (y: number): KeyboardLine => ({ y, witnessed: true });
   const IDB_589: KeyboardLine = { y: 589, witnessed: false };
-  /** A draw order that read idb's band at `top` (or none), and whose band holds `keys`. */
   const order = (top: number | undefined, ...keys: UiNode[]) => ({ keyboardBandTop: top, ofKeyboardBand: (n: UiNode) => keys.includes(n) });
   it.each([
     ['a corroborated reading only: its line', window(1285), order(undefined), window(1285)],
@@ -68,11 +53,6 @@ describe('line — a corroborated reading, idb\'s band, both, neither', () => {
   });
 });
 
-/**
- * Which nodes of idb's band are the keyboard's OWN (exempt from its line): the keys tile the band in rows, so a key
- * shares its row (top and height) with another node of the run, or is listed after the band's background (Dictate);
- * an app row listed right before the keys, wholly inside the band, stands alone on its row and is under the line.
- */
 describe('line — a key of idb\'s band, against an app row listed right before the keys', () => {
   const login = async () => {
     const { parseIdbDescribeAll } = await import('../../src/adapters/ios-tree-source.js');
@@ -194,7 +174,6 @@ describe('line — every source combination, every kind of subject (one look, on
   });
 });
 
-/** The keyboard's own UI: the reading's marks (WDA) or idb's band's nodes — the union, which the scroll read alone asks. */
 describe('owns — the keyboard\'s own UI, the union of the reading\'s marks and idb\'s band', () => {
   const KEY = node({ role: 'button', label: 'Q', rect: { x: 4, y: 600, width: 36, height: 46 } });
   const ROW = node({ role: 'button', label: 'row', rect: { x: 0, y: 400, width: 402, height: 50 } });
@@ -222,7 +201,6 @@ describe('owns — the keyboard\'s own UI, the union of the reading\'s marks and
 
 describe('readingLine — asked of the reading at most once, and only when asked', () => {
   const BAND = { x: 0, y: 1285, width: 1080, height: 935 };
-  /** A hand-made reading that counts its own asks. */
   const counting = (cover: KeyboardCover | undefined, corroborated: boolean) => {
     const asked = { cover: 0, corroborated: 0 };
     const reading = {
@@ -267,24 +245,8 @@ describe('readingLine — asked of the reading at most once, and only when asked
 });
 
 /**
- * ONE KEYBOARD LINE for the pixel assert and `scroll_until`. Each asks the position of its read's look
- * (ui-tree/look.ts#Look.keyboard): the pixel poll's (verify/pixel-poll.ts#overElement) over the adapter's whole reading
- * (ui-tree/look.ts#lookOn), the scroll read's — its judgement (interact/scroll-read.ts#judgeRead) and its stroke line
- * (#strokeLine) — over the read's `ofKeyboard` alone (scroll-read.ts#factsOf) — so the two verbs could part on the
- * band's line only if a position's `line` read the reading, or a tree carried both idb's band and WDA's marks (the one synthetic row of
- * the `line` table above where the pixel poll's exemption, `line`'s subject, is narrower than the scroll read's,
- * `owns`). Neither holds, and these pin both: `line` is the draw order's and the subject's alone, whatever the
- * reading; a band comes only with idb's flat list (draw-order.ts#drawOrder) and marks only from WDA's source
- * (adapters/wda-source.ts), so on each real keyboard tree the pixel poll's line for a node — `line(node)` — is the
- * scroll read's: none for a node it `owns`, else `line()`, the stroke line's when no reading's cover applies. Swept
- * 2026-10-16 over the 601 trees of corpus-r19 and the lab truth: 75 with a band, 57 with marks, none with both, no
- * node of any where the two differ. The reading's own question — the pixel poll's `overlapping` rects against the
- * scroll read's cover line — is not a position's and stays as ADR 0010 (pixel: any overlap) and the floating-Gboard
- * note's stated cost (scroll_until: full-width cut) decide.
- * These MODEL each verb's exemption on a position (the scroll read's as `owns(n) ? none : line()`); that the verbs
- * take it there — overElement passing its element as `line`'s subject, judgeRead exempting through `owns` — is pinned
- * through the verbs themselves in tests/interact/keyboard-line-agreement.test.ts.
- * docs/adr/0006-idb-keyboard-band-is-a-keyboard-line.md
+ * These model each verb's exemption on a position; that the verbs take it there is pinned in
+ * tests/interact/keyboard-line-agreement.test.ts.
  */
 describe('one line for the pixel assert and scroll_until — `line` reads no reading, and no tree has both a band and marks', () => {
   const fixture = async (name: string): Promise<string> => readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
@@ -297,9 +259,7 @@ describe('one line for the pixel assert and scroll_until — `line` reads no rea
   it.each(trees)('%s: one source only, and every node\'s pixel line is the scroll read\'s as a position models it (owns ? none : line())', async (_name, source, read) => {
     const tree = await read();
     const order = sceneOf(tree).order;
-    // As the pixel poll builds its look: the adapter's whole reading (lookOn).
     const pixelLook = lookOn(new FakeAdapter({ s: tree }, 's'), tree);
-    // As the scroll read builds its look: the reading's `ofKeyboard` alone (scroll.ts hands the round's reading's to the read).
     const { ofKeyboard } = pixelLook.reading;
     const scrollLook = lookAt(tree, { ofKeyboard });
     const nodes = every(tree);
@@ -327,12 +287,6 @@ describe('one line for the pixel assert and scroll_until — `line` reads no rea
   });
 });
 
-/**
- * The structural guarantee the one line rests on, over every committed raw iOS capture: idb's parser marks the flat
- * list (the only tree draw order reads a band off) and never a node `ofKeyboard`; WDA's parser marks keyboard nodes
- * and never a node `flatList`. A parser that one day sets both would put a band and marks in one tree — the one case
- * the pixel assert and scroll_until's read exempt the keyboard's own UI differently (the describe above).
- */
 describe('no parser gives one tree both idb\'s flat list and WDA\'s keyboard marks — every committed raw capture', () => {
   const FIXTURES = new URL('../fixtures/', import.meta.url);
   const json = async (file: string): Promise<Record<string, unknown> | unknown[]> => JSON.parse(await readFile(new URL(file, FIXTURES), 'utf8'));

@@ -1,17 +1,7 @@
 import { ANDROID, IOS, keys, type KnownFile } from './known.js';
 
-// The bars family's ratchet (fixtures/apps/cells/bars.json): bands, pinned-bar, tabbar-floating, tabbar-dense (iOS only),
-// tabbar-hidden-push (iOS only) and fab, their rows chosen by each target's measured geometry (golden-spec/bars.ts, edges.ts, base.ts).
-
-// The FAB host (calibration.json #24): averi's reading, accepted in round 13, is that the transparent full-width host
-// holding only the FAB is a cover over everything in its band — a target beside the FAB is refused, its colour fails
-// closed naming the host, and scroll_until strokes three times to clear it. Red by design until that decision changes.
 const FAB_HOST = 'residual:accepted (round 13: the FAB host layer is a cover)';
 const FAB_STROKES = ['adb shell input swipe 540 1406 540 352 1056', 'adb shell input swipe 540 1406 540 352 1056', 'adb shell input swipe 540 444 540 1110 667'];
-
-// tabbar-floating F on Android, far below the fold in a Compose scroll view, is in no uiautomator dump (only what is
-// visible to the user is): its capture records it unlisted (TargetTruth.listed), so its tap timing out, its colour
-// assert not finding it and R-stroke judged by the strokes sent for it are all green (target-contract.ts#unlistedBy).
 
 export const bars: KnownFile = {
   family: 'bars',

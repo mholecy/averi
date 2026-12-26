@@ -7,16 +7,6 @@ import { admitted, parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-/**
- * `scroll_until` on the strip between a FLOATING keyboard's panel and its band, over the lab's real capture
- * (form-keyboard-floating, uiautomator, emulator-5554, API 33, Gboard floating): the panel `[71,1092][1008,1884]`, the
- * band `[0,2088][1080,2220]`, the pinned submit `[55,1928][1025,2060]` wholly in the 204-px gap between them — drawn,
- * and tapped there by the capture's probe. The keyboard is served as the device gave it (the window state's band, the
- * IME window's real touchable region), so the cover comes from the reading, not from a hand-built one; every read
- * serves the same tree and no stroke moves anything (the bar is pinned).
- * docs/bugs/2026-10-16-lab-android-scroll-until-refuses-the-submit-between-a-floating-keyboard-and-its-strip.md
- */
-
 const CAPTURE = '../fixtures/truth/android-averi_lab-api33/form-keyboard-floating';
 const XML = readFileSync(new URL(`${CAPTURE}.xml`, import.meta.url), 'utf8');
 const IME = JSON.parse(readFileSync(new URL(`${CAPTURE}.ime.json`, import.meta.url), 'utf8')) as { shown: { touchable: string } };
@@ -24,16 +14,12 @@ const BAND: Rect = { x: 0, y: 2088, width: 1080, height: 132 };
 const SUBMIT = 'id:"lab.form-keyboard-floating.submit"';
 const SUBMIT_BOUNDS = 'bounds="[55,1928][1025,2060]"';
 const FAST = { eyes: NO_EYES, maxSwipes: 4, timeoutMs: 2_000, settleMs: 1 };
-/**
- * The straddling submit's failure as worded with no gap rule, verbatim: the gap judgement is dropped, never worded.
- */
 const STRADDLING =
   'scroll_until id:"lab.form-keyboard-floating.submit" failed after 2 swipes (the last 2, swiping down, did not move it: content exhausted, or the swipes were not taken) — ' +
   'element in tree but never intersected the 1080x1092 screen above the soft keyboard over [71,1092][1008,1884] (last rect {"x":55,"y":1860,"width":970,"height":132}). ' +
   'The soft keyboard was up over [71,1092][1008,1884] in 3 of the 3 rounds read: in those, visibility was judged, and the swipe drawn, in the screen above it — ' +
   'to reach it with the keyboard down, hide it first (press_key back from the MCP tools; `dismissKeyboard: true` on the fill before this step in a flow) and scroll again';
 
-/** The capture served unchanged, or with nodes edited (`submitAt` moves the submit, `moved` edits any other attribute text, each once) and the region replaced (`region`). */
 function floating({ submitAt, moved = [], region = IME.shown.touchable }: { submitAt?: string; moved?: readonly [from: string, to: string][]; region?: string } = {}) {
   const edits = submitAt === undefined ? moved : [...moved, [SUBMIT_BOUNDS, `bounds="${submitAt}"`] as const];
   const xml = edits.reduce((x, [from, to]) => {
@@ -42,7 +28,6 @@ function floating({ submitAt, moved = [], region = IME.shown.touchable }: { subm
   }, XML);
   const fake = new FakeAdapter({ s: parseDump(xml) }, 's');
   fake.viewportSize = { width: 1080, height: 2220 };
-  // The witness answers shown when asked: a test that pins it unasked counts its queries.
   const keyboard = fake.attachKeyboard({ state: 'shown', frame: BAND }, 'shown');
   keyboard.panelsAnswers.current = admitted(BAND, { witness: 'shown', region: parseTouchableRegion(region) });
   return { fake, keyboard };
@@ -117,4 +102,3 @@ describe('scroll_until on the gap between a floating keyboard\'s panel and its b
     expect(message).toContain('never intersected the 1080x1092 screen above the soft keyboard over [71,1092][1008,2100]');
   });
 });
-

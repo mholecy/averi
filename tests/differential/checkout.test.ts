@@ -6,9 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { codeRoot } from '../../scripts/differential/checkout.js';
 
-// checkout.ts: the side a git ref names is a worktree under --worktrees. One found in place is used only when it is a
-// checkout of that commit — calibrate.ts and golden.ts would otherwise replay whatever it holds as the commit.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('codeRoot — a directory in place under the checkout name', () => {
@@ -41,14 +38,14 @@ describe('codeRoot — a checkout in place with changes of its own', () => {
     try {
       const repo = join(dir, 'repo');
       mkdirSync(join(repo, 'node_modules'), { recursive: true });
-      writeFileSync(join(repo, '.gitignore'), 'node_modules/\n'); // so node_modules is no change of the checkout
+      writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
       writeFileSync(join(repo, 'a.ts'), 'export const a = 1;\n');
       git('init', '-q', repo);
       git('-C', repo, 'add', '.');
       git('-C', repo, 'commit', '-q', '-m', 'x');
       const sha = git('-C', repo, 'rev-parse', 'HEAD');
       const { root } = codeRoot(repo, sha, 'cal', dir);
-      expect(codeRoot(repo, sha, 'cal', dir)).toEqual({ root }); // in place and clean (the linked node_modules not a change)
+      expect(codeRoot(repo, sha, 'cal', dir)).toEqual({ root });
       writeFileSync(join(root, 'a.ts'), 'export const a = 2;\n');
       expect(() => codeRoot(repo, sha, 'cal', dir)).toThrow(/with changes of its own \(M a\.ts\)/);
       git('-C', root, 'checkout', '--', 'a.ts');
@@ -78,9 +75,7 @@ describe('codeRoot — a directory in place inside another checkout', () => {
 describe('codeRoot — a git command that fails', () => {
   it("throws with git's own stderr: a side that cannot be checked out says why", () => {
     expect(() => codeRoot(ROOT, 'no-such-ref-at-all', 'cal', tmpdir())).toThrow(/^git -C .* rev-parse no-such-ref-at-all\^\{commit\}: .*no-such-ref-at-all/);
-    // an unknown SHA: git's own words (gitReason, its stderr), which the command line alone does not carry
     expect(() => codeRoot(ROOT, 'fffffff', 'cal', tmpdir())).toThrow(/^git -C .* rev-parse fffffff\^\{commit\}: fatal: .*unknown revision/);
-    // a worktree git cannot create (its directory under a plain file): git's reason, not a bare "Command failed"
     const dir = mkdtempSync(join(tmpdir(), 'averi-checkout-'));
     try {
       writeFileSync(join(dir, 'file'), '');

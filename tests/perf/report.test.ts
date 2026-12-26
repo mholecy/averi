@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { fmtMs, fmtSpread, reportTable, stallCells, stallLine, stallLines } from '../../scripts/perf/report.js';
 import type { OverallStalls, Summary } from '../../scripts/perf/stats.js';
 
-// report.ts: the D0 report's text — the table, and D26's stall columns and line. Strings written out by hand.
-
 describe('fmtMs / fmtSpread — the two number formats', () => {
   it('rounds a length to whole ms', () => {
     expect(fmtMs(382.5)).toBe('383');

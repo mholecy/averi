@@ -7,10 +7,8 @@ import type { CallResult, Run } from '../../../scripts/truth/batch/bounded.js';
 import { DOMAINS, decideRestore, TYPED_PY, typedMapOf } from '../../../scripts/truth/batch/ios-defaults.js';
 import { backup, LabSim } from '../../../scripts/truth/batch/ios-domains.js';
 
-// ios-defaults.ts's typed read (TYPED_PY) through the host's real python3 plistlib, on XML plists written here and on
-// two committed exports (the host's XML, the simulator's binary): the read the fakes of ios-domains-sim.test.ts stand
-// in for. Kept apart, in the normal suite only: it starts python3, which the mutation run's tests do not. Each run
-// bounded (spawnSync's timeout); no device.
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of
+// ios-domains-sim.test.ts.
 
 let dir: string;
 beforeEach(() => {
@@ -22,11 +20,9 @@ afterEach(() => {
 
 const plist = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n${body}\n</plist>\n`;
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
-/** The host's export of a domain not there (XML) and the simulator's (batch-13: a binary plist), as written. */
 const HOST_EXPORT = join(FIXTURES, 'defaults-host-export-missing-domain.plist');
 const SIM_EXPORT = join(FIXTURES, 'defaults-sim-export-missing-domain.plist');
 
-/** python3 -I -c TYPED_PY <file>: its exit and output. */
 function typedRead(name: string, text: string | Buffer): { code: number | null; out: string; err: string } {
   const file = join(dir, name);
   writeFileSync(file, text);
@@ -85,7 +81,6 @@ describe("TYPED_PY on the host's plistlib (batch-10: bool true read int 0 after 
   });
 
   it("batch-13: a backup over the simulator's export classifies as over the host's — empty, so `defaults read` is asked, and its not-found makes each domain absent", async () => {
-    /** The lab simulator whose every domain is not there, its export writing `exported`; plistlib the host's real one. */
     const backupOver = async (exported: string, sub: string) => {
       const asked: string[] = [];
       const run: Run = async (cmd, args): Promise<CallResult> => {
@@ -101,7 +96,6 @@ describe("TYPED_PY on the host's plistlib (batch-10: bool true read int 0 after 
           copyFileSync(exported, args[6]);
           return res(0);
         }
-        // batch-13: the simulator's words for a domain not there, byte for byte the host's.
         if (verb === 'read') return res(1, '', `Error: Domain '${domain}' not found.\n`);
         throw new Error(`no answer for ${cmd} ${args.join(' ')}`);
       };

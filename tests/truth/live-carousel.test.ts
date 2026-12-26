@@ -8,31 +8,19 @@ import type { LiveVerdict } from '../../scripts/truth/live-visibility.js';
 import { judged, noFirstState, rejudge, rejudgedResults, selectCases, summarize, type Case, type RunRecord } from '../../scripts/truth/live-cases.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-/**
- * The carousel group (T7a; scripts/truth/live-carousel.ts), no device: the drop hook and the pre-drag over recorder
- * fakes, and every case's judge over the group's synthetic record (tests/fixtures/live-android-carousel-d68-d59-synthetic.json:
- * the D68 and D59 live checks' replies and app states, its `note` says what is synthesized) and over that record bent
- * where a judge must say no — batch-9's false "fully visible" (D62), batch-11's strokes below the band (D59b),
- * batch-10's hedged bound (ADR 0021's D68 residual).
- */
-
 const FIXTURE = 'tests/fixtures/live-android-carousel-d68-d59-synthetic.json';
 const RECORD = JSON.parse(readFileSync(new URL(`../../${FIXTURE}`, import.meta.url), 'utf8')) as RunRecord;
-/** A recorded case that was launched (every carousel record: none SKIPped before its launch). */
 type Recorded = RunRecord['results'][number] & { launched: LabState };
 const recorded = (id: string): Recorded => structuredClone(RECORD.results.find((r) => r.id === id)!) as Recorded;
 const B10 = JSON.parse(readFileSync(new URL('../fixtures/d68-b10-recycler-convergence.json', import.meta.url), 'utf8')) as { runs: { reply: string }[] };
 const B11 = JSON.parse(readFileSync(new URL('../fixtures/d59b-b11-strokes.json', import.meta.url), 'utf8')) as {
   records: { leg: string; cell: string; swipes: { from: Point; to: Point; durationMs: number }[]; reply: string }[];
 };
-/** Batch-9's false pass (backlog D62): C 372 px past the clip. */
 const D62_FALSE_PASS = "Element id:lab.carousel-recycler-free.C fully visible after 2 swipes; its right edge lies on its scroll container's (66,380 948x234), and a probe swipe toward it moved nothing — nothing of it is cut there";
 
 const CASES = await selectCases({ platform: 'android', app: 'native', groups: ['carousel'] });
 const caseOf = (id: string): Case => CASES.find((c) => c.id === id)!;
-/** One recorded case judged by this checkout's judge. */
 const verdictOf = (r: Recorded) => judged(caseOf(r.id), { ...r, state: r.state! });
-/** `s` with C laid at app x `x` (948 wide, the clip's). */
 const withC = (s: LabState, x: number): LabState => ({ ...s, frames: { ...s.frames, C: { x, y: 380, width: 948, height: 234 } } });
 
 describe('SwipeHook and hookSwipes: averi\'s strokes logged, the Nth dropped and resolved as drawn', () => {
@@ -230,7 +218,6 @@ describe('the group\'s record rejudged: every case ok', () => {
 });
 
 describe('lv-d62-short: the recorded shape in both device states seen, a probe that carries 94 px or less of its 142, then a held reveal (T11)', () => {
-  /** The case's judge over a drop leg's record with the app's first carousel stroke since the call carrying `carry`. */
   const shortRecord = (carry: number) => {
     const r = recorded('lv-d62-drop');
     const [probe, ...rest] = r.state!.strokes!.filter((s) => s.view === 'carousel' && s.at > (r.launched.strokes ?? []).reduce((m, x) => Math.max(m, x.at), 0));
@@ -333,7 +320,6 @@ describe('lv-d62-drop-two: two reveals dropped, the hedge with C cut, then "call
 });
 
 describe('lv-t12-drop-first: the first probe after the pre-drag dropped (T12)', () => {
-  /** lv-d62-drop's record as lv-t12-drop-first: its first stroke dropped, the strokes after it sent. */
   const dropFirst = (strokes: readonly { from: number; to: number }[]): Recorded => {
     const r = { ...recorded('lv-d62-drop'), id: 'lv-t12-drop-first' };
     r.swipes = strokes.map((s, i) => ({ from: { x: s.from, y: 497 }, to: { x: s.to, y: 497 }, dropped: i === 0 }));
@@ -616,8 +602,6 @@ describe('the hedged ceiling: a run whose every judged unaimable leg ends hedged
     const { exitCode, lines, failures } = await run(legsRecord(UNAIMABLE_LEGS));
     expect(exitCode).toBe(1);
     const line = lines.find((l) => l.includes('hedged 3 of 3'));
-    // A21: its line, whole, is the run's one failure reason — what the standing lab batch names (the prose grep
-    // missed it).
     expect(failures).toEqual([line]);
     expect(line).toMatch(/^MISMATCH \(hedged ceiling\): hedged 3 of 3 judged unaimable leg\(s\)/);
     expect(line).toMatch(/ADR 0021/);
@@ -650,7 +634,6 @@ describe('the hedged ceiling: a run whose every judged unaimable leg ends hedged
   it('fewer than 3 judged legs: LOUD, no pass claimed, the exit untouched — even all hedged; a SKIPped leg is not judged', async () => {
     const two = await run(legsRecord(['lv-d62-control', 'lv-d68-launch'], ['lv-d62-control', 'lv-d68-launch']));
     expect(two.exitCode).toBe(0);
-    // A21: its LOUD is no failure reason.
     expect(two.failures).toEqual([]);
     expect(two.lines[1]).toBe('# Live golden: 2 cases, 2 ok, 1 loud, 0 mismatches (0 not known), 0 skipped');
     expect(two.lines).toContain('LOUD (hedged ceiling): hedged 2 of 2 judged unaimable leg(s) — fewer than 3 judged, the ceiling unjudged (no pass claimed)');
@@ -708,15 +691,9 @@ describe('the hedged ceiling: a run whose every judged unaimable leg ends hedged
   });
 });
 
-/**
- * T13: what the mutation run (scripts/mutation/scope.json) found no test holding — the cases as the device runs them
- * (the case table's toStrictEqual and the `says` test pin the case data itself: a changed case fails here first, by
- * design), each premise's guard against a state or log that lacks what it reads, and the words of every verdict.
- */
 describe('the carousel group\'s cases and verdicts, held (T13)', () => {
   const C = (cell: string, direction: 'left' | 'right') => ({ tool: 'scroll_until', args: { selector: `id:lab.${cell}.C`, direction, fully: true } });
   const READS = { swipes: {}, late: false };
-  /** `judge` on `r`'s record with no stroke log at all, or with `replies` in place of its own. */
   const judgeWithoutLog = (judge: Case['judge'], r: Recorded, replies: string[] = r.replies) => judge(r.state!, replies, r.source, r.launched, r.after, undefined);
 
   it('each scroll_until case: its cell, its pre-drag, what it reads and drops, whether its SKIP fails the run, its calls', () => {

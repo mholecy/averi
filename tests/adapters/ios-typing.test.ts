@@ -3,13 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { IDB_TYPEABLE, idbTypingRefusal, typingPathOf, WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { refusalOf, type Typeable } from '../../src/adapters/typeable.js';
 
-/**
- * D43 (docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md, the D43 amendment): on a
- * project with the WDA tree source, what idb cannot type goes through WebDriverAgent's `/wda/keys`. The set it takes is
- * what batch-10's gate measured exact on iOS 27.0 (Latin, Greek, Cyrillic and Han letters of the BMP, common
- * punctuation, symbols and numbers, NBSP and U+202F); an emoji, a combining mark, a format character and every script
- * not measured stay refused.
- */
 const refused = (text: string, typeable: Typeable): string | undefined => refusalOf(text, typeable)?.match(/^cannot type (U\+[0-9A-F]{4,})/)?.[1];
 
 describe('typingPathOf: idb for every text idb can type, else WebDriverAgent', () => {
@@ -94,10 +87,6 @@ describe('WDA_TYPEABLE: idb\'s set and what the gate measured exact through /wda
   });
 });
 
-/**
- * Every refusal names a true remedy (Typeable.otherPath): idb's names the WDA tree source where WebDriverAgent types
- * the character, and no path where it does not; WDA's names none. The value is never quoted.
- */
 describe('the refusals\' remedies', () => {
   it('idb, a character /wda/keys types: names WebDriverAgent as the tree source, `auto` (the default) or `wda`', () => {
     const msg = refusalOf('Jan Šťastný', IDB_TYPEABLE)!;
@@ -142,11 +131,7 @@ describe('the refusals\' remedies', () => {
   });
 });
 
-// T4: the gate's own corpus. tests/fixtures/wda-keys-gate-b10-g2.json is batch-10's D43 gate record trimmed to what
-// the pin needs (averi-lab iPhone 17 simulator, iOS 27.0, WDA 16.1.7, form-basic's name field): each G2 value with its
-// category, the `/wda/keys` HTTP status and the app model's read-back after it; and batch-9's two D43 tries
-// (`b9`, the same simulator). latin … symbols are the gate's required categories (each exact: latin 3/3,
-// typographic 3/3, cyrillic 2/2, greek 2/2, cjk 2/2, symbols 2/2); spaces, emoji and combining were info only.
+// Each value was typed through /wda/keys and read back on the lab simulator (iOS 27.0, WDA 16.1.7).
 describe('WDA_TYPEABLE against the gate\'s measured corpus (batch-10 G2, batch-9 D43)', () => {
   interface Typed { value: string; category: string; keysHttp: number; readBack: string }
   const corpus = JSON.parse(readFileSync(new URL('../fixtures/wda-keys-gate-b10-g2.json', import.meta.url), 'utf8')) as {

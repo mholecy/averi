@@ -26,18 +26,7 @@ import {
 } from '../../src/verify/text-parity.js';
 import { Shot } from '../../src/verify/shot.js';
 
-/**
- * Every fixture here is the SHAPE MEASURED on the live payment form on
- * 2026-08-14 (android emulator + iPhone 17 simulator, read through averi's own
- * adapters), not an invented one. The shapes are the whole point: each of the
- * comparator's rules exists because one of these trees would otherwise produce
- * a false finding or hide a real one.
- *
- * Validation pairs pinned below, the type-size equivalent of color parity's
- * #CFCFD3-vs-#FDFDFD:
- *   CONTINUE      android ink 32px/1080 vs ios 36px/1206 →  0.74% apart → PASS
- *   top-bar title android ink 41px/1080 vs ios 40px/1206 → 12.63% apart → FAIL
- */
+/** The fixtures' shapes were measured on the live payment form (Android emulator, iPhone 17 simulator). */
 
 const n = (partial: Partial<UiNode>): UiNode => ({
   role: 'other',
@@ -49,11 +38,7 @@ const n = (partial: Partial<UiNode>): UiNode => ({
   ...partial,
 });
 
-/**
- * Height defaults to a REAL phone aspect (402x874pt / 1080x2348px, 2.174),
- * not a round 2x: the png scale is cross-checked against the window's own
- * aspect, so a fictional root would fail closed for the right reason.
- */
+/** The png scale is checked against the window's aspect, so the default height is a real phone's. */
 const root = (width: number, children: UiNode[], height = Math.round(width * 2.174)): UiNode =>
   n({ role: 'container', rect: { x: 0, y: 0, width, height }, children });
 
@@ -62,13 +47,6 @@ const text = (id: string | null, label: string, rect = { x: 0, y: 0, width: 100,
 
 const line = (text: string, h: number): OcrLine => ({ text, confidence: 1, x: 0, y: 0, w: 100, h });
 
-/**
- * What verify/capture.ts hands `ocrRegionsFor`: the tree, the png's size and
- * the ONE scale derived for them — through capture's own derivation. The
- * pixels are never read here (the recognizer gets the raw bytes), so the
- * image carries none; no device screen is passed, so these fixtures exercise
- * the tree fallback of the scale, as the comments on each test assume.
- */
 const frame = (tree: UiNode, pngWidth: number, pngHeight: number, screen?: DeviceScreen): MeasuredFrame =>
   measuredFrameFor(tree, sizeOnlyPng(pngWidth, pngHeight), screen);
 
@@ -85,8 +63,6 @@ const contract = (anchors: unknown[], extra: Record<string, unknown> = {}): Layo
 
 describe('renderedTextFromTree — what counts as rendered copy', () => {
   it('reads ALL nodes carrying the id, not just the first (measured: SwiftUI propagates one identifier to every leaf)', () => {
-    // The measured iOS amount field: the id matches three nodes and the
-    // placeholder sits on the SECOND. First-occurrence-wins would miss it.
     const tree = root(402, [
       n({ role: 'textfield', identifier: 'amount', value: null }),
       text('amount', 'Enter amount'),
@@ -96,8 +72,6 @@ describe('renderedTextFromTree — what counts as rendered copy', () => {
   });
 
   it('ignores the label of a non-text node — iOS authored a11y summaries are not rendered copy', () => {
-    // Measured: credit_select renders 'Select credit account' but exposes
-    // label 'To account'; comparing that label would be a phantom finding.
     const tree = root(402, [n({ role: 'button', identifier: 'credit', label: 'To account' })]);
     expect(renderedTextFromTree(tree, 'credit')).toEqual([]);
   });
@@ -148,8 +122,6 @@ describe('compareTextParity — the measured copy drift', () => {
     const r = compareTextParity(c, captures());
     expect(r.pass).toBe(false);
     expect(r.findings.map((f) => f.comparison)).toContain('android-vs-ios');
-    // Figma says 'Enter amount', so android is the wrong side — and the
-    // contract axis names it rather than leaving the reader to guess.
     const vsContract = r.findings.filter((f) => f.comparison === 'android-vs-contract');
     expect(vsContract).toHaveLength(1);
     expect(vsContract[0].detail).toContain('"0.00"');
@@ -167,9 +139,6 @@ describe('compareTextParity — the measured copy drift', () => {
   });
 
   it('OCR is preferred over the tree — the tree alone would call this row equal-and-empty', () => {
-    // Without OCR both trees would be compared: android '' vs ios 'Enter
-    // amount'. The point is the SOURCE the row reports, so the reader knows
-    // which question was answered.
     const caps = captures();
     const r = compareTextParity(c, caps);
     expect(r.rows[0].source).toBe('ocr');
@@ -219,12 +188,10 @@ describe('compareTextParity — type size, the validation pair', () => {
       ios: { tree: root(402, [text('a', 'NEXT')]), ocr: { byId: ocrMap({ a: [line('NEXT', 80)] }), pngWidth: 1206 } },
     });
     expect(r.rows[0].sizeDelta).toBeUndefined();
-    // The copy drift is still reported — only the height comparison is withheld.
     expect(r.findings.filter((f) => f.field === 'text')).toHaveLength(1);
   });
 
   it('zero ink on both sides reads 0% apart, never NaN — a NaN passed every tolerance and printed NaN% (A103)', () => {
-    // A box the recognizer rounds to 0 px high on both platforms: the same height, so 0% apart.
     const c = contract([{ id: 'dot', text: '.' }], { tolerance_size_pct: 1 });
     const r = compareTextParity(c, {
       android: { tree: root(1080, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 0)] }), pngWidth: 1080 } },
@@ -233,7 +200,6 @@ describe('compareTextParity — type size, the validation pair', () => {
     expect(r.rows[0].sizeDelta).toBe(0);
     expect(formatTextParity(r)).not.toContain('NaN');
     expect(r.pass).toBe(true);
-    // One side without ink against one with it stays a finding: 100% apart.
     const one = compareTextParity(c, {
       android: { tree: root(1080, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 0)] }), pngWidth: 1080 } },
       ios: { tree: root(402, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 9)] }), pngWidth: 1206 } },
@@ -255,8 +221,6 @@ describe('compareTextParity — type size, the validation pair', () => {
 
 describe('compareTextParity — dynamic anchors', () => {
   it('text_dynamic skips the literal comparison: locale formatting and node granularity both differ legitimately', () => {
-    // Measured: android splits the balance across two nodes ('1,121' + '.00')
-    // where iOS renders one ('1 121,00').
     const c = contract([{ id: 'balance', text_dynamic: true }]);
     const r = compareTextParity(c, {
       android: { tree: root(1080, [n({ identifier: 'balance', children: [text(null, '1,121'), text(null, '.00')] })]) },
@@ -314,8 +278,6 @@ describe('compareTextParity — the accessibility note', () => {
   });
 
   it('does NOT flag an authored summary that merely differs from the rendered copy — that is a design choice', () => {
-    // Measured iOS: the button renders 'CONTINUE' and is labelled
-    // 'Continue to summary'. Labelled is labelled; this must stay quiet.
     const c = contract([{ id: 'cta', text_dynamic: true }]);
     const r = compareTextParity(c, {
       ios: {
@@ -328,9 +290,6 @@ describe('compareTextParity — the accessibility note', () => {
 });
 
 describe('compareTextParity — the occlusion guard', () => {
-  // Measured 2026-09-18 (finportal, Slovak copy): OCR read `Prihlásiť sa` as
-  // `Prihlásit sa`, `Späť` as `Spät` — every such row was OCCLUDED while correct
-  // on the screenshot. The guard folds diacritics; the reported strings do not.
   it('a reading that lost its diacritics is READ, not OCCLUDED', () => {
     const c = contract([{ id: 'cta', text: 'Prihlásiť sa' }]);
     const r = compareTextParity(c, {
@@ -340,8 +299,6 @@ describe('compareTextParity — the occlusion guard', () => {
       },
     });
     expect(r.occluded).toHaveLength(0);
-    // Not OCCLUDED — and not a phantom copy-drift FAIL either:
-    // the row is OK with a note; the reported strings stay verbatim.
     expect(r.rows[0].verdict).toBe('OK');
     expect(r.findings).toEqual([]);
     expect(r.notes.some((n) => /diacritics/.test(n))).toBe(true);
@@ -360,8 +317,6 @@ describe('compareTextParity — the occlusion guard', () => {
     );
   });
 
-  // A combined row ('Ľubomír, účet'): its 'účet' part survives the UNREAD guard, so the drift check is reached. A
-  // single-part row is stopped before it — the guard's loose form has no misreadings (ADR 0025, residual R2).
   const misreadRow = (contracted: string, read: string, ios?: string) =>
     compareTextParity(contract([{ id: 'name', text: contracted }]), {
       android: { tree: root(1080, [text('name', contracted)]), ocr: { byId: ocrMap({ name: [line(read, 30)] }), pngWidth: 1080 } },
@@ -470,18 +425,14 @@ describe('compareTextParity — the occlusion guard', () => {
     const r = compareTextParity(c, {
       android: {
         tree: root(1080, [text('cta', 'CONTINUE')]),
-        // What the recognizer saw through the keyboard drawn over the button.
         ocr: { byId: ocrMap({ cta: [line('0', 30), line('.', 30)] }), pngWidth: 1080 },
       },
     });
     expect(r.occluded).toHaveLength(1);
     expect(r.rows[0].verdict).toBe('OCCLUDED');
     expect(r.pass).toBe(false);
-    // The whole point: a covered anchor must NOT be dispatched as copy drift.
     expect(r.findings).toHaveLength(0);
     expect(formatTextParity(r)).toContain('NOT compared as drift');
-    // The cause is NOT asserted: the identical signal is produced by text at
-    // unreadable contrast, which is a finding rather than substrate.
     expect(formatTextParity(r)).toContain('unreadable contrast');
     expect(r.occluded[0].covered.android).toContain('cause not determined');
   });
@@ -495,8 +446,6 @@ describe('compareTextParity — the occlusion guard', () => {
   });
 
   it('stays quiet on a PARTIAL mismatch — OCR merges lines a tree keeps separate', () => {
-    // The measured android debit card: six separate text nodes, read back as
-    // one run. Requiring every string to survive would fire on every card.
     const c = contract([{ id: 'debit', text_dynamic: true }]);
     const r = compareTextParity(c, {
       android: {
@@ -508,11 +457,6 @@ describe('compareTextParity — the occlusion guard', () => {
   });
 
   it('a COMBINED a11y label is READ, not OCCLUDED — the joining comma is never rendered', () => {
-    // Measured 2026-08-27 on user_settings.overview: accessibility.md §8 requires
-    // a multi-part row to expose ONE combined '{label}, {value}' node. The comma
-    // exists only in the label, so a literal containment test would mark every
-    // such row UNREAD — and OCCLUDED WITHHOLDS the row from copy drift, silently
-    // suppressing the very check the guard exists to protect.
     const c = contract([{ id: 'profile_row_6', text_dynamic: true }]);
     const r = compareTextParity(c, {
       android: {
@@ -526,15 +470,10 @@ describe('compareTextParity — the occlusion guard', () => {
     });
     expect(r.occluded).toHaveLength(0);
     expect(r.rows[0].verdict).not.toBe('OCCLUDED');
-    // ...and the row stays subject to copy comparison rather than withheld.
     expect(formatTextParity(r)).not.toContain('NOT compared as drift');
   });
 
   it('a product row whose toggle state is in the label is COMPARED, not withheld', () => {
-    // The device shape of finding 3: ', visible' names a toggle GRAPHIC, so
-    // that part can never be read — and were the whole joined string to have
-    // to survive, the row would be withheld from copy drift, the exact harm
-    // this guard exists to prevent.
     const c = contract([{ id: 'product_row_4', text_dynamic: true }]);
     const r = compareTextParity(c, {
       android: {
@@ -561,9 +500,6 @@ describe('compareTextParity — the occlusion guard', () => {
 
 describe('compareTextParity — regressions found in review', () => {
   it('an id on a container AND its text child is read ONCE, not once per ancestor', () => {
-    // findBySpec returns ancestors and their matching descendants, so walking
-    // every match would double-count the leaf and report
-    // 'Enter amount Enter amount' as a copy drift.
     const nested = root(402, [
       n({ role: 'container', identifier: 'amount', children: [text('amount', 'Enter amount')] }),
     ]);
@@ -571,15 +507,8 @@ describe('compareTextParity — regressions found in review', () => {
   });
 
   it('a React Native <Text> read through WDA is ONE string, not "Prihlásenie Prihlásenie" (2026-10-08)', async () => {
-    // The real capture (MyPort login, iPhone 17, WDA, 2026-10-07): WDA
-    // reports the <Text> as a StaticText `login_title` holding one
-    // unidentified StaticText with the identical label, value and rect. A
-    // walk that read both and joined them would make the tree fallback (no
-    // OCR) report android-vs-ios and ios-vs-contract drift that is not on
-    // screen. The adapter drops the echo (wda-source.ts#isTextEcho).
     const ios = parseWdaSource(await readFile(new URL('../fixtures/wda-source-myport-login-no-keyboard.json', import.meta.url), 'utf8'));
     expect(renderedTextFromTree(ios, 'login_title')).toEqual(['Prihlásenie']);
-    // Android's uiautomator reports the same <Text> as one TextView.
     const android = root(1080, [text('login_title', 'Prihlásenie', { x: 97, y: 782, width: 886, height: 64 })]);
     const r = compareTextParity(contract([{ id: 'login_title', text: 'Prihlásenie' }]), { android: { tree: android }, ios: { tree: ios } });
     expect(r.findings).toEqual([]);
@@ -587,8 +516,6 @@ describe('compareTextParity — regressions found in review', () => {
   });
 
   it('a platform whose tree carries no rendered copy is UNREAD, never compared as ""', () => {
-    // The normal iOS shape on the tree source. Comparing it as '' would
-    // dispatch two confident phantom findings on every non-macOS host.
     const c = contract([{ id: 'cta', text: 'CONTINUE' }]);
     const r = compareTextParity(c, {
       android: { tree: root(1080, [text('cta', 'CONTINUE')]) },
@@ -601,8 +528,6 @@ describe('compareTextParity — regressions found in review', () => {
   });
 
   it('the UNREAD guard tolerates textAllCaps: tree "Continue" vs rendered "CONTINUE"', () => {
-    // Android's AccessibilityNodeInfo reports the UNTRANSFORMED text, so a
-    // case-sensitive survival test would fail every Material caps button.
     const c = contract([{ id: 'cta', text: 'CONTINUE' }]);
     const r = compareTextParity(c, {
       android: { tree: root(1080, [text('cta', 'Continue')]), ocr: { byId: ocrMap({ cta: [line('CONTINUE', 30)] }), pngWidth: 1080 } },
@@ -625,19 +550,13 @@ describe('compareTextParity — regressions found in review', () => {
   it('clamps an anchor hanging off the png instead of measuring ink in a silently clipped crop', () => {
     const c = contract([{ id: 'cta', text: 'X' }]);
     const tree = root(402, [n({ identifier: 'cta', rect: { x: -10, y: 800, width: 100, height: 100 } })]);
-    // scale 3: raw region would be x -30 .. 270, y 2400 .. 2700 against a 2622-tall png.
     expect(ocrRegionsFor(c, frame(tree, 1206, 2622)).regions).toEqual([{ id: 'cta', x: 0, y: 2400, w: 270, h: 222 }]);
-    // Nothing on screen at all → omitted, so it surfaces as an OCR-less row.
     const off = root(402, [n({ identifier: 'cta', rect: { x: 0, y: 2000, width: 100, height: 100 } })]);
     expect(ocrRegionsFor(c, frame(off, 1206, 2622)).regions).toEqual([]);
   });
 });
 
 describe('compareTextParity — missing anchors and bad input', () => {
-  // Shares a validator with color parity's tolerance_de, so what needs pinning
-  // is that the message still names THIS comparator and THIS field — that
-  // specificity is why layout-contract leaves the tolerances `unknown` rather
-  // than typing them at load time.
   it.each([['10'], [0], [-1]])('a contract tolerance_size_pct of %j is rejected by name', (tol) => {
     const c = contract([{ id: 'cta', text: 'CONTINUE' }], { tolerance_size_pct: tol });
     expect(() =>
@@ -699,8 +618,6 @@ describe('ocrRegionsFor', () => {
   });
 
   it('THROWS rather than cropping by a width an off-viewport node inflated (2026-08-26)', () => {
-    // The measured shape: a modal sheet up, iOS keeping a sibling parked one
-    // screen to the right. Scaling by 804 would crop at 45% of the height.
     const c = contract([{ id: 'cta', text: 'APPLY' }]);
     const sheet = root(402, [
       n({ identifier: 'cta', rect: { x: 208, y: 791, width: 176, height: 44 } }),
@@ -708,23 +625,15 @@ describe('ocrRegionsFor', () => {
     ]);
     expect(ocrRegionsFor(c, frame(sheet, 1206, 2622)).regions).toEqual([{ id: 'cta', x: 624, y: 2373, w: 528, h: 132 }]);
 
-    // Same tree with the window itself inflated — no root to fall back on.
     const broken = root(804, [n({ identifier: 'cta', rect: { x: 208, y: 791, width: 176, height: 44 } })], 874);
     expect(() => ocrRegionsFor(c, frame(broken, 1206, 2622))).toThrow(/do not describe the same screen/);
   });
 });
 
 describe('textMeasurement(...).measure — the text table\'s per-leg measurement', () => {
-  /**
-   * These wordings are the text table's own, with exactly one emission site
-   * each; the run tests see them through the table. Reached as production
-   * reaches it — through `textMeasurement` with a supplied engine (the bare
-   * per-leg function is private); the no-engine case is the describe below.
-   */
   const c = contract([{ id: 'cta', text: 'CONTINUE' }]);
   const ios = root(402, [n({ identifier: 'cta', label: 'CONTINUE', rect: { x: 24, y: 780, width: 354, height: 44 } })]);
   const shot = Shot.ofPng(Buffer.from('png bytes'));
-  /** A leg's frame as the run hands it over: the settled bytes plus what the capture concluded (capture.ts#TreeFrame). */
   const leg = (measured: MeasuredFrame | Undecoded): TreeFrame => ({ shot, stability: 'settled', settledOver: 'screen', captures: 2, measured });
   const recording = (byId: Record<string, OcrLine[]> = { cta: [line('CONTINUE', 36)] }) => {
     const calls: OcrRegion[][] = [];
@@ -739,7 +648,6 @@ describe('textMeasurement(...).measure — the text table\'s per-leg measurement
 
   it('recognizes the opted-in anchors on the leg\'s own bytes, keyed by id, WITH the png width', async () => {
     const { engine, calls } = recording();
-    // Scaled by the device screen, so the scale has no caveat of its own to carry.
     const f = frame(ios, 1206, 2622, { width: 402, height: 874 });
     const got = await textMeasurement(c, { engine }).measure('ios', leg(f));
     expect(calls).toEqual([[{ id: 'cta', x: 72, y: 2340, w: 1062, h: 132 }]]);
@@ -789,8 +697,6 @@ describe('textMeasurement(...).measure — the text table\'s per-leg measurement
   it('carries the scale\'s own caveat AFTER the recognizer ran, once per platform', async () => {
     const { engine } = recording();
     const tree = root(100, [n({ identifier: 'cta', rect: { x: 10, y: 10, width: 40, height: 10 } })], 200);
-    // The device screen reads twice the tree — the whole-capture fact the
-    // table says once.
     const f = frame(tree, 200, 400, { width: 200, height: 400 });
     const { note } = ocrRegionsFor(c, f);
     expect(note).toMatch(/DEVICE screen/);
@@ -801,12 +707,6 @@ describe('textMeasurement(...).measure — the text table\'s per-leg measurement
 });
 
 describe('textMeasurement — the text table\'s one run-level decision', () => {
-  /**
-   * Both halves of the absent-engine policy in one value: the caveat the
-   * section prints before any leg, and the per-leg `measure` that then stands
-   * on tree evidence WITHOUT a note of its own — two things a caller would
-   * otherwise have to keep in step.
-   */
   const onHost = async (platform: string, body: () => void | Promise<void>) => {
     const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: platform, configurable: true });
@@ -844,7 +744,6 @@ describe('textMeasurement — the text table\'s one run-level decision', () => {
           'reads authored a11y labels rather than rendered copy.)',
       ]);
       expect(ocrUnavailableReason()).toContain('this host is linux');
-      // The leg does NOT repeat the caveat: the run said it once.
       const got = await run.measure('ios', leg(frame(ios, 1206, 2622)));
       expect(got).toEqual({ value: { tree: ios }, notes: [] });
     }));
@@ -929,13 +828,10 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
   });
 
   it('the pattern fold stays literal — it never widens the pattern', () => {
-    // A folded dash inside a class stays a literal hyphen, not a range.
     expect(evaluateOcrAssert({ match: '^[0–9]$' }, [line('5', 30)], 1080).pass).toBe(false);
     expect(evaluateOcrAssert({ match: '^1[0–9]$' }, [line('1-', 30)], 1080).pass).toBe(true);
-    // A folded ellipsis is three dots, not three of anything.
     expect(evaluateOcrAssert({ match: 'Loading…$' }, [line('Loading...', 30)], 1080).pass).toBe(true);
     expect(evaluateOcrAssert({ match: 'Loading…$' }, [line('Loadingabc', 30)], 1080).pass).toBe(false);
-    // Outside the fold the pattern still fails.
     expect(evaluateOcrAssert({ match: 'Payee’s name' }, [line("Payee's game", 30)], 1080).detail).toBe(
       `read "Payee's game"; vs /Payee’s name/ NO MATCH`,
     );
@@ -980,7 +876,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
     expect(r.detail).toContain('= (differs only in composed vs decomposed characters — the same letters, encoded differently)');
   });
 
-  // The folded pattern accepts only what the pattern accepted, modulo the fold.
   it.each([
     ['^[À-ž]+$', 'abc', false],
     ['^[À-ž]+$', 'X_Y', false],
@@ -1003,8 +898,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
     ['^[^’]$', 'x', true],
     ['^it’+s$', "it''s", true],
     ['(’)x\\1', "'x'", true],
-    // A lookaround sees the characters a folded literal stands for, so a
-    // pattern with one is not folded: these fail on the reading as read.
     ['(?<=Payee)’s', "Payee's", false],
     ["’(?<=')", "'", false],
     ['^(?<náme>é)\\k<náme>$', 'ee', true],
@@ -1067,7 +960,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
   it('letters without Latin combining marks are not folded: a Hangul or kana pattern still matches its reading', () => {
     expect(evaluateOcrAssert({ match: '^[가-힣]+$' }, [line('합계', 30)], 1080).pass).toBe(true);
     expect(evaluateOcrAssert({ match: '^が$' }, [line('か', 30)], 1080).pass).toBe(false);
-    // A Hangul range kept whole while the ellipsis beside it folds.
     expect(evaluateOcrAssert({ match: '^[가-힣]+…$' }, [line('합계...', 30)], 1080).pass).toBe(true);
   });
 
@@ -1099,8 +991,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
     ["^Payee's game$", 'Payee’s name'],
     ["^payee's", 'Payee’s name'],
     ['^Prihlasit$', 'PRIHLÁSIŤ'],
-    // A pattern that names a fold character itself, literally or by escape, is written as the screen reads: the
-    // reading is not folded for it — (?<!’) must still see the ’ the reading has.
     ['(?<!’)s$', 'x’s'],
     ['(?<!\\u2019)s$', 'x’s'],
     ['^[^\\u2019]+$', 'a’b'],
@@ -1119,11 +1009,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
 });
 
 describe('evaluateOcrAssert — a letter the recognizer reads as other characters, one way only', () => {
-  /**
-   * The readings measured on the lab app's text-sample (docs/bugs/2026-10-16-lab-ocr-assert-fails-on-slovak-l-caron-
-   * and-l-acute-the-recognizer-reads-as-other-letters.md): Vision reads Ľ/ľ, whose caron is drawn as an apostrophe
-   * beside the letter, as L' — and ĺ as í, on iOS with í's mark dropped too.
-   */
   it.each([
     ['Ľubomír Šťastný', "L'ubomír Stastný", "Ľ vs L', Š vs S, ť vs t"],
     ['Ľubomír Šťastný', "L'ubomír Sťastný", "Ľ vs L', Š vs S"],
@@ -1149,12 +1034,10 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
   });
 
   it('names a diacritics reason beside the misreading only when the reading dropped a mark of it', () => {
-    // Android read ĺ as í — the misreading as written, no mark lost: the letters reason alone.
     expect(evaluateOcrAssert({ text: 'Mäkčeň, dĺžeň a vokáň' }, [line('Mäkčeň, dížeň a vokáň', 30)], 1080).detail).toBe(
       'read "Mäkčeň, dížeň a vokáň"; vs expected "Mäkčeň, dĺžeň a vokáň" = (differs only in ĺ vs í — ' +
         'the recognizer does not tell a letter from the look-alike it is read as)',
     );
-    // iOS read it as i — the misreading with its mark dropped as well: both reasons.
     expect(evaluateOcrAssert({ text: 'dĺžeň' }, [line('dižeň', 30)], 1080).detail).toBe(
       'read "dižeň"; vs expected "dĺžeň" = (differs only in ĺ vs i — the recognizer does not tell a letter from the ' +
         'look-alike it is read as, nor a letter with diacritics from one without)',
@@ -1162,13 +1045,11 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
   });
 
   it.each([
-    // Never the reverse: an apostrophe or an í in the expectation is the copy's own.
     ['L', "L'"],
     ["L'Oréal", 'LOréal'],
     ["L'Oréal", 'ĽOréal'],
     ['dížeň', 'dĺžeň'],
     ['dížeň', 'dlžeň'],
-    // Only the letters measured — no other base letter, no other look-alike.
     ['Ďakujem', "D'akujem"],
     ['Ľubomír', "I'ubomír"],
     ['ĺ', 'l\''],
@@ -1192,11 +1073,6 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
 });
 
 describe('evaluateOcrAssert — a thousands separator the recognizer reads as nothing', () => {
-  /**
-   * Measured on the lab app's text-sample under iOS (docs/bugs/2026-10-16-lab-ios-ocr-assert-fails-on-an-amount-whose-
-   * nbsp-thousands-separator-the-recognizer-reads-as-nothing.md): Vision reads `1 234,56 €` (NBSP) as `1234,56 €` and
-   * `−12 345,00 EUR` (narrow NBSP) as `-12345,00 EUR`. A space may go missing only inside a grouped number.
-   */
   const SEPARATOR = 'the recognizer does not tell a thousands separator between digit groups from no space';
 
   it.each([
@@ -1205,9 +1081,7 @@ describe('evaluateOcrAssert — a thousands separator the recognizer reads as no
     ['Zostatok 1\u00a0234\u00a0567,00 €', 'Zostatok 1234 567,00 €', '1 234 567 vs 1234 567'],
     ['1 234 567', '1234567', '1 234 567 vs 1234567'],
     ['12 345,00', '12345,00', '12 345 vs 12345'],
-    // An astral character (two UTF-16 units) before each number: the groups are found by code point.
     ['\u{1F600}1 234 \u{1F600}5 678', '\u{1F600}1234 \u{1F600}5678', '1 234 vs 1234, 5 678 vs 5678'],
-    // Accepted (ADR 0025): a phone number in groups of three is a grouped number — the same digits in the same order.
     ['+421 905 123 456', '+421905123456', '421 905 123 456 vs 421905123456'],
   ])('passes %j read as %j, naming %s', (want, read, pairs) => {
     const r = evaluateOcrAssert({ text: want }, [line(read, 30)], 1080);
@@ -1226,22 +1100,18 @@ describe('evaluateOcrAssert — a thousands separator the recognizer reads as no
   });
 
   it.each([
-    // Never the reverse: a space the reading has and the copy lacks is not the copy's.
     ['1234', '1 234'],
-    // Not a grouped number: groups of other lengths, two numbers side by side, an IBAN's groups of four, words.
     ['12 34', '1234'],
     ['1 2345', '12345'],
     ['1234 567', '1234567'],
     ['12 34 567', '12 34567'],
     ['1 234 56', '1234 56'],
     ['12 345 6', '123456'],
-    // A fraction's digits after a decimal mark, then another number: no grouped number.
     ['1,234 567', '1,234567'],
     ['0.123 456', '0.123456'],
     ['SK31 1200 0000', 'SK3112000000'],
     ['ab 123', 'ab123'],
     ['a b', 'ab'],
-    // The digits still count, and in order.
     ['1 234', '1243'],
     ['1 234,56', '1 23456'],
   ])('%j read as %j still fails', (want, read) => {
@@ -1258,11 +1128,6 @@ describe('evaluateOcrAssert — a thousands separator the recognizer reads as no
 });
 
 describe('measureOcrAssert — the ocr assert\'s one measurement, every "not read" failing closed', () => {
-  /**
-   * The crop → recognize → region error → verdict chain: its unread sentences
-   * must not drift from fail-closed.ts. Each is pinned whole here, on a
-   * measuredFrameFor fixture, with no poll around it.
-   */
   const cta = n({ identifier: 'cta', rect: { x: 24, y: 780, width: 354, height: 44 } });
   const input = (f = frame(root(402, [cta], 874), 402, 874, { width: 402, height: 874 })) => ({ rect: cta.rect, shot: Shot.ofPng(Buffer.from('png bytes')), measured: f });
   const reading = (result: Omit<OcrRegionResult, 'id'>): OcrEngine => ({
@@ -1330,7 +1195,7 @@ describe('measureOcrAssert — the ocr assert\'s one measurement, every "not rea
   });
 
   it('only the recognizer is caught: a fault of the measurement itself propagates, never dressed as an OCR reading', async () => {
-    // A pattern the schema refuses (83f99bb), handed in past it: the verdict's own compile throws.
+    // Handed in past the schema, which refuses it.
     await expect(measureOcrAssert(reading({ lines: [line('CONTINUE', 30)] }), input(), { match: '(' })).rejects.toThrow(SyntaxError);
   });
 
@@ -1345,7 +1210,6 @@ describe('measureOcrAssert — the ocr assert\'s one measurement, every "not rea
   });
 
   it('the frame\'s scale note rides along, BEFORE a fail-closed tail — the sentence always ends the detail', async () => {
-    // The device screen reads twice the tree: the scale carries a note.
     const tree = root(100, [n({ identifier: 'cta', rect: { x: 10, y: 10, width: 40, height: 10 } })], 200);
     const f = frame(tree, 200, 400, { width: 200, height: 400 });
     const note = f.scale.note!;
@@ -1384,26 +1248,15 @@ describe('formatTextParity', () => {
     expect(out).toContain('anchors checked: 1/1');
     expect(out).toContain('0.00');
     expect(out).toContain('TEXT FINDING(S)');
-    // The dispatch advice must keep copy drift a SPEC question first.
     expect(out).toContain('SPEC question');
   });
 });
 
 describe('survivesIn — the UNREAD guard predicate', () => {
-  // The four cases the 2026-08-27 report pins as acceptance. The last two
-  // matter as much as the first two: the guard's narrowness is deliberate, and
-  // a fix measured only by "the false positive stopped" cannot distinguish
-  // itself from disabling the check.
   it.each([
-    // The three product rows measured ON DEVICE 2026-08-27. Each fails the
-    // whole-string test for a reason no separator rule reaches: ', visible'
-    // describes a toggle GRAPHIC that renders no text at all, and OCR edits
-    // the remaining parts — dropping the space in '* 5433', and inserting a
-    // '€' it recognised from the leading currency avatar (an image).
     ['My Account, 5304826947468842, visible', 'My Account € 5304826947468842', true],
     ['My Account, * 5433, visible', 'My Account *5433', true],
     ['My Account CZK, * 5434, visible', 'My Account CZK *5434', true],
-    // The row the punctuation fix already closed — regression guard.
     ['Phone, +123 456 789 1', 'Phone +123 456 789 1', true],
     ['Full name, Arthur Dent', 'Full name Arthur Dent', true],
     ['CONTINUE', '', false],
@@ -1413,8 +1266,6 @@ describe('survivesIn — the UNREAD guard predicate', () => {
   });
 
   it('a combined label whose region read NOTHING is still UNREAD', () => {
-    // The real occlusion case must survive the parts rule: no part can be found
-    // in an empty reading, so a dialog over the row still reports honestly.
     expect(survivesIn('My Account, * 5433, visible', '')).toBe(false);
   });
 
@@ -1423,31 +1274,17 @@ describe('survivesIn — the UNREAD guard predicate', () => {
   });
 
   it('does not let a 1-2 character part vouch for the whole row', () => {
-    // 'Kč' is two characters and turns up in half the amounts on screen; a part
-    // that short is coincidence, not evidence the region was read.
     expect(survivesIn('Kč, 1 121,00', 'Kč')).toBe(false);
   });
 
   it('DOES let a 3-character part vouch — the floor is pinned from both sides', () => {
-    // The other half of the bound. Without this, MIN_PART_LENGTH could drift
-    // up to 6 and every test would stay green while the guard silently
-    // over-narrowed — docs/bugs/2026-08-27-user-settings-run-four-findings.md
-    // records the mutation at 2, 4 and 6, each failing.
+    // Bounds MIN_PART_LENGTH from above: docs/bugs/2026-08-27-user-settings-run-four-findings.md
     expect(survivesIn('Balance, CZK', 'Total CZK 1 121,00')).toBe(true);
   });
 
   it('ACCEPTED COST: a dialog over the value is read when the label part is legible', () => {
-    // Pinned as a limitation, not as a virtue. The parts rule cannot see
-    // PARTIAL occlusion of a combined row, and on a text_dynamic anchor no
-    // string comparison follows — so this shape passes silently where a
-    // whole-string test would fail loudly. Accepted because a WHOLLY covered
-    // region still has no survivor (the test below), because the same
-    // blindness exists for the two-node spelling of this row, and because a
-    // whole-string test's false positive would suppress the copy check on
-    // every combined row.
+    // A known limitation: partial occlusion of a combined row passes silently.
     expect(survivesIn('Notifications, On', 'Allow notifications from this app?')).toBe(true);
-    // The bound that makes it acceptable: cover the whole region and the guard
-    // still fires.
     expect(survivesIn('Notifications, On', '')).toBe(false);
   });
 
@@ -1461,7 +1298,6 @@ describe('survivesIn — the UNREAD guard predicate', () => {
   });
 });
 
-/** The message a call throws — the read-time half of a "one owner" comparison. */
 const thrownBy = (run: () => unknown): string => {
   try {
     run();
@@ -1471,11 +1307,6 @@ const thrownBy = (run: () => unknown): string => {
   throw new Error('expected a throw');
 };
 
-/**
- * The validator run/verify.ts asks BEFORE the legs: the exact message per
- * invalid field, nothing for a valid contract, and each message the very
- * string the comparator throws for the same field at read time.
- */
 describe('validateTextContract — the read-time diagnosis, without a capture', () => {
   it('a valid contract (text, text_dynamic true and false, a tolerance, an anchor not opted in) has no problems', () => {
     const c = contract(

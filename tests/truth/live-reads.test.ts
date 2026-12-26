@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Case, type CaseReads, selectCases } from '../../scripts/truth/live-cases.js';
 
-/**
- * What each group's cases declare they read (Case.reads, docs/adr/0044): every case the catalog can select, on both
- * platforms and both lab apps. A group's row is what the run loop inferred from `c.group` before A11. A case that
- * declares something else says why in EXCEPTIONS; `reads` lives on the case, so nothing else holds it to its group.
- */
 const DECLARED: Record<Case['group'], CaseReads | undefined> = {
   forms: undefined,
   dismissal: undefined,

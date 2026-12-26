@@ -13,14 +13,6 @@ import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
 import { IPHONE_17 } from '../helpers/pixels.js';
 
-/**
- * A row past its scroll view's clip, in idb's flat list (which lists no scroll view): `scroll-bounded`'s O `51,620 300x64`, a
- * control `Continue` just under the clip listed AFTER it whose top lies ABOVE O's top (a reading-order break, ADR 0015) and
- * which holds O's centre. The break excuses every node from Continue on as a cover, so `tap O` was `reachable` at the
- * centre — on Continue, and `Tapped O` fired it. A control that overlaps the target and holds its centre is a cover
- * whose order is not told whatever the break says: the eyes tell it (ADR 0024).
- * docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md
- */
 describe('a control listed after a target, past a reading-order break, that holds its centre is a cover whose order is not told', () => {
   const raw = async () => JSON.parse(await truth('scroll-bounded.idb.json')) as Record<string, unknown>[];
   const continueAt = (template: Record<string, unknown>, y: number): Record<string, unknown> => ({
@@ -41,13 +33,11 @@ describe('a control listed after a target, past a reading-order break, that hold
     const seen = drawOrder(t).exposure(o, IPHONE);
     expect(tagged(seen.covers)).toEqual([{ node: cont, order: 'untold', presented: false }]);
     expect(seen.centreCover?.node).toBe(cont);
-    // 656–684 is clear of Continue: 28 pt, a tap's piece.
     expect(seen.tapAt).toEqual({ point: { x: 201, y: 670 }, moved: true, piece: { x: 51, y: 656, width: 300, height: 28 } });
     const stop = sceneOf(t).standing(o, treeScreen(t), { of: 'stop' });
     expect(stop).toMatchObject({ kind: 'covered', remedy: { of: 'unordered' } });
   });
 
-  // A control listed after the target that holds its centre is untold in any listing in reading order, break or none.
   it('Continue 16,640 listed after O: its top is below O\'s, no break — a cover', async () => {
     const t = await tree('after', 640);
     const seen = drawOrder(t).exposure(byId(t, 'lab.scroll-bounded.O'), IPHONE);
@@ -65,7 +55,6 @@ describe('a control listed after a target, past a reading-order break, that hold
     const [o, cont] = [byId(t, 'lab.scroll-bounded.O'), byId(t, 'lab.scroll-bounded.continue')];
     const HEX = { overlap: '#1E88E5', own: '#1E88E5', other: '#E53935' };
     expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'over', ...HEX }])).exposure(o, IPHONE).covers).toEqual([]);
-    // …for every question of O, not only the tap's: the break excuses a peer seen under (`coversAfter` keeps none).
     expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'over', ...HEX }])).coversOf(o, IPHONE)).toEqual([]);
     const over = drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'under', ...HEX }])).exposure(o, IPHONE);
     expect(tagged(over.covers)).toEqual([{ node: cont, order: 'seenOver', presented: false }]);
@@ -99,18 +88,12 @@ describe('a control listed after a target, past a reading-order break, that hold
 });
 
 describe('over every iOS tree of the committed fixtures: the untold covers listed after their target', () => {
-  // Pinned: every target with a control listed after it whose order against it is not told, over the whole corpus — what the
-  // eyes are asked of because of a control listed after (a screenshot per plain stop; per tap where no piece is left clear).
-  // Without the rule (`coversAfter`) the break would excuse the cover of the idb ones but blur-menu's.
-  // blur-menu-stacked and blur-menu-unhidden (round 16's probes of ADR 0018 residual 9) list W and C under idb as
-  // blur-menu-grouped does.
   it('are scroll-bounded-footer\'s O, the grouped blur menus\' W, mp-native\'s chooser row_swift and its lab rebuild\'s S — and the pair a listing already gave', async () => {
     const untold: string[] = [];
     let judged = 0;
 
     for (const [file, tree] of await iosTrees()) {
       const nodes = [...everyNode(tree)];
-      // A node by its identifier or label, else by its role, rect and place in the walk (a bare wrapper).
       const describeNode = (n: UiNode): string =>
         n.identifier ?? n.label ?? `${n.role} ${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height} #${nodes.indexOf(n)}`;
       const screen = screenOf(tree);
@@ -125,42 +108,25 @@ describe('over every iOS tree of the committed fixtures: the untold covers liste
     expect(judged).toBeGreaterThan(4000);
     expect(untold).toEqual([
       'idb-modal-listed-before-content.json#0: accounts.detail.payment_type_sheet.row_swift under transactions.list.row_0',
-      // D84 (ADR 0015's D84 amendment): a nested run's later-listed sibling drawn over the target is an untold peer of
-      // any kind, not `drawn` — here the screen-sized wrapper and its child, the form's container listed after
-      // them over their bottom (neither is a target anyone taps: the same tap point, only the order's kind moves)…
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #14 under container 0,116 402x764 #17',
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #16 under container 0,116 402x764 #17',
       'blur-menu-grouped.idb.json#0: lab.blur-menu-grouped.W under lab.blur-menu-grouped.C',
       'blur-menu-stacked.idb.json#0: lab.blur-menu-stacked.W under lab.blur-menu-stacked.C',
       'blur-menu-unhidden.idb.json#0: lab.blur-menu-unhidden.W under lab.blur-menu-unhidden.C',
-      // the ungrouped menu: its rows listed between the targets, no break before C — untold without the rule too
       'blur-menu.idb.json#0: lab.blur-menu.W under lab.blur-menu.C',
       'blur-menu.wda.json: lab.blur-menu.W under lab.blur-menu.C',
       'chooser-over-list.idb.json#0: lab.chooser-over-list.S under lab.chooser-over-list.R',
       'form-keyboard.wda.json: container 0,0 402x874 #14 under container 0,116 402x764 #17',
       'form-keyboard.wda.json: container 0,0 402x874 #16 under container 0,116 402x764 #17',
       'scroll-bounded-footer.idb.json#0: lab.scroll-bounded-footer.O under lab.scroll-bounded-footer.continue',
-      // …and rn-banner's bare RN Views: each cover asked as a target (T's and U's, listed before their targets by their
-      // tops), and C under its cover listed after it — the run cannot tell which is on top; the eyes do (the
-      // golden's C).
       'rn-banner.wda.json: lab.rn-banner.T.cover under lab.rn-banner.T',
       'rn-banner.wda.json: lab.rn-banner.U.cover under lab.rn-banner.U',
       'rn-banner.wda.json: lab.rn-banner.C under lab.rn-banner.C.cover',
-      // A230: K's link is a real cover, over the row's centre; the links of the other rows miss it.
       'rn-row.wda.json: lab.rn-row.K under Zrušiť filter',
     ]);
   });
 });
 
-/**
- * The controls listed BEFORE a control target it overlaps, in a listing given in READING order (idb's flat list; a WDA
- * sibling run sorted by top — SwiftUI's), are covers of it when one holds its centre: the order does not say which is
- * drawn on top, and the cover's order is `untold` (ui-tree/cover.ts#CoverOrder) — as is an overlapping control listed after it (a cover by draw
- * order). A target pinned at the screen's bottom keeps its place on top; a run not sorted by top
- * keeps its order as draw order.
- * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
- * docs/adr/0015-flat-list-reading-order-break.md
- */
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const truth = async (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
 const idb = async (name: string) => parseIdbDescribeAll(await truth(name));
@@ -181,7 +147,6 @@ describe('a control listed before a control it partly overlaps, in a reading-ord
     expect(tagged(seen.covers).filter((c) => c.order !== 'drawn')).toEqual([{ node: w, order: 'untold', presented: false }]);
     expect(seen.centreCover?.node).toBe(w);
     expect(seen.tapAt).toBeUndefined();
-    // W is a cover, so what shows is already clear of it: nothing more to say of the part a tap may be aimed at.
     expect(seen.aimedClearOf).toEqual([]);
   });
 
@@ -219,9 +184,7 @@ describe('a control listed before a control it partly overlaps, in a reading-ord
     const seen = drawOrder(t).exposure(c, IPHONE);
     expect(tagged(seen.covers)).toEqual([{ node: toast, order: 'untold', presented: false }]);
     expect(seen.centreCover?.node).toBe(toast);
-    // The only piece of C clear of the toast, 400–440, lies on W down to 430: 10 pt left, under the 24 a tap needs.
     expect(seen.tapAt).toBeUndefined();
-    // …and says so: the part a sentence quotes (`largest`) is cut clear of W, which `shows` still counts.
     expect(seen.aimedClearOf).toEqual([w]);
     expect(seen.largest).toEqual({ x: 51, y: 430, width: 300, height: 10 });
     expect(seen.shows).toBeCloseTo(40 / 120);
@@ -241,7 +204,6 @@ describe('a control listed before a control it partly overlaps, in a reading-ord
     const t = parseIdbDescribeAll(JSON.stringify(MODAL.screens.chooser));
     const row = [...everyNode(t)].find((n) => n.label?.startsWith('Loan repayment'))!;
     const seen = drawOrder(t).exposure(row, IPHONE);
-    // SWIFT payment (45,453 312x52) holds its centre (201,461); To my account (45,397 312x52) its top 14 pt — both covers.
     expect(tagged(seen.covers).map(({ node: n, order }) => [n.label, order])).toEqual([
       ['To my account', 'untold'],
       ['SWIFT payment', 'untold'],
@@ -323,12 +285,6 @@ describe("the parsers mark a listing given in reading order (UiNode.readingOrder
   });
 });
 
-/**
- * THE ORDER SEEN (ui-tree/seen-order.ts): what a screenshot showed of two controls the listing does not order enters the
- * draw order as an input — a peer seen UNDER the target is no cover of it (nor a part a moved tap keeps clear of), a peer
- * seen OVER it stays a cover, its order `seenOver` instead of `untold`; an untold pair is today's.
- * docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
- */
 describe('the order a screenshot saw, handed to the draw order', () => {
   const HEX = { overlap: '#00897B', own: '#00897B', other: '#347937' };
   const trees = [
@@ -377,17 +333,11 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     expect(tagged(listed.covers)).toEqual([{ node: c, order: 'untold', presented: false }]);
   });
 
-  /**
-   * The peers listed before the target are in play when one of them holds its centre — any of them, the one seen under
-   * it too (reading-order.ts#peersOf): P1, holding T's centre, seen UNDER T is no cover; P2, over T's corner, seen OVER
-   * it stays the cover the eyes saw, not dropped with P1.
-   */
   it('P1 listed before T holding its centre, seen under it; P2 listed before T over its corner, seen over it: P2 a seenOver cover, P1 none', () => {
     const t = node({ role: 'button', identifier: 't', rect: { x: 51, y: 448, width: 300, height: 64 } });
     const p1 = node({ role: 'button', identifier: 'p1', rect: { x: 0, y: 460, width: 250, height: 40 } });
     const p2 = node({ role: 'button', identifier: 'p2', rect: { x: 300, y: 420, width: 100, height: 40 } });
     const root = { ...node({ role: 'container', rect: IPHONE, children: [p1, p2, t] }), readingOrder: true as const };
-    // The eyes' answers about T, from the peer's side and from T's, as a fake SeenOrder.
     const ofPeer = new Map<UiNode, 'over' | 'under'>([
       [p1, 'under'],
       [p2, 'over'],
@@ -411,7 +361,6 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const p1 = node({ role: 'button', identifier: 'p1', rect: { x: 0, y: 460, width: 250, height: 40 } });
     const p2 = node({ role: 'button', identifier: 'p2', rect: { x: 300, y: 420, width: 100, height: 40 } });
     const root = { ...node({ role: 'container', rect: IPHONE, children: [p1, p2, t] }), readingOrder: true as const };
-    // The eyes answered of P1 only (seen under T); P2 is absent from the fake SeenOrder.
     const seen: SeenOrder = {
       ownWrappers: () => [],
       between(a, b) {
@@ -424,12 +373,6 @@ describe('the order a screenshot saw, handed to the draw order', () => {
   });
 });
 
-/**
- * idb's TOP BAR against its content in reading order (reading-order.ts#peersOf, `contentFrom`; ADR 0004, chrome before
- * content): the bar's controls are no peers whose order is untold — of a content row scrolled under them, nor, for a
- * bar control, a content row listed after it, which the draw order judges (drawn over it when it reaches past the bar's
- * band).
- */
 describe('idb\'s top bar and its content: no reading-order peers of each other', () => {
   const el = (identifier: string, rect: UiNode['rect'], role = 'button'): UiNode => node({ role, identifier, rect });
   const flat = (...children: UiNode[]): UiNode => node({ role: 'application', rect: IPHONE_17.box, flatList: true, readingOrder: true, children });

@@ -4,11 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { probeRecognizer } from '../../scripts/differential/ocr-probe.js';
 
-/**
- * The harness's own Vision probe compiles like src/verify/ocr.ts#compileRecognizer (D15): on per-BUILD source and
- * staging paths (pid + a random suffix — a pid is reused across sandboxes sharing a temp dir), and a failed compile
- * leaves neither behind. Rename is the only publishing step.
- */
+/** A pid is reused across sandboxes sharing a temp dir, so the staging path needs the random suffix too. */
 describe('probeRecognizer — per-build staging (D15)', () => {
   const onDarwin = async (body: () => Promise<void>) => {
     const real = Object.getOwnPropertyDescriptor(process, 'platform')!;

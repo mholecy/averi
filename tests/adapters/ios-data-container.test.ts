@@ -5,13 +5,12 @@ import * as fsp from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONTAINER_METADATA, FRESH_CONTAINER_DIRS, isAppDataContainer, resetDataContainer } from '../../src/adapters/ios-data-container.js';
 
-// readdir passed through, so a test can list an entry that is gone by the time it is removed.
+// Passed through, so a test can list an entry that is gone by the time it is removed.
 vi.mock('node:fs/promises', async (actual) => {
   const m = await actual<typeof import('node:fs/promises')>();
   return { ...m, readdir: vi.fn(m.readdir) };
 });
 
-/** Every path under `dir`, relative, directories with a trailing `/`, sorted. */
 async function tree(dir: string, prefix = ''): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(join(dir, prefix), { withFileTypes: true })) {

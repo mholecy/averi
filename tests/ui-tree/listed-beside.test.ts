@@ -4,8 +4,6 @@ import type { Cover } from '../../src/ui-tree/cover.js';
 import { linkOnRow, mayBeWrapper, ownContent, ownContentText, ownWrapper } from '../../src/ui-tree/listed-beside.js';
 import { node } from '../helpers/fake.js';
 
-// The shapes alone (ui-tree/listed-beside.ts), each bound from both sides; what the pixels then say:
-// tests/verify/eyes-listed-beside.test.ts.
 const SCREEN: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const run = (children: UiNode[], over: Partial<UiNode> = {}, root: Partial<UiNode> = {}): UiNode =>
@@ -58,7 +56,6 @@ describe('ownWrapper: a bare sibling that holds the target, to within rounding',
 });
 
 describe('linkOnRow: a row\'s own link, listed after it', () => {
-  // rn-row's T: the row 32 dp tall, a 44-dp link on it, 16 px past its top and 17 past its bottom.
   const ROW = rect(73, 616, 935, 88);
   const LINK = rect(800, 600, 175, 121);
   const row = (r = ROW, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 't', rect: r, ...more });
@@ -126,7 +123,6 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
 });
 
 describe('mayBeWrapper: a bare sibling that holds the target, or a named one on its own columns', () => {
-  // rn-wrapper's O: the wrapper starts 11 px below the header's top.
   const target = node({ role: 'button', identifier: 'o', rect: rect(73, 1529, 935, 121) });
   const slot = (r: Rect, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'o.slot', rect: r, ...more });
   const asked = (peer: UiNode, { beside = true, marked = true } = {}) => mayBeWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer, SCREEN.width * SCREEN.height);

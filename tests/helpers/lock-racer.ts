@@ -2,19 +2,14 @@ import { join } from 'node:path';
 import { acquireLock } from '../../scripts/mutation/lock.js';
 
 /**
- * One of two processes racing for scripts/mutation/lock.ts#acquireLock (tests/mutation/lock.test.ts): for each trial
- * it spins until that trial's wall-clock start, so both processes ask for the lock in the same millisecond. Trial i's
- * lock is `lock-<i>` in `dir`, which the test may have filled with a stale lock beforehand (a take-over race). What it
- * got is never released: on a busy host the other process may ask late, and would rightly get a lock let go by then.
- * Prints one JSON array: per trial, `held` or `refused`.
- *
- *   node --import tsx tests/helpers/lock-racer.ts <dir> <first start, wall ms> <trials> <every ms>
+ * What it takes is never released: on a busy host the other process may ask late, and would rightly get a lock let go
+ * by then.
+ * node --import tsx tests/helpers/lock-racer.ts <dir> <first start, wall ms> <trials> <every ms>
  */
 const [dir, firstStart, trials, everyMs] = process.argv.slice(2);
 const results: string[] = [];
 const spinUntil = (at: number): void => {
   while (Date.now() < at) {
-    // The start is a wall-clock date both processes share.
   }
 };
 for (let i = 0; i < Number(trials); i++) {

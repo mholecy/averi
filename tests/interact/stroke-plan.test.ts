@@ -15,65 +15,36 @@ import { node } from '../helpers/fake.js';
 import { refusal, sends } from '../helpers/rounds.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
 
-/**
- * `scroll_until`'s stroke plan through its interface (interact/stroke-plan.ts):
- * a read's facts and the course's direction in, the stroke as the driver sends it out — its scroll view, box, cover
- * and points — with the presented surface at its touch-down and the node a sent stroke touched down on. The stroke
- * decisions of a single read are asked here of the plan; what spans reads and the course (a turn, a failed read, a
- * remembered scroll view across the round's own reads) stays the round's to test
- * (tests/interact/scroll-rounds.test.ts).
- */
-
-/** The Pixel_3a's screen, the gesture box the tests stroke in. */
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
-/** BOX clear of the Pixel_3a's system bands: status [0,66), navigation [2154,2220) (card-tall.displays.txt). */
 const BANDED: Rect = { x: 0, y: 66, width: 1080, height: 2088 };
-/** Settings' list, measured: [0,737][1080,2154]. */
 const SETTINGS: Rect = { x: 0, y: 737, width: 1080, height: 1417 };
-/** mp-native Account Detail's transaction list, CLIP, running under the floating tab bar to the screen's bottom. */
 const LIST: Rect = { x: 0, y: 825, width: 1080, height: 1395 };
-/** The bar's host, measured: 66,1840 948x248, drawn after the list. */
 const BAR: Rect = { x: 66, y: 1840, width: 948, height: 248 };
 
-/** A clipping scroll container (Android's dialect) at `rect`, holding `children`. */
 const scroller = (rect: Rect, children: UiNode[] = []): UiNode => node({ role: 'container', rect: { ...rect }, clipsDescendants: true, children });
-/** A node drawn over what lies before it in the tree, at `rect`. */
 const cover = (rect: Rect, label = 'cover'): UiNode => node({ role: 'other', label, rect: { ...rect } });
-/** A screen of `children` in draw order. */
 const screenOf = (children: UiNode[], extra: Partial<UiNode> = {}): UiNode => node({ role: 'container', rect: { ...BOX }, ...extra, children });
-/** What the keyboard in these memories is hidden with: the back key. */
 const BACK: KeyboardRemedy = { dismissal: 'back' };
 
-/** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its scene and its largest scroller. */
 const factsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
   const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
   return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
 };
 
-/**
- * `tree`'s facts on a scene whose every point lies on a presented layer's surface — a sheet over the whole screen, as
- * ui-tree/standing.ts#Scene.presentedAt would answer for it: wherever a stroke would touch down, it would hold.
- */
 const sheetedFactsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
   const press = { surface: node({ role: 'other', rect: { ...BOX } }), reach: { ...BOX } };
   return { ...factsOf(tree), scene: new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => press : Reflect.get(target, key, receiver)) }) };
 };
 
-/** The memory after one read of `tree`: its keyboard up from `keyboardTop`, and the target when it found one. */
 const after = (tree: UiNode, { target, keyboardTop }: { target?: UiNode; keyboardTop?: number } = {}): StrokeMemory =>
   seeRead(startStrokes(), { facts: factsOf(tree), keyboard: keyboardTop === undefined ? undefined : { lineY: keyboardTop, remedy: BACK }, target });
 
-/** The plan of one read of `tree` for a stroke `toward`, at `reach`, over `gesture`: its answer (`StrokePlan`). */
 function planOn(tree: UiNode, toward: Direction, opts: { target?: UiNode; keyboardTop?: number; reach?: number; gesture?: Rect; usable?: Rect; gestureTop?: number } = {}) {
   return planStroke(after(tree, opts), { kind: 'full', toward, reach: opts.reach ?? 1, gesture: opts.gesture ?? BOX, read: { facts: factsOf(tree), target: opts.target }, ...(opts.usable !== undefined && { usable: opts.usable }), ...(opts.gestureTop !== undefined && { gestureTop: opts.gestureTop }) });
 }
 
-/**
- * The stroke a read target's plan refused to draw across a scroll view (`StrokeRefusal`'s `across`), its facts —
- * failing the test when it refused none.
- */
 function acrossOf(plan: StrokePlan): AcrossOnly {
   const refused = refusal(plan);
   if (refused?.of !== 'across') throw new Error(`the plan answered ${plan.of}, no stroke across`);
@@ -81,7 +52,6 @@ function acrossOf(plan: StrokePlan): AcrossOnly {
   return across;
 }
 
-/** The list alone, with `over` drawn after it — the screen's largest scroller, the target not read yet. */
 const listUnder = (list: Rect, over: Rect[] = []): UiNode => screenOf([scroller(list), ...over.map((r) => cover(r))]);
 
 describe('the points — the stroke the driver sends, made once by the plan', () => {
@@ -113,13 +83,12 @@ describe('room — a box under MIN_STROKE_BOX along the stroke is no stroke box:
     expect(sends(planOn(listUnder(strip), 'down')).box).toEqual(BOX);
     expect(sends(planOn(listUnder({ ...strip, y: 1898, height: 80 }), 'down')).box).toEqual({ ...strip, y: 1898, height: 80 });
     expect(sends(planOn(listUnder(strip), 'left')).box).toEqual(strip);
-    // Above a keyboard, only the part above it counts: 50 px of this one.
     expect(sends(planOn(listUnder({ x: 0, y: 1300, width: 1080, height: 600 }), 'down', { keyboardTop: 1350 }))).toMatchObject({ box: BOX, coverTop: 1350 });
   });
 
   it('met with the gesture box: a scroll view reaching past the screen is stroked in what of it the screen shows; one off the screen has no room', () => {
     expect(sends(planOn(listUnder({ x: 0, y: 242, width: 1080, height: 5000 }), 'down')).box).toEqual({ x: 0, y: 242, width: 1080, height: 1978 });
-    expect(sends(planOn(listUnder(SETTINGS), 'down', { keyboardTop: 1398 }))).toMatchObject({ box: SETTINGS, coverTop: 1398 }); // the box is the scroll view's; the stroke keeps clear of the cover
+    expect(sends(planOn(listUnder(SETTINGS), 'down', { keyboardTop: 1398 }))).toMatchObject({ box: SETTINGS, coverTop: 1398 });
     expect(sends(planOn(listUnder({ x: 0, y: 3000, width: 1080, height: 100 }), 'down')).box).toEqual(BOX);
     expect(sends(planOn(listUnder(SETTINGS), 'down', { keyboardTop: 700 })).box).toEqual(BOX);
   });
@@ -132,13 +101,10 @@ describe('room — a box under MIN_STROKE_BOX along the stroke is no stroke box:
     const inner = node({ role: 'button', identifier: 'inner', rect: { x: 66, y: 1500, width: 948, height: 40 } });
     const underTree = screenOf([scroller(SETTINGS, [scroller(under, [inner])])]);
     expect(sends(planOn(underTree, 'up', { target: inner })).box).toEqual(under);
-    expect(sends(planOn(underTree, 'up', { target: inner, keyboardTop: 1398 }))).toMatchObject({ box: SETTINGS, coverTop: 1398 }); // the cover the stroke keeps clear of, with the box
+    expect(sends(planOn(underTree, 'up', { target: inner, keyboardTop: 1398 }))).toMatchObject({ box: SETTINGS, coverTop: 1398 });
   });
 });
 
-// A152: the room a box has for a stroke, and the floor it is held to, measured in one place — the judgement of room
-// (`roomIn`) and a named scroll view's lack of it (the plan's `noRoom` refusal, said by scroll-text.ts) both take it
-// whole.
 describe('the measure — a box\'s room along a stroke above a line: the side measured, its length, the floor it needs, the line when it is the reason', () => {
   const KEYS = { lineY: 0, remedy: BACK };
   const keysAt = (lineY: number) => ({ ...KEYS, lineY });
@@ -151,7 +117,6 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     expect(roomAlong(TALL, 'down', keysAt(1400))).toEqual({ side: 'height', room: 400, floor: 80 });
     expect(roomAlong(TALL, 'down', keysAt(1100))).toEqual({ side: 'height', room: 100, floor: 80, line: keysAt(1100) });
     expect(roomAlong(TALL, 'up', keysAt(1060))).toEqual({ side: 'height', room: 60, floor: 80, line: keysAt(1060) });
-    // A line above its top leaves none — 0, not a negative length.
     expect(roomAlong(TALL, 'down', keysAt(900))).toEqual({ side: 'height', room: 0, floor: 80, line: keysAt(900) });
   });
 
@@ -161,27 +126,17 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     expect(roomAlong(NARROW, 'right', keysAt(1100))).toEqual({ side: 'width', room: 60, floor: 80 });
     expect(roomAlong(NARROW, 'right', keysAt(424))).toEqual({ side: 'width', room: 60, floor: 80 });
     expect(roomAlong(NARROW, 'left', keysAt(423))).toEqual({ side: 'height above the line', room: 23, floor: 24, line: keysAt(423) });
-    // Wholly below the line: none of it above.
     expect(roomAlong(TALL, 'left', keysAt(700))).toEqual({ side: 'height above the line', room: 0, floor: 24, line: keysAt(700) });
-    // A line touching a thin box's bottom cuts it — 20 above it, under 24; with no line the thin box keeps its width.
     const THIN: Rect = { x: 0, y: 1700, width: 1080, height: 20 };
     expect(roomAlong(THIN, 'right', keysAt(1720))).toEqual({ side: 'height above the line', room: 20, floor: 24, line: keysAt(1720) });
     expect(roomAlong(THIN, 'right', keysAt(1721))).toEqual({ side: 'width', room: 1080, floor: 80 });
-    // A box with no height holds no line, whatever lies below it — and a line below it is no reason: said as the
-    // width, 0 of it, as no box is (below), never a height above a line there is none of. No caller hands roomAlong one
-    // (adapters/types.ts#rectIntersection meets boxes only with area, and a sideways stroke's lane keeps the box's
-    // height): this pins the measure's own choice, so the flat box can never be judged roomy.
     const FLAT: Rect = { x: 0, y: 1700, width: 1080, height: 0 };
     expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'width', room: 0, floor: 80 });
     expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'width', room: 0, floor: 80 });
-    // A line cutting it at its top still is the reason.
     expect(roomAlong(FLAT, 'right', keysAt(1700))).toEqual({ side: 'height above the line', room: 0, floor: 24, line: keysAt(1700) });
   });
 
-  // A155: the floor follows from the side, so a measure (and the refusal that carries it whole) cannot pair them
-  // otherwise — the type says it, each floor a literal.
   it('the floor follows from the side: MIN_STROKE_BOX (80) along the stroke, TOUCH_SLOP (24) for a sideways stroke\'s line — no other pairing is a measure', () => {
-    // 60 % of a side under 80 is under twice TOUCH_SLOP: the literal is the derivation's.
     expect(MIN_STROKE_BOX).toBe(Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION)));
     // @ts-expect-error — the width's floor is MIN_STROKE_BOX, never TOUCH_SLOP
     const width: RoomMeasure = { side: 'width', room: 60, floor: TOUCH_SLOP };
@@ -208,9 +163,6 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
   });
 });
 
-// A89: a sideways stroke's room was judged on the width alone, so a told carousel wholly below the keyboard line had
-// room, and swipe.ts#swipeVectorAbove was handed a keyboard top above the box: the stroke ran 320 px into the IME, where
-// it may swipe-type into the focused field. A sideways stroke's line needs TOUCH_SLOP of the box above the keyboard.
 describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line needs TOUCH_SLOP of the box above the keyboard line', () => {
   const carousel = (rect: Rect): UiNode => screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...rect } })]);
   const BELOW: Rect = { x: 0, y: 1700, width: 1080, height: 180 };
@@ -225,7 +177,6 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
     const cut: Rect = { x: 0, y: 1200, width: 1080, height: 180 };
     expect(sends(planOn(carousel(cut), 'left', { keyboardTop: 1200 + TOUCH_SLOP }))).toMatchObject({ box: cut, coverTop: 1224, points: swipeVectorAbove(cut, 1224, 'left', 'content') });
     expect(sends(planOn(carousel(cut), 'left', { keyboardTop: 1200 + TOUCH_SLOP - 1 }))).toMatchObject({ box: BOX, coverTop: 1223 });
-    // A keyboard below it, or none, leaves it whole — however thin: its line lies inside it.
     const thin: Rect = { x: 0, y: 1200, width: 1080, height: 10 };
     expect(sends(planOn(carousel(thin), 'left', { keyboardTop: 1300 })).box).toEqual(thin);
     expect(sends(planOn(carousel(thin), 'left')).box).toEqual(thin);
@@ -253,7 +204,6 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
             expect(stroke.points.from.y, `${who}: ${said}`).toBeLessThan(stroke.coverTop!);
             expect(stroke.points.from.y, `${who}: ${said}`).toBeGreaterThanOrEqual(stroke.box.y);
           };
-          // A view told across the stroke with room is no stroke (D90: refused, the target read or not).
           const plan = planOn(tree, toward, { keyboardTop });
           if (plan.of === 'refuse') expect(refusal(plan), `plan: ${said}`).toMatchObject({ of: 'across', axis });
           else bounded(sends(plan), 'plan');
@@ -275,7 +225,6 @@ describe('a node drawn over the scroll view (docs/bugs/2026-10-09-android-scroll
     const uncut = sends(planOn(listUnder(LIST), 'down')).points;
     expect(uncut).toEqual({ from: { x: 540, y: 1942 }, to: { x: 540, y: 1104 } });
     expect(uncut !== undefined && containsPoint(BAR, uncut.from)).toBe(true);
-    // The second measured shape: the page scrolled, the list 0,401 1080x1753, the bar still shown — the shim's 1857 was on the bar.
     expect(sends(planOn(listUnder({ x: 0, y: 401, width: 1080, height: 1753 }, [BAR]), 'down')).points.from).toEqual({ x: 540, y: 1553 });
   });
 
@@ -300,7 +249,6 @@ describe('a node drawn over the scroll view (docs/bugs/2026-10-09-android-scroll
     expect(cut).toMatchObject({ box: LIST, coverTop: 1150 });
     expect(cut.points.from.y).toBeLessThan(1150);
     expect(sends(planOn(listUnder(LIST), 'down', { keyboardTop: 1300 })).points.from).toEqual({ x: 540, y: 1206 });
-    // Without the keyboard the same bar lies in the list's upper half: not cut.
     expect(sends(planOn(onKeyboard, 'down')).coverTop).toBeUndefined();
   });
 
@@ -308,21 +256,14 @@ describe('a node drawn over the scroll view (docs/bugs/2026-10-09-android-scroll
     const SHORT: Rect = { x: 0, y: 1550, width: 1080, height: 670 };
     expect(sends(planOn(listUnder(SHORT), 'down')).points.from).toEqual({ x: 540, y: 2086 });
     expect(sends(planOn(listUnder(SHORT, [BAR]), 'down'))).toMatchObject({ box: SHORT, coverTop: 1840, points: { from: { x: 540, y: 1782 } } });
-    // The cut moves the touch-down onto another node drawn over the list: cut above that one too, while a third of the box is left.
     expect(sends(planOn(listUnder(SHORT, [BAR, { x: 0, y: 1780, width: 1080, height: 20 }]), 'down'))).toMatchObject({ coverTop: 1780, points: { from: { x: 540, y: 1734 } } });
-    // All or nothing: the next cut would leave under a third — none is made, not the bar's alone, which still lands on the node.
     expect(sends(planOn(listUnder(SHORT, [BAR, { x: 0, y: 1600, width: 1080, height: 200 }]), 'down')).coverTop).toBeUndefined();
-    // A node over most of the box (a sheet) is not cut for; nor a wrapper over the measured list from near its top (TOUCH_DOWN_CUT_FLOOR).
     expect(sends(planOn(listUnder(SHORT, [{ x: 0, y: 1600, width: 1080, height: 620 }]), 'down')).coverTop).toBeUndefined();
     expect(TOUCH_DOWN_CUT_FLOOR).toBe(1 / 3);
     expect(sends(planOn(listUnder(LIST, [{ x: 0, y: 940, width: 1080, height: 1280 }]), 'down')).coverTop).toBeUndefined();
-    // …while the lower-half rule's cut stands under it.
     expect(sends(planOn(listUnder(LIST, [BAR, { x: 0, y: 940, width: 1080, height: 1280 }]), 'down')).coverTop).toBe(1840);
-    // The floor is a third of the box ABOVE the keyboard: 215 of 573 is enough, though not of the whole 1395.
     expect(sends(planOn(listUnder(LIST, [{ x: 0, y: 1040, width: 1080, height: 300 }]), 'down', { keyboardTop: 1398 })).coverTop).toBe(1040);
-    // The HIGHEST node over the touch-down is judged: one from 300 over a 670-px box leaves 200, under the floor — uncut.
     expect(sends(planOn(listUnder({ x: 0, y: 100, width: 1080, height: 670 }, [{ x: 0, y: 300, width: 1080, height: 600 }, { x: 0, y: 340, width: 1080, height: 400 }]), 'down')).coverTop).toBeUndefined();
-    // Off the touch-down (beside the line, or below the touch-down): no cut; and a content-up stroke never.
     expect(sends(planOn(listUnder(SHORT, [{ x: 600, y: 1840, width: 480, height: 248 }]), 'down')).coverTop).toBeUndefined();
     expect(sends(planOn(listUnder(SHORT, [{ x: 0, y: 1600, width: 1080, height: 100 }]), 'down')).coverTop).toBeUndefined();
     expect(sends(planOn(listUnder(SHORT, [BAR]), 'up')).coverTop).toBeUndefined();
@@ -342,7 +283,6 @@ describe('which scroll view — the target\'s own, nearest first; the screen\'s 
   });
 
   it('WDA (no node clips; the scroll views are its scrolling ancestors): scroll-bounded\'s O below the bounded `lower` is stroked inside `lower`, not over the screen below it', () => {
-    // Lab note LE4.
     const LOWER: Rect = { x: 0, y: 380, width: 402, height: 180 };
     const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
     const o = node({ role: 'button', identifier: 'O', rect: { x: 51, y: 620, width: 300, height: 64 } });
@@ -377,26 +317,15 @@ describe('which scroll view — the target\'s own, nearest first; the screen\'s 
 
 });
 
-/** The iPhone 17's screen, the gesture box of the WDA trees below. */
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
-/** A WDA scroll view (unclipped frames: its axis read from its content's extent past its frame) at `rect`. */
 const wdaScroll = (rect: Rect, children: UiNode[], identifier: string | null = null): UiNode => node({ role: 'scrollable', identifier, rect: { ...rect }, children });
-/** A WDA tree of `children` on the phone's screen. */
 const wdaScreen = (children: UiNode[]): UiNode => node({ role: 'container', unclippedFrames: true, rect: { ...PHONE }, children });
-/** A card of a carousel at `rect`, the next one laid out past its right edge (the carousel's content reaches past its frame across). */
 const cards = (rect: Rect): UiNode[] => [node({ role: 'button', label: 'Card 1', rect: { ...rect } }), node({ role: 'button', label: 'Card 2', rect: { ...rect, x: rect.x + rect.width } })];
-/** A vertical page holding `children`, its last row laid out below the screen (its content reaches past its frame down). */
 const PAGE: Rect = { x: 0, y: 180, width: 402, height: 694 };
 const ROW = (): UiNode => node({ role: 'button', identifier: 'row', rect: { x: 24, y: 1400, width: 354, height: 52 } });
-/** Is `p` inside `r`, its edges included as the driver's points are whole units. */
 const on = (r: Rect, p: Point): boolean => containsPoint(r, p);
 
-// LE4's residual, the cross-axis stroke (docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md):
-// the geometry is mp-native Account Detail's — its card carousel 24,138 354x85 (cards 354 wide, the next laid out past
-// its right edge) and its transactions list 0,180 402x694 — the carousel moved into the list, as the note's `down`
-// stroke would meet it on a page that scrolls under the cards (no lab cell holds one yet).
 describe('the axis — a stroke goes over a scroll view that scrolls along it, and its path keeps off a nested one that scrolls only across it', () => {
-  /** The carousel nested in the page, across the page's centre line, its top above the page's content-down touch-down (735). */
   const CAROUSEL: Rect = { x: 24, y: 700, width: 354, height: 85 };
 
   it('a row of a page holding a horizontal carousel, stroked for `down`: the page\'s stroke would touch down ON the carousel (201,735); drawn over the longest stretch of the page clear of it, above it — touch-down and lift-off both off the carousel', () => {
@@ -456,7 +385,6 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     const tree = wdaScreen([wdaScroll(PAGE, [wdaScroll(low, cards(low)), row]), bar]);
     const plan = planOn(tree, 'down', { target: row, gesture: PHONE });
     expect(sends(plan)).toMatchObject({ box: PAGE, points: swipeVector(PAGE, 'down', 'content') });
-    // The page is the scroll view the stroke went over: a touch-down on a node drawn over it is named.
     expect(touchedOn(strokeSent(plan.memory), factsOf(tree), { from: { x: 201, y: 250 }, to: { x: 201, y: 200 } })?.container).toEqual(PAGE);
   });
 
@@ -494,13 +422,10 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     expect(right).toMatchObject({ of: 'send', stroke: { box: carousel, points: swipeVector(carousel, 'right', 'content') } });
   });
 
-  // D90 (measured on the lab's dialog-carousel-cut with no target read, ADR 0010's D89 amendment, path 1): the vertical
-  // strokes inside the carousel pressed its card as they had with C read.
   it('before a read has found the target as after it (D90): the page that scrolls only across a sideways stroke is NOT stroked — the across fact, said `unfound`', () => {
     const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...LIST } })]);
     const plan = planOn(tree, 'right');
     expect(plan).toEqual({ of: 'refuse', refused: { of: 'across', rect: LIST, axis: 'vertical', toward: 'right', roomless: [], unfound: true }, memory: plan.memory });
-    // Nothing chosen, nothing touched down on: the stop's sentences ask the memory.
     expect(strokedAcross(strokeSent(plan.memory), factsOf(tree), 'right', BOX)).toBeUndefined();
   });
 
@@ -535,22 +460,17 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
   });
 });
 
-// D59b (batch-11, the averi_lab emulator): scroll_until right for the card C of a carousel nested in a vertical page,
-// from a fresh launch — C not laid out, so no read finds it. Every stroke went over the page's centre row,
-// (864,1110)→(216,1110), 496 px below the carousel's band (y 380–614), and moved nothing; a raw stroke in the band moved
-// it. The trees are DERIVED from the committed capture (the fixture headers say how; the batches kept no dump).
+// The trees are derived from a committed capture; the fixture headers say how.
 describe('before a read finds the target, a sideways stroke goes inside a nested scroll view when the page scrolls across it (D59b)', () => {
   const PAGE: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
   const CAROUSEL: Rect = { x: 66, y: 380, width: 948, height: 234 };
   const derived = (name: string): UiNode => parseDump(readFileSync(new URL(`../fixtures/uiautomator-lab-carousel-${name}-launch.xml`, import.meta.url), 'utf8'));
   const lazy = derived('lazy-free');
   const recycler = derived('recycler-free');
-  /** batch-11's d59b-measure records, trimmed (tests/fixtures/d59b-b11-strokes.json). */
   const b11 = JSON.parse(readFileSync(new URL('../fixtures/d59b-b11-strokes.json', import.meta.url), 'utf8')) as {
     records: { leg: string; clip: Rect; swipes?: { from: Point; to: Point }[]; stroke?: { from: Point; to: Point } }[];
   };
   const inBand = (p: Point): boolean => p.y >= CAROUSEL.y && p.y < CAROUSEL.y + CAROUSEL.height;
-  /** A vertical page (a ScrollView: its class tells the axis) at PAGE holding `children`. */
   const page = (...children: UiNode[]): UiNode => screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children })]);
   const unknown = (rect: Rect): UiNode => node({ role: 'other', clipsDescendants: true, rect: { ...rect } });
 
@@ -569,7 +489,6 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
       for (const { from, to } of r.swipes!) expect({ from, to }).toEqual(swipeVector(PAGE, 'right', 'content'));
       for (const s of r.swipes!) expect(inBand(s.from) || inBand(s.to)).toBe(false);
     }
-    // The control's raw stroke in the band moved the carousel every time.
     for (const r of b11.records.filter((x) => x.leg === 'control')) expect(inBand(r.stroke!.from) && inBand(r.stroke!.to)).toBe(true);
     const stroke = sends(planOn(lazy, 'right'));
     expect(stroke).toEqual({ kind: 'full', toward: 'right', reach: 1, box: CAROUSEL, points: { from: { x: 824, y: 497 }, to: { x: 256, y: 497 } } });
@@ -653,7 +572,6 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     const up = sends(planOn(tree, 'up', { gesture: PHONE }));
     expect(up).toMatchObject({ box: list, points: { from: { x: 201, y: 335 } } });
     expect(containsPoint(list, up.points.from)).toBe(true);
-    // The screen box's would have touched down in the header.
     expect(swipeVector(PHONE, 'up', 'content').from).toEqual({ x: 201, y: 175 });
     const down = sends(planOn(tree, 'down', { gesture: PHONE }));
     expect(down).toMatchObject({ box: list, coverTop: 755 });
@@ -661,11 +579,6 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     expect(down.points.from.y).toBeGreaterThanOrEqual(200);
   });
 
-  /**
-   * The memory of a stroke `toward` SENT over the page while the read that planned it told no axis of it (a WDA scroll
-   * view whose content then fitted its frame): no stroke is sent across a page TOLD across it (D90), so `strokedAcross`
-   * meets one only when a later read tells what the plan's did not.
-   */
   const sentUntold = (told: UiNode, toward: Direction): StrokeMemory => {
     const untold = structuredClone(told);
     for (const n of everyNode(untold)) if (sameRect(n.rect, PAGE)) delete n.scrollAxis;
@@ -706,11 +619,8 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     const suggestions = wdaScroll(strip, cards({ x: 0, y: 560, width: 300, height: 44 }));
     const keyboard = node({ role: 'keyboard', ofKeyboard: true, rect: { x: 0, y: 560, width: 402, height: 314 }, children: [suggestions] });
     const tree = wdaScreen([page, keyboard]);
-    // The target read: no stroke across the page (`StrokeRefusal`'s `across`), its sentence's `along` asked the same
-    // way.
     const across = acrossOf(planOn(tree, 'right', { target: row, gesture: PHONE }));
     expect(acrossUnstroked(across, factsOf(tree), PHONE)).toEqual({ rect: page.rect, axis: 'vertical' });
-    // The same strip outside the keyboard is named.
     const loose = wdaScreen([page, wdaScroll(strip, cards({ x: 0, y: 560, width: 300, height: 44 }))]);
     expect(acrossUnstroked(acrossOf(planOn(loose, 'right', { target: row, gesture: PHONE })), factsOf(loose), PHONE).along?.view.rect).toEqual(strip);
   });
@@ -742,9 +652,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     const tree = page(strip);
     const facts = sheetedFactsOf(tree);
     const onSheet = (toward: Direction) => planStroke(seeRead(startStrokes(), { facts, keyboard: undefined, target: card }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts, target: card } });
-    // Along the page, the stroke's touch-down is asked, and holds.
     expect(onSheet('down').of).toBe('hold');
-    // Across it: refused, the hold never asked.
     expect(onSheet('right')).toMatchObject({ of: 'refuse', refused: { of: 'across', rect: PAGE, axis: 'vertical', toward: 'right', roomless: [strip.rect] } });
   });
 
@@ -758,12 +666,10 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
 });
 
 describe('strokedBeside — the listed scroll views along the stroke the swipes did not go over, before a read found the target (D76)', () => {
-  /** android scroll-bounded's two vertical lists, as uiautomator dumps them: `upper` the larger, `lower` below it. */
   const UPPER: Rect = { x: 0, y: 303, width: 1080, height: 605 };
   const LOWER: Rect = { x: 0, y: 1046, width: 1080, height: 495 };
   const list = (rect: Rect, extra: Partial<UiNode> = {}): UiNode => node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...rect }, ...extra });
   const bounded = (...more: UiNode[]): UiNode => screenOf([list(UPPER), list(LOWER, { identifier: 'lower' }), ...more]);
-  /** One stroke `toward` planned and sent over `tree`'s read: its memory and the points as drawn. */
   const sentOn = (tree: UiNode, toward: Direction, target?: UiNode) => {
     const plan = planOn(tree, toward, { target });
     return { memory: strokeSent(plan.memory), drawn: sends(plan).points };
@@ -774,16 +680,11 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const { memory, drawn } = sentOn(tree, 'down');
     expect(drawn !== undefined && containsPoint(UPPER, drawn.from)).toBe(true);
     expect(strokedBeside(memory, factsOf(tree), 'down', BOX)).toEqual({ axis: 'vertical', strokedOver: UPPER, others: [{ role: 'scrollable', label: null, identifier: 'lower', rect: LOWER }] });
-    // No other list along the stroke: nothing to name.
     const alone = screenOf([list(UPPER)]);
     const one = sentOn(alone, 'down');
     expect(strokedBeside(one.memory, factsOf(alone), 'down', BOX)).toBeUndefined();
   });
 
-  /**
-   * `tree`'s facts with no main scroller (scroll-read.ts#mainScrollerOf's undefined: every list beneath a typed layer
-   * or hidden), so a stroke for no target goes over the screen box whatever lists the tree holds.
-   */
   const boxFactsOf = (tree: UiNode) => ({ ...factsOf(tree), mainScroller: () => undefined });
   const planOnBox = (tree: UiNode, toward: Direction) =>
     planStroke(seeRead(startStrokes(), { facts: boxFactsOf(tree), keyboard: undefined, target: undefined }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts: boxFactsOf(tree), target: undefined } });
@@ -797,13 +698,10 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const tree = screenOf([loose(UPPER, 'upper'), loose({ x: 0, y: 1300, width: 1080, height: 495 }, 'lower')]);
     const { memory, drawn } = sentOnBox(tree, 'up');
     expect(drawn !== undefined && containsPoint(UPPER, drawn.from)).toBe(true);
-    // Over the screen box the touch-down is said, and the list it lies in.
     expect(strokedBeside(memory, boxFactsOf(tree), 'up', BOX)).toEqual({ axis: 'vertical', at: drawn?.from, landed: UPPER, others: [{ role: 'scrollable', label: null, identifier: 'lower', rect: { x: 0, y: 1300, width: 1080, height: 495 } }] });
-    // No stroke sent yet (the plan held): no touch-down to leave out or to say.
     const held = planOnBox(tree, 'up').memory;
     expect(strokedBeside(held, boxFactsOf(tree), 'up', BOX)?.others.map((o) => o.identifier)).toEqual(['upper', 'lower']);
     expect(strokedBeside(held, boxFactsOf(tree), 'up', BOX)).not.toHaveProperty('at');
-    // After a turn the touch-down said is the LAST stroke's (the content-down one, low on the screen), each one's list left out.
     const three = screenOf([loose(UPPER, 'upper'), loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'mid'), loose({ x: 0, y: 1850, width: 1080, height: 300 }, 'low')]);
     const up = sentOnBox(three, 'up');
     const turned = planStroke(up.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: boxFactsOf(three), target: undefined } });
@@ -811,7 +709,6 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const said = strokedBeside(strokeSent(turned.memory), boxFactsOf(three), 'down', BOX);
     expect(said).toMatchObject({ at: { x: 540, y: 1776 } });
     expect(said?.others.map((o) => o.identifier)).toEqual(['mid', 'low']);
-    // A touch-down in no list: the point alone; of two lists holding it, the inner one.
     const apart = screenOf([loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'a'), loose({ x: 0, y: 1700, width: 1080, height: 300 }, 'b')]);
     const off = sentOnBox(apart, 'up');
     expect(strokedBeside(off.memory, boxFactsOf(apart), 'up', BOX)).toMatchObject({ at: { x: 540, y: 444 }, others: [{ identifier: 'a' }, { identifier: 'b' }] });
@@ -826,11 +723,9 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const PAGE: Rect = { x: 0, y: 0, width: 1080, height: 1800 };
     const NESTED: Rect = { x: 0, y: 200, width: 1080, height: 400 };
     const SIBLING: Rect = { x: 0, y: 1850, width: 1080, height: 300 };
-    // The first read tells the page horizontal (a pager): a `down` stroke goes inside the nested list (D59b).
     const as = (axis: 'horizontal' | 'vertical') => screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: axis, rect: { ...PAGE }, children: [list(NESTED, { identifier: 'nested' })] }), list(SIBLING, { identifier: 'sibling' })]);
     const first = planOn(as('horizontal'), 'down');
     expect(sends(first).box).toEqual(NESTED);
-    // The next read tells it vertical: the stroke goes over the page, touching down below the nested list.
     const page = as('vertical');
     const second = planStroke(strokeSent(first.memory), { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: factsOf(page), target: undefined } });
     expect(sends(second).box).toEqual(PAGE);
@@ -876,7 +771,6 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
 });
 
 describe('a named scroll view (`within`, D78) — the one the strokes go over until the target is read', () => {
-  /** android scroll-bounded's real dump (API 33): `upper` [0,303][1080,908] the larger, `lower` [0,1046][1080,1541] beside it. */
   const bounded = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
   const UPPER: Rect = { x: 0, y: 303, width: 1080, height: 605 };
   const LOWER: Rect = { x: 0, y: 1046, width: 1080, height: 495 };
@@ -913,7 +807,6 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     const paged = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...INNER } })] })]);
     const gone = screenOf([]);
     expect(sends(planStroke(nameScrollView(startStrokes(), factsOf(paged), PAGE), ask(gone))).box).toEqual(INNER);
-    // Named on a read with nothing over `lower`; the next read draws a bar over its lower part; the one after lost it.
     const named = nameScrollView(startStrokes(), factsOf(bounded), LOWER);
     const BAR: Rect = { x: 0, y: 1400, width: 1080, height: 141 };
     const barred = screenOf([scroller(UPPER), scroller(LOWER), cover(BAR)]);
@@ -934,15 +827,11 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     expect(strokedBeside(strokeSent(plan.memory), factsOf(bounded), 'down', BOX)).toEqual({ axis: 'vertical', strokedOver: LOWER, others: [{ role: 'scrollable', label: null, identifier: null, rect: UPPER }] });
   });
 
-  // D80: a named scroll view with no room for a stroke — the keyboard over all of `lower` but 54 px of it (a keyboard
-  // whose top lies at 1100, `lower` 1046–1541) — is NO stroke: the plan says so (`noRoom`) rather than fall back to the
-  // gesture box whole, whose stroke would touch down on `upper` or anything else (ADR 0010's D78 residual 1).
   const keyboardAt = (y: number, memory: StrokeMemory): StrokeMemory => seeRead(memory, { facts: factsOf(bounded), keyboard: { lineY: y, remedy: BACK }, target: undefined });
 
   it('no room in the named one under the keyboard: `noRoom` names it, the room left and the keyboard (its line and its remedy) — no fallback to the gesture box decided', () => {
     const plan = planStroke(keyboardAt(1100, nameScrollView(startStrokes(), factsOf(bounded), LOWER)), ask(bounded));
     expect(refusal(plan)).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80, keyboard: { lineY: 1100, remedy: BACK } });
-    // 80 above the keyboard is room: the stroke goes inside `lower`, above it.
     const roomy = planStroke(keyboardAt(1046 + MIN_STROKE_BOX, nameScrollView(startStrokes(), factsOf(bounded), LOWER)), ask(bounded));
     expect(refusal(roomy)).toBeUndefined();
     expect(sends(roomy)).toMatchObject({ box: LOWER, coverTop: 1126 });
@@ -964,11 +853,8 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
   });
 
   it('…a refusal wins over a hold: the gesture box\'s touch-down on a presented layer still answers `noRoom` — no stroke either way, and the stop names the scroll view', () => {
-    // Where the fallback over the gesture box would touch down lies on a presented layer.
     const onSheet = { kind: 'full' as const, toward: 'down' as const, reach: 1, gesture: BOX, read: { facts: sheetedFactsOf(bounded), target: undefined } };
-    // None named: the fallback's touch-down is asked, and holds.
     expect(planStroke(keyboardAt(1100, startStrokes()), onSheet).of).toBe('hold');
-    // `lower` named, no room in it under the keyboard: refused, the hold never asked.
     expect(planStroke(keyboardAt(1100, nameScrollView(startStrokes(), factsOf(bounded), LOWER)), onSheet)).toMatchObject({
       of: 'refuse',
       refused: { of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80, keyboard: { lineY: 1100, remedy: BACK } },
@@ -988,9 +874,7 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     const named = nameScrollView(startStrokes(), factsOf(bounded), LOWER);
     const above: Rect = { x: 0, y: 0, width: 1080, height: 1000 };
     expect(refusal(planStroke(named, { ...ask(bounded), gesture: above }))).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 0, floor: 80 });
-    // The gesture box cut at 1100 (a system band, say): 54 of it on screen, no keyboard said.
     expect(refusal(planStroke(named, { ...ask(bounded), gesture: { x: 0, y: 0, width: 1080, height: 1100 } }))).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80 });
-    // A keyboard below the part on screen, or at its very bottom, does not cut it: not said.
     expect(refusal(planStroke(keyboardAt(1100, named), { ...ask(bounded), gesture: { x: 0, y: 0, width: 1080, height: 1100 } }))).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80 });
     expect(refusal(planStroke(keyboardAt(1300, named), { ...ask(bounded), gesture: { x: 0, y: 0, width: 1080, height: 1100 } }))).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80 });
     expect(refusal(planStroke(keyboardAt(1100, named), { ...ask(bounded), screenBox: true }))).toBeUndefined();
@@ -1002,7 +886,6 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...STRIP } })]);
     const named = seeRead(nameScrollView(startStrokes(), factsOf(tree), STRIP), { facts: factsOf(tree), keyboard: { lineY: 700, remedy: BACK }, target: undefined });
     expect(refusal(planStroke(named, { kind: 'full', toward: 'right', reach: 1, gesture: BOX, read: { facts: factsOf(tree), target: undefined } }))).toEqual({ of: 'noRoom', rect: STRIP, toward: 'right', side: 'width', room: 60, floor: 80 });
-    // One running past the gesture box is judged on its part on it — 30 of its 200.
     const PAST: Rect = { x: 1050, y: 400, width: 200, height: 600 };
     const past = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...PAST } })]);
     expect(refusal(planStroke(nameScrollView(startStrokes(), factsOf(past), PAST), { kind: 'full', toward: 'right', reach: 1, gesture: BOX, read: { facts: factsOf(past), target: undefined } }))).toEqual({ of: 'noRoom', rect: PAST, toward: 'right', side: 'width', room: 30, floor: 80 });
@@ -1019,14 +902,11 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
         gesture: BOX,
         read: { facts: factsOf(tree), target: undefined },
       });
-    // Wholly below the keyboard: none of its height above it.
     expect(refusal(sideways(1300))).toEqual({ of: 'noRoom', rect: CAROUSEL, toward: 'right', side: 'height above the line', room: 0, floor: 24, keyboard: { lineY: 1300, remedy: BACK } });
     expect(refusal(sideways(1700 + TOUCH_SLOP - 1))).toEqual({ of: 'noRoom', rect: CAROUSEL, toward: 'right', side: 'height above the line', room: TOUCH_SLOP - 1, floor: 24, keyboard: { lineY: 1723, remedy: BACK } });
-    // TOUCH_SLOP above it is room: the stroke inside it, above the keys.
     const roomy = sideways(1700 + TOUCH_SLOP);
     expect(refusal(roomy)).toBeUndefined();
     expect(sends(roomy)).toMatchObject({ box: CAROUSEL, coverTop: 1724 });
-    // Narrow as well as covered: the keyboard said first — hiding it is part of the way out.
     const STRIP: Rect = { x: 500, y: 1700, width: 60, height: 180 };
     const strip = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...STRIP } })]);
     const named = seeRead(nameScrollView(startStrokes(), factsOf(strip), STRIP), { facts: factsOf(strip), keyboard: { lineY: 1300, remedy: BACK }, target: undefined });
@@ -1094,7 +974,6 @@ describe('planProbe — the fully: true flush check\'s probe, over a scroll view
   const STRIP: Rect = { x: 0, y: 1948, width: 1080, height: 30 };
   const probeOver = (tree: UiNode, scrollViews: Rect[], toward: Direction, keyboardTop?: number, maxTravel = 177) =>
     planProbe(startStrokes(), { toward, reach: 0.25, maxTravel, gesture: BOX, facts: factsOf(tree), scrollViews, keyboardTop });
-  /** The probe the plan sends — failing the test when it refused one. */
   const probeSent = (plan: ProbePlan) => {
     if (plan.of !== 'send') throw new Error(`the probe was refused: ${plan.why}`);
     return plan;
@@ -1147,7 +1026,6 @@ describe('the presented touch-down — asked of the scene at the points as sent'
     const field = [...everyNode(tree)].find((x) => x.identifier === 'swift_payment.form.payee_city_input')!;
     const plan = planOn(tree, 'down', { target: field, gesture: { x: 0, y: 0, width: 402, height: 874 } });
     expect(plan).toMatchObject({ of: 'hold', presented: { touchDown: { x: 201, y: 329 } } });
-    // The scene is asked ONCE, at exactly the point the driver sends — not a point near it, not the screen box's.
     const scene = sceneOf(tree);
     const asked: Point[] = [];
     const recording = new Proxy(scene, {
@@ -1158,7 +1036,6 @@ describe('the presented touch-down — asked of the scene at the points as sent'
     const recorded = planStroke(seeRead(startStrokes(), { facts, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: field } });
     expect(asked).toEqual([{ x: 201, y: 329 }]);
     expect(recorded.of).toBe('hold');
-    // With nothing presented there, the same plan sends its stroke — from the very point it asked about.
     const bare = new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => undefined : Reflect.get(target, key, receiver)) });
     const clear = { tree, scene: bare, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, () => false, along) };
     const sent = planStroke(seeRead(startStrokes(), { facts: clear, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts: clear, target: field } });
@@ -1173,9 +1050,6 @@ describe('the presented touch-down — asked of the scene at the points as sent'
   });
 });
 
-// A38b: idb lists no scroll view, so before its motion is seen a sideways stroke for a target it lists went over the
-// screen box — on the lab's carousel-in-list, C (378,138 354x85, past the carousel's right clip) was stroked at y 437,
-// 256 pt below the carousel, and nothing moved. Any horizontal scroller holding C spans C's row: the stroke goes there.
 describe('the target\'s row — on a tree that tells no scroll view, a sideways stroke for a listed target goes over its own row', () => {
   const idb = (): UiNode => parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/carousel-in-list.idb.json', import.meta.url), 'utf8'));
   const byId = (tree: UiNode, id: string): UiNode => {
@@ -1204,14 +1078,10 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
     const tree = idb();
     const c = byId(tree, 'lab.carousel-in-list.C');
     const right = (keyboardTop: number) => sends(planOn(tree, 'right', { target: c, gesture: PHONE, keyboardTop }));
-    // Above the row (138): the screen box's stroke, above the keys — never on them.
     expect(right(100)).toMatchObject({ box: PHONE, points: swipeVectorAbove(PHONE, 100, 'right', 'content') });
     expect(right(138)).toMatchObject({ box: PHONE, points: swipeVectorAbove(PHONE, 138, 'right', 'content') });
-    // Inside it: the row cut at the line, 138..180, its stroke at 159, above the keys.
     expect(right(180)).toMatchObject({ box: { ...ROW, height: 42 }, points: { from: { x: 322, y: 159 }, to: { x: 80, y: 159 } } });
-    // Inside it, 12 pt left (under TOUCH_SLOP 24): too thin for the stroke's line — the screen box above the keys.
     expect(right(150)).toMatchObject({ box: PHONE, points: swipeVectorAbove(PHONE, 150, 'right', 'content') });
-    // Below it: the row whole, as with no keyboard.
     expect(right(400)).toMatchObject({ box: ROW, points: { from: { x: 322, y: 181 }, to: { x: 80, y: 181 } } });
   });
 
@@ -1272,9 +1142,6 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
   });
 });
 
-// D90 (ADR 0010's D89 and D90 amendments): with no scroll view taken, the stroke over the screen box ran inside the
-// lab's card-tall T (Android's `clickable`, iOS's Button) from touch-down to lift-off and pressed it every time; with
-// one end off the node (`open`), nothing was pressed. The plan keeps the stroke's line off such a node, or refuses it.
 describe('the press lane inside a scroll view whose axis the tree does not tell (D91)', () => {
   const VIEW: Rect = { x: 0, y: 400, width: 1080, height: 1000 };
   const view = (children: UiNode[], axis?: ScrollAxis): UiNode => node({ role: 'container', rect: { ...VIEW }, clipsDescendants: true, ...(axis && { scrollAxis: axis }), children });
@@ -1306,7 +1173,6 @@ describe('the press lane inside a scroll view whose axis the tree does not tell 
     const sent = strokeSent(first.memory);
     expect(from(planStroke(sent, { ...ask, unmoved: false })).x).toBe(540);
     expect(refusal(planStroke(sent, { ...ask, unmoved: true }))).toMatchObject({ of: 'clickable', node: { identifier: 'card' }, unmoved: { view: VIEW, toward: 'down' } });
-    // Held or refused, not sent: nothing of it to repeat.
     expect(from(planStroke(first.memory, { ...ask, unmoved: true })).x).toBe(540);
   });
 
@@ -1341,7 +1207,6 @@ describe('the press lane inside a scroll view whose axis the tree does not tell 
     expect(probe(screenOf([view([WIDE], 'vertical')]))).toBe(540);
   });
 
-  // idb's half: unit-pinned only, no run on a simulator (backlog D91).
   it('idb: a stroke over the region the target\'s motion showed, and one over the target\'s row, keep off a Button holding both ends', () => {
     const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
     const flat = (button: Rect): UiNode => node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children: [node({ role: 'button', identifier: 'card', rect: button }), node({ role: 'text', identifier: 'row', rect: { x: 0, y: 300, width: 402, height: 200 } })] });
@@ -1359,7 +1224,6 @@ describe('the press lane inside a scroll view whose axis the tree does not tell 
 });
 
 describe('the press lane — a stroke over the screen box whole keeps off a node that takes a click and would hold both its ends (D90)', () => {
-  /** The lab's card-tall T on the Pixel_3a, as uiautomator dumps it: a Compose clickable, 127,222 825x1776. */
   const T: Rect = { x: 127, y: 222, width: 825, height: 1776 };
   const clickable = (rect: Rect, extra: Partial<UiNode> = {}): UiNode => node({ role: 'other', identifier: 'T', rect: { ...rect }, clickable: true, ...extra });
 
@@ -1383,7 +1247,6 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   it('two lanes as far from the screen\'s edges: the right one for a vertical stroke (iOS\'s back swipe starts at the left edge), the upper one sideways', () => {
     const middle = clickable({ x: 100, y: 100, width: 880, height: 2000 });
     expect(sends(planOn(screenOf([middle]), 'down')).points.from.x).toBe(980 + TOUCH_SLOP);
-    // A band bounds a lane as a node does: [66,600) and [1620,2154), their middles 333 from the top and the bottom.
     const band = clickable({ x: 0, y: 600, width: 1080, height: 1020 });
     expect(sends(planOn(screenOf([band]), 'right', { usable: BANDED })).points.from.y).toBe(333);
   });
@@ -1454,44 +1317,31 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
 
   it('iOS: a sideways lane is searched clear of the home indicator (A201) — a full-width Button 760 pt tall ending at 816–826 on the 402x874 is refused, where without the band the line lay at 840–850, inside the bottom 34 pt; one ending at 793–815 keeps its line TOUCH_SLOP under it, above the band (A223)', () => {
     const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
-    // The bands as the iOS adapter tells them (adapters/ios-screen-bands.ts): status 62, the home indicator's from 840.
     const bands = { statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const button = (bottom: number): UiNode => node({ role: 'button', identifier: 'T', rect: { x: 0, y: bottom - 760, width: 402, height: 760 } });
-    // As a round asks it (scroll-rounds.ts#strokeBoxes): the band's line with the box clear of it.
     const plan = (bottom: number, usable: Rect, toward: Direction) =>
       planOn(screenOf([button(bottom)], { rect: { ...phone } }), toward, { gesture: phone, usable, ...(usable.y + usable.height === 840 && { gestureTop: 840 }) });
     for (let bottom = 793; bottom <= 826; bottom++) {
       for (const toward of ['right', 'left'] as const) {
-        // Before: the lane below the Button, its line TOUCH_SLOP under it — from a bottom of 816, in the zone, where a
-        // drag goes home.
         expect(sends(plan(bottom, clearOfSystemBands(phone, bands), toward)).points.from.y).toBe(bottom + TOUCH_SLOP);
         expect(840 - bottom).toBeLessThan(MIN_PRESS_LANE);
         if (bottom + TOUCH_SLOP < 840) {
-          // After, 793–815: [bottom, 840) is under MIN_PRESS_LANE, but the band's line bounds nothing — the line stays
-          // TOUCH_SLOP under the Button, above the band, both ends off the Button.
           const kept = sends(plan(bottom, clearForStrokes(phone, bands), toward));
           expect(kept.points.from.y).toBe(bottom + TOUCH_SLOP);
           expect(kept.points.to.y).toBe(bottom + TOUCH_SLOP);
           expect(kept.box.y + kept.box.height).toBeLessThanOrEqual(840);
         } else {
-          // After, 816–826: the line would lie at or below the band's, and above the Button the status band leaves
-          // none — no stroke.
           expect(refusal(plan(bottom, clearForStrokes(phone, bands), toward))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
         }
       }
     }
-    // A lane MIN_PRESS_LANE tall above the band holds the line inside it, TOUCH_SLOP under the Button.
     const fits = sends(plan(840 - MIN_PRESS_LANE, clearForStrokes(phone, bands), 'right'));
     expect(fits.points.from.y).toBe(840 - MIN_PRESS_LANE + TOUCH_SLOP);
     expect(fits.box.y + fits.box.height).toBeLessThanOrEqual(840);
-    // The band's line ends the lane as the screen's edge does, not as a bound: a Button ending at 560 keeps its line
-    // TOUCH_SLOP under it, 584, as untold — not the middle of 560–840, 700, where the box clear of the band alone puts it.
     expect(sends(plan(560, clearForStrokes(phone, bands), 'right')).points.from.y).toBe(584);
     expect(sends(plan(560, clearOfSystemBands(phone, bands), 'right')).points.from.y).toBe(584);
     expect(sends(planOn(screenOf([button(560)], { rect: { ...phone } }), 'right', { gesture: phone, usable: clearForStrokes(phone, bands) })).points.from.y).toBe(700);
-    // Without the band's line told, the box clear of the band bounds the lane: under MIN_PRESS_LANE is none.
     expect(refusal(planOn(screenOf([button(815)], { rect: { ...phone } }), 'right', { gesture: phone, usable: clearForStrokes(phone, bands) }))?.of).toBe('clickable');
-    // A vertical stroke's lane is a stretch of x: the band does not move it (card-tall's x 375 stands).
     const tall = node({ role: 'button', identifier: 'T', rect: { x: 51, y: 100, width: 300, height: 700 } });
     expect(sends(planOn(screenOf([tall], { rect: { ...phone } }), 'down', { gesture: phone, usable: clearForStrokes(phone, bands) })).points.from.x).toBe(375);
   });
@@ -1502,19 +1352,12 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     const usable = clearForStrokes(phone, bands);
     const button = (rect: Rect): UiNode => node({ role: 'button', identifier: 'T', rect });
     const ask = { gesture: phone, usable, gestureTop: 840 };
-    // A Button ending at 815 over a keyboard at 838: the keyboard's line bounds the lane, 23 tall — none.
     expect(refusal(planOn(screenOf([button({ x: 0, y: 55, width: 402, height: 760 })], { rect: { ...phone } }), 'right', { ...ask, keyboardTop: 838 }))?.of).toBe('clickable');
-    // A Button from the status band's line to the band's leaves no lane at all.
     expect(refusal(planOn(screenOf([button({ x: 0, y: 62, width: 402, height: 778 })], { rect: { ...phone } }), 'right', ask))?.of).toBe('clickable');
-    // Ending at 815, 25 above the band: the line at 839, the last point above it.
     expect(sends(planOn(screenOf([button({ x: 0, y: 55, width: 402, height: 760 })], { rect: { ...phone } }), 'left', ask)).points.from.y).toBe(839);
-    // Ending at 816: 24 above the band, the line would be 840, in the zone — none.
     expect(refusal(planOn(screenOf([button({ x: 0, y: 56, width: 402, height: 760 })], { rect: { ...phone } }), 'left', ask))?.of).toBe('clickable');
-    // A gap between two Buttons above the band is bounded on both sides: 30 tall is none, as ever.
     const two = screenOf([button({ x: 0, y: 40, width: 402, height: 360 }), node({ role: 'button', identifier: 'U', rect: { x: 0, y: 430, width: 402, height: 420 } })], { rect: { ...phone } });
     expect(refusal(planOn(two, 'right', ask))?.of).toBe('clickable');
-    // A vertical lane is a stretch of x, never one the band's line ends, even where its x meets the line's y: a lane
-    // [355, 380) with the line told at 380 is under MIN_PRESS_LANE — none.
     const columns = screenOf([button({ x: 0, y: 0, width: 355, height: 874 }), node({ role: 'button', identifier: 'U', rect: { x: 380, y: 0, width: 22, height: 874 } })], { rect: { ...phone } });
     expect(refusal(planOn(columns, 'down', { gesture: phone, usable: phone, gestureTop: 380 }))?.of).toBe('clickable');
   });
@@ -1534,14 +1377,12 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   it('landscape: no lane is searched (the bands are read in portrait only) — a stroke a clickable would take is refused, never drawn on the 3-button bar (x 2112) or the gesture handle (y 1024)', () => {
     const wide: Rect = { x: 0, y: 0, width: 2220, height: 1080 };
     const land = (children: UiNode[]) => screenOf(children, { rect: { ...wide } });
-    // Portrait-shaped the same, these would be drawn in the lane beside the node, TOUCH_SLOP off it: x 2112, y 1024.
     for (const toward of ['down', 'up'] as const) {
       expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2088, height: 1080 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' }, unsearched: { width: 2220, height: 1080 } });
     }
     for (const toward of ['right', 'left'] as const) {
       expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2220, height: 1000 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' }, unsearched: { width: 2220, height: 1080 } });
     }
-    // A stroke that presses nothing stands, as in portrait; a box as wide as tall is not portrait either: refused.
     expect(sends(planOn(land([clickable({ x: 0, y: 0, width: 400, height: 1080 })]), 'down', { gesture: wide })).points.from.x).toBe(1110);
     const square: Rect = { x: 0, y: 0, width: 1080, height: 1080 };
     expect(refusal(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square }))).toMatchObject({ of: 'clickable', toward: 'down', node: { identifier: 'T' }, unsearched: { width: 1080, height: 1080 } });
@@ -1562,31 +1403,22 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   });
 
   it('so does one under a descendant that takes a click itself — then that one is the node asked, and a lane may cross the WebView beside it', () => {
-    // A clickable root over a WebView, card-tall's T drawn over it: T is kept off (x 976, over the WebView), the root
-    // is not — the stretch beside T is the WebView's, which takes the drag.
     const root = clickable({ ...BOX }, { identifier: 'root', children: [node({ role: 'webview', rect: { ...BANDED } }), clickable(T)] });
     expect(sends(planOn(screenOf([root]), 'down', { usable: BANDED })).points.from.x).toBe(976);
-    // T wrapping a button that takes the touch-down: T is not pressed, the button is the node asked — and pressed.
     const button = node({ role: 'button', identifier: 'B', rect: { x: 127, y: 222, width: 825, height: 1776 } });
     expect(refusal(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: [button] })]), 'down'))).toMatchObject({ of: 'clickable', node: { identifier: 'B' } });
-    // `open`'s shape inside a clickable root: A holds the touch-down, not the lift-off, so neither is pressed.
     const a = clickable({ x: 0, y: 1000, width: 1080, height: 1000 }, { identifier: 'A' });
     expect(sends(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { identifier: 'root', children: [a] })]), 'down')).points.from.x).toBe(540);
   });
 
   it('a lane is searched across a clickable\'s scrollers, never across a descendant that takes a click: the line keeps off a toggle inside a field', () => {
-    // The field holds both ends of the stroke right (864 → 216 on row 1110); its Show toggle lies below that row.
     const toggle = clickable({ x: 780, y: 1150, width: 200, height: 120 }, { identifier: 'toggle' });
     const field = clickable({ x: 100, y: 1000, width: 880, height: 300 }, { identifier: 'field', children: [toggle] });
     const stroke = sends(planOn(screenOf([field]), 'right'));
     expect(stroke.points.from.y).toBe(1000 - TOUCH_SLOP);
     expect(containsPoint(toggle.rect, stroke.points.from)).toBe(false);
-    // Only a scroller lying across the touch-down's row frees a lane: a WebView in the card's upper part, above the
-    // touch-down at 1776, does not — the stroke would still touch down and lift off on the card.
     const card = clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: [node({ role: 'webview', rect: { x: 300, y: 100, width: 480, height: 600 } })] });
     expect(refusal(planOn(screenOf([card]), 'down'))?.of).toBe('clickable');
-    // A clickable its WebView covers across bounds no lane, and neither does a WebView laid past its parent's side: B,
-    // holding the centre line, leaves the one stretch [0, 440), its line TOUCH_SLOP short of B.
     const tall = (x: number, width: number): Rect => ({ x, y: 100, width, height: 2000 });
     const a = clickable(tall(0, 200), { identifier: 'A', children: [node({ role: 'webview', rect: tall(250, 50) }), node({ role: 'webview', rect: tall(0, 200) })] });
     expect(sends(planOn(screenOf([a, clickable(tall(440, 640), { identifier: 'B' })]), 'down')).points.from.x).toBe(440 - TOUCH_SLOP);
@@ -1596,7 +1428,6 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     const texts = (): UiNode[] => [node({ role: 'text', label: 'Title', rect: { x: 127, y: 300, width: 825, height: 1600 } }), node({ role: 'image', rect: { x: 127, y: 1000, width: 825, height: 900 } })];
     expect(sends(planOn(screenOf([clickable(T, { children: texts() })]), 'down', { usable: BANDED })).points.from.x).toBe(976);
     expect(refusal(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: texts() })]), 'down'))?.of).toBe('clickable');
-    // A WebView `hidden` takes no drag.
     const web = node({ role: 'webview', rect: { ...T }, hidden: true });
     expect(sends(planOn(screenOf([clickable(T, { children: [web] })]), 'down', { usable: BANDED })).points.from.x).toBe(976);
   });
@@ -1611,7 +1442,6 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
 });
 
 describe('the gesture band (A201) — no stroke touches down in iOS\'s home indicator zone: drawn above its line as above a keyboard, only where it would touch down in it', () => {
-  /** The iPhone 17 (402x874), its home indicator zone from y 840 (adapters/ios-screen-bands.ts#iosGestureBand). */
   const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
   const LINE = 840;
   const on = (children: UiNode[]): UiNode => screenOf(children, { rect: { ...PHONE } });
@@ -1633,8 +1463,6 @@ describe('the gesture band (A201) — no stroke touches down in iOS\'s home indi
     const told = sends(plan(tree, 'down', { gestureTop: LINE }));
     expect(told.points).toEqual({ from: { x: 201, y: 820 }, to: { x: 201, y: 760 } });
     expect(told).toMatchObject({ box: list, coverTop: LINE });
-    // A keyboard line below the band's (870, set for the test): drawn above the keyboard alone the stroke touches down
-    // at 844, in the zone; so drawn again above the higher of the two lines, the band's.
     expect(sends(plan(tree, 'down', { keyboardTop: 870 }))).toMatchObject({ coverTop: 870, points: { from: { x: 201, y: 844 } } });
     expect(sends(plan(tree, 'down', { gestureTop: LINE, keyboardTop: 870 }))).toMatchObject({ box: list, coverTop: LINE, points: { from: { x: 201, y: 820 } } });
   });
@@ -1697,7 +1525,6 @@ describe('the gesture band (A201) — no stroke touches down in iOS\'s home indi
     const tree = on([scroller(strip)]);
     const named = (gestureTop?: number) =>
       planStroke(nameScrollView(after(tree), factsOf(tree), strip), { kind: 'full', toward: 'down', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: undefined }, ...(gestureTop !== undefined && { gestureTop }) });
-    // Untold, its 94 pt hold the stroke, touching down at 855; told, the 60 above the line are under MIN_STROKE_BOX.
     expect(sends(named()).points.from.y).toBe(855);
     expect(refusal(named(LINE))).toEqual({ of: 'noRoom', rect: strip, toward: 'down', side: 'height', room: 60, floor: MIN_STROKE_BOX });
   });

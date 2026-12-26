@@ -7,9 +7,6 @@ import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 
-// WHAT A REFUSAL KEEPS, and what a finding reaches (ui-tree/eyes.ts#EyesAsked, #sameQuestion, #reachesPoint), over the
-// lab's real k7 stop (`form-keyboard` after one stroke: `phone` `55,1113 970x125` flush with the submit bar
-// `55,1238 970x132`, tests/fixtures/android-lab-form-keyboard-k7-stop.xml) and built shapes for the other edges.
 const k7 = (): EyesQuestion => {
   const tree = parseDump(readFileSync(new URL('../fixtures/android-lab-form-keyboard-k7-stop.xml', import.meta.url), 'utf8'));
   const phone = [...everyNode(tree)].find((n) => n.identifier === 'lab.form-keyboard.phone')!;
@@ -47,7 +44,6 @@ describe('reachesPoint — the band from the region\'s edge inward by its depth,
     expect(reachesPoint(finding('bottom', 62), region, centre)).toBe(false);
   });
 
-  // The band covers [edge, edge ± depth): its first line past that is clear. Region 100,200 400x100; depth 30.
   const region = { x: 100, y: 200, width: 400, height: 100 };
   const cases: [Edge, { x: number; y: number }, { x: number; y: number }][] = [
     ['top', { x: 300, y: 229 }, { x: 300, y: 230 }],

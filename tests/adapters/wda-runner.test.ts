@@ -9,15 +9,12 @@ import { fakeExec, fakeFetch, fakeSpawn, IMPOSTER_STATUS, WDA_STATUS } from '../
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// The one sleep owner, recorded and not waited on: under virtual time each sleep moves both clocks by its length, so
-// the ready poll and the drain play out at once.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 type Reply = 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown };
 
 const LOG = join(tmpdir(), 'averi-wda-RUNNER-TEST.log');
 
-/** A lsof that lists `listeners()` (exit 1 when none), and an event log the lsof and the kills write to in order. */
 function seams(listeners: () => number[], events: string[]) {
   const exec: ExecFn = async (cmd) => {
     if (cmd !== 'lsof') return { stdout: Buffer.alloc(0), stderr: '' };
@@ -30,10 +27,9 @@ function seams(listeners: () => number[], events: string[]) {
   return { exec, killProcess };
 }
 
-/** Every runner a test made, stopped after it: each spawn adds a process 'exit' hook until stop() removes it. */
+/** Each spawn adds a process exit hook that only stop() removes. */
 const made: WdaRunner[] = [];
 
-/** A runner on port 8100 over the fakes; every seam may be swapped. */
 function runnerWith(o: { fetchFn: FetchFn; spawnFn?: ReturnType<typeof fakeSpawn>['fn']; exec?: ExecFn; killProcess?: (pid: number, signal: NodeJS.Signals) => void; readyTimeoutMs?: number }) {
   return track(new WdaRunner({
     udid: 'AAAA-1111', port: 8100, logPath: LOG,
@@ -122,10 +118,6 @@ describe('WdaRunner.claimFree — resolves only on a refused port, never drains'
   });
 });
 
-/**
- * A runner whose port answers as `port()` says once something was spawned (refused before), with the lsof/kill event
- * log, the spawner and the fetcher in hand.
- */
 function scripted(port: () => Reply, o: { listeners?: () => number[]; readyTimeoutMs?: number } = {}) {
   const spawner = fakeSpawn();
   const events: string[] = [];
@@ -138,7 +130,6 @@ function scripted(port: () => Reply, o: { listeners?: () => number[]; readyTimeo
 const ANSWERS: Reply = { status: 200, body: WDA_STATUS };
 const STRANGER: Reply = { status: 200, body: IMPOSTER_STATUS };
 
-/** A runner up on its first spawn; `port` then answers as the test sets it. */
 async function upRunner(o: { listeners?: () => number[] } = {}) {
   let reply: Reply = ANSWERS;
   const t = scripted(() => reply, o);
@@ -194,7 +185,7 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     const first = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
     reply = ANSWERS;
     await runner.awaitReady(first, go);
-    reply = 'refused'; // the runner died in the simulator; xcodebuild lives, the port refuses
+    reply = 'refused';
     fail = true;
     await expect(runner.spawnOntoFreePort('x.xctestrun', undefined, go)).rejects.toThrow('spawn EAGAIN');
     expect(spawner.kills).toEqual(['SIGTERM']);
@@ -219,17 +210,14 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     runner.stop();
   });
 
-  // ADR 0046's A90 amendment named this kill unreachable from WdaServer: its up fast path never lets a start begin
-  // while one of ours is up. The runner's surface reaches it: a runner that died in the simulator while xcodebuild
-  // lives on refuses the port, so the claim passes.
   it('a spawn while one of ours is up kills that xcodebuild first: one child of ours at a time', async () => {
     const { runner, spawner, set } = await upRunner();
-    set('refused'); // the runner died in the simulator; xcodebuild lives, the port refuses
+    set('refused');
     const second = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
     expect(spawner.kills).toEqual(['SIGTERM']);
     expect(runner.state).toEqual({ kind: 'spawned', spawn: second });
     expect(spawner.spawns).toHaveLength(2);
-    spawner.children[0].exit.forEach((l) => l()); // the killed one's late exit moves nothing
+    spawner.children[0].exit.forEach((l) => l());
     spawner.children[0].error.forEach((l) => l(new Error('late')));
     expect(runner.state).toEqual({ kind: 'spawned', spawn: second });
     runner.stop();
@@ -280,8 +268,6 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
 });
 
 describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', () => {
-  // ADR 0046's A173 amendment: our xcodebuild is killed at that look, so nothing of ours reads as up while a stranger
-  // answers on the port.
   it('while ours is up: our xcodebuild is killed at the look — none, no start number, and no drain may kill the stranger', async () => {
     const { runner, spawner, events, fetcher, set } = await upRunner();
     set(STRANGER);
@@ -290,7 +276,7 @@ describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', ()
     expect(runner.state).toEqual({ kind: 'none' });
     expect(runner.upGeneration()).toBeUndefined();
     expect(runner.claim()).toBe('none');
-    spawner.children[0].exit.forEach((l) => l()); // the killed xcodebuild's late exit moves and drains nothing
+    spawner.children[0].exit.forEach((l) => l());
     expect(runner.state).toEqual({ kind: 'none' });
     const asked = fetcher.urls.length;
     runner.stop();
@@ -308,14 +294,14 @@ describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', ()
     await runner.look(1_000);
     expect(spawner.kills).toEqual(['SIGTERM']);
     expect(runner.state).toEqual({ kind: 'none' });
-    reply = ANSWERS; // a WebDriverAgent answering later is not the spawn the look killed
+    reply = ANSWERS;
     const asked = fetcher.urls.length;
     await expect(runner.awaitReady(spawn, go)).rejects.toThrow(
       `WDA's start on port 8100 was given up before it answered /status: its xcodebuild was killed (a server that is ` +
         `not WebDriverAgent answered on the port, or the start was stopped or ` +
         `replaced) — xcodebuild log: ${LOG}`,
     );
-    expect(fetcher.urls).toHaveLength(asked); // the poll sent the port no look
+    expect(fetcher.urls).toHaveLength(asked);
     expect(runner.state).toEqual({ kind: 'none' });
     expect(runner.upGeneration()).toBeUndefined();
     expect(events).toEqual([]);
@@ -362,7 +348,7 @@ describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', ()
 describe('WdaRunner — a spawn\'s own events move the state only while the state holds it', () => {
   it('xcodebuild quitting while up enters the drain in the same tick: a start waits for it, and it kills the wedged listener', async () => {
     const { runner, spawner, spawn, events, set } = await upRunner();
-    set('timeout'); // its runner stays on the port, wedged
+    set('timeout');
     spawner.children[0].exit.forEach((l) => l());
     const s = runner.state;
     expect(s.kind).toBe('draining');
@@ -371,7 +357,7 @@ describe('WdaRunner — a spawn\'s own events move the state only while the stat
     expect(runner.claim()).toBe('none');
     await runner.whenDrained();
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
-    expect(spawner.kills).toEqual([]); // it had exited: no signal to a reaped pid
+    expect(spawner.kills).toEqual([]);
   });
 
   it('xcodebuild quitting while the port is a stranger\'s goes to none: nothing probed, listed or killed', async () => {
@@ -386,8 +372,6 @@ describe('WdaRunner — a spawn\'s own events move the state only while the stat
     expect(events).toEqual([]);
   });
 
-  // ADR 0046's A154 amendment: the claim of a spawn that never started goes at its 'error' event, not at the ready
-  // poll's next pass, so a shutdown in between drains nothing — not even the one look at a refused port it sent before.
   it('a spawn that never started (ENOENT) gives up the claim at its error event: a drain then sends nothing', async () => {
     const { runner, spawner, fetcher } = scripted(() => 'refused');
     await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
@@ -539,14 +523,11 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
     expect(err?.message).not.toContain('another averi session');
   });
 
-  // WdaServer never spawns during a drain (its start waits for it); the runner's own surface can, and the drain's end
-  // must not then overwrite the new spawn's state.
   it('a drain\'s end moves only the state it began: a spawn made while it ran stays spawned', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     let reply: Reply = 'refused';
     const listed: string[] = [];
-    // The lsof waits on the gate, then finds nothing listening (exit 1): the drain is held mid-way.
     const exec: ExecFn = async (cmd) => {
       if (cmd === 'lsof') { listed.push('lsof'); await gate; }
       throw new ExecError({ command: cmd, exitCode: 1, stderr: '' });
@@ -599,7 +580,7 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
     expect(runner.state.kind).toBe('exited');
   });
 
-  // Nothing awaits the drain an exit begins, so a rejection there would be unhandled and end the MCP server.
+  // Nothing awaits the drain an exit begins, so its rejection would end the MCP server.
   it('the drain an exit begins never surfaces as an unhandled rejection, even when it fails', async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
@@ -609,7 +590,6 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
       let broken = false;
       const fetchFn: FetchFn = async () => {
         if (spawner.spawns.length === 0) throw new Error('ECONNREFUSED');
-        // A fetch that resolves to no response at all: the look itself throws.
         if (broken) return undefined as unknown as Awaited<ReturnType<FetchFn>>;
         return { ok: true, status: 200, json: async () => WDA_STATUS };
       };
@@ -618,7 +598,7 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
       await runner.awaitReady(spawn, go);
       broken = true;
       spawner.children[0].exit.forEach((l) => l());
-      // Waited on through the state alone: a handler on the drain's promise here would handle its rejection itself.
+      // Through the state alone: a handler on the drain's promise would handle its rejection.
       while (runner.state.kind === 'draining') await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
       expect(runner.state.kind).toBe('drained');
@@ -629,13 +609,8 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
   });
 });
 
-// The group kill reaches xcodebuild, not the WebDriverAgentRunner under launchd_sim (measured 2026-09-18): a drain
-// waits for the PORT to go quiet and, failing that, kills the listener on our port itself.
+// The group kill reaches xcodebuild, not the runner under launchd_sim.
 describe('WdaRunner.drain — the listener our teardown did not take, SIGKILLed by port', () => {
-  /**
-   * A runner up and then stopped, its port answering `port` from then on; its lsof lists `listed` (exit 1 when empty)
-   * or throws it, each lsof recorded with the elapsed clock's reading.
-   */
   async function stoppedWith(port: Reply, listed: number[] | Error) {
     const events: string[] = [];
     const lsof: { line: string; at: number; timeoutMs?: number }[] = [];
@@ -704,9 +679,7 @@ describe('WdaRunner.drain — the listener our teardown did not take, SIGKILLed 
 });
 
 describe('WdaRunner.drain — real lsof (integration)', () => {
-  // No fake can see what lsof lists: averi SIGKILLing itself was invisible
-  // to every faked-exec test. Real lsof, a child process that listens, and a
-  // connection from THIS process as the client end.
+  // No fake can show what lsof lists, this process's own client end among them.
   const hasLsof = (() => {
     try {
       execFileSync('which', ['lsof'], { stdio: 'ignore' });
@@ -716,13 +689,11 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
     }
   })();
 
-  // Real timers: the probes' timeouts and lsof run on the wall clock. The recorded sleep only yields, so the drain's
-  // 600 ms of teardown chance is spent in the probes' real 150 ms timeouts against the mute listener.
+  // Real timers: the probes' timeouts and lsof run on the wall clock.
   beforeEach(() => {
     vi.useRealTimers();
   });
 
-  /** A port nothing listens on now: bound by this process and let go. */
   async function freePort(): Promise<number> {
     const probe = createServer();
     await new Promise<void>((r) => probe.listen(0, '127.0.0.1', () => r()));
@@ -734,9 +705,7 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
   it.skipIf(!hasLsof)('kills only the LISTENER on the port — never the client end, never this process', async () => {
     const port = await freePort();
     let listener: ChildProcess | undefined;
-    // The spawn stands in for xcodebuild: it starts, as a side effect, the runner that listens on the port — a plain
-    // node, not vitest's (the worker's NODE_OPTIONS carry loaders the one-liner must not inherit). The child it hands
-    // back only records its kill: xcodebuild goes and the runner stays, as on a device.
+    // Not vitest's node environment: its NODE_OPTIONS carry loaders the one-liner must not inherit.
     const spawnFn: SpawnFn = () => {
       listener = spawn(
         process.execPath,
@@ -746,8 +715,6 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
       return { pid: undefined, kill: () => true, once: () => undefined, unref: () => undefined };
     };
     const killed: number[] = [];
-    // REAL exec (the real lsof) and REAL fetch (a real refusal, then a real timeout against the mute listener) — only
-    // the spawn and killProcess are seams.
     const runner = track(new WdaRunner({
       udid: 'REAL-LSOF', port, logPath: LOG, exec: realExec, fetchFn: (url, init) => fetch(url, init), spawnFn,
       killProcess: (pid) => { killed.push(pid); }, readyTimeoutMs: 1_000, pollIntervalMs: 100,
@@ -763,9 +730,7 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
         child.once('exit', (code) => reject(new Error(`listener exited ${code} before it listened: ${stderr}`)));
         setTimeout(() => reject(new Error(`listener did not listen: ${stderr}`)), 5_000);
       });
-      // Two client ends of the same port: THIS process (like our own /status
-      // probes) and a SEPARATE process — the second is what proves the LISTEN
-      // filter on its own, since the self-pid belt would hide the first.
+      // The separate process proves the LISTEN filter on its own: the self-pid guard would hide this one.
       const client = createConnection({ port, host: '127.0.0.1' });
       await new Promise<void>((r) => client.once('connect', () => r()));
       const otherClient = spawn(
@@ -778,15 +743,12 @@ describe('WdaRunner.drain — real lsof (integration)', () => {
           otherClient.stdout.once('data', () => resolve());
           setTimeout(() => reject(new Error('other client did not connect')), 5_000);
         });
-        // Through stop() and drain(), as wda.ts#WdaServer.shutdown drains: the bare listener accepts and never
-        // replies, so the REAL fetch times out → the look reads 'held' → the loop waits its 600 ms → the real lsof →
-        // killProcess. One test, two proofs: a genuinely wedged socket is escalated, and only the listener is targeted.
         runner.stop();
         const t0 = Date.now();
         await runner.drain();
         const took = Date.now() - t0;
-        expect(took).toBeGreaterThanOrEqual(500); // it waited for the teardown's chance (wedged, not refused)
-        expect(took).toBeLessThan(1_400); // and stayed inside the lifecycle budget
+        expect(took).toBeGreaterThanOrEqual(500);
+        expect(took).toBeLessThan(1_400);
         expect(killed).toEqual([child.pid]);
         expect(killed).not.toContain(process.pid);
         expect(killed).not.toContain(otherClient.pid);

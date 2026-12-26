@@ -29,22 +29,12 @@ import { deepLinkText, launchText } from '../../src/mcp/tool-text.js';
 import { FOCUS_TEXT_NOT_READ } from '../../src/interact/fill-text.js';
 import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 
-/**
- * A src file's code without its comments, so a phrase that only a comment still says counts as no longer written. It
- * strips block comments (`/* … *\/`, JSDoc included, across lines) and whole-line `//` comments (a line whose first
- * non-blank characters are `//`); a `//` comment after code on the same line stays, as does anything that only looks
- * like a comment inside a string or a regex.
- */
+/** Without its comments: a phrase only a comment still says counts as no longer written. */
 const src = (file: string) =>
   readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
-// The two "close it first" the harness reads apart (scripts/truth/replies.ts): the presented remedy, driven here by
-// src's own builders (ui-tree/remedy-text.ts#presentedRemedy, #presentedStop) over every layer they word, and the
-// active-window hint (ui-tree/miss.ts#ACTIVE_WINDOW_HINT), which is no presented remedy.
-
-/** Every presentation kind — the type check below fails when src adds one this list lacks. */
 const KINDS = ['alert', 'actionSheet', 'popover', 'dialog', 'screen', 'backdrop'] as const satisfies readonly PresentationKind[];
 const everyKind: Exclude<PresentationKind, (typeof KINDS)[number]> extends never ? true : false = true;
 
@@ -98,7 +88,6 @@ describe('idbReasonsSaid: idb\'s reasons, read off both of its dialect notes (sr
     expect(idbReasonsSaid('ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear')).toBe(false);
     expect(idbReasonsSaid(`… (${ACTIVE_WINDOW_HINT})`)).toBe(false);
     expect(idbReasonsSaid(`… (${presentedRemedy('touch', { kind: 'alert' })})`)).toBe(false);
-    // the reasons without the remedy, or the remedy alone, are not both
     expect(idbReasonsSaid(`… (${IDB_UNLISTS})`)).toBe(false);
     expect(idbReasonsSaid(`… (${COVERED_FIRST})`)).toBe(false);
   });
@@ -133,8 +122,6 @@ describe('flushProbedSide: the probed side in both forms src builds (src/interac
 });
 
 describe('OCR_FAILED_CLOSED — the OCR fail-closed lines, word for word', () => {
-  // Each alternative is a plain string src/verify/ocr.ts writes (its messages and the Swift helper's per-region error):
-  // a rewording there must be followed here, or the baseline would call a host that cannot read a failed assert.
   const source = readFileSync(new URL('../../src/verify/ocr.ts', import.meta.url), 'utf8');
   const alternatives = OCR_FAILED_CLOSED.source.split('|');
 
@@ -158,7 +145,6 @@ describe("carouselReply: the five kinds of a carousel's `fully: true` reply (T7a
   const b11 = JSON.parse(readFileSync(new URL('../fixtures/d59b-b11-strokes.json', import.meta.url), 'utf8')) as { records: { reply: string }[] };
   const CAROUSEL = { x: 66, y: 380, width: 948, height: 234 };
   const XML = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/carousel-in-list.xml', import.meta.url), 'utf8');
-  /** carousel-in-list's dump with C laid at `cx`, `width` wide, cut at the screen's edges (tests/interact/scroll-carousel-android.test.ts's cAt). */
   const cAt = (cx: number, width = 948): Row => {
     const tree = parseDump(XML);
     const c = [...everyNode(tree)].find((n) => n.identifier === 'lab.carousel-in-list.C')!;
@@ -202,17 +188,15 @@ describe("carouselReply: the five kinds of a carousel's `fully: true` reply (T7a
     expect(carouselReply(fits)).toBe('fully-visible');
     const d62 = "Element id:lab.carousel-recycler-free.C fully visible after 2 swipes; its right edge lies on its scroll container's (66,380 948x234), and a probe swipe toward it moved nothing — nothing of it is cut there";
     expect(carouselReply(d62)).toBe('fully-visible');
-    // The eyes could not tell (src's `fully visible by the tree after N`): still the claim.
     expect(carouselReply(fits.replace('fully visible after', 'fully visible by the tree after'))).toBe('fully-visible');
     const unchecked = `Element C ${describeScrollResult({ swipes: 0, visible: 1, clipped: [], flush: { edge: 'right', container: CAROUSEL, checked: false, why: 'budget' } })}`;
     expect(carouselReply(unchecked)).toBe('other');
-    // T11: two held reveals on a proven cut are no claim either.
     const held = `Element C ${describeScrollResult({ swipes: 3, visible: 1, clipped: [], flush: { edge: 'right', container: CAROUSEL, checked: false, why: 'held', revealed: 55 } })}`;
     expect(carouselReply(held)).toBe('other');
     expect(heldCutHedged(held)).toBe(true);
     expect(heldCutHedged(unchecked)).toBe(false);
     expect(heldCutHedged(d62)).toBe(false);
-    // Before T17 the hedge opened `fully visible …; but …` (the committed t11/t12 records): no claim either.
+    // The older opening, which committed records still hold.
     const oldUnchecked = `Element C fully visible after 0 swipes; but ${flushText({ edge: 'right', container: CAROUSEL, checked: false, why: 'budget' })}`;
     expect(carouselReply(oldUnchecked)).toBe('other');
   });
@@ -237,27 +221,23 @@ describe("carouselReply: the five kinds of a carousel's `fully: true` reply (T7a
       expect(fullyHedged(reply)).toBe(true);
       expect(hedgedLead(reply)).toEqual({ what: 'WHOLE', preT17: false });
       expect(carouselReply(reply)).toBe('other');
-      // The eyes unjudged: `visible by the tree after …, NOT CONFIRMED WHOLE:` — still a stop, still hedged.
       const byTree = at({ swipes: 3, visible: 1, clipped: [], flush, eyes: unjudged });
       expect(byTree).toMatch(/^Element id:"x" visible by the tree after 3 swipes, NOT CONFIRMED WHOLE: /);
       expect(replyKind(byTree)).toBe('visible');
       expect(hedgedLead(byTree)).toEqual({ what: 'WHOLE', preT17: false });
-      // With an unlocated keyboard too: `NOT CONFIRMED WHOLE OR UNCOVERED:`.
       const both = at({ swipes: 3, visible: 1, clipped: [], flush, keyboard: { state: 'unlocated' } });
       expect(both).toContain(', NOT CONFIRMED WHOLE OR UNCOVERED: ');
       expect(hedgedLead(both)).toEqual({ what: 'WHOLE OR UNCOVERED', preT17: false });
       expect(hedgedLead(at({ swipes: 3, visible: 1, clipped: [], flush, keyboard: { state: 'unlocated' }, eyes: unjudged }))).toEqual({ what: 'WHOLE OR UNCOVERED', preT17: false });
-      // The pre-T17 form, as the committed records hold it.
+      // The older opening, which committed records still hold.
       expect(hedgedLead(`Element id:"x" fully visible after 3 swipes; but ${flushText(flush)}`)).toEqual({ what: 'WHOLE', preT17: true });
       expect(fullyHedged(`Element id:"x" fully visible by the tree after 3 swipes, judged above the soft keyboard over [0,1400][1080,2200]; but ${flushText(flush)}`)).toBe(true);
     }
     expect(hedgedLead(at({ swipes: 1, visible: 1, clipped: [], keyboard: { state: 'unlocated' } }))).toEqual({ what: 'UNCOVERED', preT17: false });
-    // M2: the unjudged claim is a stop too — `fully visible by the tree after` reads `visible`, not hedged.
     const claimByTree = at({ swipes: 1, visible: 1, clipped: [], eyes: unjudged });
     expect(claimByTree).toMatch(/^Element id:"x" fully visible by the tree after 1 swipe; /);
     expect(replyKind(claimByTree)).toBe('visible');
     expect(fullyHedged(claimByTree)).toBe(false);
-    // A claim: clean, checked; and neither a plain stop nor a failure is a hedged one.
     expect(fullyHedged(at({ swipes: 1, visible: 1, clipped: [] }))).toBe(false);
     expect(fullyHedged(at({ swipes: 2, visible: 1, clipped: [], flush: { edge: 'right', container: CAROUSEL, checked: true } }))).toBe(false);
     expect(fullyHedged('Element C visible after 2 swipes — CLIPPED at right, 92% of it is in the viewport. A rect assert or screenshot on this element will measure the CLIPPED box')).toBe(false);
@@ -283,8 +263,6 @@ describe('hedgeWhy (T15): why a hedged stop is hedged, read off the clause src w
   const box = { x: 0, y: 303, width: 1080, height: 1238 };
   const header = { role: 'container', label: null, identifier: 'header', rect: { x: 0, y: 303, width: 1080, height: 154 } };
   const at = (r: Partial<Parameters<typeof describeScrollResult>[0]>) => `Element id:"x" ${describeScrollResult({ swipes: 3, visible: 1, clipped: [], ...r })}`;
-  // Every unchecked flush of interact/flush-check.ts#Flush, as tests/interact/scroll-hedged-lead.test.ts's HEDGES: a
-  // wording src changes fails here (and a `why` src adds fails tsc: replies.ts's HedgeWhysAreSrcs).
   const FLUSHES = [
     ['budget', { edge: 'top', container: box, checked: false, why: 'budget' }],
     ['room', { edge: 'bottom', container: box, checked: false, why: 'room' }],
@@ -330,10 +308,8 @@ describe('hedgeWhy (T15): why a hedged stop is hedged, read off the clause src w
   it('a hedged lead whose clause names no reason src writes: undefined, not a guess', () => {
     expect(hedgeWhy('Element id:"x" visible after 3 swipes, NOT CONFIRMED WHOLE: something src does not write')).toBeUndefined();
     expect(hedgeWhy('Element id:"x" visible after 3 swipes, NOT CONFIRMED WHOLE: its top edge lies somewhere else — it may be cut there')).toBeUndefined();
-    // A reason's words after the flush clause, not in it, are not its reason: the clause ends ` — it may be cut there`.
     expect(hedgeWhy('Element id:"x" visible after 3 swipes, NOT CONFIRMED WHOLE: its top edge lies on its scroll container\'s (0,303 1080x1238), and no swipe or time was left to check it, said after it')).toBeUndefined();
     expect(hedgeWhy('Element id:"x" visible after 3 swipes, NOT CONFIRMED WHOLE: its top edge lies elsewhere — it may be cut there, and no swipe or time was left to check it — it may be cut there')).toBeUndefined();
-    // Nor are the words of the selector the reply echoes, before its lead.
     const fills = flushText({ edges: ['top', 'bottom'], container: box, checked: false, why: 'fills' });
     expect(hedgeWhy(`Element text:", and no swipe or time was left to check it" fully visible after 3 swipes; but ${fills}`)).toBe('fills');
     expect(hedgeWhy(`Element text:", and no swipe or time was left to check it" visible after 3 swipes, NOT CONFIRMED WHOLE: ${fills}`)).toBe('fills');
@@ -355,7 +331,6 @@ describe('untriedSideSaid: the hint for a side never read, as src builds it (src
 });
 
 describe('LIVE_REPLY_WORDS: the words the live forms and turn judges key on, each pinned where src writes it', () => {
-  /** Where each phrase is written: a word without its file fails the type check, a rewording there fails the test. */
   const WRITTEN_IN: Record<(typeof LIVE_REPLY_WORDS)[number], string> = {
     'Refused before anything was sent': 'src/adapters/typeable.ts',
     'did not change': 'src/interact/fill-text.ts',
@@ -367,9 +342,7 @@ describe('LIVE_REPLY_WORDS: the words the live forms and turn judges key on, eac
   it('each phrase is written in its src file, in code', () => {
     expect(Object.keys(WRITTEN_IN)).toEqual([...LIVE_REPLY_WORDS]);
     for (const [words, file] of Object.entries(WRITTEN_IN)) expect(src(file)).toContain(words);
-    // 'did not change' is in another fill sentence too (the deletes'): UNCHANGED_SAID is held to the `unchanged` caveat's own
     expect(src('src/interact/fill-text.ts')).toContain(`— the field ${UNCHANGED_SAID}: `);
-    // scrollVerdictSaid's head: scroll_until's own failures and stops (src/interact/scroll-text.ts)
     expect(src('src/interact/scroll-text.ts')).toContain('`scroll_until ${describe} failed after ');
   });
 
@@ -414,9 +387,6 @@ describe('LIVE_REPLY_WORDS: the words the live forms and turn judges key on, eac
   });
 });
 
-// T7b: the chooser group's reads (scripts/truth/live-chooser.ts), over src's own builders: launch_app's text
-// (mcp/tool-text.ts#launchText over flow/launch.ts's Launched, its note interact/app-holder-text.ts#appHolderText's) and
-// open_deep_link's (tool-text.ts#deepLinkText).
 describe("launchedAs, chooserSaid, warnedSaid: launch_app's and open_deep_link's replies as src words them (T7b)", () => {
   const RESOLVER = 'android/com.android.internal.app.ResolverActivity';
   const chooser: AppHolder = { holder: 'chooser', chooser: { component: RESOLVER } };
@@ -487,13 +457,7 @@ describe('namesUntried: a scroll view among those the swipes did not go over, as
   });
 });
 
-/**
- * T13: the reads the mutation run (scripts/mutation/scope.json) found no test holding — each pinned on the words its doc
- * quotes from src, and on a lookalike it must not take: an anchor, a count of more than one digit, a singular, a
- * selector it echoes.
- */
 describe('the reads\' bounds (T13)', () => {
-  /** A client whose one tool call answers `answer`, or throws it; the call it was asked is kept. */
   const clientOf = (answer: unknown) => {
     const asked: unknown[] = [];
     const client = {
@@ -554,7 +518,6 @@ describe('the reads\' bounds (T13)', () => {
   });
 
   it('flowDone: the named flow\'s own `flow <name>: done` line, as src/flow/engine.ts#runFlowInner writes it, not an error', () => {
-    // The line's two halves, each as src writes them: the log call and formatTrace's `action: detail` join.
     expect(src('src/flow/engine.ts')).toContain("this.log(`flow ${name}`, 'done');");
     expect(src('src/flow/engine.ts')).toContain('`${t.action}: ${t.detail}`');
     expect(flowDone('pin_it')('flow pin_it: start\ntype_pin: 6 digits\nflow pin_it: done\nappAlive: true')).toBe(true);
@@ -593,7 +556,6 @@ describe('the reads\' bounds (T13)', () => {
     expect(keyboardUnlistedSaid('waiting for id:"a": the soft keyboard is up')).toBe(false);
     expect(keyboardUnlistedSaid(`waiting for id:"a": ${KEYBOARD_UNLISTED.idb}`)).toBe(false);
     expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 12 swipes — the swipe CHANGED THE SCREEN: a new screen')).toBe(true);
-    // Inside a kept container (src/interact/scroll-text.ts#changedInsideText): the container named, as a selector.
     expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside id:"fragment_container": a new page')).toBe(true);
     expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside the list: a new page')).toBe(false);
     expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside id:"x — the swipe CHANGED THE SCREEN: y"')).toBe(false);
@@ -625,9 +587,7 @@ describe('the reads\' bounds (T13)', () => {
     const open = { at: '(', keep: true } as const;
     expect(patternOf('after 3 (the last 77, swiping up: x)', { at: '(', keep: false }, { at: ':', keep: false }, { count: '77' }))
       .toBe('the last (\\d+), swiping up');
-    // The name holds the end's cut: the end is the one past it.
     expect(patternOf('a (of S:1 at top: b)', open, { at: ':', keep: false }, { name: 'S:1' })).toBe('\\(of .+ at top');
-    // A cut at the sentence's first character is found.
     expect(patternOf('(of S at top)', open, { at: 'top', keep: true }, { name: 'S' })).toBe('\\(of .+ at top');
     expect(() => patternOf('a (of S at top)', open, { at: ':', keep: false }, { name: 'S' })).toThrow(/":" is not in/);
     expect(() => patternOf('a (of S at top)', open, { at: 'top', keep: true }, { name: 'T' })).toThrow(/"T" is not in/);
@@ -666,8 +626,6 @@ describe('the reads\' bounds (T13)', () => {
         expect(screenUnchangedFor(failed(17, 'tree')), failed(17, 'tree')).toBe(17);
         expect(screenUnchangedFor(failed(1, 'matches')), failed(1, 'matches')).toBeUndefined();
       }
-      // The plain exhausted bound: its last UNMOVED_STROKES_EXHAUST strokes, the screen unchanged — none where they
-      // did not move the target.
       const bound = (unchanged: 'tree' | 'matches') => `scroll_until id:"x" failed ${boundText({ of: 'exhausted', lastStroke: way, unchanged }, 14)}`;
       expect(screenUnchangedFor(bound('tree')), bound('tree')).toBe(UNMOVED_STROKES_EXHAUST);
       expect(screenUnchangedFor(bound('matches')), bound('matches')).toBeUndefined();

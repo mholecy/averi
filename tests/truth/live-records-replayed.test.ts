@@ -4,25 +4,12 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { escapeRegExp } from '../../src/util/regex.js';
 
-/**
- * Every committed live record is replayed: tests/truth/live-rejudge.test.ts runs a rejudge on it — passes it to
- * `rejudgeInProcess` or `rejudgeCli` by name or by a template (`${n}` a run number), or lists it as a row of an
- * `it.each` table whose own callback passes its first parameter to one of them (`replayed`, below, read off the
- * syntax tree: a commented-out row names nothing) — or it is exempt below, with the reason it cannot be judged by
- * `live.ts --rejudge`. A record a test only reads is not replayed. Without this, a row dropped from
- * live-rejudge.test.ts would leave a record no test rejudges, and nothing would fail. What
- * it cannot see, being read off the source and not the run: a helper that names a record but is never called, and an
- * early return at run time that skips the rejudge.
- */
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RECORDS = `${ROOT}docs/truth/live-records`;
 
 const KBSCROLL = "round 7's A1 keyboard scroll probe from a scratch copy of the harness: its ids (ks-*) are no live.ts case";
 const HINT_ASSERTS = "round 7's A3 scratch driver's assert replies: no live.ts case id in it";
 
-/** The records no `--rejudge` can judge, each with its reason. (A folder — A9's raw typing diagnosis,
- * a9-fill-tail-diag/, T11's evidence, t11-carousel-visible/, and every other — is not read by this guard.) */
 const EXEMPT: Readonly<Record<string, string>> = {
   'android-hint-everywhere-9fa59ae-asserts.json': HINT_ASSERTS,
   'android-hint-everywhere-e726c77-asserts.json': HINT_ASSERTS,
@@ -37,20 +24,16 @@ const EXEMPT: Readonly<Record<string, string>> = {
 
 const parse = (source: string) => ts.createSourceFile('live-rejudge.test.ts', source, ts.ScriptTarget.Latest, true);
 
-/** The text of a string literal (or a template with no placeholder), else undefined. */
 const stringOf = (node: ts.Node | undefined): string | undefined => (node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined);
 
-/** The record a table row names: a bare string, or an array literal's first element. */
 const rowRecord = (row: ts.Expression): string | undefined => (ts.isArrayLiteralExpression(row) ? stringOf(row.elements[0]) : stringOf(row))?.split('/').pop();
 
-/** A template's records, each placeholder a run number (`${n}`: digits alone), matched on the path's last part. */
 const templateOf = (node: ts.TemplateExpression): RegExp =>
   new RegExp(`(?:^|/)${[node.head.text, ...node.templateSpans.map((span) => span.literal.text)].map(escapeRegExp).join('\\d+')}$`);
 
 const isRejudge = (node: ts.Node): node is ts.CallExpression =>
   ts.isCallExpression(node) && ts.isIdentifier(node.expression) && (node.expression.text === 'rejudgeInProcess' || node.expression.text === 'rejudgeCli');
 
-/** The names along a call's callee: `it.skip.each(…)(…)` → each, skip, it. */
 function calleeNames(expr: ts.Expression): string[] {
   if (ts.isIdentifier(expr)) return [expr.text];
   if (ts.isPropertyAccessExpression(expr)) return [expr.name.text, ...calleeNames(expr.expression)];
@@ -58,7 +41,6 @@ function calleeNames(expr: ts.Expression): string[] {
   return [];
 }
 
-/** A call vitest does not run: its callee chain holds `skip` or `todo`, or one of its arguments is `{ …, skip: true }`. */
 const isSkipped = (node: ts.CallExpression): boolean =>
   calleeNames(node.expression).some((name) => name === 'skip' || name === 'todo') ||
   node.arguments.some(
@@ -68,7 +50,6 @@ const isSkipped = (node: ts.CallExpression): boolean =>
 const unwrapped = (expr: ts.Expression): ts.Expression =>
   ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr) || ts.isParenthesizedExpression(expr) ? unwrapped(expr.expression) : expr;
 
-/** For `it.each(<array>)(<title>, <callback>)`: its table and its callback (that call's own last argument), else undefined. */
 function itEach(node: ts.Node): { table: ts.ArrayLiteralExpression; callback: ts.ArrowFunction | ts.FunctionExpression } | undefined {
   if (!ts.isCallExpression(node) || !ts.isCallExpression(node.expression)) return undefined;
   const each = node.expression;
@@ -80,7 +61,6 @@ function itEach(node: ts.Node): { table: ts.ArrayLiteralExpression; callback: ts
   return { table, callback };
 }
 
-/** Whether `callback` passes its first parameter, as the first argument, to a rejudge anywhere in its body. */
 function rejudgesItsParameter(callback: ts.ArrowFunction | ts.FunctionExpression): boolean {
   const param = callback.parameters[0]?.name;
   if (param === undefined || !ts.isIdentifier(param)) return false;
@@ -94,13 +74,6 @@ function rejudgesItsParameter(callback: ts.ArrowFunction | ts.FunctionExpression
   return found;
 }
 
-/**
- * The records a rejudge runs on in `source` (live-rejudge.test.ts), read off its syntax tree — comments are no nodes:
- * (1) a `rejudgeInProcess`/`rejudgeCli` call's first argument, a string or a template of run numbers; (2) every row of
- * an `it.each` table (a bare string, or an array literal's first element) whose own callback passes its first parameter
- * to one of them. A skipped or todo call (`.skip`, `.todo` on its callee, or `{ skip: true }`) and all it holds name
- * nothing; nor does anything else: a false failure here is a nuisance, a false pass hides a record.
- */
 function replayed(source: string): { names: Set<string>; templates: RegExp[] } {
   const names = new Set<string>();
   const templates: RegExp[] = [];
@@ -126,7 +99,6 @@ function replayed(source: string): { names: Set<string>; templates: RegExp[] } {
 
 const replayedBySource = new Map<string, { names: Set<string>; templates: RegExp[] }>();
 
-/** `replayed(source)`, parsed once per source. */
 function replayedOnce(source: string): { names: Set<string>; templates: RegExp[] } {
   let found = replayedBySource.get(source);
   if (found === undefined) replayedBySource.set(source, (found = replayed(source)));
@@ -139,7 +111,6 @@ const isReplayed = (source: string, record: string) => {
   return names.has(record) || templates.some((t) => t.test(record));
 };
 
-/** `source` without the one `it.each` table row (`['<record>', …]` or `'<record>'`) that names `record`, its comma too. */
 function withoutRow(source: string, record: string): string {
   const file = parse(source);
   const rows: ts.Expression[] = [];
@@ -177,7 +148,6 @@ describe('every committed live record is replayed by live-rejudge.test.ts, or ex
   });
 
   it('only a rejudge names a record: a template or a row that feeds no rejudge does not; a placeholder is digits alone', () => {
-    // The flush probe's field check reads android-vis-r1023-lv2-${n}.json without rejudging it.
     expect(isReplayed('it.each([1, 2])(\'x\', (n) => { readFileSync(`../../docs/truth/live-records/android-vis-r1023-lv2-${n}.json`); });', 'android-vis-r1023-lv2-1.json')).toBe(false);
     expect(isReplayed("it.each([['a-1.json', 1]] as const)('%s', (record) => { readLiveRecord(record); });", 'a-1.json')).toBe(false);
     expect(isReplayed("it.each([['a-1.json', 1]] as const)('%s', async (record, want) => { await rejudgeInProcess(record, 'forms'); });", 'a-1.json')).toBe(true);
@@ -188,7 +158,6 @@ describe('every committed live record is replayed by live-rejudge.test.ts, or ex
     expect(isReplayed(template, 'lv2-group.json')).toBe(false);
   });
 
-  // What a text match took for a row.
   const table = (rows: string) => `it.each([\n${rows}\n] as const)('%s', async (record, want) => {\n  await rejudgeInProcess(record, 'forms');\n});`;
   it('a row commented out names nothing: `//` (b4) or `/* */` (b5); nor a rejudge call commented out', () => {
     const b4 = table("  // ['a-1.json', 'forms', { cases: 1 }],\n  ['b-1.json', 'forms', { cases: 1 }],");
@@ -207,7 +176,6 @@ describe('every committed live record is replayed by live-rejudge.test.ts, or ex
     expect(isReplayed(d1, 'b-1.json')).toBe(true);
   });
 
-  // A skipped or todo call runs no rejudge.
   it.each([
     ['describe.skip (e1)', "describe.skip('d', () => {\n  it('x', async () => { await rejudgeInProcess('a-1.json', 'forms'); });\n});"],
     ['it.skip (e2)', "it.skip('x', async () => { await rejudgeInProcess('a-1.json', 'forms'); });"],

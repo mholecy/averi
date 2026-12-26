@@ -22,9 +22,6 @@ import {
   type Summary,
 } from '../../../scripts/truth/batch/words.js';
 
-// scripts/truth/batch/words.ts: the words a device batch speaks — its step words, its verdicts, the verdict line, the
-// SUMMARY and the exit code. Pure: strings in, strings out.
-
 const base: Summary = {
   name: 'batch-n',
   runId: '20261104-094426-2763',

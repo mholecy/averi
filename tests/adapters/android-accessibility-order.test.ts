@@ -7,13 +7,8 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { androidTrees } from '../helpers/android-trees.js';
 import { byId } from '../helpers/covers.js';
 
-/**
- * AOSP's accessibility order of a classic ViewGroup's children (ViewGroup.java, ChildListForAccessibility.sort →
- * ViewLocationHolder.compareBoundsOfTree, COMPARISON_STRATEGY_STRIPE), as averi reads it off the dumped bounds.
- * Sign only: < 0 lists `a` first, > 0 lists `b` first, 0 is a tie the dump cannot break.
- */
+/** Sign only: below 0 lists the first rect first, above 0 the second, 0 is a tie the dump cannot break. */
 const r = (left: number, top: number, right: number, bottom: number): Rect => ({ x: left, y: top, width: right - left, height: bottom - top });
-/** A parent whose edges no child here lies on, so none is cut (compareByLocation's cut edge). */
 const APART = r(-1000, -1000, 5000, 5000);
 const sign = (a: Rect, b: Rect, within: Rect = APART, direction: LayoutDirection = 'ltr'): number => Math.sign(compareByLocation(a, b, within, direction));
 
@@ -60,7 +55,6 @@ describe('compareByLocation: the stripe comparator of ViewGroup.ViewLocationHold
   });
 });
 
-/** The parent whose edges may cut the children below, and what a pair says either way round: nothing, or which is first. */
 const P = r(100, 100, 200, 200);
 const hidden = (a: Rect, b: Rect): void => {
   expect([sign(a, b, P), sign(b, a, P)]).toEqual([0, 0]);
@@ -70,8 +64,7 @@ const told = (first: Rect, second: Rect): void => {
 };
 
 /**
- * The dump cuts a child to its parent; AOSP sorted it whole. In each pair below, both edges that lie on the parent's own
- * edge may be cut there, so their being equal hides what decided the order: a tie, either way round.
+ * The dump cuts a child to its parent but AOSP sorted it whole, so an edge on the parent's own edge may have differed.
  */
 describe('compareByLocation: two equal edges on the parent\'s own edge decide nothing', () => {
   it('the TOP: rn-wrapper\'s slot, cut to 61 px, listed before its header, cut to 62 — their tops, not their heights, decided', () => {
@@ -126,19 +119,19 @@ describe('compareByLocation, right to left: the parent\'s right and left edges s
 
 describe('compareByLocation: every other pair of edges decides as uncut', () => {
   it('UNEQUAL edges, one of them on the parent\'s edge: the cut only drew them together', () => {
-    told(r(100, 130, 150, 170), r(110, 120, 150, 160)); // left
-    told(r(120, 100, 180, 130), r(120, 110, 180, 140)); // top
-    told(r(120, 150, 160, 200), r(120, 150, 180, 190)); // bottom: the taller first
-    told(r(120, 100, 160, 140), r(110, 150, 150, 200)); // one stripe above the other
-    told(r(120, 100, 160, 100), r(110, 130, 150, 160)); // wholly out above, the other whole
-    told(r(120, 130, 160, 160), r(110, 200, 150, 200)); // wholly out below, the other whole
+    told(r(100, 130, 150, 170), r(110, 120, 150, 160));
+    told(r(120, 100, 180, 130), r(120, 110, 180, 140));
+    told(r(120, 150, 160, 200), r(120, 150, 180, 190));
+    told(r(120, 100, 160, 140), r(110, 150, 150, 200));
+    told(r(120, 100, 160, 100), r(110, 130, 150, 160));
+    told(r(120, 130, 160, 160), r(110, 200, 150, 200));
   });
 
   it('EQUAL edges off the parent\'s edge hand on to the next', () => {
     told(r(120, 120, 160, 160), r(120, 130, 160, 170));
     told(r(120, 120, 160, 170), r(120, 120, 160, 160));
     told(r(120, 120, 170, 160), r(120, 120, 160, 160));
-    told(r(120, 120, 160, 140), r(110, 140, 150, 160)); // stacked edge to edge
+    told(r(120, 120, 160, 140), r(110, 140, 150, 160));
   });
 });
 
@@ -290,14 +283,11 @@ describe('parseUiautomatorXml marks a parent whose children are listed in locati
   });
 });
 
-/** The dump names no direction, and each ViewGroup has its own: a run is marked when ONE direction sorts the whole of it. */
 describe('parseUiautomatorXml marks a run sorted right to left too, one direction for the whole run', () => {
   const run = (id: string, bounds: string, kids: readonly string[]): string =>
     `<node class="android.widget.FrameLayout" resource-id="app:id/${id}" bounds="${bounds}">${kids.map((b) => `<node class="android.view.ViewGroup" bounds="${b}"/>`).join('')}</node>`;
   const screen = (...runs: string[]): UiNode => parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">${runs.join('')}</node></hierarchy>`);
-  /** In one stripe, neither holding the other sideways: right to left lists FAR first, left to right NEAR. */
   const [FAR, NEAR] = ['[500,300][900,400]', '[100,300][600,400]'];
-  /** The same pair lower down. */
   const [FAR_BELOW, NEAR_BELOW] = ['[500,600][900,700]', '[100,600][600,700]'];
   const marked = (t: UiNode, id: string): true | undefined => byId(t, id).readingOrder;
 
@@ -321,7 +311,7 @@ describe('parseUiautomatorXml marks a run sorted right to left too, one directio
 });
 
 describe('a classic run keeps its mark wherever its parent cuts it', () => {
-  /** AOSP's comparator on the whole, uncut rects — written out here, not taken from the module under test. */
+  /** Written out here, not taken from the module under test. */
   const aosp = (direction: LayoutDirection) => (a: Rect, b: Rect): number => {
     if (a.y + a.height <= b.y) return -1;
     if (a.y >= b.y + b.height) return 1;
@@ -329,7 +319,7 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
     return side || a.y - b.y || b.height - a.height || b.width - a.width;
   };
   const PARENT = { left: 100, top: 100, right: 200, bottom: 200 };
-  /** The bounds a dump gives a child (View.mapRectFromViewToScreenCoords): each edge cut to the parent, inverted when it lies wholly out. */
+  /** View.mapRectFromViewToScreenCoords: each edge is cut to the parent, and a child wholly out comes back inverted. */
   const cut = (q: Rect): string =>
     `[${Math.max(q.x, PARENT.left)},${Math.max(q.y, PARENT.top)}][${Math.min(q.x + q.width, PARENT.right)},${Math.min(q.y + q.height, PARENT.bottom)}]`;
   const parse = (kids: readonly Rect[]): UiNode =>
@@ -341,7 +331,6 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
       return (seed >> 8) % n;
     };
-    // A coarse grid, so that edges tie often; from 40 before the parent's edge to 50 past the far one.
     const child = (): Rect => ({ x: 60 + below(20) * 10, y: 60 + below(20) * 10, width: 10 + below(8) * 10, height: 10 + below(8) * 10 });
     const unmarked: string[] = [];
     for (let i = 0; i < 1500; i++) {
@@ -359,11 +348,6 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
   });
 });
 
-/**
- * From API 34 on the dump names each classic View's place in its parent's drawing order (`drawing-order`; backlog A244),
- * so there the listing's location order is no longer all that is known. The run is rn-banner's shape: a cover listed
- * before the button it is drawn over.
- */
 describe('a run whose drawing order the dump names', () => {
   const run = (cover: string, button: string, cls = 'android.view.ViewGroup'): UiNode =>
     byId(
@@ -467,7 +451,7 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
     const bare = card('');
     expect(drawOrder(bare).exposure(byId(bare, 'T'), bare.rect).covers).toEqual([]);
     const scrim = v('scrim', '[0,100][1080,2220]', 2);
-    expect(judge(v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView'), scrim).covers).toEqual(['scrim']); // the screen's size: no card's layer
+    expect(judge(v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView'), scrim).covers).toEqual(['scrim']);
     const named = card('press');
     expect(drawOrder(named).paintsOver(byId(named, 'T'), named.rect)).toEqual([]);
   });
@@ -496,7 +480,7 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
     const banner = (order: number) => v('banner', '[50,500][1000,900]', order, '');
     const icon = (order: number) => v('icon', '[60,520][90,560]', order, '');
     expect(judge(banner(3), icon(2), button(1)).covers).toEqual(['banner']);
-    expect(judge(banner(2), icon(3), button(1)).covers).toEqual([]); // the icon is its content: a wrapper
+    expect(judge(banner(2), icon(3), button(1)).covers).toEqual([]);
   });
 
   it('a moved tap keeps off a control drawn over the target, not off one beneath it', () => {
@@ -508,7 +492,6 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
   });
 });
 
-// The captures of the lab's API 37 image (backlog A244), each node that draws a box judged as a target.
 describe('the API 37 captures: no overlap is left untold', () => {
   it('no cover of any node is untold there, and API 33\'s of the same cells leave some', async () => {
     const untold = async (runs: RegExp): Promise<number> => {

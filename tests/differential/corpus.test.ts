@@ -8,9 +8,6 @@ import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { screenIdentity } from '../../src/ui-tree/screen-identity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The corpus a differential run reads (scripts/differential/README.md, "Corpus format"): one directory per capture
-// run, a manifest naming each tree's platform, source kind and form, and the tree files beside it.
-
 let dir: string;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'averi-corpus-'));
@@ -133,20 +130,13 @@ describe('failedCaptureLines', () => {
   });
 });
 
-// A normalized Android tree carries no `frameworkId` (src/mcp/tools.ts#snapshotJson), so on replay a framework's ids —
-// `android:id/`, and AppCompat's sub-decor ids in the app's package — count as the screen's own
-// (src/ui-tree/screen-identity.ts#screenIdentity) where the parser's tree leaves them out. scripts/differential/README.md
-// ("Corpus format") holds that no normalized Android tree of the corpus lists one outside a screen frame — Compose, its
-// decor `content` and its `action_bar_root` frames. A normalized tree keeps only an id's entry, so a framework's
-// are told by name: every entry the parser flags `frameworkId` in the committed raw dumps. The normalized Android trees in git:
-// the committed corpus's (tests/fixtures/truth, none today) and the Compose snapshots convert.ts adds as normalized
-// (tests/fixtures/android-ui-snapshot-compose.json, scripts/differential/convert.ts#fixtureRuns).
+// A normalized tree keeps only an id's entry and no frameworkId, so a framework's ids are told by the names the raw
+// dumps flag.
 describe('the normalized Android trees in the corpus', () => {
   const TRUTH = fileURLToPath(new URL('../fixtures/truth/', import.meta.url));
   const COMPOSE = fileURLToPath(new URL('../fixtures/android-ui-snapshot-compose.json', import.meta.url));
   const frameworkEntries = (dumps: readonly string[]) =>
     new Set(dumps.flatMap((xml) => [...everyNode(parseDump(xml))].flatMap((n) => (n.frameworkId === true && n.identifier !== null ? [n.identifier] : []))));
-  /** The ids a replay counts as the screen's own whose entry is a framework's: `<role>:<entry>`. */
   const ownFrameworkIds = (tree: UiNode, framework: ReadonlySet<string>) => [...screenIdentity(tree).ownIds].filter((id) => framework.has(id.slice(id.indexOf(':') + 1)));
 
   it("list no framework's id outside a screen frame", async () => {

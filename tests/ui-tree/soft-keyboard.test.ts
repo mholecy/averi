@@ -10,11 +10,6 @@ import { CLASSIC_VIEWS } from '../helpers/synthetic-android-trees.js';
 import { node, screen } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The tree's own marks (ui-tree/soft-keyboard.ts). The reading built over
-// them — the switch between the oracle and the tree, the floating panel,
-// the veto, which nodes are the keyboard's own — is pinned through its
-// interface in tests/ui-tree/keyboard-cover.test.ts.
-
 describe('keyboardInTree — what the tree says about the soft keyboard (2026-10-07)', () => {
   const BAND = { x: 0, y: 539, width: 402, height: 335 };
 
@@ -23,7 +18,7 @@ describe('keyboardInTree — what the tree says about the soft keyboard (2026-10
     const reading = keyboardInTree(screen(node({ role: 'button', identifier: 'x' }), band));
     expect(reading).toEqual({ state: 'shown', frame: BAND });
     if (reading.state !== 'shown') throw new Error('unreachable');
-    expect(reading.frame).not.toBe(band.rect); // nodes are mutated downstream; the frame is quoted after the fact
+    expect(reading.frame).not.toBe(band.rect);
   });
 
   it('no keyboard node → unknown, not hidden: an idb tree never marks one (iOS 27 lists the keys, unmarked) and the tree cannot say which source it came from', () => {
@@ -46,13 +41,6 @@ describe('keyboardInTree — what the tree says about the soft keyboard (2026-10
   });
 });
 
-/**
- * The rule on synthetic shapes (the real dumps are pinned in
- * tests/adapters/wda-source-keyboard.test.ts): the measured 2FA layout —
- * the app's Window, the input-host Window (ofKeyboard) with the Toolbar,
- * the keyboard's Window (ofKeyboard) with the band — in the fake's node
- * vocabulary.
- */
 describe('accessoryDismissButton — the input-accessory toolbar\'s trailing button (stage B, 2026-10-07)', () => {
   const button = (label: string, rect = { x: 317, y: 523, width: 64, height: 38 }) => node({ role: 'button', label, rect });
   const toolbar = (...buttons: UiNode[]) =>
@@ -94,19 +82,11 @@ describe('accessoryDismissButton — the input-accessory toolbar\'s trailing but
   });
 });
 
-/**
- * idb's keyboard band, by its shape. Known outside draw-order as a LINE only — the keyboard edge
- * (ui-tree/keyboard-position.ts#KeyboardPosition.line) — never as "the keyboard is shown": the in-tree reading stays `unknown` on idb (K5d).
- */
 describe('keyboardBandTop — the top edge of idb\'s keyboard band, and nothing more', () => {
-  /** Read off the draw order: `DrawOrder.keyboardBandTop`, the one derivation. */
   const keyboardBandTop = (tree: UiNode) => drawOrder(tree).keyboardBandTop;
-  /** run2-ios #250: the SWIFT form with the number pad up, as idb lists it (`Keyboard 0,589 402x285` last, after `1`…`Delete`). */
   const pad = async () => parseIdbDescribeAll(JSON.stringify(JSON.parse(await readFile(new URL('../fixtures/idb-swift-form-number-pad.json', import.meta.url), 'utf8')).elements));
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
-  /** idb's flat list: a 0×0 root marked `flatList`, the Application first. */
   const flat = (...children: UiNode[]): UiNode => node({ role: 'container', rect: r(0, 0, 0, 0), flatList: true, children: [node({ role: 'other', label: 'Contacts', rect: r(0, 0, 402, 874) }), ...children] });
-  /** Contacts' New Contact with QWERTY up (docs/bugs/2026-10-09-ios-idb-scroll-stroke-starts-on-the-soft-keyboard.md): `add url` below the fold, keys, the band `other 0,590 402x284`, then Dictate. */
   const contacts = () =>
     flat(
       node({ role: 'textfield', label: 'First name', rect: r(20, 200, 362, 44) }),
@@ -174,15 +154,14 @@ describe('keyboardBandTop — the top edge of idb\'s keyboard band, and nothing 
       node({ role: 'button', label: 'Row 2', rect: r(0, 480, 402, 60) }),
     );
     expect(keyboardBandTop(sheet)).toBeUndefined();
-    // …and a keyboard up over that sheet is still found: the later background, its keys listed before it.
     sheet.children.push(node({ role: 'button', label: 'Z', rect: r(48, 714, 36, 46) }), node({ role: 'other', rect: r(0, 590, 402, 284) }));
     expect(keyboardBandTop(sheet)).toBe(590);
   });
 
   it('a keyboard-shaped background listed after it is passed over when it has no key before it, and an earlier one with keys is taken', () => {
     const tree = contacts();
-    tree.children.pop(); // Dictate
-    tree.children.push(node({ role: 'other', rect: r(0, 700, 402, 174) })); // the node before it, the 590 background, is not inside it
+    tree.children.pop();
+    tree.children.push(node({ role: 'other', rect: r(0, 700, 402, 174) }));
     expect(keyboardBandTop(tree)).toBe(590);
   });
 });

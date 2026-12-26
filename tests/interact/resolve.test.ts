@@ -29,16 +29,9 @@ import { NO_EYES } from '../helpers/eyes.js';
 const FAST = { eyes: NO_EYES, ambiguous: 'first' as const, timeoutMs: 60, pollMs: 2 };
 const FIRST = { ambiguous: 'first' as const };
 const REFUSE = { ambiguous: 'refuse' as const };
-/** A rendered screen holding nothing a test looks for: one text, so the read is not bare (an empty `screen()` is — ui-tree/miss.ts's `bare`). */
 const rendered = (): UiNode => screen(node({ role: 'text', label: 'Home' }));
 
 describe('resolveSettled — the deadline rule (2026-10-05)', () => {
-  // The optional-tap shape: timeout 1500 (optionalTimeoutMs), poll 500, a
-  // 600 ms uiautomator dump, a STATIC element. Two reads prove it still
-  // (0→600, pause →1100, 1100→1700) and the second starts inside the
-  // deadline, so it is taken. A cut of this that projected the previous
-  // round's cost threw after ONE read at 615 ms — every tap and fill in a
-  // flow would have lost its second look.
   it('a static element under a slow dump resolves in two reads, the second starting inside the deadline', async () => {
     useVirtualTime();
     resetLayout();
@@ -63,7 +56,7 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
     const real = el({ role: 'button', identifier: 'tab' });
     const tree = screen(ghost, real);
     expect(resolveNow(tree, { id: 'tab' }, FIRST)).toEqual({ node: real });
-    expect(resolveNow(tree, 'id:tab', REFUSE)).toEqual({ node: real }); // the selector-string vocabulary, same policy, either mode
+    expect(resolveNow(tree, 'id:tab', REFUSE)).toEqual({ node: real });
   });
 
   it('nothing actionable is undefined, not an error — a poller treats it as a miss', () => {
@@ -73,10 +66,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
     expect(resolveNow(screen(), 'id:tab', REFUSE)).toBeUndefined();
   });
 
-  // A116: WDA types a search bar's field `SearchField`, which reads `textfield` (adapters/ios-node.ts#IOS_ROLE_MAP), and
-  // an empty one's value is its placeholder, "Search" — so `text:Search` counts it among the interactive matches. On
-  // mp-native's Account Detail it ties with the search button (idb, which types the field `TextField`, ties them too),
-  // and the selector is refused; on the stock Contacts sheet it is the one interactive match beside the magnifier image.
   it('`text:Search` under WDA: the search field ties with a search button, and wins over a magnifier image', async () => {
     const wda = async (name: string) => parseWdaSource(await readFile(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'));
     const detail = await wda('wda-capture-account-detail-bar-shown');
@@ -96,11 +85,10 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
   });
 
   it('among several matches the only interactive one wins, with the note preferInteractive produces', () => {
-    // The iOS field convention: title and error labels share the field's identifier.
     resetLayout();
     const field = el({ role: 'textfield', identifier: 'amount' });
     const tree = screen(el({ role: 'text', identifier: 'amount', label: 'Amount' }), field, el({ role: 'text', identifier: 'amount', label: 'Too small' }));
-    const resolved = resolveNow(tree, { id: 'amount' }, REFUSE); // not ambiguous once the tie-breaker applies, so even refuse mode answers
+    const resolved = resolveNow(tree, { id: 'amount' }, REFUSE);
     expect(resolved?.node).toBe(field);
     expect(resolved?.note).toBe('3 matches; picked the only interactive one (textfield)');
   });
@@ -125,7 +113,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       expect(() => resolveNow(tree, 'id:dup', REFUSE)).toThrow(
         'Selector matches 2 elements: id:dup\n  button id=dup label="A"\n  button id=dup label="B"\nNarrow it (add role:, id: or an exact text:) so exactly one element matches',
       );
-      // An ElementSpec target is described in its own vocabulary.
       expect(() => resolveNow(tree, { id: 'dup' }, REFUSE)).toThrow(/Selector matches 2 elements: id:"dup"/);
     });
 
@@ -139,8 +126,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       expect(resolveNow(tree, 'id:dup', FIRST)?.note).toBe(`7 matches, none uniquely interactive; picked the first (${listed.join('; ')}; …and 2 more)`);
     });
 
-    // A54: an Android EditText with no content-desc is labelled by its own text (android-tree-dialect.ts), which may be a
-    // password typed a moment ago; a fill's re-read lists it when a second match appears mid-fill.
     it('an input labelled by its own text is listed by the length of that text and its rect, in both modes; any other label as it is', () => {
       resetLayout();
       const tree = screen(
@@ -149,7 +134,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
         el({ role: 'textfield', identifier: 'dup', label: 'Amount', value: '12' }),
         el({ role: 'text', identifier: 'dup', label: 'Accounts', value: 'Accounts' }),
       );
-      // Its rect beside the length: two inputs without an id are still told apart.
       const listed =
         'textfield id=dup label=<its text, 8 characters> at 0,20 100x10; textfield id=dup label=<its text, 1 character> at 0,40 100x10; ' +
         'textfield id=dup label="Amount"; text id=dup label="Accounts"';
@@ -157,7 +141,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       expect(() => resolveNow(tree, 'id:dup', REFUSE)).toThrow(`Selector matches 4 elements: id:dup\n  ${listed.split('; ').join('\n  ')}\n`);
     });
 
-    // A54: a fill's re-reads after the focus tap, when any label may hold the field's text in any form an app makes of it.
     it('naming every-label: every label by its length and rect, none in words, in both modes', () => {
       resetLayout();
       const tree = screen(
@@ -168,11 +151,9 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       const listed = 'textfield id=dup label=<18 characters> at 0,20 100x10; textfield id=dup label=<5 characters> at 0,40 100x10; textfield id=dup label=null at 0,60 100x10';
       expect(resolveNow(tree, 'id:dup', { ...FIRST, naming: 'every-label' })?.note).toBe(`3 matches, none uniquely interactive; picked the first (${listed})`);
       expect(() => resolveNow(tree, 'id:dup', { ...REFUSE, naming: 'every-label' })).toThrow(`Selector matches 3 elements: id:dup\n  ${listed.split('; ').join('\n  ')}\n`);
-      // Without it, the same candidates as every verb lists them: the app's label quoted.
       expect(resolveNow(tree, 'id:dup', FIRST)?.note).toContain('label="ZQ7VXK2§, Password"');
     });
 
-    // A147: the assert's subject policy quotes an input's own text, so an ambiguity's list of other nodes cannot take it.
     it('naming takes no subject policy (a type check)', () => {
       // @ts-expect-error — ResolveOptions.naming is a NamingPolicy, never node-words.ts#SubjectPolicy
       const naming: ResolveOptions['naming'] = 'subject';
@@ -188,8 +169,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       const started = Date.now();
       const error = await resolveSettled(fake, 'id:dup', { ...REFUSE, timeoutMs: 2_000, pollMs: 2 }).catch((e: unknown) => e);
       expect((error as Error).message).toMatch(/Selector matches 2 elements/);
-      // A refusal is a selector problem, never absence: an optional step
-      // that hits one must quote it, not read "(not present)".
       expect(error).toBeInstanceOf(AmbiguityRefusal);
       expect(error).not.toBeInstanceOf(ElementNotFoundError);
       expect(reads).toBe(1);
@@ -205,7 +184,6 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
 });
 
 describe('resolveSettled — appear AND hold still', () => {
-  /** A target whose y follows `positions` read by read, then stays at the last one. */
   function animated(positions: number[]) {
     resetLayout();
     const target = el({ role: 'button', identifier: 'tab' });
@@ -224,7 +202,7 @@ describe('resolveSettled — appear AND hold still', () => {
     const { fake, reads } = animated([100, 160, 220, 220, 220]);
     const { node: settled } = await resolveSettled(fake, { id: 'tab' }, FAST);
     expect(settled.rect.y).toBe(220);
-    expect(reads()).toBe(4); // 100, 160, 220, 220 — the fourth read is the confirming one
+    expect(reads()).toBe(4);
   });
 
   it('a node that vanishes between reads must prove it holds still again', async () => {
@@ -240,14 +218,9 @@ describe('resolveSettled — appear AND hold still', () => {
       }
     }
     await resolveSettled(new BlinkingFake({ withTarget }, 'withTarget'), { id: 'tab' }, FAST);
-    // Reads 1 and 3 show the same rect, but read 2 reset the comparison, so
-    // the settle is confirmed by read 4, not read 3.
     expect(reads).toBe(4);
   });
 
-  // The two ways a settle wait ends are two sentences, and only the first is
-  // ElementNotFoundError: worded alike, the flow's `optional:` would have to
-  // guess which one it got.
   it('a target that NEVER resolves times out as ElementNotFoundError, worded "to appear" — nothing about settling', async () => {
     resetLayout();
     const fake = new FakeAdapter({ s: rendered() }, 's');
@@ -257,7 +230,6 @@ describe('resolveSettled — appear AND hold still', () => {
   });
 
   it('a target that was FOUND but never held still is a plain Error worded "to hold still", never ElementNotFoundError', async () => {
-    // Every read moves it: found on every round, settled on none.
     const { fake } = animated(Array.from({ length: 1_000 }, (_, i) => 100 + i));
     const error = await resolveSettled(fake, { id: 'tab' }, { ...FIRST, timeoutMs: 20, pollMs: 2 }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
@@ -285,12 +257,7 @@ describe('resolveSettled — appear AND hold still', () => {
     expect((error as Error).message).toMatch(/to hold still \(found, /);
   });
 
-  // docs/bugs/2026-10-09-hold-still-timeout-after-one-read-blames-a-moving-
-  // element.md: the first WDA tap after WebDriverAgent starts spent the 5 s
-  // budget inside ONE read (start-up ≈4–5 s) of a title that never moves
-  // (`135,73 131x22`), and the timeout said two reads disagreed.
   describe('a budget spent inside the first read: one sighting, no second read', () => {
-    /** The SWIFT title; read 1 outlasts the budget, the later ones answer `next(read)`. */
     function wdaStart(next: (read: number, title: UiNode) => UiNode | Error) {
       resetLayout();
       const title = node({ role: 'text', identifier: 'swift_payment.form.title', label: 'SWIFT', rect: { x: 135, y: 73, width: 131, height: 22 } });
@@ -300,7 +267,7 @@ describe('resolveSettled — appear AND hold still', () => {
       fake.uiTree = async () => {
         reads++;
         if (reads === 1) {
-          await new Promise((r) => setTimeout(r, 30)); // WDA starting: the whole 20 ms budget
+          await new Promise((r) => setTimeout(r, 30));
           return structuredClone(root);
         }
         const answer = next(reads, title);
@@ -329,7 +296,6 @@ describe('resolveSettled — appear AND hold still', () => {
       ]);
     });
 
-    // A165's review (M3): the timeout carries the read error's later lines as data, for a one-line reader to say once.
     it('the late read fails with advice beneath its first line: an UnreadError carrying it, the message unchanged', async () => {
       const { fake } = wdaStart(() => new Error('WDA session not created\nRestart it:  terminate_app'));
       const error = await resolveSettled(fake, 'id:swift_payment.form.title', BUDGET).catch((e: unknown) => e);
@@ -338,8 +304,6 @@ describe('resolveSettled — appear AND hold still', () => {
       expect((error as Error).message.split('\n').slice(1)).toEqual(['  (last UI tree read failed: WDA session not created', '   Restart it:  terminate_app)']);
     });
 
-    // D21: the late read is a read like pollTree's — a read no wait cures is thrown as it came, not wrapped in a plain
-    // timeout (which an `optional:` would skip as an absent element).
     it('the late read meets a PersistentReadError: thrown as it came, not as a timeout', async () => {
       const wedged = new PersistentReadError('wedged until a reboot');
       const { fake, reads } = wdaStart(() => wedged);
@@ -367,11 +331,7 @@ describe('resolveSettled — appear AND hold still', () => {
     });
   });
 
-  // The extra read follows a RUN of one sighting,
-  // not one sighting in all — a target seen, gone, and seen again only on a
-  // slow last read had no second read either.
   describe('the extra read follows a run of one sighting at the end of the budget', () => {
-    /** Read 1 sees the title at y 73; then it is gone until 12 ms in; the read that finds it again (at y 120) outlasts the budget. */
     function seenGoneSeenLate(late: () => 'same' | Error) {
       resetLayout();
       const title = node({ role: 'text', identifier: 'title', label: 'SWIFT', rect: { x: 135, y: 73, width: 131, height: 22 } });
@@ -388,7 +348,7 @@ describe('resolveSettled — appear AND hold still', () => {
           phase = 'gone';
           return withTitle();
         }
-        // At least one read without it, whatever the clock: a stalled first poll must not skip the gap.
+        // Whatever the clock: a stalled first poll must not skip the gap.
         if (phase === 'gone' && (goneReads === 0 || Date.now() - start < 12)) {
           goneReads++;
           return structuredClone(without);
@@ -396,7 +356,7 @@ describe('resolveSettled — appear AND hold still', () => {
         if (phase === 'gone') {
           phase = 'late';
           title.rect = { ...title.rect, y: 120 };
-          await new Promise((r) => setTimeout(r, 30)); // the slow read the budget ends inside
+          await new Promise((r) => setTimeout(r, 30));
           phase = 'after';
           return withTitle();
         }
@@ -424,9 +384,7 @@ describe('resolveSettled — appear AND hold still', () => {
     });
 
     it('an element that moves on every read within the budget gets NO extra read: the timeout says found, but never at the same position in two consecutive reads', async () => {
-      // It moves on every read the poll makes, the last of them a slow one
-      // that outlasts the budget; any read after that finds it where that
-      // one did — so an extra read here would wrongly settle it.
+      // The last read outlasts the budget; an extra read would find the same rect and wrongly settle.
       resetLayout();
       const target = el({ role: 'button', identifier: 'tab' });
       const dash = screen(target);
@@ -586,14 +544,7 @@ describe('tapElement', () => {
   });
 });
 
-/**
- * A tap on a resolved node whose centre lies off the screen is refused,
- * nothing sent (2026-10-08, docs/bugs/2026-10-08-ios-tap-off-screen-reported-done.md):
- * idb lists a scroll view's content below the fold with its real rects, and
- * the tap went to a point below the 874-pt screen and reported "Tapped".
- */
 describe('a tap target off the screen (2026-10-08)', () => {
-  /** The measured SWIFT form, in points: 402×874, the amount field on screen, two fields below the fold. */
   const swiftForm = () => {
     const fake = new FakeAdapter(
       {
@@ -626,7 +577,6 @@ describe('a tap target off the screen (2026-10-08)', () => {
       'text:"Payee’s bank city*" is off screen at (110,1167) on a 402x874 screen (rect 42,1157 136x20)',
     );
     expect(fake.tapPoints).toEqual([]);
-    // The on-screen field beside them taps as before.
     await tapElement(fake, 'id:amount', { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 });
     expect(fake.taps).toEqual(['amount']);
   });
@@ -634,10 +584,10 @@ describe('a tap target off the screen (2026-10-08)', () => {
   it('partly on screen: the centre decides — on screen, tapped at the centre; off, refused with how much shows', async () => {
     const fake = swiftForm();
     const street = () => fake.live().children[1];
-    street().rect = { x: 42, y: 860, width: 103, height: 20 }; // centre (94,870): on screen, 14 of 20 pt visible
+    street().rect = { x: 42, y: 860, width: 103, height: 20 };
     await tapElement(fake, 'text:"Payee’s street"', { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 });
     expect(fake.tapPoints).toEqual([{ x: 94, y: 870 }]);
-    street().rect = { x: 42, y: 866, width: 103, height: 20 }; // centre (94,876): off, 8 of 20 pt visible
+    street().rect = { x: 42, y: 866, width: 103, height: 20 };
     await expect(tapElement(fake, 'text:"Payee’s street"', { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 })).rejects.toThrow(
       'text:"Payee’s street" is off screen at (94,876) on a 402x874 screen — only 40% of it (rect 42,866 103x20) is on screen, and a tap goes to its centre — scroll_until it with fully: true first; nothing was tapped',
     );
@@ -667,7 +617,7 @@ describe('a tap target off the screen (2026-10-08)', () => {
       onTap: (id, self) => {
         if (id !== 'login_title') return;
         dropBand(self.live());
-        self.live().children[2].rect = { x: 36, y: 900, width: 141, height: 48 }; // login_submit, below the fold once the keyboard is gone
+        self.live().children[2].rect = { x: 36, y: 900, width: 141, height: 48 };
       },
     });
     fake.viewportSize = { width: 402, height: 874 };
@@ -680,17 +630,8 @@ describe('a tap target off the screen (2026-10-08)', () => {
   });
 });
 
-/**
- * A tap on a resolved node whose centre lies under a node drawn over it — the app's own pinned chrome — goes to an
- * uncovered piece of it when one is large enough, and is refused otherwise (2026-10-09,
- * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md). Measured on mp-native's SWIFT form under idb
- * (402×874 pt): `priority_select` at `24,771 354x52`, its centre (201,797) on the CONTINUE bar `24,780 354x44`, listed
- * LAST in idb's flat list; "Tapped" went to the disabled CONTINUE and nothing opened.
- */
 describe('a tap target under the app\'s chrome (2026-10-09)', () => {
-  /** CONTINUE as averi names it: listed last in idb's flat list, pinned at its bottom, so its reach runs to the screen's (draw-order.ts#bottomPinned). */
   const CONTINUE = 'button "Continue to summary" (24,780 354x44, reaching 24,780 354x94)';
-  /** The SWIFT form as idb lists it: flat under a 0×0 root, the Application first, the CONTINUE bar last; `priority_select` at `y`. */
   const swiftForm = (y = 771) => {
     const fake = new FakeAdapter(
       {
@@ -799,7 +740,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
         'scroll_until it first, or hide the keyboard (tap a neutral element such as the screen title — a tap: step in a flow); this adapter cannot hide it on its own (tap the title); nothing was tapped',
     );
     expect(fake.tapPoints).toEqual([]);
-    // Sent to the key's centre (the fake has no reaction scripted for a key, and says so — the tap was not refused).
     await expect(tapElement(fake, 'text:"5"', OPTS)).rejects.toThrow('FakeAdapter: nothing tappable at (204,677)');
   });
 
@@ -829,7 +769,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
     expect(scrolled).toEqual({ swipes: 0, visible: 1, clipped: [] });
     for (const selector of ['text:"BackButton"', 'text:"SWIFT PAYMENT"']) expect(await tapElement(fake, selector, OPTS)).toEqual({ note: undefined, keyboardHidden: undefined, moved: undefined });
     expect(fake.tapPoints).toEqual([{ x: 44, y: 84 }, { x: 201, y: 84 }]);
-    // …and the pinned CONTINUE bar over priority_select is still refused, as measured.
     await expect(tapElement(fake, PRIORITY, OPTS)).rejects.toBeInstanceOf(CoveredRefusal);
   });
 
@@ -840,8 +779,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
     fake.viewportSize = { width: 402, height: 874 };
     const banner = { role: 'container', label: '!, Open debugger to view warnings.', identifier: null, rect: { x: 10, y: 787, width: 382, height: 49 } };
     expect(await scrollUntilVisible(fake, 'id:placeholder_screen', { eyes: NO_EYES, maxSwipes: 0, settleMs: 0 })).toEqual({ swipes: 0, visible: 1, clipped: [], covered: { by: banner, shows: expect.closeTo(0.915, 3) } });
-    // `fully` is kept off by the dev build's warning banner at the bottom — a real cover — never by the screen's own text.
-    // Neither lies in a scroll view (the screen-sized placeholder, LogBox's banner beside it): stopped before any swipe (D87).
     await expect(scrollUntilVisible(fake, 'id:placeholder_screen', { eyes: NO_EYES, maxSwipes: 0, settleMs: 0, fully: true })).rejects.toThrow(
       `element is in the viewport but under container "!, Open debugger to view warnings." (10,787 382x49), drawn over it — 91% of it shows; no swipe was sent — ${bothPinnedRemedyText('touch')}`,
     );
@@ -868,7 +805,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
   });
 
   it('after the keyboard guard tapped a dismissal: a cut-sliver refusal says what was sent first, too', async () => {
-    // The tap hides the keyboard, and the layout leaves login_submit cut to 141x23 at its scroll view's bottom (570), its label running into the cut.
     const fake = iosLoginFake({
       onTap: (id, self) => {
         if (id !== 'login_title') return;
@@ -890,7 +826,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
     expect(fake.taps).toEqual(['login_title']);
   });
 
-  /** Android (1080x2220, the oracle): a 300-px row whose top 200 px lie under a bar laid after its list — its centre (540,1250) on the bar, a 100-px strip below. */
   const androidSheet = (band?: number) => {
     const fake = new FakeAdapter(
       {
@@ -910,7 +845,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
   };
 
   it('a piece above the keyboard band large enough: tapped there, and the result says it was above the soft keyboard', async () => {
-    // The keyboard up from y 1380, clear of the centre (540,1250): the strip 1300–1380 (80 px, over the 65 minimum) is the piece.
     const up = androidSheet(1380);
     const result = await tapElement(up, 'id:row', OPTS);
     expect(up.tapPoints).toEqual([{ x: 540, y: 1340 }]);
@@ -921,18 +855,15 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
     const hidden = androidSheet();
     const events = recorded(hidden);
     const result = await tapElement(hidden, 'id:row', OPTS);
-    expect(hidden.tapPoints).toEqual([{ x: 540, y: 1350 }]); // the strip's centre
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'tap:540,1350']); // the opening reading, asked again: nothing more on a hidden keyboard
+    expect(hidden.tapPoints).toEqual([{ x: 540, y: 1350 }]);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'tap:540,1350']);
     expect(result.moved).toBe('at (540,1350) — its centre (540,1250) is under button "Next" (0,1100 1080x200), drawn over it; tapped the uncovered part 1080x100');
-    // The keyboard up from y 1350 — clear of the centre, so the guard lets it be — leaves 50 px of the strip: under the
-    // 65-px minimum, refused; the band and the input method's word read once each.
     const up = androidSheet(1350);
     const upEvents = recorded(up);
     await expect(tapElement(up, 'id:row', OPTS)).rejects.toThrow(
       'id:row is under button "Next" (0,1100 1080x200) at its centre (540,1250), drawn over it; only a 1080x50 part of it shows above the soft keyboard, under the 65x65 a tap may be moved to',
     );
     expect(upEvents).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?']);
-    // A witness that denies the band: not cut — the strip is tapped whole, as with no keyboard.
     const stale = androidSheet(1350);
     stale.attachedKeyboard.witnessAnswers.current = 'hidden';
     await tapElement(stale, 'id:row', OPTS);
@@ -940,12 +871,6 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
   });
 });
 
-/**
- * A Compose `Button`'s label under its own unlabelled clickable `button`, and a list row's label node under its avatar's
- * text (docs/bugs/2026-10-09-android-compose-button-text-refused-as-under-its-own-button.md, a regression of round 5's
- * C3): at 86eb42d these calls returned `Tapped text:"LOGIN"` and stopped `fully: true` on the row; at dd50327 the tap was
- * refused, `scroll_until` called the screen a layout defect, and `fully` never stopped.
- */
 describe('a Compose label under its own control (2026-10-09)', () => {
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
   const compose = (xml: string) => {
@@ -955,7 +880,6 @@ describe('a Compose label under its own control (2026-10-09)', () => {
   };
 
   it.each([
-    // One integration case; the other labels and snapshots are rows of tests/ui-tree/standing.test.ts.
     ['LOGIN', COMPOSE.login, { x: 540, y: 1463 }],
   ])('tap text:"%s" presses the button at the text\'s centre, nothing said', async (label, xml, centre) => {
     const fake = compose(xml);
@@ -973,10 +897,8 @@ describe('a Compose label under its own control (2026-10-09)', () => {
     expect(fake.tapPoints).toEqual([]);
   });
 
-  /** A fake on one screen of the round-5 ui_snapshots (tests/fixtures/android-ui-snapshot-compose.json); its taps recorded by point (the snapshot's Compose nodes carry no ids for the fake to hit). */
   const snapshot = async (screen: string) => {
     const { screens } = JSON.parse(await readFile(new URL('../fixtures/android-ui-snapshot-compose.json', import.meta.url), 'utf8')) as { screens: Record<string, UiNode> };
-    // The root marked as the parser marks every uiautomator root since the snapshots were taken (types.ts#UiNode.paddedTouchTargets).
     const fake = new FakeAdapter({ s: { ...screens[screen], paddedTouchTargets: true } }, 's');
     fake.viewportSize = { width: 1080, height: 2220 };
     fake.tap = async (x, y) => {
@@ -1004,10 +926,8 @@ describe('a Compose label under its own control (2026-10-09)', () => {
 });
 
 describe('a tap target cut to a sliver at its scroll container\'s edge (2026-10-10)', () => {
-  // docs/bugs/2026-10-09-android-tap-on-a-sliver-at-scroll-container-edge-reports-tapped-and-does-nothing.md, owner decision: refuse.
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
   const TOGGLE = 'id:swift_payment.form.details_toggle';
-  /** mp-native's SWIFT form on the Pixel_3a as measured: the form's scroller `0,242 1080x1736` (bottom 1978), `inside` in it, the CONTINUE bar below it. */
   const swiftForm = (...inside: UiNode[]) => {
     const fake = new FakeAdapter(
       {
@@ -1025,7 +945,6 @@ describe('a tap target cut to a sliver at its scroll container\'s edge (2026-10-
     fake.viewportSize = { width: 1080, height: 2220 };
     return fake;
   };
-  /** The "Payment details" toggle (a FiSectionHeadline, 132 px whole) at `y`, `height` of it showing, its button 12 px below its top and cut with it. */
   const toggle = (y: number, height: number) =>
     node({
       role: 'container',
@@ -1046,7 +965,6 @@ describe('a tap target cut to a sliver at its scroll container\'s edge (2026-10-
     expect(fake.tapPoints).toEqual([]);
   });
 
-  /** The toggle as dumped at 35d5997 (the device check's re-run): its leaf label, a chevron, its button. */
   const dumpedToggle = (y: number, height: number) => {
     const cut = (top: number, h: number) => ({ x: 66, y: top, width: 948, height: Math.min(h, 1978 - top) });
     return node({
@@ -1106,9 +1024,6 @@ describe('a tap target cut to a sliver at its scroll container\'s edge (2026-10-
 });
 
 describe('a selector that matched only 0×0 nodes: the never-found timeout says so (2026-10-08)', () => {
-  // idb reports a node scrolled ABOVE the top of a scroll view as 0×0; the
-  // zero-area rule skips it, and the wait read "to appear" for a node the
-  // snapshot showed.
   const scrolledAbove = () => {
     resetLayout();
     return new FakeAdapter({ s: screen(node({ role: 'textfield', identifier: 'iban', rect: { x: 0, y: 0, width: 0, height: 0 } })) }, 's');
@@ -1161,13 +1076,6 @@ describe('a selector that matched only 0×0 nodes: the never-found timeout says 
   });
 });
 
-/**
- * The tap's and fill's wait on an id idb's read never lists says idb's dialect, as every not-found reply does
- * (ui-tree/miss.ts#missOf): the lab's UIKit table under idb lists no identifier on any element
- * (docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md), and a SwiftUI large sheet
- * lists some but not the container's (docs/bugs/2026-10-06-wait-timeout-no-hint-for-ids-idb-cannot-see.md). The note
- * goes beneath the headline, and the absence carries the miss for an optional step's skip line.
- */
 describe('a tap or fill by an id idb\'s read does not list: the timeout says idb\'s dialect', () => {
   const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const idbFake = async (cell: string) => {
@@ -1210,16 +1118,9 @@ describe('a tap or fill by an id idb\'s read does not list: the timeout says idb
   });
 });
 
-/**
- * D32 K1: idb lists nothing beneath the soft keyboard, so a tap or fill on a field under it waits and ends "not found".
- * Where the keys are read up by shape (draw-order.ts#keyboardBandTop, idb's band: the lab's form-keyboard capture, its
- * band's top at y 590), the timeout names the soft keyboard and the way out first, in one short line — how to hide it,
- * never the adapter's long advice — then idb's reasons. A tree with no band gets idb's reasons alone.
- */
 describe('a tap or fill that misses under idb with the soft keyboard read up: the timeout names the keyboard', () => {
   const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 20, pollMs: 2 };
-  /** The keyboard band's background in the capture (`other 0,590 402x284`), which makes the keys a band. */
   const isBand = (e: { frame: Rect; role: string }) => e.frame.x === 0 && e.frame.y === 590 && e.frame.width === 402 && e.frame.height === 284;
   const fakeOf = async (cell: string, { band = true, extra = [] as object[] } = {}) => {
     const raw = JSON.parse(await readFile(new URL(`${cell}.idb.json`, IOS), 'utf8')) as { frame: Rect; role: string }[];
@@ -1290,8 +1191,6 @@ describe('a tap or fill that misses under idb with the soft keyboard read up: th
   });
 
   it('a BARE last read with the band read up (`bare`: it decided nothing, the keyboard included): the bare note alone, no keyboard line', async () => {
-    // Synthetic: the capture's root and band background, with two UNLABELLED keys tiling a row before it — the band's
-    // shape (soft-keyboard.ts#flatListKeyboardBand) with no content, so the read is bare (bare-tree.ts#isBareTree).
     const raw = JSON.parse(await readFile(new URL('form-keyboard.idb.json', IOS), 'utf8')) as { frame: Rect; role: string }[];
     const key = (x: number) => ({ ...raw[47], frame: { x, y: 597, width: 39, height: 54 }, AXFrame: `{{${x}, 597}, {39, 54}}` });
     const fake = new FakeAdapter({ s: parseIdbDescribeAll(JSON.stringify([raw[0], key(5), key(44), raw[47]])) }, 's');
@@ -1315,10 +1214,8 @@ describe('a tap or fill that misses under idb with the soft keyboard read up: th
   });
 });
 
-/** Review of the off-screen refusal (2026-10-08): the probes it measured the first cut against. */
 describe('the off-screen rule (2026-10-08)', () => {
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
-  /** An iOS fake whose device reports `device` and whose tree is `tree` (idb: a rectless root unless the test gives it a rect). */
   const ios = (tree: UiNode, device: { width: number; height: number }) => {
     const fake = new FakeAdapter({ s: tree }, 's');
     fake.platform = 'ios';
@@ -1330,8 +1227,6 @@ describe('the off-screen rule (2026-10-08)', () => {
   const PORTRAIT = { width: 402, height: 874 };
 
   describe('a turn suggested but witnessed by no window refuses only a point outside the screen BOTH ways up', () => {
-    // Probe A: an idb landscape tree whose Application window a carousel card
-    // straddling the right edge makes unreliable — the box is not turned.
     const landscapeWithCard = (...extra: UiNode[]) =>
       idbRoot(
         node({
@@ -1356,7 +1251,6 @@ describe('the off-screen rule (2026-10-08)', () => {
   });
 
   describe('the memoized screen size is read again before a refusal', () => {
-    /** A device whose memo holds `stale` until a fresh read, which answers `now`. */
     const folding = (tree: UiNode, stale: { width: number; height: number }, now: { width: number; height: number }) => {
       const fake = new FakeAdapter({ s: tree }, 's');
       let memo = stale;
@@ -1374,7 +1268,7 @@ describe('the off-screen rule (2026-10-08)', () => {
       const { fake, fresh } = folding(tree, { width: 1080, height: 2400 }, { width: 2208, height: 1840 });
       await tapElement(fake, 'id:ok', OPTS);
       expect(fake.tapPoints).toEqual([{ x: 1600, y: 1650 }]);
-      expect(fresh.filter(Boolean)).toHaveLength(1); // once, on the refusal path
+      expect(fresh.filter(Boolean)).toHaveLength(1);
     });
 
     it('the clear path never re-reads', async () => {
@@ -1447,7 +1341,6 @@ describe('the off-screen rule (2026-10-08)', () => {
     expect(await scrollUntilVisible(fake, 'id:go', { eyes: NO_EYES, maxSwipes: 0 })).toEqual({ swipes: 0, visible: 1, clipped: [] });
     await tapElement(fake, 'id:go', OPTS);
     expect(fake.tapPoints).toEqual([{ x: 150, y: 600 }]);
-    // Outside both ways up: still never intersected, and said so.
     fake.live().children[8].rect = { x: 50, y: 900, width: 200, height: 40 };
     await expect(scrollUntilVisible(fake, 'id:go', { eyes: NO_EYES, maxSwipes: 0 })).rejects.toThrow('element in tree but never intersected the 852x393 viewport either way up');
   });
@@ -1466,31 +1359,22 @@ describe('the off-screen rule (2026-10-08)', () => {
     const swipe = fake.swipe.bind(fake);
     fake.swipe = async (from, to) => {
       await swipe(from, to);
-      fake.live().children[8].rect = { x: -30, y: 100, width: 450, height: 40 }; // left edge cut: beyond it on 852x393, across both edges on 393x852
+      fake.live().children[8].rect = { x: -30, y: 100, width: 450, height: 40 };
     };
     await scrollUntilVisible(fake, 'id:go', { eyes: NO_EYES, direction: 'right', fully: true, maxSwipes: 2, settleMs: 0 }).catch(() => undefined);
     expect(fake.swipes).toHaveLength(2);
-    for (const s of fake.swipes) expect(s.to.x).toBeLessThan(s.from.x); // content to the right both times: finger left, never turned
+    for (const s of fake.swipes) expect(s.to.x).toBeLessThan(s.from.x);
   });
 });
 
-/**
- * iOS's status band counts as OFF the screen for a tap (2026-10-09, the owner's decision on device check C3-1.3 of
- * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md): a plain `scroll_until` stopped with
- * `priority_select` at `24,-20` and the tap went to (201,6) — the status bar, which scrolled the form to its top.
- * The band is the top safe-area inset (adapters/ios-screen-bands.ts#iosStatusBand): 62 pt on the measured 402x874.
- */
 describe('iOS\'s status band (2026-10-09)', () => {
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
-  /** The SWIFT form as idb lists it (tests/fixtures/idb-swift-form-continue.json), `priority_select` at `y`, on `platform`. */
   const swiftForm = async (y: number, platform: 'ios' | 'android' = 'ios') => {
     const tree = parseIdbDescribeAll(await readFile(new URL('../fixtures/idb-swift-form-continue.json', import.meta.url), 'utf8'));
     tree.children.find((n) => n.identifier === 'swift_payment.form.priority_select')!.rect.y = y;
     const fake = new FakeAdapter({ form: tree }, 'form');
     fake.platform = platform;
     fake.keyboard = undefined;
-    // The iOS adapter adds its status band (adapters/ios-screen-bands.ts); Android reads its own
-    // (adapters/android.ts#systemBands), which this fake leaves out.
     fake.viewportSize = platform === 'ios' ? { width: 402, height: 874, statusBand: 62 } : { width: 402, height: 874 };
     return fake;
   };
@@ -1508,11 +1392,6 @@ describe('iOS\'s status band (2026-10-09)', () => {
     expect(fake.tapPoints).toEqual([]);
   });
 
-  /**
-   * The remedy as far as the tree knows it (a button pinned at the top is never told to `scroll_until it first`, which
-   * no scroll does). A WDA-shaped tree has ancestry: a button in no scroll view is pinned there; one in a `scrollable`
-   * or a `webview` is scrolled out. idb's flat list has none, so it says both (above).
-   */
   describe('the remedy says what can move it', () => {
     const pinnedAt = (inScrollView: boolean | 'webview') => {
       resetLayout();
@@ -1553,9 +1432,7 @@ describe('iOS\'s status band (2026-10-09)', () => {
 
   it('the band by the screen\'s size, held upright: measured on the 402x874, the iPhone Air and two iPads, published insets elsewhere, 20 on a size not in the table', () => {
     expect([iosStatusBand({ width: 402, height: 874 }), iosStatusBand({ width: 874, height: 402 }), iosStatusBand({ width: 393, height: 852 }), iosStatusBand({ width: 375, height: 667 })]).toEqual([62, 62, 59, 20]);
-    // Read by the lab app (docs/truth/live-records/ios-measure/a219-*): the iPhone Air, the iPad mini, the 11-inch iPad Pro.
     expect([iosStatusBand({ width: 420, height: 912 }), iosStatusBand({ width: 1133, height: 744 }), iosStatusBand({ width: 834, height: 1210 })]).toEqual([68, 32, 32]);
-    // An iPad not measured, and a size newer than the table.
     expect([iosStatusBand({ width: 1024, height: 1366 }), iosStatusBand({ width: 500, height: 1000 })]).toEqual([IOS_MIN_STATUS_BAND, IOS_MIN_STATUS_BAND]);
   });
 
@@ -1564,7 +1441,6 @@ describe('iOS\'s status band (2026-10-09)', () => {
     expect([iosSidewaysStatusBand({ width: 402, height: 874 }), iosSidewaysStatusBand({ width: 440, height: 956 })]).toEqual([undefined, undefined]);
   });
 
-  /** Each recorded raw tap of the measurement against the tap's own on-screen rule, on the recorded screen. */
   it.each(['a243-ipad-mini', 'a243-ipad-pro-11', 'a243-iphone-17'])('%s: a point is refused as under the bar exactly where the bar took the tap', async (leg) => {
     const answer = JSON.parse(await readFile(new URL(`../../docs/truth/live-records/ios-measure/${leg}/answer.json`, import.meta.url), 'utf8')) as {
       readings: { screen: { width: number; height: number }; taps: { at: [number, number]; took: string }[] }[];
@@ -1584,11 +1460,6 @@ describe('iOS\'s status band (2026-10-09)', () => {
 
 });
 
-/**
- * Android's navigation band (Spec B, D7; triage of the round-8 device check): mp-native draws Account Detail edge to edge,
- * its `row_4` 66,2152 948x68 lies under the navigation bar (2154–2220 on the Pixel_3a), and the tap went to (540,2186) —
- * Back, Home or Recents on three-button navigation. Refused whatever the navigation mode, in the bar's own words.
- */
 describe('Android\'s navigation band', () => {
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
   const PIXEL = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154 };
@@ -1650,7 +1521,6 @@ describe('Android\'s navigation band', () => {
 describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
   const at = (y: number, extra: UiNode[] = []) =>
     screen(node({ role: 'button', identifier: 'go', rect: { x: 0, y, width: 100, height: 40 } }), ...extra);
-  /** An adapter whose reads return `trees` in turn (the last one repeated), counting them. */
   const reading = (...trees: UiNode[]) => {
     let reads = 0;
     return {
@@ -1663,7 +1533,6 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
     return { take: () => (given ? undefined : ((given = true), { tree, startedAt: performance.now(), endedAt: performance.now() })) };
   };
 
-  // Exactly one device read, and the tree returned is the fresh one.
   it('a handed read and one fresh read at the same rect settle', async () => {
     const fresh = at(100, [node({ identifier: 'fresh-marker' })]);
     const { adapter, reads } = reading(fresh);
@@ -1676,7 +1545,6 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
     expect(settled.tree.children.some((c) => c.identifier === 'fresh-marker')).toBe(true);
   });
 
-  // An element that moved between the handed read and the fresh one needs a second fresh read.
   it('never settles on the hand-off alone', async () => {
     const { adapter, reads } = reading(at(140), at(140));
     const settled = await resolveSettled(adapter, { id: 'go' }, {
@@ -1688,7 +1556,6 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
     expect(reads()).toBe(2);
   });
 
-  // The target gone from every fresh read is not found — not "never held still".
   it('a handed sighting is not a sighting', async () => {
     const { adapter } = reading(rendered());
     const opts = { ambiguous: 'first', pollMs: 5, timeoutMs: 20, first: handing(at(100)) } as const;
@@ -1712,8 +1579,6 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
   });
 });
 
-// D35 → L5 (ADR 0040): the settle's cadence is the adapter's fact (types.ts#DeviceAdapter.settleCadenceMs) unless the
-// caller pins one. On virtual time, so a fake read costs exactly what its uiTree moves the clock by.
 describe('settleCadence — the settle cadence is the tree source\'s (ADR 0040)', () => {
   it.each([
     ['no fact, no pollMs: the default', {}, {}, DEFAULT_POLL_MS],
@@ -1738,7 +1603,6 @@ describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () =>
     resetLayout();
   });
 
-  /** A fake holding one static button, whose read costs `readMs` (the clock moved inside uiTree), with `fact` as its cadence. */
   const holding = (fact: number | undefined, readMs = 0) => {
     const fake = new FakeAdapter({ s: screen(el({ role: 'button', identifier: 'target' })) }, 's');
     if (fact !== undefined) fake.settleCadenceMs = fact;
@@ -1793,12 +1657,6 @@ describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () =>
   });
 });
 
-/**
- * A wait whose last read was BARE decided nothing (ui-tree/miss.ts#missOf, A150): the tap says the bare note beneath
- * "… to appear" — not the active-window hint, not idb's dialect, not "close it first" on a layer still loading — and
- * is no absence (miss.ts#missSawScreen): a MissedError carrying the bare miss, never ElementNotFoundError. An empty
- * presented layer keeps its own headline, a plain Error.
- */
 describe('resolvePresent on a bare last read: the bare note, and no absence', () => {
   const LAB = new URL('../fixtures/truth/', import.meta.url);
   const heldNo = async (): Promise<UiNode> => {
@@ -1809,7 +1667,6 @@ describe('resolvePresent on a bare last read: the bare note, and no absence', ()
   const loading = (shape: string): string =>
     `the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
     'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs';
-  /** What `wait` rejected with — a wait that resolved fails the test. */
   const rejection = (wait: Promise<unknown>): Promise<Error> =>
     wait.then(
       () => {

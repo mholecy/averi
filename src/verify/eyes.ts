@@ -13,23 +13,13 @@ import {
 } from './region-colours.js';
 import { captureShot, type Shot } from './shot.js';
 
-/** Why a pair is `untold` when the screenshot threw: its first line, as every capture caller quotes it. */
 export const screenshotUntold = (e: unknown): string => `the screenshot failed: ${errorHeadline(e)}`;
 
-/** Why a pair is `untold` when the tree refused to scale the screenshot (verify/capture.ts#measuredFrameFor). */
 const scaleRefused = (error: string): string => `the screenshot could not be scaled to the tree: ${error}`;
 
-/**
- * THE EYES' production adapter (ui-tree/eyes.ts has the concept and the triggers): for either question one screenshot,
- * decoded and scaled against the question's tree as every pixel reader's (verify/capture.ts#measuredFrameFor), judged
- * by `judgeEyes` or `judgeOrder` (which judges a clear question by `judgeClear`). Never throws: a screenshot that
- * fails, a png that does not decode, a scale the tree refuses is `unjudged` (every pair `untold`), said why.
- * Both questions of one tree (`scroll_until`'s round: the order, then the fully claim) are answered from one
- * screenshot, unless `shares` says no: a flow with a wipe ahead (flow/engine.ts#FlowEngine.handed says why).
- */
 export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | 'viewport'>, shares: () => boolean = () => true): Eyes => {
   type Sight = { png: RgbaImage; scale: number };
-  /** The last question's sight, for the other question of the same tree: used once. A failed one is not kept. */
+  /** One screenshot answers both questions of one tree, once: a later question must look again. */
   let last: { tree: UiNode; by: keyof Eyes; sight: Sight } | undefined;
   const look = async (tree: UiNode, by: keyof Eyes): Promise<Sight | { why: string }> => {
     const held = last;
@@ -39,7 +29,6 @@ export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | '
     if (!('why' in seen)) last = { tree, by, sight: seen };
     return seen;
   };
-  /** The screenshot as `tree` scales it, or why there is none. An Android capture is raw pixels (D19): no decode. */
   const sightOf = async (tree: UiNode): Promise<Sight | { why: string }> => {
     let shot: Shot;
     try {
@@ -60,7 +49,6 @@ export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | '
     async fully(question) {
       if (question.edges.length === 0) return { sees: 'own' };
       const seen = await look(question.tree, 'fully');
-      // A failure before any edge is judged is said as ui-tree/eyes.ts#unseen says it.
       return 'why' in seen ? unseen(question, seen.why) : judgeEyes(seen.png, seen.scale, question);
     },
     async order(question) {
@@ -70,71 +58,28 @@ export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | '
   };
 };
 
-/**
- * The order question answered from a frame already captured (verify/capture.ts#MeasuredFrame) — the pixel assert's,
- * which captures one anyway (verify/pixel-poll.ts): no second screenshot. A frame whose scale the tree refused is every
- * pair `untold`, said why.
- */
 export const orderOfFrame = (frame: MeasuredFrame, question: PairQuestion): readonly OrderSeen[] =>
   frame.scale.error !== undefined ? untoldAll(question, scaleRefused(frame.scale.error)) : judgeOrder(frame.image, frame.scale.scale, question);
 
 /**
- * THE EYES' THIRD QUESTION — does the colour assert's region read as THE SCREEN BESIDE IT? Asked of an element whose
- * tree cannot tell where it is drawn (ui-tree/scroll-clips.ts#DrawnUntold: idb's flat list, which lists no scroll view),
- * on the frame the assert captures anyway (verify/pixel-poll.ts#pollPixels), as the order question is
- * (`orderOfFrame`): no capture added.
- *
- * Why: under idb a row past its scroll view's clip is listed at its laid-out frame, and what the capture shows there
- * is whatever lies beneath — the lab's `scroll-bounded` O (`51,620 300x64`, wholly below `lower`, which ends at 560)
- * passed a colour assert on the white background (#FFFFFF, 100 % of its region), and `carousel-in-list`'s C, right of
- * its carousel, on the page's #EEEEEE. The tree cannot see the clip; the screenshot can see that the region holds
- * nothing but the colour around it.
+ * For an element whose tree lists no scroll view (idb): a row past the clip is listed as laid out, and what shows there
+ * is the background beneath.
  * docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md
- *
- * The answer (`ApartSeen`):
- * - `blends`: the region holds nothing of its own (OWN_PIXELS_MAX: at most one point's worth of its pixels further than
- *   EYES_SAME_DE from its dominant) and a plain strip of the screen beside it (`BESIDE_DEPTH` deep, above, below, left
- *   or right, each one colour: `oneColour`) is that colour too — nothing in the frame tells the element from what lies around it, so the assert fails closed
- *   rather than certify the background;
- * - `apart`: it is not — the region shows something of its own (a label, a border), or no strip beside it is its colour;
- * - `untold`: the frame cannot say (`why`: its scale refused, the region off it, no plain strip beside it) — the
- *   assert measures the region.
- * What it costs: an element genuinely drawn in the colour of the screen around it with nothing at all of its own (an
- * empty, unbordered white card on a white page) fails closed under idb too — it is told apart from the background by
- * nothing in the frame either; under WDA, which lists the scroll views, it is measured. Measured over every node idb
- * lists in every iOS lab capture: only O and C blend (tests/verify/eyes-apart.test.ts). What it does not see is
- * measured, so it can PASS on what lies beneath the clip: anything of that beneath in the region (a separator, a
- * shadow, text: more than a point of it reads `apart`), and no plain strip beside it (`untold`). Asked on a frame
- * settled over the region only too (verify/pixel-poll.ts#blendsUntold): a strip beside still moving is no plain strip.
  */
 export type ApartSeen = { readonly seen: 'apart' } | { readonly seen: 'blends'; readonly colour: string } | { readonly seen: 'untold'; readonly why: string };
 
 /**
- * A region holds NOTHING OF ITS OWN when at most this many points' worth of its pixels (scale² px each) lie further than
- * EYES_SAME_DE from its dominant (`apartOfFrame`) — a count, not a share, so a large element with a small mark of its
- * own (a short label on a wide row, a chevron on a card) is not read as blank by its area. An element drawn where it is
- * listed shows something: a label, a placeholder, a border, an outline's antialiasing — glyphs and strokes are hundreds
- * of pixels at 3x. A screenshot is pixel-exact (EYES_APART_DE), so what lies beneath a clip shows exactly zero; the one
- * point's allowance is for a stray pixel, not for noise. Measured over every node idb lists in the 32 iOS lab captures
- * of 2026-10-20 (all 393, not only the lab's ids), the strip beside it its colour: O and C 0 px off their dominant
- * (#FFFFFF, #EEEEEE); every other node at least 777 px (own-parts' I; the white `sheet-long-list` rows labelled
- * "Row N", 25728 pt², 1674 px and more).
+ * In square tree units, for a stray pixel. A count, not a share: a small mark on a large element still tells it apart.
  */
 const OWN_PIXELS_MAX = 1;
 
-/**
- * How deep each strip of the screen beside the region is read, in tree units (`apartOfFrame`): a fixed depth on all four
- * sides, not `flanksBeside`'s strips across one axis to the screen's edge — the region is asked whether it reads as the
- * screen right around it, not whether a band of it runs on beside it as the fully question's edges are.
- */
+/** In tree units. */
 const BESIDE_DEPTH = 8;
 
-/** The colour assert's region against the screen beside it, on a frame already captured (`ApartSeen`). */
 export function apartOfFrame(frame: MeasuredFrame, region: Rect): ApartSeen {
   if (frame.scale.error !== undefined) return { seen: 'untold', why: scaleRefused(frame.scale.error) };
   const { image } = frame;
   const { scale } = frame.scale;
-  /** `r` on the png, when FLANK_MIN_PX wide and tall at least there — else too little of it to tell a colour by. */
   const readable = (r: Rect): EdgeBounds | undefined => {
     const on = pngRegion(r, scale, image);
     return on === undefined || on.x1 - on.x0 < FLANK_MIN_PX || on.y1 - on.y0 < FLANK_MIN_PX ? undefined : on;
@@ -166,14 +111,8 @@ export const untoldAll = (question: PairQuestion, why: string): readonly OrderSe
     ? question.pairs.map((pair) => ({ peer: pair.peer, as: clearAs(pair), seen: 'untold', why }))
     : question.pairs.map(({ peer }) => ({ peer, as: 'order', seen: 'untold', why }));
 
-/** What a clear question asks of a pair's peer: a link on its row, or a text in its touch margin. */
 const clearAs = (pair: ClearPair): SeenAs => (pair.link === undefined ? 'margin' : 'link');
 
-/**
- * The judge, pure over a decoded png at `scale` px per tree unit — each edge of the question on its own (a flush
- * neighbour's, `judgeEdge`; a clip line's, `judgeClipLine`), one png: the deepest band of a surface any edge shows,
- * else the first edge it could not tell, else `own`.
- */
 export function judgeEyes(png: RgbaImage, scale: number, q: EyesQuestion): EyesAnswer {
   const answers = q.edges.map(({ edge, by }) => (by === CLIP_LINE ? judgeClipLine(png, scale, q.region, edge) : judgeEdge(png, scale, q.region, { edge, by })));
   const surfaces = answers.filter((a): a is Extract<EyesAnswer, { sees: 'surface' }> => a.sees === 'surface');
@@ -182,22 +121,8 @@ export function judgeEyes(png: RgbaImage, scale: number, q: EyesQuestion): EyesA
 }
 
 /**
- * One flush edge:
- * 1. THE SURFACE's colour: the strips of the screen BESIDE the neighbour along the edge's axis, on the neighbour's own
- *    rows (columns) — where its surface draws if it draws past its node, and where no node of it lies (the bar's
- *    padding beside `Continue`, x 0–55 and 1025–1080). Each strip at least FLANK_MIN_PX wide and one colour
- *    (`oneColour`), all of them one colour; none — a neighbour as wide as the screen, which the trigger leaves unasked
- *    (ui-tree/eyes.ts#spansScreen) — is `unjudged`.
- * 2. THE BAND: the lines of the target's region from the edge inward, each across the region's whole extent, while a
- *    line is one colour with the surface's (`oneColour`). No deeper than the pixel slack (geometry.ts
- *    #PIXEL_OVERLAP_SLACK, an edge's antialiasing): `own`.
- * 3. THE TARGET's own colour: the dominant of the region PAST the band — what of it the band leaves, never its rows
- *    (a band two thirds of a label deep leaves the label's glyphs). None left, or one within EYES_APART_DE of the
- *    surface's: `unjudged`, too close to tell.
- * 4. ITS OWN MARGIN: Android dumps a control's touch target, bigger than what it draws, so a band of the colour the
- *    screen shows around the target may be the target's own margin over that background, no surface at all. The
- *    strips of the screen beside the target on the lines past the band (each FLANK_MIN_PX wide): none, or any one
- *    colour with the surface's, is `unjudged` — the band cannot be told from that margin.
+ * Android lists a control's touch target, larger than what it draws: a band in the background's colour may be its own
+ * margin, so it is `unjudged`.
  */
 function judgeEdge(png: RgbaImage, scale: number, regionRect: Rect, { edge, by: neighbour }: FlushNeighbour): EyesAnswer {
   const unjudged = (why: string): EyesAnswer => ({ sees: 'unjudged', edge, by: neighbour, why });
@@ -226,26 +151,7 @@ function judgeEdge(png: RgbaImage, scale: number, regionRect: Rect, { edge, by: 
   return { sees: 'surface', edge, by: neighbour, depth, surface: rgbToHex(surface), own: rgbToHex(own) };
 }
 
-/**
- * A clip line at `edge` (ui-tree/eyes.ts#ClipLine): a scroll view the tree does not list, cutting the target there —
- * what lies beneath its clip showing on the target's rows past it, the same as on the screen beside them. Never
- * `unjudged`: a clip line is looked for, not suspected, so wherever the evidence below is missing the answer is `own`.
- * 1. THE BAND: the lines of the target's region from the edge inward, each across the region's whole extent, while the
- *    line is one colour with the outermost line's (`oneColour`), and the screen BESIDE it on the line's own rows
- *    (columns) — each strip FLANK_MIN_PX wide at least, at least one — is that colour too. No deeper than the pixel
- *    slack: `own`.
- * 2. THE TARGET's own colour: the dominant past the band, further than EYES_APART_DE from the band's — else `own`.
- * 3. THE LINE: the screen beside the target on the rows past the band (each FLANK_MIN_PX wide, at least one), every
- *    strip of it a plain colour of its own (`oneColour` with its dominant) further than EYES_APART_DE from the band's —
- *    the screen changes at the line as the target does, to what a scroll view's background is. Else `own`: a target
- *    whose own margin is the colour of a page that runs on beside all of it (a label's padding) is no cut, nor one in
- *    a row of drawn neighbours whose rows beside it mix their fills with that margin's colour (a keyboard's keys, each
- *    rect holding the gap below its cap; a row of padded chips) — measured over every node idb lists in every iOS
- *    lab capture, only P and S read cut (tests/verify/eyes-clip-line.test.ts).
- * Measured, the lab's `scroll-bounded` under idb: P's bottom 24 pt (330–354) and S's 56 (560–616) #FFFFFF across their
- * columns and beside them; beside their drawn rows `upper`'s and `lower`'s #EEEEEE.
- * docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md
- */
+/** Never `unjudged`: a clip line is looked for, not suspected, so missing evidence answers `own`. */
 function judgeClipLine(png: RgbaImage, scale: number, regionRect: Rect, edge: Edge): EyesAnswer {
   const own: EyesAnswer = { sees: 'own' };
   const region = pngRegion(regionRect, scale, png);
@@ -275,11 +181,6 @@ function plainOtherThan(png: RgbaImage, strip: EdgeBounds, from: Rgb): boolean {
   return colour !== undefined && distance(colour, from) > EYES_APART_DE && oneColour(png, strip, colour);
 }
 
-/**
- * The strips of the screen beside `r` across the edge's axis (geometry.ts#axisOfEdge) — for a top or bottom edge's
- * (`vertical`) left and right of it, on its rows; for a side edge's above and below it, on its columns — each kept only
- * when at least FLANK_MIN_PX wide, a plain surface to read rather than an antialiased edge.
- */
 function flanksBeside(r: EdgeBounds, axis: ScrollAxis, png: { width: number; height: number }): EdgeBounds[] {
   const strips: EdgeBounds[] =
     axis === 'vertical'
@@ -294,49 +195,17 @@ function flanksBeside(r: EdgeBounds, axis: ScrollAxis, png: { width: number; hei
   return strips.filter((f) => (axis === 'vertical' ? f.x1 - f.x0 : f.y1 - f.y0) >= FLANK_MIN_PX);
 }
 
-/** What of `r` lies past a band `band` lines deep from `edge`; undefined when the band takes it all. */
 function pastBand(r: EdgeBounds, edge: Edge, band: number): EdgeBounds | undefined {
   const rest: EdgeBounds =
     edge === 'bottom' ? { ...r, y1: r.y1 - band } : edge === 'top' ? { ...r, y0: r.y0 + band } : edge === 'right' ? { ...r, x1: r.x1 - band } : { ...r, x0: r.x0 + band };
   return rest.x1 > rest.x0 && rest.y1 > rest.y0 ? rest : undefined;
 }
 
-/**
- * A strip around a control (or of the screen beside the two) shows a side's colour when this share of its pixels lies
- * within EYES_APART_DE of it — low on purpose, the unsafe direction being a band that shows what lies behind it: a
- * quarter of the strip is enough to keep the order untold. The lab's blur-menu: 0.00 of every strip (W's teal, C's
- * blurred green, against the grey gap above W, the blurred backdrop below C and the screen beside the two).
- */
+/** Low on purpose: a false `untold` only keeps a refusal, a false order unlocks a tap. */
 const AROUND_SHARE = 0.25;
 
 /**
- * THE ORDER JUDGE, pure over a decoded png at `scale` px per tree unit — each pair of the question on its own
- * (ui-tree/eyes.ts#OrderPair), one png. Asymmetric on purpose: telling the PEER on top only confirms a refusal; telling
- * the TARGET on top unlocks a tap, so each rule below answers `untold` (the listing's untold order, the refusal kept)
- * wherever its evidence is missing — what one frame cannot tell apart at all is ADR 0024's residuals 2 and 7 (a
- * text-only peer over a surface ending within a pixel of its edges; a peer on top drawn in two tones split exactly at the target's
- * edge, its part over the overlap the target's own colour — each pixel for pixel the target on top):
- * 1. Each side's bands, landed in the png (`pngRegion`, one pixel in from each edge against antialiasing), each at least
- *    FLANK_MIN_PX on both sides; none on a side — untold.
- * 2. Each side one colour: every band's dominant (`sampleDominant`) at least DOMINANT_SHARE of it, all of a side within
- *    EYES_SAME_DE of each other — else untold: a side showing two surfaces (mp-native's chooser row, whose band above
- *    its overlap is the card's gap and whose side bands are its own dimmed row) is not read.
- * 3. THE OPACITY GUARD: what lies around each control — the strips just outside it beside each band, past the edge the
- *    band faces and sideways past its two side edges on the band's rows (`OrderPair.nodeAround`, `peerAround`), each
- *    read whole and as its thin slice against the control (`sliceAgainst`: the antialiased pixel skipped, then
- *    FLANK_MIN_PX), and the screen beside the two on the overlap's rows (`beside`). No screen beside, or nothing around
- *    a side, untold; a side's colour on AROUND_SHARE of any such strip or slice (within EYES_APART_DE), untold: that control may draw nothing there, its band showing what lies behind it — a text-only
- *    button over a coloured row lets the row show through the overlap, which would read as the row on top while a tap
- *    there hits the button; over an inset card, the card runs on past the button's edge — ahead or sideways — where
- *    the screen beside the two is another colour — two png pixels of run-on fill the slice to AROUND_SHARE. A surface
- *    that ends within one png pixel of the transparent control's edges (that pixel the antialiasing every slice skips)
- *    runs on nowhere it reads: one frame cannot tell it (ADR 0024's residual 2).
- * 4. The two sides farther apart than the colour assert's tolerance (color-parity.ts#DEFAULT_TOLERANCE_DE, 8) — else
- *    untold, the two look alike. The lab's menu: 17.69 (W's teal against C's blurred green).
- * 5. The overlap's dominant (of DOMINANT_SHARE) within EYES_APART_DE of exactly one side and farther than that
- *    tolerance from the other: that side is drawn on top. Else untold — a frame mid-fade reads a blend. The lab: 0.00
- *    to W's band, 17.69 to C's.
- * Before them, a peer that may be the target's own wrapper is asked whether it paints anything at all (`judgeWrapper`).
+ * Asymmetric on purpose: the target seen on top unlocks a tap, so any missing evidence is `untold`.
  * docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
  */
 export function judgeOrder(png: RgbaImage, scale: number, q: PairQuestion): readonly OrderSeen[] {
@@ -345,23 +214,7 @@ export function judgeOrder(png: RgbaImage, scale: number, q: PairQuestion): read
 }
 
 /**
- * THE OVERLAP SEEN CLEAR, pure over a decoded png at `scale` px per tree unit (ui-tree/eyes.ts#ClearPair): does a text
- * in the control's touch margin (ui-tree/cover.ts#marginText) paint anything over it where the two overlap?
- * 1. THE CONTROL'S OWN ROWS beside the text (`beside`), landed in the png, each at least FLANK_MIN_PX wide, each held
- *    to their dominant as strictly as the overlap is below (at most OWN_PIXELS_MAX points' worth of strays, not
- *    `oneColour`'s LINE_SHARE: a line the control draws across its width, seen beside the text and missing from the
- *    overlap, is what an opaque text background hides) — else `untold`: no plain colour of the control's to compare with.
- * 2. THE OVERLAP, landed whole (no pixel in from its edges: a text's ink may lie on its very first row): every pixel of
- *    it within EYES_SAME_DE of that colour, at most OWN_PIXELS_MAX points' worth of strays (`nearCount`, the strict
- *    count `apartOfFrame` reads — not LINE_SHARE, which would pass a 1-px line of ink across a 6-px band) — `clear`:
- *    the text paints nothing a screenshot, an OCR crop or a colour sample of the control reads. Else `under`: it draws
- *    ink or a background of its own over the control (`other`: the commonest colour of what differs).
- * Asymmetric on purpose, as `judgePair`: `clear` excuses a cover, so it is said only when the overlap is the control's
- * colour to within OWN_PIXELS_MAX points' worth of strays, every missing piece of evidence `untold` (the cover
- * stands). Residuals (ADR 0026): one frame caught mid-animation (ADR 0013's); a text box over drawn content of the
- * same plain colour with no ink in the band (nothing visible is hidden); ink fainter than ΔE 1. Measured on the lab's
- * form-keyboard and form-errors: every overlap (6 and 11 px) #FFFFFF to the pixel, as the field's rows beside the
- * text.
+ * Strict counts, not `oneColour`'s share: a one-pixel line of ink across the overlap must not read as clear.
  * docs/adr/0026-a-text-in-a-controls-touch-margin-is-judged-by-the-eyes.md
  */
 function judgeClear(png: RgbaImage, scale: number, pair: ClearPair): Seen {
@@ -392,9 +245,7 @@ function judgePair(png: RgbaImage, scale: number, pair: OrderPair): PairSeen {
       const on = at === undefined ? undefined : { x0: at.x0 + 1, y0: at.y0 + 1, x1: at.x1 - 1, y1: at.y1 - 1 };
       return on === undefined || on.x1 - on.x0 < FLANK_MIN_PX || on.y1 - on.y0 < FLANK_MIN_PX ? [] : [on];
     });
-  // Each strip around a control whole, and its slice against the control: the pixel there skipped (the antialiasing
-  // between the two), then FLANK_MIN_PX — a surface running on a point or two past the edge fills that slice past
-  // AROUND_SHARE, as it never fills the whole strip.
+  // The slice catches a surface that runs on only a point or two past the edge, too little to show in the whole strip.
   const landAround = (strips: readonly AroundStrip[]): EdgeBounds[] =>
     strips.flatMap(({ rect, against }) => {
       const whole = land([rect]);
@@ -434,18 +285,13 @@ function judgePair(png: RgbaImage, scale: number, pair: OrderPair): PairSeen {
   const toOwn = distance(shows.rgb, own);
   const toOther = distance(shows.rgb, other);
   const hexes = { overlap: rgbToHex(shows.rgb), own: rgbToHex(own), other: rgbToHex(other) };
-  // Both halves bite: the sides only just over DEFAULT_TOLERANCE_DE apart (rule 4), an overlap within EYES_APART_DE of
-  // one can lie within that tolerance of the other too (8.55 apart, 1.95 and 6.60) — a blend, untold.
+  // Both halves are needed: with the sides only just over DEFAULT_TOLERANCE_DE apart, a blend can lie near both.
   if (toOwn <= EYES_APART_DE && toOther > DEFAULT_TOLERANCE_DE) return { as: 'order', seen: 'over', ...hexes };
   if (toOther <= EYES_APART_DE && toOwn > DEFAULT_TOLERANCE_DE) return { as: 'order', seen: 'under', ...hexes };
   return untold(`the overlap shows neither (ΔE ${toOwn.toFixed(2)} to it, ${toOther.toFixed(2)} to the other)`);
 }
 
-/**
- * The slice of a strip around a control against it (`against`: the strip's edge that lies on the control's): one pixel
- * in, off the antialiasing between the two, then FLANK_MIN_PX deep, across the strip less a pixel at each end;
- * undefined when the strip is too thin for it.
- */
+/** One pixel is skipped against the control: antialiasing. */
 function sliceAgainst(at: EdgeBounds, against: Edge): EdgeBounds | undefined {
   const deep = 1 + FLANK_MIN_PX;
   const across = against === 'top' || against === 'bottom' ? { x0: at.x0 + 1, x1: at.x1 - 1 } : { y0: at.y0 + 1, y1: at.y1 - 1 };

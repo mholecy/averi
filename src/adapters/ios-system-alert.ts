@@ -1,43 +1,19 @@
 import { everyNode, labelOf, rectCentre, type Rect, type SystemAlert, type UiNode } from './types.js';
 
 /**
- * iOS's system alert in a tree — "Open in “AveriLab”?", raised over SpringBoard when a link to an app's own scheme
- * finds that app not in front — read from either source's answer, with no device call (D54, D49b; ADR 0032's D54
- * amendment). Pure functions over what each source already read, returning the alert's title and its buttons with
- * their centres (SystemAlert), or undefined: on idb a shape (alertShapeInIdb) and a title gate (titleAsksToOpen) —
- * apart, because the source has the elements and the foreground wait has the app's names; on WDA alertInWda.
- *
- * The device facts (batch-5 D49A, 2026-11-02, main 28c1d37d, lab simulator iPhone 17, iOS 27.0; the alert raised
- * over SpringBoard, over Contacts and on a cold start, under both sources):
- * - idb's `describe-all` lists the alert ALONE: SpringBoard's Application (labelled with a single space), a StaticText
- *   "Open in “AveriLab”?" and the Buttons Cancel and Open — no status bar, no icon, no element of the app beneath, no
- *   AXUniqueId, no Alert type. So idb's alert is a shape: SpringBoard listing nothing but text and one to four
- *   buttons, its first text the title. The shape alone would also pass another SpringBoard prompt, so the title must
- *   contain one of the app's names (the language-neutral test: iOS localises the words and the quotes, „AveriLab“ in
- *   German) or read as the measured English form.
- * - WDA's `/source` holds a typed `Alert` (Application › Window › Other › Alert, its label the title), which the
- *   parser already marks: its layer `presentation: 'alert'`, the Alert itself `presentationElement`
- *   (wda-source.ts#PRESENTATIONS) — averi's own marks, not keys of WDA's payload. Its buttons are the Buttons inside
- *   that layer; Contacts' hidden "Return to AveriLab" breadcrumb, a Button of the status bar in the app-switcher card
- *   beneath, is outside it.
- * - Both: the tree is SpringBoard's (idb's Application, WDA's root labelled `' '`; WDA's `/wda/activeAppInfo` named
- *   `com.apple.springboard`). An app's own alert, an app's "Cancel" or "Open in Maps", is never in SpringBoard's tree.
- *
- * What is not done here: deciding which button opens the link, and wording anything: the facts go up as
- * adapters/types.ts#AppHolder's `alert`, and interact/app-holder-text.ts#appHolderText quotes every button with its
- * centre (A10). averi taps none of them.
+ * iOS's "Open in “App”?" alert, raised over SpringBoard. idb lists it with no Alert type, so there it is recognised by
+ * shape and by title; WDA lists a typed Alert.
+ * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, amendment D54
  */
 
-/** SpringBoard's Application label in both sources: a single space (2026-10-09, and batch-5 D49A). */
+/** A single space, in both sources. */
 export const SPRINGBOARD_LABEL = ' ';
 
-/** The measured English title (batch-5 D49A): `Open in “<App>”?`, with iOS's curly quotes. */
+/** With iOS's curly quotes; English only, as iOS localises the words. */
 const OPEN_IN = /^Open in “.+”\?$/;
 
-/** idb's alert has at most this many buttons (two measured; four leaves room for a longer system prompt). */
 const MAX_IDB_BUTTONS = 4;
 
-/** The fields of an idb `describe-all` element the idb detector reads (ios-tree-source.ts's IdbElement has them all). */
 export interface IdbAlertElement {
   type?: string;
   AXLabel?: string | null;
@@ -45,12 +21,7 @@ export interface IdbAlertElement {
   frame?: Rect;
 }
 
-/**
- * The SHAPE of idb's alert, no names asked: the first Application is SpringBoard's, every other element is a
- * StaticText or a Button, the first StaticText (the title) is labelled, and there are one to MAX_IDB_BUTTONS Buttons,
- * each labelled and framed. What passes is a candidate: an alert only when titleAsksToOpen passes its title too
- * (ios-foreground.ts). Anything else is undefined.
- */
+/** A candidate only: another SpringBoard prompt can have this shape, so titleAsksToOpen must pass its title too. */
 export function alertShapeInIdb(elements: readonly IdbAlertElement[]): SystemAlert | undefined {
   const app = elements.find((e) => e.type === 'Application');
   if (app?.AXLabel !== SPRINGBOARD_LABEL) return undefined;
@@ -68,20 +39,11 @@ export function alertShapeInIdb(elements: readonly IdbAlertElement[]): SystemAle
   return { title, buttons: listed };
 }
 
-/**
- * idb's title gate: whether an alert-shaped title reads as iOS asking to open a link in an app — one of `appNames` in
- * it, or the measured English `Open in “…”?` (for any app: the form is iOS's own words).
- */
 export function titleAsksToOpen(title: string, appNames: readonly string[]): boolean {
   return namesApp(title, appNames) || OPEN_IN.test(title);
 }
 
-/**
- * WDA's alert: in SpringBoard's tree (its root labelled `' '`), the first layer the parser marked `alert` that holds a
- * title and a button — an app-switcher card can hold a hidden one before it; its title the Alert element's label,
- * else the layer's first labelled text; its buttons every labelled Button inside the layer that is not hidden, in tree
- * order. No such layer is no alert.
- */
+/** The first alert layer that holds a title and a button: an app-switcher card can hold a hidden one before it. */
 export function alertInWda(tree: UiNode): SystemAlert | undefined {
   if (tree.label !== SPRINGBOARD_LABEL) return undefined;
   for (const layer of everyNode(tree)) {
@@ -92,7 +54,6 @@ export function alertInWda(tree: UiNode): SystemAlert | undefined {
   return undefined;
 }
 
-/** One `alert` layer's title and visible labelled buttons, or undefined when it lacks either. */
 function alertOfLayer(layer: UiNode): SystemAlert | undefined {
   const inside = [...everyNode(layer)];
   const title = labelOf(inside.find((n) => n.presentationElement === true)) ?? labelOf(inside.find((n) => n.role === 'text' && labelOf(n) !== undefined));
@@ -101,10 +62,7 @@ function alertOfLayer(layer: UiNode): SystemAlert | undefined {
   return buttons.length === 0 ? undefined : { title, buttons };
 }
 
-/**
- * Whether `title` contains one of the app's names (blank names never match): the reply's "it asks" (LinkAlert.asksForApp)
- * rests on this — the English form alone is not enough, since its quoted name may be another app's.
- */
+/** The English form alone is not enough here: its quoted name may be another app's. */
 export function namesApp(title: string, appNames: readonly string[]): boolean {
   return appNames.some((name) => name.trim() !== '' && title.includes(name));
 }

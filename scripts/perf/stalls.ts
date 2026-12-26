@@ -3,21 +3,10 @@ import { fmtMs, stallCells, stallLines } from './report.js';
 import { overallStalls, scenarioStalls, type Spread, type TimedRun, type Window } from './stats.js';
 import { isMain } from '../is-main.js';
 
-/**
- * D26's stall summary recomputed from D0 results JSON (baseline.ts `--out`) — for files written before the report
- * carried it, from each run's recorded window: per scenario its screenshot calls/stalls (`simctl io screenshot` and
- * `idb screenshot`, D26b — stats.ts#SCREENSHOT_LABELS), its wall median and its stall-free one, then the overall line
- * per capture; with several files, the pooled lines last.
- *
- *   node --import tsx scripts/perf/stalls.ts <result.json> [<result.json> …]
- */
-
-/** The part of a results JSON this reads. */
 export interface ResultsJson {
   scenarios: { id: string; summary: { wallMs?: Spread }; runs: TimedRun[] }[];
 }
 
-/** Per file its name, a line per scenario and the overall line per capture; with several files, the pooled lines last. */
 export function stallReport(files: readonly { file: string; result: ResultsJson }[]): string[] {
   const out: string[] = [];
   const pooled: Window[] = [];

@@ -10,9 +10,6 @@ import { goldenRecording, type GoldenResult } from '../../scripts/differential/g
 import { loadSide } from '../../scripts/differential/side.js';
 import type { AbsentTarget, CellTruth, TargetTruth } from '../../scripts/truth/schema.js';
 
-// The golden mode's wiring of phase 3's truth (golden.ts#goldenRecording), on a synthetic capture: the committed
-// Android `open` capture (its tree and screenshot) with a truth whose targets carry a measured geometry.
-
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RUN = fileURLToPath(new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url));
 
@@ -29,12 +26,10 @@ beforeAll(async () => {
   const truth = JSON.parse(await readFile(join(RUN, 'open.truth.json'), 'utf8')) as CellTruth;
   const [a, b, c, d] = truth.targets;
   const targets: TargetTruth[] = [
-    // A system band on Android swallows the probe: no touch, not reached — consistent only told the platform.
+    // A system band swallows the probe: consistent only when told the platform.
     { ...a, geometry: 'status-band', reached: false, probe: [], visible: a.frame, piece: null },
-    // Off the screen: R-off's three rows are asked; R-direction, live only, is never asked.
     { ...b, frame: { ...b.frame, y: 2300 }, geometry: 'off-screen', reached: false, probe: [], visible: null, piece: null, unprobed: 'its centre (540,2388) lies off the 1080x2220 screen' },
-    // Cut by the screen's bottom with its centre (540,2238) past it: never probed there — consistent only told the
-    // screen.
+    // Its centre is past the screen's bottom, so it was never probed.
     {
       ...c,
       frame: { ...c.frame, y: 2150 },
@@ -47,7 +42,6 @@ beforeAll(async () => {
     },
     d,
   ];
-  // A target laid out nowhere (CellTruth.absent, T6): asked toward where it lies.
   const absent: AbsentTarget[] = [{ tag: 'E', id: 'lab.open.E', color: '#D81B60', declared: 'open', listed: { uiautomator: false }, toward: 'down' }];
   await writeFile(join(run, 'open.truth.json'), JSON.stringify({ ...truth, targets, absent, safeArea: { top: 66, left: 0, bottom: 0, right: 0 } }));
   await writeFile(
@@ -75,7 +69,6 @@ describe('golden over a capture whose truth carries a measured geometry', () => 
     expect(result.broken).toEqual([]);
     expect(result.checks.flatMap((c) => c.faults ?? [])).toEqual([]);
   });
-  // D's tap at its node's centre: golden handed expectations() the replayed tree (recording.payload).
   it('asks each geometry its rows — expectations() handed the cell\'s truth and the tree', () => {
     expect(asked('A')).toEqual(['tap: R-band', 'colour: fails (R-band', 'scroll_until: R-band']);
     expect(asked('C')).toEqual(['tap: R-land', 'fully: R-fully']);
@@ -91,7 +84,7 @@ describe('golden over a capture whose truth carries a measured geometry', () => 
 });
 
 describe('golden over a normalized capture', () => {
-  // The leak judge reads a raw tree's inputs (golden-spec/leak.ts#inputsIn): a normalized tree would give it none.
+  // A normalized tree gives the leak judge no inputs.
   it('refuses it rather than judge no input', async () => {
     await expect(goldenRecording({ ...replayed, form: 'normalized' }, await loadSide(ROOT))).rejects.toThrow(/is a normalized capture — golden replays raw trees only/);
   });

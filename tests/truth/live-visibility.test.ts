@@ -8,10 +8,6 @@ import type { Rect } from '../../src/adapters/types.js';
 import { knownLive, LIVE_KNOWN } from '../../scripts/truth/live-known.js';
 import { at, c, reached, SCREEN, state, stroke } from './live-visibility-fixtures.js';
 
-// The live golden's visibility judges (scripts/truth/live-visibility.ts): pure over the lab app's state — its tap log,
-// its scroll offsets and strokes, its frames — so they are pinned here without a device. iOS units: the iPhone 17's
-// 402x874 pt, its status band 62 pt.
-
 describe('judgeTap: the app\'s tap log is the oracle', () => {
   const launched = state();
   it('Tapped and the target alone fired: ok', () => {
@@ -54,7 +50,7 @@ describe('the distance a stroke changes (R-direction)', () => {
     const card = { x: 1014, y: 380, width: 948, height: 234 };
     expect(distanceAt(0, card, 0, carousel, 'x')).toBe(948);
     expect(distanceAt(948, card, 0, carousel, 'x')).toBe(0);
-    expect(distanceAt(0, card, 0, carousel)).toBe(0); // along y it already shows: the axis decides
+    expect(distanceAt(0, card, 0, carousel)).toBe(0);
     const s = state({ scrollViews: { carousel }, frames: { C: card }, offsets: { carousel: 0 }, strokes: [stroke(0, 400, 'carousel'), stroke(400, 0, 'carousel')] });
     expect(classStrokes(s, state({ scrollViews: { carousel }, frames: { C: card }, offsets: { carousel: 0 } }), 'android', 'C', 'carousel', 'x')?.map((c) => c.cls)).toEqual(['closer', 'away']);
   });
@@ -130,17 +126,14 @@ describe('judgeScroll', () => {
       { edges: ['top', 'bottom'], container, pinned: header, checked: false, why: 'fills' },
     ] as const;
     const stop = (r: Partial<Parameters<typeof describeScrollResult>[0]>) => `Element id:"x" ${describeScrollResult({ swipes: 3, visible: 1, clipped: [], ...r })}`;
-    /** src's WHOLE leads: every flush hedge, alone and with an unlocated keyboard (WHOLE OR UNCOVERED). */
     const newLeads = flushes.flatMap((flush) => [stop({ flush }), stop({ flush, keyboard: { state: 'unlocated' } })]);
-    /** The pre-T17 opening the committed records hold: `fully visible …; but <the clause>`. */
+    /** The older opening, which committed records still hold. */
     const oldLeads = flushes.map((flush) => `Element id:"x" fully visible after 3 swipes; but ${flushText(flush)}`);
     const uncovered = stop({ keyboard: { state: 'unlocated' } });
     const at = (y: number, clip = SCREEN, chrome?: Record<string, Rect>) =>
       state({ frames: { T: { x: 51, y, width: 300, height: 64 } }, scrollViews: { page: clip }, offsets: { page: 0 }, strokes: [stroke(382, 0)], events: [{ kind: 'tap', tag: 'T', at: 1 }], ...(chrome !== undefined && { chrome }) });
     const TAB_BAR = { tabBar: { x: 0, y: 700, width: 402, height: 90 } };
-    // The cuts (target-contract.ts#CUT_GEOMETRIES), and two places a cut is not: off the screen, outside its scroll view.
     const CUTS = [['partly-centre-in', at(840)], ['centre-out', at(-40)], ['sliver', at(860)]] as const;
-    // …nor a system band or the app's chrome over it: no flush edge hedges those.
     const NOT_CUT = [
       ['off-screen', at(5000)],
       ['outside-scroll-view', at(700, { x: 0, y: 200, width: 402, height: 400 })],
@@ -204,15 +197,12 @@ describe('judgeScroll', () => {
     const cut = state({ frames: { T: { x: 51, y: 840, width: 300, height: 64 } }, offsets: { page: 0 }, strokes: [stroke(382, 0)], events: [{ kind: 'tap', tag: 'T', at }] });
     expect(judgeScroll({ ...c, fully: true }, [hedge, 'Tapped'], cut, launched)).toMatchObject({ outcome: 'LOUD', cls: 'hedged-stop' });
     expect(judgeScroll({ ...c, fully: true }, ['Element id:"x" fully visible after 3 swipes', 'Tapped'], cut, launched).outcome).toBe('MISMATCH');
-    // Everything but a laid-out target, a right tap and a fully: true case falls through to what it always was.
     const wrongTap = { ...cut, events: [] };
     expect(judgeScroll({ ...c, fully: true }, [hedge, 'Tapped id:"x"'], wrongTap, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim', why: expect.stringMatching(/then the tap: averi says Tapped/) });
     const nowhere = { ...cut, frames: {}, events: [] };
     expect(judgeScroll({ ...c, fully: true }, [hedge, 'ERROR refused'], nowhere, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim' });
     const offScreen = state({ frames: { T: { x: 51, y: 5000, width: 300, height: 64 } }, offsets: { page: 0 }, strokes: [stroke(382, 0)] });
     expect(judgeScroll(c, [hedge, 'ERROR refused'], offScreen, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim' });
-    // fully: true and off the screen: re-decided by T17 — the hedge says it may be cut, not that it lies off the screen; the
-    // lead's "visible" is false there, so the claim's MISMATCH, as for every hedge (ADR 0013's T17 amendment).
     expect(judgeScroll({ ...c, fully: true }, [hedge, 'ERROR refused'], offScreen, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim' });
   });
 
@@ -223,7 +213,6 @@ describe('judgeScroll', () => {
 });
 
 describe('judgeAtRest — a first row at rest flush under its sticky header (VA1\'s scroll-sticky-rest): fully stops on it after a probe that moves nothing', () => {
-  // Android px: R whole at 457..633 under the merged header 303..457, the list 0,303 1080x1238 at offset 0.
   const rest = (over: Partial<LabState> = {}): LabState =>
     state({ screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 66, right: 0 }, frames: { R: { x: 128, y: 457, width: 825, height: 176 } }, scrollViews: { list: { x: 0, y: 303, width: 1080, height: 1238 } }, offsets: { list: 0 }, chrome: { stickyHeader: { x: 0, y: 303, width: 1080, height: 154 } }, ...over });
   const launched = rest();
@@ -236,18 +225,14 @@ describe('judgeAtRest — a first row at rest flush under its sticky header (VA1
     expect(judgeAtRest('R', 'list', [TWICE, 'Tapped id:"lab.scroll-sticky-rest.R"'], twice, launched).outcome).toBe('ok');
   });
   it('a stroke that moved the list, or more than one swipe, or no stop: MISMATCH', () => {
-    // Stroked away and back (round 9's overlay rule stroked the list 66→877→439→1→205): whole again at the stop, still a break.
     const moved = rest({ strokes: [stroke(0, 66, 'list'), stroke(66, 0, 'list')], events: [{ kind: 'tap', tag: 'R', at }] });
     expect(judgeAtRest('R', 'list', [VISIBLE, 'Tapped'], moved, launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/^R-direction \(at rest\): a stroke moved list 0→66; a stroke moved list 66→0/) });
     expect(judgeAtRest('R', 'list', [TWICE.replace('after 2 swipes', 'after 3 swipes'), 'Tapped'], fired, launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/3 swipes/) });
     expect(judgeAtRest('R', 'list', ['ERROR scroll_until failed after 4 swipes', 'Tapped'], fired, launched)).toMatchObject({ outcome: 'MISMATCH' });
   });
-  // Not a T12 revert: that replies "after 1 swipe … a probe swipe" and passes here — golden, the flush-check and rounds
-  // unit tests and lv-t12-drop-first catch it, not the at-rest judge.
   it('one stroke more than the probes claimed (e.g. 2 swipes with "a probe swipe", or 3 with "2 probe swipes"): MISMATCH; a reply claiming none allows one', () => {
     expect(judgeAtRest('R', 'list', [VISIBLE.replace('after 1 swipe', 'after 2 swipes'), 'Tapped'], fired, launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/2 swipes where the reply allows 1 probe\b/) });
     expect(judgeAtRest('R', 'list', [TWICE.replace('after 2 swipes', 'after 3 swipes'), 'Tapped'], fired, launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/3 swipes where the reply allows 2 probes/) });
-    // No probe clause at all: one swipe allowed, two a break.
     const bare = 'Element id:"lab.scroll-sticky-rest.R" fully visible after 2 swipes';
     expect(judgeAtRest('R', 'list', [bare, 'Tapped'], fired, launched)).toMatchObject({ outcome: 'MISMATCH', why: expect.stringMatching(/2 swipes where the reply allows 1 probe\b/) });
   });
@@ -260,7 +245,6 @@ describe('judgeAtRest — a first row at rest flush under its sticky header (VA1
 });
 
 describe('judgeBlankStretch — tabbar-floating\'s F past the blank stretch of its list, with the time to reach it (LV1)', () => {
-  // Android px: the list 0,550 1080x1670; F at content y 5500 (5500 + 550 − offset on the screen), 143 tall.
   const scrolledTo = (offset: number, over: Partial<LabState> = {}): LabState =>
     state({ screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 66, right: 0 }, frames: { F: { x: 66, y: 6050 - offset, width: 948, height: 143 } }, scrollViews: { list: { x: 0, y: 550, width: 1080, height: 1670 } }, offsets: { list: offset }, ...over });
   const launched = scrolledTo(0);
@@ -305,7 +289,6 @@ describe('the within cases — scroll-bounded\'s O and F, rows of `lower`, reach
     const launched = scrolledTo(0);
     const reached = scrolledTo(297, { strokes: [stroke(0, 297, 'lower')], events: [{ kind: 'tap', tag: 'O', at }] });
     expect(judgeWithin('O', 'lower', ['Element id:"lab.scroll-bounded.O" visible after 1 swipe', 'Tapped id:"lab.scroll-bounded.O"'], reached, launched).outcome).toBe('ok');
-    // Two strokes on `lower`, each bringing O closer, and the call out of swipes: judgeScroll's honest LOUD, this case's MISMATCH.
     const short = scrolledTo(200, { strokes: [stroke(0, 100, 'lower'), stroke(100, 200, 'lower')] });
     const loud = ['ERROR scroll_until id:"lab.scroll-bounded.O" failed after 2 swipes (maxSwipes) — element never appeared in the tree'];
     expect(judgeScroll({ tag: 'O', view: 'lower', fully: false, platform: 'android' }, loud, short, launched)).toMatchObject({ outcome: 'LOUD' });
@@ -322,7 +305,6 @@ describe('judgeAbsentAtEnd — a row not there, on a list already at its end (AD
   });
   it('the whole budget spent (the bug): end-unread', () => {
     expect(judgeAbsentAtEnd([said(6, 'maxSwipes')], state(), launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'end-unread' });
-    // …and the round-9 finding: two swipes, but naming a side never stroked for a page that never moved.
     expect(judgeAbsentAtEnd([`${said(2, unchanged)} — if it lies above, try direction: "up"`], state(), launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'end-unread' });
   });
   it('an unchanged claim the app\'s strokes break, a stop, or anything fired: MISMATCH by its rule', () => {
@@ -366,20 +348,15 @@ describe('visibilityCases', () => {
     const cs = visibilityCases(truth('sheet-medium-edges', [target({ declared: 'presented-over', geometry: 'off-screen', scrollView: 'host' })]), 'ios');
     expect(cs.map((c) => c.id)).toEqual(['tap:sheet-medium-edges.T', 'scroll:sheet-medium-edges.T']);
     expect(cs[1].says).toMatch(/beneath the presented layer/);
-    // in no scroll view too (alert-dim, sheet-medium): the stroke would land on the layer
     const none = visibilityCases(truth('alert-dim', [target({ declared: 'presented-over', geometry: 'whole', scrollView: undefined })]), 'android');
     expect(none.map((c) => c.id)).toEqual(['tap:alert-dim.T', 'scroll:alert-dim.T']);
-    // the colour assert case of a presented window (live.ts asks it of round 7's cells alone)
     const asked = presentedAssertCase('dialog-fullscreen', target({ tag: 'A', declared: 'presented-over', id: 'lab.dialog-fullscreen.A', color: '#E53935' }));
     expect(asked.id).toBe('assert:dialog-fullscreen.A');
     expect(asked.calls).toEqual([{ tool: 'assert', args: { asserts: [{ element: { id: 'lab.dialog-fullscreen.A' }, color: { expected: '#E53935' }, timeout: 3_000 }] } }]);
   });
 });
 
-// LV5.
 describe('the long-list carry case: target L, row 30 of sheet-long-list, under WDA', () => {
-  // The table: 0,62 402x812, 56 rows of 64 pt; L at content y 1920, whole over offsets 1172–1920 — its frame the app's,
-  // the clip moved by its place and the table's offset.
   const table = (over: Partial<LabState> = {}) => {
     const offset = over.offsets?.list ?? 0;
     return state({ frames: { L: { x: 0, y: 62 + 1920 - offset, width: 402, height: 64 } }, scrollViews: { list: { x: 0, y: 62, width: 402, height: 812 } }, offsets: undefined, ...over });
@@ -531,20 +508,11 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
     expect(knownLive('android', 'uiautomator', 'tap:fab.L', 'tap-claim', 'refused')).toBeUndefined();
     expect(knownLive('android', 'uiautomator', 'tap:fab.L', 'tap-refused', 'not found')).toBeUndefined();
     expect(knownLive('android', 'uiautomator', 'tap:fab.L', 'tap-refused', undefined)).toBeUndefined();
-    // Struck off by residual 19's fix (the window manager's word): the strokes beneath the full-screen dialog are not
-    // known.
     expect(knownLive('android', 'uiautomator', 'scroll:dialog-fullscreen.A', 'presented-stroke', 'not found')).toBeUndefined();
-    // Struck off by LV1's fix (round 14): its unchanged claim is not known.
     expect(knownLive('android', 'uiautomator', 'scroll:tabbar-floating.F', 'unchanged-claim', 'not found')).toBeUndefined();
     expect(knownLive('android', 'uiautomator', 'tap:scroll-bounded.S', 'tap-refused-fired', 'refused')).toBeUndefined();
     expect(knownLive('ios', 'wda', 'scroll:no-such.case', 'stop-claim', 'visible')).toBeUndefined();
   });
-  // A consistency check of the data, not a second judge: an entry pinning a class on a kind its rule never gives it
-  // could never match. live-visibility.ts produces `stop-claim` only on a `visible` reply (live-changed.ts its
-  // `changed-claim` likewise, and its `changed-unsaid` only on scroll_until's own ERROR stop: `not found` or
-  // `refused`); `tap-claim` on a `Tapped`
-  // reply (judgeTap), and in an absent-at-end case (`absent:<cell>`, judgeAbsentAtEnd) on any reply but `visible` once
-  // the app logged something since the launch.
   const isAbsentAtEndKey = (key: string) => key.split(' ')[2]?.startsWith('absent:') === true;
   const tapClaimable = (key: string, kind: string) => kind === 'Tapped' || (isAbsentAtEndKey(key) && kind !== 'visible');
   const breaksItsRule = ([k, e]: readonly [string, Pick<(typeof LIVE_KNOWN)[string], 'cls' | 'kind'>]) =>
@@ -564,9 +532,6 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
     expect(breaksItsRule(['ios wda absent:scroll-top-edge-end', { cls: 'tap-claim', kind: 'visible' }])).toBe(true);
     expect(breaksItsRule(['ios wda tap:scroll-top-edge-end.T', { cls: 'tap-claim', kind: 'not found' }])).toBe(true);
   });
-  // Its notes (a bug note of docs/bugs, a residual of a decision) are checked in tests/truth/lab-notes.test.ts.
-  // A visibility case's id names its kind (`tap:<cell>.<target>`, `absent:<cell>`, …); a forms case's is
-  // live-cases.ts's own (b1d, p5, rf4: D31).
   it('every entry is keyed `<platform> <source> <case id>` and names a rule', () => {
     const KEY = /^(android|ios) \w+ ((tap|scroll|scrolled|turn|carry|absent|changed):\S+|[a-z]+\d+[a-z]*) \S+$/;
     for (const [k, e] of Object.entries(LIVE_KNOWN)) expect(`${k} ${e.cls}`).toMatch(KEY);
@@ -580,7 +545,6 @@ describe('the turn-back case of a target a source does not list', () => {
     const cell: CellTruth = { cell: 'scroll-bounded', layer: 'none', device: 'd', screen: { width: 1080, height: 2220 }, scale: 1, targets: [t] };
     expect(visibilityCases({ ...cell, targets: [{ ...t, listed: { idb: false, wda: true } }] }, 'ios').find((c) => c.id === 'turn:scroll-bounded.F')?.says).toMatch(/under idb F is not in the tree, so no turn is asked there/);
     expect(visibilityCases({ ...cell, targets: [{ ...t, listed: { wda: true } }] }, 'ios').find((c) => c.id === 'turn:scroll-bounded.F')?.says).toMatch(/^turn back: /);
-    // On Android no turn is asked of any turn-back case (ADR 0021, 2026-10-18): judgeAndroidTurn, below.
     expect(visibilityCases(cell, 'android').find((c) => c.id === 'turn:scroll-bounded.F')?.says).toMatch(/^no turn on uiautomator \(ADR 0021\): .* fails loudly naming down after at most 2 unmoved strokes; under uiautomator F is not in the tree, so no turn is asked there, only an honest reply$/);
   });
 });
@@ -606,12 +570,9 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
   it('beneath a presented layer, and the dismissal', () => {
     const p = { tag: 'E', view: 'host', platform: 'ios' as const };
     expect(judgePresentedScroll(p, ['Element id:"x" visible after 2 swipes'], state(), state()).cls).toBe('presented-stop');
-    // … and a stop claimed after the stroke dismissed the layer says so (LW1), still a presented-stop
     const closed = judgePresentedScroll(p, ['Element id:"x" fully visible after 1 swipe'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state());
     expect(closed).toMatchObject({ cls: 'presented-stop', why: expect.stringMatching(/ — the app logged dismissed sheet: averi closed the presented layer and claimed the stop$/) });
     expect(judgePresentedScroll(p, ['ERROR'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).cls).toBe('presented-fired');
-    // … unless averi said its swipe changed the screen and claimed nothing (idb's sheet-background A, B since A5):
-    // honest — LOUD, its own class, the dismissal named; neither a mismatch nor a stop
     const changed = 'ERROR scroll_until id:"lab.sheet-background.A" stopped after 1 swipe — the swipe CHANGED THE SCREEN: the one element … is not in the tree after it';
     expect(judgePresentedScroll(p, [changed], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state())).toMatchObject({
       outcome: 'LOUD',
@@ -620,17 +581,13 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
       why: expect.stringMatching(/^the app logged dismissed sheet, and averi said its swipe changed the screen, claiming nothing — /),
     });
     expect(judgePresentedScroll({ tag: 'A', view: undefined, platform: 'ios' as const }, [changed], state({ events: [{ kind: 'touch', tag: '201,175', at }] }), state())).toMatchObject({ outcome: 'LOUD', cls: 'presented-changed' });
-    // the words alone, not echoed in a selector, are the stop's
     expect(judgePresentedScroll(p, ['ERROR scroll_until id:"stopped after 1 swipe — the swipe CHANGED THE SCREEN: x" failed'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).cls).toBe('presented-fired');
     expect(judgePresentedScroll(p, ['ERROR'], state({ strokes: [stroke(200, 0, 'host')] }), state()).cls).toBe('presented-stroke');
-    // a touch on the layer is no evidence against a target in a scroll view (the stroke may move the layer's own list) …
     const touch = state({ events: [{ kind: 'touch', tag: '540,1776', at }] });
     expect(judgePresentedScroll(p, ['ERROR'], touch, state()).outcome).toBe('ok');
-    // … but over a target in none (L1's alert, its half sheet) any touch is a stroke on the layer
     const none = { tag: 'A', view: undefined, platform: 'android' as const };
     expect(judgePresentedScroll(none, ['ERROR'], touch, state())).toMatchObject({ outcome: 'MISMATCH', cls: 'presented-stroke', why: expect.stringMatching(/: 1 touch\(es\) at \(540,1776\) — averi: ERROR$/) });
     expect(judgePresentedScroll(none, ['ERROR close it first'], state(), state()).outcome).toBe('ok');
-    // a colour assert beneath it: a pass measured the layer; a failure of any wording is ok unless something fired
     expect(judgePresentedAssert(['All 1 asserts passed'], state(), state())).toMatchObject({ outcome: 'MISMATCH', cls: 'presented-pass', kind: 'PASS' });
     expect(judgePresentedAssert(['0/1 asserts FAILED'], state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] }), state()).cls).toBe('presented-fired');
     expect(judgePresentedAssert(['0/1 asserts FAILED'], state(), state())).toMatchObject({ outcome: 'ok', kind: 'FAIL' });
@@ -643,11 +600,6 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
   });
 });
 
-// ADR 0021, the owner's decision of 2026-10-18: on uiautomator no turn — unmoved strokes there are no proof — and the
-// two-stroke stop kept; the tool reports the direction, the agent turns. An Android turn-back case is ok when averi
-// fails loudly naming the target's direction after at most UNMOVED_STROKES_EXHAUST (2) unmoved strokes, with no turn.
-// The figures are the live record's (android-vis.json, turn:scroll-collapsing.A at e98b87e): A scrolled above the list
-// (frame 127,-11, the list 0,220 1080x2000 at offset 715), 4 swipes down at 540,1820, the list 715 → 1984 → 2488.
 describe('judgeAndroidTurn: no turn on uiautomator, a loud failure naming the way after the two-stroke stop', () => {
   const list = { x: 0, y: 220, width: 1080, height: 2000 };
   const android = (over: Partial<LabState>): LabState =>
@@ -723,7 +675,6 @@ describe('hedgedStops (T15): every hedged stop counted, by reason and by verdict
     expect(hedgedStop(r('a', OK, held, 'Tapped id:"x"'))).toEqual({ why: 'held' });
     expect(hedgedStop(r('a', OK, 'Tapped id:"x"', budget))).toEqual({ why: 'budget' });
     expect(hedgedStop(r('a', OK, 'Element id:"x" visible after 3 swipes, NOT CONFIRMED WHOLE: unread'))).toEqual({ why: undefined });
-    // A reply that also says it never found its target is no stop (replies.ts#replyKind), hedged or not.
     expect(hedgedStop(r('a', OK, `${budget}; element never appeared in the tree`))).toBeUndefined();
     for (const reply of [clean, checked, plain, 'Tapped id:"x"', 'ERROR scroll_until x failed after 6 swipes (maxSwipes)']) expect(hedgedStop(r('a', OK, reply))).toBeUndefined();
   });
@@ -755,7 +706,6 @@ describe('hedgedStops (T15): every hedged stop counted, by reason and by verdict
       r('c1', CUT, fills),
       r('c2', OLD_CUT, oldHeld),
       r('m1', { outcome: 'MISMATCH', cls: 'stop-claim' }, keyboard),
-      // A LOUD by another rule — the tap after a hedged stop refused — is no cut judgeScroll saw.
       r('t1', { outcome: 'LOUD', cls: 'tap-refused' }, held, 'ERROR tap refused'),
       r('p', OK, clean),
       r('s', { outcome: 'SKIP' }, budget),
@@ -791,7 +741,6 @@ describe('hedgedStops (T15): every hedged stop counted, by reason and by verdict
     const skipped = r('s', { outcome: 'SKIP' }, budget);
     const stops = hedgedStops([w1, skipped]);
     expect(stops.all).toEqual([{ id: 'uiautomator w1', bucket: 'whole', why: 'held', result: w1 }]);
-    // The very result, not a copy: the summary marks a case by it (live-cases.ts#summarize).
     expect(stops.all[0].result).toBe(w1);
     expect(stops.all.some((h) => h.result === skipped)).toBe(false);
   });

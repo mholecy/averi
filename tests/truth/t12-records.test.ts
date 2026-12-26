@@ -4,13 +4,6 @@ import { isCut } from '../../scripts/truth/live-carousel.js';
 import { rejudgedResults, type CaseRecord, type RunRecord } from '../../scripts/truth/live-cases.js';
 import { carouselReply, swipesOf } from '../../scripts/truth/replies.js';
 
-/**
- * T12's evidence (docs/truth/live-records/t12-first-probe, ADR 0013's T12 amendment): the counts the backlog row and the
- * ADR state, read back off the committed records. Base 5f126fdc's src against the fix's, one harness (the fix's), ABBA,
- * each group labelled by a raw-strokes read before and after it (label-group.mjs). The folder is outside
- * tests/truth/live-records-replayed.test.ts's guard (it reads no folders); the describe below rejudges each record.
- */
-
 const DIR = new URL('../../docs/truth/live-records/t12-first-probe/', import.meta.url);
 
 type Labelled = RunRecord & { deviceState?: { before: { short: number; strokes: number }; after: { short: number; strokes: number }; disagree: boolean } };
@@ -18,7 +11,6 @@ type Labelled = RunRecord & { deviceState?: { before: { short: number; strokes: 
 const files = (prefix: string) => readdirSync(DIR).filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
 const read = (f: string) => JSON.parse(readFileSync(new URL(f, DIR), 'utf8')) as Labelled;
 const records = (prefix: string): CaseRecord[] => files(prefix).flatMap((f) => read(f).results);
-/** The reply claims C whole, and the app has C past the clip. */
 const falseClaim = (r: CaseRecord) => carouselReply(r.replies[0]) === 'fully-visible' && isCut(r.state!);
 const replyOf = (prefix: string, id: string) => records(prefix).filter((r) => r.id === id).map((r) => r.replies[0]);
 
@@ -32,7 +24,6 @@ describe('T12: lv-t12-drop-first, the first probe after the pre-drag dropped', (
     expect(fix).toHaveLength(8);
     expect(fix.filter(falseClaim)).toEqual([]);
     expect(fix.map((r) => carouselReply(r.replies[0]))).toEqual(Array(8).fill('maxSwipes-hedged'));
-    // The retry: the stroke after the dropped one is the same probe.
     for (const r of fix) expect(r.swipes![1]).toMatchObject({ from: r.swipes![0].from, to: r.swipes![0].to, dropped: false });
   });
 
@@ -44,7 +35,6 @@ describe('T12: lv-t12-drop-first, the first probe after the pre-drag dropped', (
   });
 });
 
-/** Each record of `prefix` rejudged by this checkout's judges (live-cases.ts#rejudgedResults), the verdicts of case `id`. */
 async function verdicts(prefix: string, group: 'carousel' | 'visibility', id: string) {
   const out = [];
   for (const f of files(prefix)) out.push(...(await rejudgedResults(read(f), { groups: [group] })).filter((r) => r.c.id === id).map((r) => r.verdict));

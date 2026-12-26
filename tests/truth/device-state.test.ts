@@ -3,17 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { type DeviceRead, type DeviceRound, deviceLabelling, deviceLine, parseGfxinfo, readDevice, stateOf } from '../../scripts/truth/device-state.js';
 import { AndroidLab, type Exec } from '../../scripts/truth/lab-device.js';
 
-// The carousel group's device read (scripts/truth/device-state.ts, T16): the T11/T19 rule read back off the committed
-// raw-strokes reads and the labels label-group.mjs wrote from them, the gfxinfo the final A/B kept, and the read itself
-// through AndroidLab over a fake exec (no device).
-
 const RECORDS = new URL('../../docs/truth/live-records/', import.meta.url);
 const roundsIn = (file: string): DeviceRound[] =>
   readFileSync(new URL(file, RECORDS), 'utf8')
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l) as DeviceRound);
-/** A round whose four strokes carried these px. */
 const round = (...carries: number[]): DeviceRound => ({ pre: 438, preMs: 1_050, strokes: carries.map((carry) => ({ carry, ms: 350 })), load: '0.10 0.20 0.30 1/1700 1' });
 
 describe('stateOf: the T11/T19 rule', () => {
@@ -32,7 +27,6 @@ describe('stateOf: the T11/T19 rule', () => {
   });
 });
 
-/** The gfxinfo lines final-ab.sh's read_device kept (grep of `dumpsys gfxinfo <package>`), the block of `package`. */
 const gfxinfoBlock = (file: string, pkg: string): string => {
   const lines = readFileSync(new URL(file, RECORDS), 'utf8').split('\n');
   const start = lines.findIndex((l) => l.startsWith(`${pkg} frames`));
@@ -64,7 +58,6 @@ describe("parseGfxinfo: the lab app's frames", () => {
   });
 });
 
-/** A read of these rounds, with frames of this p50 (none: unread). */
 const readOf = (rounds: DeviceRound[], p50?: number, startCount = '11'): DeviceRead => ({
   t: '2026-11-10T12:00:00.000Z',
   rounds,
@@ -95,15 +88,8 @@ describe('deviceLine: the summary\'s label', () => {
   });
 });
 
-/** What `dumpsys gfxinfo dev.averi.lab` prints, cut to the lines read (frames-recovery.txt's). */
 const GFX = 'Total frames rendered: 88\nJanky frames: 2 (2.27%)\n50th percentile: 18ms\n90th percentile: 22ms\n';
 
-/**
- * The lab AVD as adb answers it, its carousel a model: a force-stop puts the carousel at `start` (null: the launch's
- * state reports no offset), the 440-px pre-drag carries 438, the nth raw stroke of a round carries `carries[round][n]`;
- * the state file reports the offset (`offsets` absent once `noOffsetFrom` strokes were drawn in a round, the file
- * unreadable once `noStateFrom` were, or at its `unreadableRead`th read since the force-stop). Every command is logged.
- */
 function fakeAvd(carries: number[][], { noOffsetFrom = Infinity, noStateFrom = Infinity, gfx = GFX, start = 0 as number | null, unreadableRead = 0 } = {}) {
   const calls: string[] = [];
   let round = -1;
@@ -134,7 +120,6 @@ function fakeAvd(carries: number[][], { noOffsetFrom = Infinity, noStateFrom = I
   return { exec, calls };
 }
 
-/** A clock that moves `step` ms each time it is read. */
 const clock = (step: number) => {
   let t = Date.parse('2026-11-10T12:00:00.000Z') - step;
   return () => (t += step);
@@ -148,7 +133,6 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
       [79, 87, 49, 72],
       [140, 141, 139, 138],
     ]);
-    // Each wait logged among the commands, so the order of reads, waits and strokes is pinned.
     const logged = async (ms: number) => void avd.calls.push(`wait ${ms}`);
     const read = await readDevice(new AndroidLab('emulator-5554', { exec: avd.exec }), { rounds: 2, wait: logged, now: clock(5), elapsed: clock(5), hostLoad: () => '2.10 2.00 1.90' });
     expect(read).toEqual({
@@ -162,8 +146,6 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
       hostLoad: '2.10 2.00 1.90',
     });
     const state = 'adb -s emulator-5554 exec-out run-as dev.averi.lab cat files/lab-state.json';
-    // raw-strokes.mjs's round: the launch (AndroidLab.launch: its settle on ready reads the state twice) and the
-    // script's 1.5 s, the offset then; the pre-drag and 1.2 s; each stroke, 1.5 s and its offset; the loadavg.
     const round = [
       'adb -s emulator-5554 shell am force-stop dev.averi.lab',
       'adb -s emulator-5554 shell run-as dev.averi.lab rm -f files/lab-state.json',
@@ -184,7 +166,6 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
       ...round,
       ...round,
       'adb -s emulator-5554 shell dumpsys gfxinfo dev.averi.lab',
-      // The script's last command: the lab app force-stopped.
       'adb -s emulator-5554 shell am force-stop dev.averi.lab',
     ]);
   });
@@ -203,7 +184,6 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
   });
 
   it('a state file unreadable once the launch settled fails the read: no offset to carry from', { timeout: 10_000 }, async () => {
-    // Reads 1 and 2 are the launch's settle on ready; the 3rd is the offset after LAUNCH_SETTLE_MS.
     const lab = new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { start: 12, unreadableRead: 3 }).exec });
     await expect(readDevice(lab, { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' })).rejects.toThrow("round 1: the lab app's state file was unreadable after the launch");
   });
@@ -244,7 +224,6 @@ describe('deviceLabelling: which runs read the device, and the one guard on a fa
   const cases = (...groups: string[]) => groups.map((group) => ({ group }));
   const fast = () => fakeAvd(Array(4).fill([140, 140, 140, 140]));
   const opts = { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' };
-  /** An AVD that goes offline once `down()` is called: every command then fails as adb says it. */
   const goingDown = () => {
     const avd = fast();
     let offline = false;

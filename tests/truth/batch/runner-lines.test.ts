@@ -42,11 +42,6 @@ import {
 } from '../../../scripts/truth/batch/runner-lines.js';
 import { exitCodeOf, failsIn, type Summary } from '../../../scripts/truth/batch/words.js';
 
-// scripts/truth/batch/runner-lines.ts: the runner's pure half — its config from argv and env, every line it writes of
-// its own (the checkout, the lab lines, a block not run, the backstop), the non-live records' rule, the ERROR lines
-// it collects, the details printout and live.ts's argv. Strings in, strings out; tests/truth/batch/runner.test.ts
-// runs them inside runBatch.
-
 const env = (over: Record<string, string> = {}) => ({ ...over });
 
 describe('configOf — the out folder and the device ids from argv, then env; nothing literal (t2-analysis §5)', () => {
@@ -142,7 +137,6 @@ describe('labLine and needsLine — a need checked once, its lab line in the SUM
   it('LAB <need>: OK — how; ERROR — why', () => {
     expect(labLine('android', { ok: true, how: 'emulator-5554, averi_lab' })).toBe('LAB android: OK — emulator-5554, averi_lab');
     expect(labLine('ios', { ok: false, why: 'no lab simulator booted' })).toBe('LAB ios: ERROR — no lab simulator booted');
-    // Met with a warning, typed (the warning is the outcome, not a flag).
     expect(labLine('android', { ok: true, how: 'averi_lab emulator S', warning: 'the build failed; the app already installed is used' })).toBe('LAB android: WARN — the build failed; the app already installed is used: averi_lab emulator S');
     expect(labLine('android', { ok: true, how: 'x\nmore', warning: 'w' })).toBe('LAB android: WARN — w: x');
   });

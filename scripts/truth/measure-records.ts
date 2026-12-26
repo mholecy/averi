@@ -6,18 +6,11 @@ import { parseArgs } from 'node:util';
 import { isMain } from '../is-main.js';
 import { hostPaths, scrub, type Sub } from '../release/clean-log.js';
 
-/**
- * The owner's iOS measurement kept in the repo (batch/lab-measure-ios.ts's last block): each leg's folder of the run
- * copied to MEASURE_RECORDS/<leg>, every text scrubbed of host paths (release/clean-log.ts), in place of an earlier
- * run's unless that one measured more (keepBetter) — a leg with no folder keeps what an earlier run left. An agent reads `answer.json` first.
- *
- *   node --import tsx scripts/truth/measure-records.ts --to <records dir> <leg>=<dir> …
- */
 export const MEASURE_RECORDS = 'docs/truth/live-records/ios-measure';
 
 const BINARY = new Set(['.png']);
 
-/** `from` copied over `to`, folders and all; a log is named `.log.txt` (git ignores `*.log`). */
+/** A log is renamed `.log.txt`: git ignores `*.log`. */
 export function keep(from: string, to: string, subs: readonly Sub[]): number {
   rmSync(to, { recursive: true, force: true });
   mkdirSync(to, { recursive: true });
@@ -36,17 +29,13 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
   return kept;
 }
 
-/** `answer` as `dir`'s answer.json, renamed into place: killed while it writes, a leg leaves the answer before. */
+/** Renamed into place: a leg killed while it writes leaves the answer before. */
 export function writeAnswer(dir: string, answer: object): void {
   const file = join(dir, 'answer.json');
   writeFileSync(`${file}.part`, `${JSON.stringify(answer, null, 1)}\n`);
   renameSync(`${file}.part`, file);
 }
 
-/**
- * How much a leg's folder holds: what its answer, or its capture's manifest, says is missing, how many it read, and how
- * many of the taps in its readings were told whose they were (`measure-ios.ts#a243`: a reading is a whole cell of them).
- */
 function measuredIn(dir: string): { missing: number; readings: number; taps: number } {
   const said = (file: string) => {
     try {
@@ -65,13 +54,8 @@ function measuredIn(dir: string): { missing: number; readings: number; taps: num
   return { missing: Infinity, readings: 0, taps: 0 };
 }
 
-/** How the line of a leg whose earlier record was left in place begins, after its name. */
 export const LEFT = 'the earlier record left';
 
-/**
- * `keep`, unless `to` holds a richer record: more taps told or, as many told, less missing or, as much missing, more
- * read. That one is left, and why.
- */
 export function keepBetter(from: string, to: string, subs: readonly Sub[]): { files: number } | { left: string } {
   const [now, had] = [measuredIn(from), measuredIn(to)];
   const poorer = now.taps !== had.taps ? now.taps < had.taps : now.missing === had.missing ? now.readings < had.readings : now.missing > had.missing;

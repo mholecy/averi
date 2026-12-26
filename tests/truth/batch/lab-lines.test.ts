@@ -27,10 +27,6 @@ import {
   STALE_COMPANION_WHY,
 } from '../../../scripts/truth/batch/lab-lines.js';
 
-// scripts/truth/batch/lab-lines.ts: the lab plumbing's pure half (T2 S6b) — what the port, pkill, the Open-in alert,
-// an installed cells.json and a JDK read say, the WDA window's restore line with its port part, the patterns the lab's
-// processes are ended by. Strings in, strings out.
-
 const ok = (out = ''): CallResult => ({ code: 0, timedOut: false, signal: null, out, err: '' });
 const exit = (code: number, err = '', out = ''): CallResult => ({ code, timedOut: false, signal: null, out, err });
 const timedOut: CallResult = { code: TIMED_OUT, timedOut: true, signal: 'SIGKILL', out: '', err: '' };
@@ -113,7 +109,6 @@ describe('the WDA window\'s put-back line: the domains\' restore line and the po
   it('restored with the port free: the domains\' line, the port named — free, or free once a listener was killed', () => {
     expect(wdaRestoredOf(restored, false, hand)).toEqual({ ok: true, line: 'D43 WDA-window restore: OK — every domain equals its backup (nothing put back); port 8120 free', hand: [] });
     expect(wdaRestoredOf(restored, true, hand).line).toMatch(/; port 8120 free \(a listener killed\)$/);
-    // Not verified: the window's own hand lines (one builder for every end).
     expect(wdaRestoredOf(failed, false, hand)).toEqual({ ok: false, line: `${failed.line}; port 8120 free`, hand });
   });
 
@@ -148,7 +143,6 @@ describe('the Open-in alert (a leftover "Open in …?" holds every later launch)
   it('its label from AXValue when AXLabel is empty; Cancel by its trimmed label, any case; its centre from AXFrame when it has no frame', () => {
     const r = openInAlertOf(tree([{ AXLabel: '', AXValue: 'Open in “AveriLab”?' }, { AXLabel: ' CANCEL ', type: 'Button', AXFrame: '{{10, 20}, {30, 40}}' }]));
     expect(r).toEqual({ state: 'found', label: 'Open in “AveriLab”?', buttons: [' CANCEL '], cancel: { x: 25, y: 40 } });
-    // No AXLabel at all, or a null one: the value is the label; a null frame falls back to AXFrame; AXFrame unspaced.
     for (const label of [{}, { AXLabel: null }]) {
       expect(openInAlertOf(tree([{ ...label, AXValue: 'Open in “X”?' }, { AXLabel: 'Cancel', type: 'Button', frame: null, AXFrame: '{{10,20},{30,40}}' }]))).toEqual({ state: 'found', label: 'Open in “X”?', buttons: ['Cancel'], cancel: { x: 25, y: 40 } });
     }
@@ -183,7 +177,6 @@ describe('an installed cells.json against main\'s catalog, byte for byte', () =>
 });
 
 describe('the JDK for the Android build (T23: JAVA_HOME, else `java_home -v 17`, else the JVM folders)', () => {
-  /** The probes: JAVA_HOME as given, java_home's answer, the JVM folders' entries, each home's release, javac. */
   const probes = (o: { env?: string; javaHome?: CallResult; entries?: Record<string, string[]>; releases?: Record<string, string>; jre?: string[] }) => {
     const asked: string[] = [];
     const p: JdkProbes = {
@@ -238,7 +231,6 @@ describe('the JDK for the Android build (T23: JAVA_HOME, else `java_home -v 17`,
     const { p, asked } = probes({ entries: { '/J': ['d-17.jdk', 'notes.txt', 'c.jdk', '0-jre17', 'b-jre.jdk', 'a-21.jdk'] }, releases, jre: ['/J/b-jre.jdk/Contents/Home'] });
     expect(await jdk17Of(p)).toEqual({ home: '/J/c.jdk/Contents/Home', from: 'JavaVirtualMachines', warning: `java_home -v 17 → nothing: exit 1 ${NO_JRE} — the build used the one from JavaVirtualMachines` });
     expect(asked).toEqual(['java_home', 'list /J', 'release /J/a-21.jdk/Contents/Home', 'release /J/b-jre.jdk/Contents/Home', 'release /J/c.jdk/Contents/Home']);
-    // The user's folder (~/Library/Java/JavaVirtualMachines) after the system one; the system one's misses passed over.
     const user = probes({ entries: { '/J': ['a.jdk'], '/U': ['azul-17.0.19.jdk'] }, releases: { '/U/azul-17.0.19.jdk/Contents/Home': R17 } });
     expect(await jdk17Of(user.p)).toEqual({
       home: '/U/azul-17.0.19.jdk/Contents/Home',

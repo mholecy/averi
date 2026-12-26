@@ -8,10 +8,7 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { tagged } from '../helpers/covers.js';
 import { FakeAdapter, FAST } from '../helpers/fake.js';
 
-/**
- * idb lists a SwiftUI control BEFORE the one it lies whole on, though it starts lower (ADR 0015's A245 amendment). The
- * recording is the lab's nested-controls; its answer.json says which of the two fired at the target's centre.
- */
+/** A recording of the lab's nested-controls: its answer.json says which control fired at the target's centre. */
 const DIR = new URL('../../docs/truth/live-records/ios-measure/a245/', import.meta.url);
 type Raw = Record<string, unknown> & { AXUniqueId: string | null; frame: { x: number; y: number; width: number; height: number } };
 const raw = (): Raw[] => JSON.parse(readFileSync(new URL('nested-controls.idb.json', DIR), 'utf8')) as Raw[];

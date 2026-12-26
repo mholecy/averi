@@ -1,31 +1,6 @@
 /**
- * What a device handed back for a screenshot, judged before anyone above the
- * adapter sees it. The one owner of "these bytes are a screenshot".
- *
- * Why. `adb exec-out screencap -p` exits 0 with whatever the guest wrote:
- * the dump on the same transport was measured exiting 0 with `Killed`, then
- * with nothing at all, as the emulator died underneath it
- * (docs/bugs/2026-09-18-handoff-run5-and-finportal-login-findings.md, a1/a4;
- * the screencap shape itself is not measured, it is the same transport).
- * Unchecked, those bytes would reach the stability wait in verify/capture.ts,
- * which compares two captures with `Buffer.equals` — two empty buffers are
- * equal, so a dead device would come back as a SETTLED 0-byte frame, the
- * `screenshot` tool would hand it to the agent as an image with no note, and
- * the one hint anyone got would be the png decode failure a measuring caller
- * words later in verify/, by naming adb and simctl commands from a layer that
- * should know neither. `simctl io … screenshot` has the same shape — it exits
- * 0 and the file is read afterwards — so iOS passes through here too.
- *
- * The check is the 8-byte PNG signature, not only the length: a guest that
- * says `Killed` on stdout is as dead as one that says nothing, and the
- * signature costs a compare of 8 bytes (no decode — capture.ts decodes only
- * when it measures). It is NOT a validity check of the whole png: a
- * truncated one still passes here and still fails capture.ts's decode, with
- * its own wording.
- *
- * Not here: why the transport failed. `adb get-state` (the Android adapter's
- * diagnoseDumpFailure) would say offline / unauthorized / slow, but it costs
- * up to 5 s.
+ * A capture command can exit 0 with nothing or with a message. Two empty buffers are equal, so unchecked, a dead device
+ * would pass as a settled frame.
  */
 
 import * as zlib from 'node:zlib';
@@ -34,31 +9,19 @@ import type { RawImage } from './types.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Where the bytes came from, for the error: the device as the user knows it, and the command to re-run by hand. */
 export interface ScreenshotSource {
   device: string;
   command: string;
-  /** The platform's next step when it repeats — what to check, what to restart. */
   remedy: string;
 }
 
-/**
- * The bytes, when they start like a PNG; otherwise a transport error naming
- * the device, the command and what came back (0 bytes, or the size and the
- * first printable characters — `Killed`, an adb or simctl message).
- */
 export function screenshotPng(bytes: Buffer, source: ScreenshotSource): Buffer {
-  // A shorter buffer's subarray is shorter, so it is never equal: no separate length test.
   if (bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
     return bytes;
   }
   throw transportError(source, described(bytes), 'a PNG');
 }
 
-/**
- * The one wording of "the command succeeded and handed back no screenshot": what came back, what it should have been
- * (`expected`: a PNG from `screencap -p` / simctl / idb, a screenshot from the raw capture), and the remedy.
- */
 function transportError(source: ScreenshotSource, what: string, expected = 'a screenshot'): Error {
   return new Error(
     `\`${source.command}\` on ${source.device} returned ${what} — not ${expected}, though the command reported success: ` +
@@ -67,30 +30,8 @@ function transportError(source: ScreenshotSource, what: string, expected = 'a sc
 }
 
 /**
- * D19 (docs/adr/0035-android-captures-raw-pixels.md): Android's capture is `screencap 2>/dev/null | gzip -1` on the
- * device — the raw frame, gzipped where it is made, so neither the device's PNG encode (~230 ms on a lab screen, over
- * a second on a photo) nor the 9.6 MB raw transfer over exec-out (~11–30 MB/s) is paid. This judges what came back,
- * three ways:
- *
- * - a frame: the gunzipped stream is a header and `width × height × 4` bytes of RGBA_8888 — the header 16 bytes
- *   (API 28+: width, height, format, colour space) or 12 (before: no colour space), told apart by the length, which
- *   must be exactly one of the two. Its pixels are the device's `screencap -p` decoded, byte for byte (pinned on a
- *   real pair: tests/adapters/screenshot-raw.test.ts). The image is a view of the stream, not a copy;
- * - `refused`: the raw path gave no frame this time, though the device answered. `lasting` says whether it never
- *   will on this device — only on positive evidence: the shell's word that there is no gzip (`gzip: not found`,
- *   `inaccessible or not found`), or a format other than RGBA_8888 (RGBX_8888's alpha is undefined, RGB_565 is
- *   another layout). Refused for this call only: an answer that is not a gzip stream otherwise —
- *   screencap's stdout is gzip's input and its stderr goes to /dev/null, so what comes ahead of the stream is the
- *   device shell's own (exec-out merges its stderr): `Killed` on a dying guest, a shell that could not fork — or a
- *   stream cut before its second byte; and an EMPTY frame — screencap failed, its own words ("Capturing failed.")
- *   went to /dev/null, and gzip compressed nothing. Either way the adapter captures with `screencap -p`, whose own
- *   check decides whether the device is alive (`screenshotPng`) — and for a failing screencap, `-p` hands back the
- *   device's message that the redirection dropped;
- * - a transport error, worded as `screenshotPng`'s: nothing at all came back, a gzip stream that breaks, or a length
- *   that is not the header plus the pixels — the raw counterpart of the signature check, and stronger. A stream cut
- *   in transit already fails gunzip (its trailer holds the length and a CRC); the length check catches screencap
- *   itself writing short. One shape it cannot tell: a 16-byte-header frame exactly 4 bytes short reads as a
- *   12-byte-header one, its pixels shifted by one.
+ * `refused` sends the caller to `screencap -p`; `lasting` only on proof that this device never gives a raw frame. The
+ * total length tells which of the two headers it has (ADR 0035).
  */
 export function screencapRaw(bytes: Buffer, source: ScreenshotSource): RawVerdict {
   if (bytes.length === 0) throw transportError(source, '0 bytes');
@@ -99,8 +40,7 @@ export function screencapRaw(bytes: Buffer, source: ScreenshotSource): RawVerdic
   }
   let frame: Buffer;
   try {
-    // Sync: 1–2 ms for a UI frame's 9.6 MB, 7 ms for a photo's (up to ~22 under load); the thread pool's chunked
-    // inflate took 6–8 ms and ~4× the CPU on a UI frame (2026-10-31).
+    // Sync on purpose: 1 to 2 ms for a UI frame, where the thread pool took 6 to 8.
     frame = zlib.gunzipSync(bytes);
   } catch (e) {
     throw transportError(source, `a damaged gzip stream (${bytes.length} bytes: ${errorMessage(e)})`);
@@ -110,7 +50,7 @@ export function screencapRaw(bytes: Buffer, source: ScreenshotSource): RawVerdic
   const width = frame.readUInt32LE(0);
   const height = frame.readUInt32LE(4);
   const format = frame.readUInt32LE(8);
-  // Before the length: a format's bytes per pixel are its own (RGB_565: 2), and the adapter's fallback decides then.
+  // Before the length: another format has another number of bytes per pixel.
   if (format !== RGBA_8888) return { refused: `screencap wrote pixel format ${format}, not RGBA_8888 (${RGBA_8888})`, lasting: true };
   const pixelBytes = width * height * 4;
   const header = [HEADER_BYTES, LEGACY_HEADER_BYTES].find((h) => frame.length === h + pixelBytes);
@@ -123,16 +63,15 @@ export function screencapRaw(bytes: Buffer, source: ScreenshotSource): RawVerdic
   return { image: { width, height, data: frame.subarray(header) } };
 }
 
-/** What `screencapRaw` makes of an answer that is not a transport error: a frame, or why not and whether for good. */
 export type RawVerdict = { image: RawImage } | { refused: string; lasting: boolean };
 
 const GZIP_MAGIC = [0x1f, 0x8b] as const;
-/** The device's shell saying there is no gzip to run: toybox's sh (`inaccessible or not found`), mksh and others (`not found`). */
+/** The device shell's words: toybox says `inaccessible or not found`, mksh and others `not found`. */
 const NO_GZIP = /\bgzip\b[^\n]*\b(?:not found|inaccessible)/i;
-/** screencap's raw header since API 28 (width, height, format, colour space) and before it (no colour space). */
+/** API 28 added the colour space field. */
 const HEADER_BYTES = 16;
 const LEGACY_HEADER_BYTES = 12;
-/** android.graphics.PixelFormat.RGBA_8888 — the one format whose bytes are the PNG's pixels as they are. */
+/** android.graphics.PixelFormat.RGBA_8888 */
 const RGBA_8888 = 1;
 
 function described(bytes: Buffer): string {

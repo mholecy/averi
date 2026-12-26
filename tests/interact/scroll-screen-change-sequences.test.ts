@@ -6,20 +6,6 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { play } from '../helpers/rounds.js';
 
-// THE SCREEN-CHANGED STOP over REAL consecutive reads (ui-tree/screen-identity.ts#ScreenChange): every pair of trees the
-// fixtures hold of ONE screen read before and after it moved — never a `changed` stop, whichever way the stroke between
-// them went. The pairs, each played both ways round (before → after, after → before) and with both directions of
-// stroke:
-// - idb, mp-native's SWIFT form scrolled under its top bar, the device check's six positions (pos1 → … → pos6);
-// - WDA, the lab's sheet-long-list at rest, scrolled 273 and 522 (round 6's captures);
-// - the lab's scroll-top-edge page at rest and scrolled to its end (scroll-top-edge-end, the same page: its ids carry
-//   the cell's name, given back the page's here), under uiautomator, idb and WDA;
-// - Android, the lab's form with the keyboard up and after `back` hid it (form-keyboard, form-keyboard-floating).
-// A target not in either tree, so the round strokes once after the first read and asks the second.
-// What holds them unchanged is the identity: every pair keeps an id. With the identity's condition dropped, 18 of the
-// 48 plays touch down on nothing either tree names or scrolls (idb's flat lists, WDA's frames over the screen) and read
-// `changed` — the touch-down condition alone would not do (mutation-checked on the slice's review).
-
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, FIXTURES), 'utf8');
 const IPHONE: DeviceScreen = { width: 402, height: 874, statusBand: 62 };
@@ -46,7 +32,6 @@ const sequences = (): Sequence[] => {
   ];
 };
 
-/** Every consecutive pair of a sequence, both ways round. */
 const pairs = (s: Sequence): { name: string; screen: DeviceScreen; before: UiNode; after: UiNode }[] =>
   s.reads.slice(1).flatMap((after, i) => {
     const before = s.reads[i];

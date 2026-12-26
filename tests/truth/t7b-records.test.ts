@@ -3,21 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { judged, rejudgedResults, selectCases, type Case, type CaseRecord, type RunRecord } from '../../scripts/truth/live-cases.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-/**
- * T7b's evidence (docs/truth/live-records/t7b-chooser, the backlog's T7 row, ADR 0044's T7b amendment): the chooser
- * group's runs on the lab AVD, read back and judged again by this checkout's judges; then each case's recorded device
- * reads judged against the reply a plausible regression would give, to show every case can fail on what the device
- * really said. Not a rejudged record set of the static ratchet.
- */
-
 const DIR = new URL('../../docs/truth/live-records/t7b-chooser/', import.meta.url);
 const read = (f: string) => JSON.parse(readFileSync(new URL(f, DIR), 'utf8')) as RunRecord;
-/**
- * The first three settled runs (no first window read kept, no HOME read), then the three of T7b's review round 1 (both
- * kept, at the read's top: the `settle` field came after them). The records without a HOME read — the first run and the first three
- * settled runs — are judged under the weaker launcher premise (live-chooser.ts#launcherPremise: no package of the
- * platform's chooser in front, no lab or chooser record), not "the HOME activity in front".
- */
 const FIRST_RUNS = ['run-1.json', 'run-2.json', 'run-3.json'];
 const REVIEW_RUNS = ['review1-run-1.json', 'review1-run-2.json', 'review1-run-3.json'];
 const RUNS = [...FIRST_RUNS, ...REVIEW_RUNS];
@@ -64,7 +51,6 @@ describe('T7b: the chooser group\'s records, rejudged', () => {
   });
 });
 
-/** The device's reads of one recorded case, its replies replaced by `replies`, judged again. */
 async function withReplies(id: string, replies: (recorded: readonly string[]) => string[]) {
   const cases = await selectCases({ platform: 'android', app: 'native', groups: ['chooser'] });
   const c = cases.find((x) => x.id === id) as Case;

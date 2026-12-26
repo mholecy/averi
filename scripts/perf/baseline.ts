@@ -27,62 +27,6 @@ import {
   type Window,
 } from './stats.js';
 
-/**
- * The performance baseline (docs/plans/2026-10-30-performance-backlog.md, D0): averi driven the way an agent drives it —
- * its MCP tools, called through a real MCP client over the SDK's in-memory transport, on a server built by
- * src/mcp/tools.ts#createAveriServer over a real AdapterRegistry (real discovery, real adapters) — on the lab apps, and
- * per scenario what the call cost: wall clock, device calls (adb, simctl, idb, WebDriverAgent HTTP) and the time in
- * them, host processes (the OCR recognizer), averi's sleeps, and the process's CPU. It is what the D rows are chosen by,
- * and each D row's before and after is this run again.
- *
- *   node --import tsx scripts/perf/baseline.ts --platform android --device emulator-5554 [--app native|react-native]
- *     [--repeat 5] [--scenarios tap,fill] [--out <file.json>]
- *   node --import tsx scripts/perf/baseline.ts --platform ios --device <lab simulator udid> [--tree-source auto|idb|wda]
- *     [--wda-port 8120] [--app native|react-native] [--repeat 5] [--scenarios …] [--out <file.json>]
- *
- * `adb` (and on iOS `idb`, `xcrun`) must be on PATH, as for averi itself. The device must be the lab's — the
- * `averi_lab` or `averi_lab37` AVD, a simulator named `averi-lab …` — or the run refuses before touching it
- * (scripts/truth/lab-device.ts guards); the lab app must be installed. On Android one that is not there is
- * refused, and one that is not proven to be this checkout's build gets one warning line and is measured, since a before
- * and after from two checkouts shares one installed app (scripts/truth/installed-apps.ts). iOS's tree source is the
- * product's own default, `auto` (src/adapters/ios-node.ts#DEFAULT_IOS_TREE_SOURCE), unless `--tree-source` says; WDA runs on `--wda-port` (8120,
- * never device-check's 8100/8101) and builds into the lab's derived data, as scripts/truth/live.ts does.
- *
- * Under iOS `auto` one assert on a launched cell runs first, outside every measured window (scenarios.ts#autoFellBack):
- * its tree read makes the choice of source. Where WebDriverAgent did not come up and idb is read instead, the run stops
- * there with a non-zero exit and a JSON whose `meta.autoFallback` is true, for its numbers would be idb's under another
- * name; else `meta.autoFallback` is false. This warms WebDriverAgent: under `auto` no scenario carries its start.
- *
- * What is measured, and how (instrument.ts): the process boundary is wrapped for the length of each tool call —
- * `child_process.execFile` (every adb/simctl/idb), the global `fetch` (WDA) and `setTimeout` from src/util/sleep.ts —
- * so nothing in src/ is changed or injected and the numbers include everything the agent pays: the registry's device
- * probe on every call, config load, the tool's reads, settles and polls, and the MCP round trip (not the stdio pipe).
- * The harness's own setup — a fresh launch of the scenario's cell through lab-device.ts, waiting for the app to report
- * ready — runs between the windows and is not counted.
- *
- * Scenarios: scenarios.ts, `--scenarios` narrows them. A scenario that cannot run on this host — the OCR assert where
- * the macOS Vision recognizer does not work — is recorded `unavailable` and the run goes on; one whose reply is an error or
- * does not claim what it was asked is `failed`, and its numbers stay out of the medians (they measure another path).
- *
- * Every scenario runs once per repeat, the repeats interleaved (scenario 1..k, then again), so a burst of load on the
- * host lands on every scenario rather than all on one; the summary is the median and the range over the ok runs. The
- * first repeat carries the one-time costs of a fresh server (the OCR recognizer's compile check; the Xcode environment
- * probe and WDA's start, but for iOS `auto`, whose preflight paid them): the per-run rows in the JSON show them. The
- * host's load average is recorded at every repeat — the machine is shared, and a baseline taken under load says so.
- *
- * Output: the JSON (`--out`; default `$TMPDIR/averi-perf-<platform>-<app>-<time>.json`) holds the meta (commit, device,
- * load), and per scenario the summary, the breakdown (which commands and which sleep callers the time went to, per run)
- * and every run's window (each call and sleep with its times) and reply; a table goes to stdout. D26:
- * `simctl io screenshot` stalls ~+1 000 ms in ~10 % of calls, which makes a median of a few runs noisy — so the JSON
- * always carries `stalls`: per scenario (after its `runs`) its screenshots, stalls and wall clock over the stall-free
- * ok runs, and at the root the whole run's (stats.ts#SCREENSHOT_STALL_MS says what a stall is). iOS captures with
- * `idb screenshot` on every tree source (D26b, D44): both captures are counted (stats.ts#SCREENSHOT_LABELS), and the
- * root's `stalls.byLabel` gives each apart. Only the table depends on screenshots: when the run took any, two more
- * columns and a stall line per capture under it (report.ts). scripts/perf/stalls.ts recomputes the same from a JSON
- * written before; scripts/perf/compare.ts compares the JSONs of two builds. Not a vitest test: it needs the device. Its
- * arithmetic, wrappers and scenarios are tested in tests/perf/.
- */
-
 const { values } = parseArgs({
   options: {
     platform: { type: 'string' },
@@ -116,15 +60,13 @@ const commit = commitOf();
 const unclean = uncleanWarning(commit);
 if (unclean !== undefined) console.error(unclean);
 
-/** The environment that changes what averi runs on a device: kept in the meta, so compare.ts tells two settings apart. */
+/** What changes how averi runs on a device: compare.ts refuses two blocks that differ in it. */
 const MEASURED_ENV = ['AVERI_ANDROID_READER', 'AVERI_IDB_HELPER', 'AVERI_IOS_SCREENSHOT'] as const;
-
-// --- the device and the config ---
 
 const lab = platform === 'android' ? new AndroidLab(device, { app, avds: LAB_AVDS }) : new IosLab(device, { app, wdaPort });
 const described = await lab.describe();
 console.error(`lab: ${described}`);
-// Before the recorder and any window: none of its device calls is measured.
+// Before installRecorder, so that its device calls are not measured.
 if (platform === 'android') await refuseStaleApps([app], { serial: device, onlyMissingRefuses: true });
 
 const configDir = join(tmpdir(), `averi-perf-${process.pid}`);
@@ -139,21 +81,13 @@ async function setUp(setup: Setup): Promise<void> {
   else await lab.simctl('terminate', device, LAB_APP[app].bundle).catch(() => undefined);
 }
 
-// --- the server, and the recorder in the process boundary ---
-
 const recorder = new Recorder();
 installRecorder(recorder);
 
-// The server (session.ts#averiServer): Android's own adapter; iOS's registry wiring, WDA (when asked) on the lab's port
-// and derived data. The idb helper (D7a) comes with the registry's iOS wiring; its calls reach the recorder through
-// instrument.ts#recordHelperCalls, and `AVERI_IDB_HELPER=off` measures the CLI.
 const server = await averiServer({ treeSource, driver: 'perf-baseline', wdaPort });
 const close = server.close;
 
-/** A tool call's reply as the judges read it (scripts/truth/replies.ts#callReply), the platform and config added. */
 const call = (tool: string, args: Record<string, unknown>) => server.call(tool, toolArgs(platform, configPath, tool, args));
-
-// --- the runs ---
 
 interface Run extends Measured {
   repeat: number;
@@ -165,13 +99,8 @@ interface Run extends Measured {
 const runs = new Map<string, Run[]>(scenarios.map((s) => [s.id, []]));
 const loads: { repeat: number; load: number[] }[] = [];
 const started = new Date();
-/** iOS `auto`: whether idb is read in WebDriverAgent's place; undefined on any other source, and before it is known. */
 let autoFallback: boolean | undefined;
 
-/**
- * One scenario once: its setup outside the window, then the call inside it. A setup that throws (the cell did not
- * report ready, adb refused) is a failed run with the error as its reply and nothing measured — the run goes on.
- */
 async function runOnce(s: Scenario, r: number): Promise<Run> {
   try {
     await setUp(s.setup);
@@ -186,9 +115,7 @@ async function runOnce(s: Scenario, r: number): Promise<Run> {
   return { repeat: r, status, ...measure(window, wallMs, (used.user + used.system) / 1000), reply: reply.slice(0, 2_000), window };
 }
 
-// Whatever ends the runs, what was measured is written first (D82: a close that hangs or throws on a device gone cannot
-// cost it), the temp config removed, then the connection closed — the registry's shutdown stops a WebDriverAgent it
-// started on the lab's port; a close that fails is one stderr line.
+// The report is written first, however the runs ended: a close can hang or throw on a device that is gone.
 try {
   const selected = await call('select_device', { device });
   if (isError(selected)) throw new Error(`select_device ${device}: ${selected}`);
@@ -222,8 +149,6 @@ try {
 }
 
 
-// --- the report ---
-
 interface ScenarioReport {
   id: string;
   says: string;
@@ -232,11 +157,9 @@ interface ScenarioReport {
   summary: Summary;
   breakdown: Breakdown;
   runs: Run[];
-  /** D26: the scenario's screenshots, stalls and stall-free wall clock — after `runs`, so older fields keep their order. */
   stalls: ScenarioStalls;
 }
 
-/** The JSON, and the table on stdout: of the runs there are, however the run ended. */
 async function report(): Promise<void> {
   const reports: ScenarioReport[] = scenarios.map((s) => {
     const rs = runs.get(s.id)!;

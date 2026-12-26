@@ -34,7 +34,6 @@ describe('ReaderRun', () => {
   });
 
   it('ends every reader still there, removes the file, and starts none after', async () => {
-    // Each child made when it is started: its hello is said once, to whoever listens then.
     let b = new FakeReaderChild({});
     const { calls, run } = runOf('  PID ARGS\n    1 init\n', [() => new FakeReaderChild({}), () => (b = new FakeReaderChild({}, { pid: 42 }))]);
     const [first] = [await run.start(), await run.start()];

@@ -17,20 +17,7 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { Shot } from '../../src/verify/shot.js';
 
-/**
- * These cover the `verify` orchestration. The behaviours worth pinning are
- * the CONTAINMENT ones: a device run takes minutes, and no downstream failure
- * may throw its traces, assert results and screenshots away.
- */
-
-// The one sleep owner (util/sleep.ts) is recorded, not waited on: a leg's
-// settle wait and a failed tree read's retries are sequences of delays, and
-// the sequence is what the production budget IS. Yields a macrotask so
-// deadline loops stay cooperative.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
-// The one OCR decision of a run is COUNTED, not changed (C1):
-// the real rule runs, so every other test here sees the behaviour it always
-// did.
 vi.mock('../../src/verify/ocr.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/verify/ocr.js')>();
   return { ...real, ocrEngineFor: vi.fn(real.ocrEngineFor) };
@@ -63,8 +50,6 @@ function fake(platform: Platform): FakeAdapter {
   const adapter = new FakeAdapter({ s: SCREEN }, 's');
   adapter.platform = platform;
   adapter.nextScreenshot = whitePng();
-  // viewport() is left to derive from SCREEN (100x200), which is also the png
-  // size — i.e. scale 1. See the note on FakeAdapter.viewportSize.
   return adapter;
 }
 
@@ -75,8 +60,6 @@ const request = (over: Partial<Parameters<typeof runVerification>[0]> = {}) => (
   specs: [],
   baselineDir: '/tmp/averi-test-baselines',
   ...over,
-  // Required by the run (a forgotten one would reset the count per call); each
-  // request is a session of its own unless the test hands one in.
   session: over.session ?? new EngineSession(),
 });
 
@@ -103,18 +86,9 @@ describe('runVerification legs', () => {
     expect(out.sections[0]).toContain('## android');
     expect(out.sections[0]).toContain('FAILED: No booted Android emulator');
     expect(out.sections[1]).toContain('## ios');
-    // Only the surviving leg contributes an image — the caller pairs images
-    // with sections by order, so a placeholder would misalign them.
     expect(out.screenshots).toHaveLength(1);
   });
 
-  /**
-   * A BARE screenshot after the asserts — the frame returned to the caller,
-   * and fed to the color and text tables — could be a mid-animation one, the
-   * exact frame the color assert's own doc rules out as a verdict. The leg
-   * waits for the frame to settle the way the `screenshot` tool does: two
-   * identical consecutive captures.
-   */
   it('returns the SETTLED frame, not the first capture after the asserts', async () => {
     const adapter = fake('android');
     const settled = whitePng();
@@ -127,8 +101,6 @@ describe('runVerification legs', () => {
     };
     const out = await runVerification(request({ platforms: ['android'] }), async () => adapter);
     expect(out.screenshots[0].equals(settled)).toBe(true);
-    // Two moving frames, then the settled one confirmed by a repeat — at the
-    // production budget, 300 ms apart: the leg has no knob of its own.
     expect(adapter.screenshots).toHaveLength(4);
     expect(sleeps).toEqual([300, 300, 300]);
   });
@@ -152,12 +124,6 @@ describe('runVerification legs', () => {
     expect(settledOut.sections[0]).not.toContain('⚠ frame');
   });
 
-  // The leg's health line speaks for the app at the END of its final frame's
-  // settle (an app that dies while the frame settles reads dead), so the
-  // question is asked only once the last capture is in — unlike
-  // ensure_state's, which runs beside its frame (D13,
-  // tests/run/commands.test.ts). The answer is held until a capture starts,
-  // or a timeout, so a health check run beside the frame would show.
   it('the leg asks whether the app runs only after its final frame is in — the health line speaks for the settled screen', async () => {
     const adapter = fake('android');
     const events: string[] = [];
@@ -182,9 +148,6 @@ describe('runVerification legs', () => {
     expect(out.screenshots).toHaveLength(1);
   });
 
-  // A health check that throws fails its leg, and only its leg: appHealth words every device failure into the line
-  // (run/app-health.ts, its one policy), so the throw is a broken adapter's — a log read that answers with something
-  // it cannot scan — and the leg contains it as it contains any throw.
   it('a health check that throws still fails its leg, and only its leg', async () => {
     const android = fake('android');
     android.appRunning = false;
@@ -218,7 +181,6 @@ flows:
     expect((await run()).sections[0]).not.toContain('environment');
   });
 
-  // run/preflight.ts#preflight has the why.
   it('an environment averi.yaml does not declare is refused before ANY adapter is resolved — no leg runs', async () => {
     const cfg = parseConfig(`
 app:
@@ -246,7 +208,7 @@ flows: {}
   });
 
   it('surfaces a failing assert without throwing', async () => {
-    useVirtualTime(); // the assert's whole default budget, in recorded sleeps only
+    useVirtualTime();
     const adapters = { android: fake('android'), ios: fake('ios') };
     const out = await runVerification(
       request({ platforms: ['android'], specs: [{ element: { id: 'nope' } }] }),
@@ -258,7 +220,6 @@ flows: {}
   });
 });
 
-/** A leg's section, whole: the head, the trace, the verdict and its lines, the frame's note, the health line. */
 describe('a leg section, line for line', () => {
   const STATEFUL = parseConfig(
     [
@@ -301,14 +262,10 @@ describe('a leg section, line for line', () => {
   });
 });
 
-// D21: a tree read no wait cures (idb's wedged accessibility service) fails the leg's asserts,
-// each after one read, and the leg keeps its section, its frame's screenshot (idb's capture is unaffected by the wedge)
-// and its health line — it is not rejected whole.
 describe('a leg whose tree read no wait cures', () => {
   it('keeps the assert results, the screenshot and the health line', async () => {
     const ios = fake('ios');
     const specs = [{ element: { id: 'card' } }, { element: { id: 'card' }, absent: true }];
-    // One read per assert (bounded: D38, tests/helpers/terminal-read.ts).
     ios.uiTree = boundReads(specs.length, async () => {
       throw new PersistentReadError('idb cannot read the UI tree: wedged until a reboot');
     });
@@ -324,8 +281,6 @@ describe('a leg whose tree read no wait cures', () => {
   });
 });
 
-// A86: a stored baseline that does not decode (corrupt, or a Git LFS pointer never pulled) fails its one assert, and
-// the leg keeps its trace, its other asserts, its final frame and its health line — it is not rejected whole.
 describe('a leg whose screenshot baseline does not decode', () => {
   let dir: string;
   beforeEach(async () => {
@@ -354,8 +309,6 @@ describe('a leg whose screenshot baseline does not decode', () => {
 
 describe('parity containment', () => {
   it('CONTAINS a comparator error instead of discarding a minutes-long run', async () => {
-    // A single-platform run whose contract can be normalized by nothing:
-    // compareRectParity throws rather than return a vacuous "within tolerance".
     const out = await runVerification(
       request({ platforms: ['android'], contract: contract([{ id: 'card' }]) }),
       async () => fake('android'),
@@ -364,7 +317,6 @@ describe('parity containment', () => {
     const rect = out.sections.find((s) => s.startsWith('## rect parity'));
     expect(rect).toContain('FAILED:');
     expect(rect).toContain('figma_frame_width');
-    // The whole point: the leg's own section and screenshot survived.
     expect(out.sections[0]).toContain('## android');
     expect(out.screenshots).toHaveLength(1);
   });
@@ -401,16 +353,6 @@ describe('parity containment', () => {
   });
 });
 
-/**
- * A false WITHIN TOLERANCE. A tree
- * whose content starts inset — a filtered dump, or idb's flat source with no
- * window rect under its 0x0 root — reads its CONTENT width (384) as the
- * screen's. On a 402-pt screen whose card is 368 wide against a contract
- * that asks for 385, the real `w` delta is -4.2 % of width; divided by the
- * content width it is +0.06 %. The png scale already refused that width; the
- * rect table printed "every delta below is scaled wrong" and then a passing
- * verdict under it.
- */
 describe('a CONTENT width never reaches a rect verdict', () => {
   const contentWidthTree = (): UiNode =>
     node({
@@ -444,14 +386,14 @@ describe('a CONTENT width never reaches a rect verdict', () => {
 
   it('the table reads the window off the leg\'s frame, witness included — it no longer measures the tree itself', async () => {
     const adapter = fake('android');
-    adapter.viewportSize = { width: 200, height: 400 }; // twice the tree's 100x200: a split view
+    adapter.viewportSize = { width: 200, height: 400 };
     const out = await runVerification(
       request({ platforms: ['android'], contract: { screen: 's', figma_frame_width: 100, anchors: [{ id: 'card', x: 10, w: 40 }] } }),
       async () => adapter,
     );
     const rect = out.sections.find((s) => s.startsWith('## rect parity'));
     expect(rect).toContain('\n  ! android: window 100 wide on a 200x400 DEVICE screen');
-    expect(rect).toContain('WITHIN TOLERANCE'); // the window is still the denominator
+    expect(rect).toContain('WITHIN TOLERANCE');
   });
 });
 
@@ -466,7 +408,6 @@ describe('a leg without a tree — the one no-tree wording every table shares', 
       async (p) => (p === 'android' ? android : fake('ios')),
     );
     const rect = out.sections.find((s) => s.startsWith('## rect parity'));
-    // The reason is the frame's own one sentence (the bounded retry's), quoted whole.
     expect(rect).toContain(
       '\n(android: UI tree read failed — UI tree read failed after 5 attempts: adb: device offline — compared without it)\n',
     );
@@ -474,16 +415,7 @@ describe('a leg without a tree — the one no-tree wording every table shares', 
   });
 });
 
-/**
- * The contract's field VALUES are checked before the legs. The schema leaves
- * them `unknown` so the comparators word the diagnosis; unchecked, that
- * diagnosis would surface only as `FAILED:` in a table after both legs had
- * run. Pinned here: the refusal happens before ANY adapter is resolved or
- * touched, lists every problem by dimension, and asks only the dimensions
- * whose table the contract would produce.
- */
 describe('the contract is validated before the legs', () => {
-  /** An adapter seam that records being asked for anything at all. */
   const untouched = () => {
     const calls: string[] = [];
     const adapter = new Proxy(fake('android'), {
@@ -520,8 +452,6 @@ describe('the contract is validated before the legs', () => {
     expect(out.sections.some((s) => s.startsWith('## color parity'))).toBe(true);
   });
 
-  // A116: a contract in memory is held to the schema a file's is (verify/layout-contract.ts#parseLayoutContract) —
-  // the types cannot say that anchor ids are unique, nor that a tolerance_pct is positive.
   it.each([
     ['a repeated anchor id', contract([{ id: 'card', x: 10 }, { id: 'card', x: 20 }]), 'layout contract: anchors.1.id: duplicate anchor id "card" (anchors.0 has it)'],
     ['no anchor at all', contract([]), 'layout contract: anchors: '],
@@ -555,10 +485,6 @@ describe('the contract is validated before the legs', () => {
     expect(calls).toEqual([]);
   });
 
-  // The run reads the contract itself when handed a PATH, so the whole
-  // pre-flight — exists, parses, carries usable values — has one owner and
-  // happens before any adapter is resolved. The path is also the name the
-  // refusal quotes.
   describe('given a contractPath, the run loads the file itself', () => {
     const inTempDir = async <T>(run: (dir: string) => Promise<T>): Promise<T> => {
       const dir = await mkdtemp(join(tmpdir(), 'averi-contract-'));
@@ -591,12 +517,9 @@ describe('the contract is validated before the legs', () => {
           () => undefined,
           (e: Error) => e.message,
         );
-        // Which argument, which file, the system's reason, how to recover, and
-        // that no device was touched — not a bare ENOENT.
         expect(failure).toMatch(
           new RegExp(`^verify: layout contract ${escapeRegExp(contractPath)} could not be read: `),
         );
-        // Exact, and the path appears ONCE: Node's own message would repeat it.
         expect(failure).toBe(
           `verify: layout contract ${contractPath} could not be read: ENOENT (no such file) — ` +
             'check `contractPath`, the path given for the layout contract (a relative one resolves against the ' +
@@ -606,14 +529,12 @@ describe('the contract is validated before the legs', () => {
       });
     });
 
-    // The contract path resolves against the cwd — unlike baselines and build
-    // paths, which hang off averi.yaml's directory. Inherited, pinned as it is.
     it('a relative path resolves against the working directory, and a miss says where it looked', async () => {
       await inTempDir(async (dir) => {
         const cwd = process.cwd();
         process.chdir(dir);
         try {
-          const here = process.cwd(); // the real path (tmpdir is a symlink on macOS)
+          const here = process.cwd();
           await writeFile(join(here, 'home.layout.json'), JSON.stringify(contract([{ id: 'card', x: 10, w: 40 }])));
           const adapters = { android: fake('android'), ios: fake('ios') };
           const out = await runVerification(request({ contractPath: 'home.layout.json' }), async (p) => adapters[p]);
@@ -678,10 +599,6 @@ describe('the contract is validated before the legs', () => {
     });
   });
 
-  // The refusal prints the comparators' messages untouched, so "naming the
-  // dimension per line" is an invariant of THEIR strings: every message a
-  // validator can produce opens with its table's title. One bad value per
-  // unknown-typed field, all three dimensions.
   it('every problem line opens with the title of the table it belongs to', () => {
     const everyField: LayoutContract = {
       screen: 's',
@@ -707,10 +624,6 @@ describe('the contract is validated before the legs', () => {
     ]);
   });
 
-  // The schema header's decision, honoured: a field is only a reason to refuse
-  // if a table this contract PRODUCES would read it. No anchor opts into
-  // colour or text here, so neither tolerance is ever parsed — by the run or
-  // by the validation — and the run goes ahead.
   it('a geometry-only contract is never refused for a colour or text field', async () => {
     const geometryOnly: LayoutContract = {
       screen: 's',
@@ -731,7 +644,6 @@ describe('the contract is validated before the legs', () => {
     expect(contractProblems(textOnly)).toEqual([]);
     const colorOnly: LayoutContract = { screen: 's', tolerance_size_pct: '10', anchors: [{ id: 'card', bg: '#FFFFFF' }] };
     expect(contractProblems(colorOnly)).toEqual([]);
-    // Each IS refused for its own dimension's tolerance.
     expect(contractProblems({ ...textOnly, tolerance_size_pct: '10' })).toEqual([
       'text parity: tolerance_size_pct must be a positive number, got "10"',
     ]);
@@ -740,8 +652,6 @@ describe('the contract is validated before the legs', () => {
     ]);
   });
 
-  // `verify` runs the light axis only; the comparator never parses bg_dark
-  // there, so a malformed one must not refuse a run whose table is fine.
   it('a bad bg_dark does not refuse the run: the light axis never reads it', async () => {
     const c = contract([{ id: 'card', x: 10, w: 40, bg: '#FFFFFF', bg_dark: '#white' }]);
     const out = await runVerification(request({ platforms: ['android'], contract: c }), async () => fake('android'));
@@ -809,13 +719,6 @@ describe('color parity opt-in', () => {
 });
 
 describe('the device screen behind the pixel tables', () => {
-  /**
-   * Both pixel dimensions scale by the device's own screen size
-   * (docs/bugs/2026-08-26-png-scale-needs-out-of-tree-screen-size.md). A leg
-   * that could not read one still produces its tables — from the tree, saying
-   * so, because a table scaled off the tree is the reading both 2026-08-26
-   * bugs were about and looks exactly like a good one.
-   */
   const blindFake = (): FakeAdapter => {
     const adapter = fake('android');
     adapter.viewport = async () => {
@@ -850,15 +753,9 @@ describe('the device screen behind the pixel tables', () => {
     expect(text).toContain('CONTINUE');
   });
 
-  /**
-   * Review 2026-08-27 caught the text table dropping this note while the color
-   * table printed it — and a comment in text-parity.ts claiming the run layer
-   * said it. A split-view leg scaled by the device while the tree read half
-   * the width, and only one of two tables admitted it.
-   */
   it('carries the device-vs-tree disagreement into the text table, not just the color one', async () => {
     const adapter = fake('android');
-    adapter.viewportSize = { width: 200, height: 400 }; // twice the tree's 100x200, same aspect
+    adapter.viewportSize = { width: 200, height: 400 };
     const out = await runVerification(
       request({
         platforms: ['android'],
@@ -886,7 +783,6 @@ describe('the device screen behind the pixel tables', () => {
 });
 
 describe('text parity opt-in', () => {
-  /** Stands in for the Swift recognizer; the real one needs a toolchain. */
   const engine = (byId: Record<string, string>, h = 10): OcrEngine => ({
     recognize: async (_png, regions) =>
       regions.map((r) => ({
@@ -914,8 +810,6 @@ describe('text parity opt-in', () => {
   });
 
   it('compares the RENDERED copy: OCR sees text the tree does not carry', async () => {
-    // The measured iOS shape — a node with no label at all — still yields a
-    // row, because the recognizer read the screen rather than the tree.
     const out = await runVerification(
       request({
         platforms: ['android'],
@@ -941,7 +835,6 @@ describe('text parity opt-in', () => {
     );
     const text = out.sections.find((s) => s.startsWith('## text parity'));
     expect(text).toContain('OCR failed — swiftc not found');
-    // The table still stands, and the assert results survived.
     expect(text).toContain('text parity:');
     expect(out.screenshots).toHaveLength(1);
   });
@@ -958,22 +851,13 @@ describe('text parity opt-in', () => {
       async () => adapter,
     );
     const text = out.sections.find((s) => s.startsWith('## text parity'));
-    // The frame's own reason, in the OCR note's words; the table still stands.
     expect(text).toContain('(android: OCR failed — screenshot PNG decode failed: ');
     expect(text).toContain('that platform compared from the tree.)');
     expect(text).toContain('text parity:');
   });
 
-  /**
-   * The png scale is derived inside the leg (verify/capture.ts) rather than
-   * inside the parity tables' containment. A tree the geometry walk cannot
-   * traverse must still cost only the tables, never the leg's trace, asserts
-   * and screenshot.
-   */
   it('a tree the scale walk cannot traverse fails the tables, not the leg', async () => {
     const adapter = fake('android');
-    // A rect-less root — not itself the window, so windowRect scans its
-    // children for one — with no `children` array to scan.
     adapter.uiTree = async () => ({ ...node({ rect: { x: 0, y: 0, width: 0, height: 0 } }), children: undefined as unknown as UiNode[] });
     const out = await runVerification(
       request({
@@ -983,30 +867,19 @@ describe('text parity opt-in', () => {
       }),
       async () => adapter,
     );
-    // The leg survived with its screenshot.
     expect(out.sections[0]).toContain('## android');
     expect(out.sections[0]).toContain('appAlive: true');
     expect(out.screenshots).toHaveLength(1);
-    // The color table fails closed on the frame's one reason; the text table
-    // carries it as a note and stands on what is left.
     const color = out.sections.find((s) => s.startsWith('## color parity'));
     expect(color).toMatch(/FAILED: color parity: android: the png scale could not be derived from this tree/);
     const text = out.sections.find((s) => s.startsWith('## text parity'));
     expect(text).toContain('OCR failed — text parity: the png scale could not be derived from this tree');
-    // The rect table reads the frame's window, which carries the same kind of reason.
     const rect = out.sections.find((s) => s.startsWith('## rect parity'));
     expect(rect).toMatch(/FAILED: rect parity: android: the window width could not be derived from this tree/);
   });
 });
 
 describe('paritySection — the containment every table shares', () => {
-  /**
-   * `collect` is the one async extension point under the tables:
-   * the next dimension's measurement lands there. Today's collectors degrade
-   * to notes themselves; this pins that a collector which THROWS still costs
-   * only its leg — the other leg's artifact is compared, the section stands,
-   * and the run is never rejected.
-   */
   const leg = (platform: Platform): Parameters<typeof paritySection>[2][number] => ({
     status: 'fulfilled',
     value: { trace: [], results: [], final: { frame: { shot: Shot.ofPng(whitePng()), stability: 'settled', settledOver: 'screen', captures: 2 } }, health: platform },
@@ -1039,7 +912,6 @@ describe('paritySection — the containment every table shares', () => {
 
   it('the run-level notes come first, then each leg\'s in platform order — the one order, deterministic', async () => {
     const section = await paritySection<string>('probe parity', ['android', 'ios'], [leg('android'), leg('ios')], {
-      // ios resolves FIRST; the printed order is still android, ios.
       collect: async (_leg, p) => {
         await new Promise((r) => setTimeout(r, p === 'android' ? 10 : 0));
         return { value: p, notes: [`(${p}: caveat)`] };
@@ -1069,12 +941,6 @@ describe('the recognizer is decided only for a contract that opts into text', ()
 });
 
 describe('OCR unavailable — one reason, quoted by both callers', () => {
-  /**
-   * The `ocr` assert and the text table decide "can OCR run here" by one
-   * rule, verify/ocr.ts#ocrEngineFor. A drift between the two would let one
-   * caller skip a check the other refused; so both are pinned to the SAME
-   * sentence from the same source.
-   */
   it('the text table degrades with the note and the ocr assert fails closed, both naming the one reason', async () => {
     const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
@@ -1088,7 +954,6 @@ describe('OCR unavailable — one reason, quoted by both callers', () => {
       );
       const text = out.sections.find((s) => s.startsWith('## text parity'));
       expect(text).toContain(`(OCR unavailable — ${reason}. Compared from the accessibility tree only`);
-      // Said once, not once per leg.
       expect(text?.split('OCR unavailable').length).toBe(2);
 
       const result = await new Verifier(fake('android'), { pollMs: 5, timeoutMs: 100 }).assert({
@@ -1104,13 +969,6 @@ describe('OCR unavailable — one reason, quoted by both callers', () => {
 });
 
 describe('one OCR choice per run — the text table and every leg\'s ocr asserts', () => {
-  /**
-   * C1: the run decides once (`ocrEngineFor`, counted through the mock
-   * above) and hands the same choice to the table and to both legs. Were each
-   * leg's Verifier to choose the host's engine itself, a run-level fake would
-   * never reach the ocr asserts and a two-platform run would build up to
-   * three VisionOcr instances, each probing `swiftc --version`.
-   */
   const recording = () => {
     const regionIds: string[] = [];
     const engine: OcrEngine = {
@@ -1125,7 +983,7 @@ describe('one OCR choice per run — the text table and every leg\'s ocr asserts
   it('the request\'s engine reaches both legs\' ocr asserts and the table, decided once', async () => {
     const { engine, regionIds } = recording();
     const adapters = { android: fake('android'), ios: fake('ios') };
-    // On a host without Vision, so an assert that chose its own engine fails at once instead of compiling one.
+    // A host without Vision, so an assert that chose its own engine fails at once instead of compiling one.
     const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
     const out = await runVerification(
@@ -1138,7 +996,6 @@ describe('one OCR choice per run — the text table and every leg\'s ocr asserts
     ).finally(() => Object.defineProperty(process, 'platform', real));
     expect(vi.mocked(ocrEngineFor)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ocrEngineFor)).toHaveBeenCalledWith(engine);
-    // Each leg's assert read its element once ('element' is the assert's region id), the table each leg's anchor.
     expect(regionIds.filter((id) => id === 'element')).toHaveLength(2);
     expect(regionIds.filter((id) => id === 'card')).toHaveLength(2);
     expect(out.sections[0]).toContain('## android');
@@ -1167,12 +1024,6 @@ describe('one OCR choice per run — the text table and every leg\'s ocr asserts
   });
 });
 
-/**
- * The mutation survivors from the step-6 review. Each of these killed no
- * mutant before it existed: the flow-engine half of the composition, the
- * default (no-specs) call, the platform-dependent crash scan, the tree-read
- * gating, and the baselineDir plumbing.
- */
 describe('flow composition', () => {
   const FLOW_CFG = parseConfig(
     [
@@ -1199,7 +1050,6 @@ describe('flow composition', () => {
     expect(section).toContain('state ready: already active');
     expect(section).toContain('flow open_card: start');
     expect(section).toContain('flow open_card: done');
-    // Order is the contract: a flow may depend on the state being reached.
     expect(section.indexOf('state ready')).toBeLessThan(section.indexOf('flow open_card'));
     expect(adapter.taps).toEqual(['card']);
   });
@@ -1221,7 +1071,6 @@ describe('flow composition', () => {
     expect(out.sections[0]).toContain('launch failed');
   });
 
-  // run/preflight.ts#preflight: one refusal for the whole call, before any leg binds a device.
   it('an unknown state or flow is ONE refusal naming each, before any adapter is resolved', async () => {
     const calls: Platform[] = [];
     const resolve = async (p: Platform) => {
@@ -1252,14 +1101,6 @@ describe('flow composition', () => {
     expect(calls).toEqual([]);
   });
 
-  /**
-   * One leg is ONE engine run. Were the leg to call a state entry and a flow
-   * entry in turn, each starting its own trace, a flow that failed after the
-   * state was ensured would throw a FlowError carrying the FLOW's steps only,
-   * so the FAILED section would have no `state ready: already active` line —
-   * and after a ladder, no `⚠ clearState` line for the wipe the call had
-   * already paid for.
-   */
   it('a flow that fails after the state was ensured keeps the state\'s lines in the FAILED section', async () => {
     const wiping = parseConfig(
       [
@@ -1278,9 +1119,6 @@ describe('flow composition', () => {
         '      - launch: {}',
       ].join('\n'),
     );
-    // Not in the state until the wipe: the leg's run climbs the ladder first.
-    // A RENDERED screen without the card — not a bare tree, which the ladder
-    // would refuse to wipe on (UnreadTreeRefusal).
     const login = node({
       role: 'container',
       rect: { x: 0, y: 0, width: 100, height: 200 },
@@ -1290,7 +1128,6 @@ describe('flow composition', () => {
     adapter.platform = 'android';
     adapter.nextScreenshot = whitePng();
     const launch = adapter.launch.bind(adapter);
-    // The ladder's wipe lands on the card; the flow's own launch, after it, fails.
     adapter.launch = async (appId, opts) => {
       if (opts?.clearState !== true) throw new Error('launch failed');
       const launched = await launch(appId, opts);
@@ -1376,7 +1213,6 @@ describe('tree read is gated and ordered', () => {
   it('does not read the tree at all without a contract', async () => {
     const { adapter, ops } = tracked();
     await runVerification(request({ platforms: ['android'] }), async () => adapter);
-    // Two captures — the settled frame is the one a repeat confirmed — and no tree.
     expect(ops).toEqual(['screenshot', 'screenshot']);
   });
 
@@ -1462,7 +1298,7 @@ describe('tree read is gated and ordered', () => {
 
   it('starts the PNG encode beside the health check; one that fails fails the call, not the process', async () => {
     const { adapter, ops } = tracked();
-    // Not a spy: one handles the promise it returns, and would hide a rejection nobody else does.
+    // Not a spy: one handles the promise it returns, and would hide a rejection nobody else handles.
     const { png } = Shot.prototype;
     Shot.prototype.png = () => {
       ops.push('encode');
@@ -1481,13 +1317,7 @@ describe('tree read is gated and ordered', () => {
     expect(ops.slice(0, 4)).toEqual(['screenshot', 'screenshot', 'encode', 'health']);
   });
 
-  /**
-   * The captured frame takes the png first, until it settles, then the
-   * tree. The settled png is the evidence the screen stopped moving, and
-   * uiautomator reports LIVE bounds during an animation — a tree read before
-   * the wait could carry mid-animation rects against a settled png, and every
-   * crop in the pixel tables would be off by the animation's remaining travel.
-   */
+  /** uiautomator reports live bounds during an animation: a tree read before the png settled would not match it. */
   it('reads the tree AFTER the png has settled, so the tree describes the frame the wait found still', async () => {
     const { adapter, ops } = tracked();
     await runVerification(
@@ -1538,17 +1368,10 @@ describe('color parity per-leg notes', () => {
     const color = out.sections.find((s) => s.startsWith('## color parity'));
     expect(color).toContain('(ios: UI tree read failed');
     expect(color).toContain('null root node');
-    // One leg still produced a capture, so the table is compared, not skipped.
     expect(color).not.toContain('SKIPPED');
   });
 });
 
-/**
- * A leg whose final capture THROWS (the adapter refuses an empty or non-PNG
- * capture, adapters/screenshot-bytes.ts) keeps everything the leg already did
- * — trace, asserts, health — with one `⚠ screenshot:` line and no image
- * (run/run-reply.ts#finalFrame).
- */
 describe('a leg whose final screenshot is refused', () => {
   const STATE_CFG = parseConfig(
     [
@@ -1582,7 +1405,6 @@ describe('a leg whose final screenshot is refused', () => {
     expect(android).toContain('PASS');
     expect(android).toContain(`\n⚠ screenshot: ${REFUSAL} — no image is returned\nappAlive: true`);
     expect(android).not.toContain('second line');
-    // The ios leg is untouched, and its image is the only one.
     expect(out.sections[1]).not.toContain('⚠ screenshot');
     expect(out.screenshots).toEqual([adapters.ios.nextScreenshot]);
   });
@@ -1609,7 +1431,6 @@ describe('runVerification — the read hand-off of a leg (ADR 0030)', () => {
     ].join('\n'),
   );
 
-  // The state's detect that answered yes is the first element assert's read.
   it('a leg with a state and an element assert reads the tree once for both', async () => {
     const adapter = fake('android');
     let reads = 0;

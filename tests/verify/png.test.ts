@@ -6,14 +6,7 @@ import { PNG, type PackerOptions } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { decodePng, fastDecode } from '../../src/verify/png.js';
 
-/**
- * verify/png.ts is the one PNG decoder of the pixel readers. Its contract is
- * pngjs's answer, byte for byte: the fast path may only take an input whose
- * decode it reproduces exactly, and every other input — and every error — is
- * pngjs's own. So each test compares against `PNG.sync.read`, and the
- * fast-path tests also pin WHICH inputs it takes, or the equality would hold
- * trivially through the fallback.
- */
+/** Which inputs the fast path takes is pinned too, or the equality would hold trivially through the fallback. */
 
 const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 
@@ -23,13 +16,11 @@ function pngsUnder(dir: string): string[] {
   );
 }
 
-/** pngjs's decode, the three fields every caller reads. */
 function reference(bytes: Buffer): { width: number; height: number; data: Buffer } {
   const png = PNG.sync.read(bytes);
   return { width: png.width, height: png.height, data: png.data };
 }
 
-/** The fast path took `bytes` and its answer is pngjs's, byte for byte. */
 function expectFastAndIdentical(bytes: Buffer): void {
   const fast = fastDecode(bytes);
   expect(fast, 'the fast path declined').toBeDefined();
@@ -39,7 +30,6 @@ function expectFastAndIdentical(bytes: Buffer): void {
   expect(Buffer.compare(decodePng(bytes).data, want.data)).toBe(0);
 }
 
-/** The fast path declined `bytes`, and `decodePng` is pngjs's answer — its pixels, or its error. */
 function expectDeclinedToPngjs(bytes: Buffer): void {
   expect(fastDecode(bytes)).toBeUndefined();
   let want: ReturnType<typeof reference> | Error;
@@ -57,7 +47,6 @@ function expectDeclinedToPngjs(bytes: Buffer): void {
   }
 }
 
-/** Deterministic noise, so every filter's predictors see varied left/up/up-left bytes. */
 function noise(length: number, seed: number): Buffer {
   const out = Buffer.alloc(length);
   let s = seed >>> 0;
@@ -68,7 +57,6 @@ function noise(length: number, seed: number): Buffer {
   return out;
 }
 
-/** An RGBA image encoded by pngjs's own packer (an independent filter implementation). */
 function encoded(width: number, height: number, options: PackerOptions, seed = 1): Buffer {
   const png = new PNG({ width, height });
   noise(width * height * 4, seed).copy(png.data);
@@ -78,7 +66,6 @@ function encoded(width: number, height: number, options: PackerOptions, seed = 1
 interface Chunk {
   type: string;
   data: Buffer;
-  /** Overrides the computed CRC (a corrupt chunk). */
   crc?: number;
 }
 
@@ -105,7 +92,6 @@ function pngOf(chunks: readonly Chunk[]): Buffer {
   return Buffer.concat(parts);
 }
 
-/** `png` with `extra` inserted right after its IHDR. */
 function withChunks(png: Buffer, ...extra: Chunk[]): Buffer {
   const [ihdr, ...rest] = chunksOf(png);
   return pngOf([ihdr!, ...extra, ...rest]);
@@ -119,13 +105,11 @@ function ihdr(width: number, height: number, depth: number, colorType: number, i
   return { type: 'IHDR', data };
 }
 
-/** A hand-built PNG whose rows are all filter 0 over `rows` (raw scanline bytes, no filter byte). */
 function handBuilt(header: Chunk, rows: readonly Buffer[], ...extra: Chunk[]): Buffer {
   const raw = Buffer.concat(rows.flatMap((r) => [Buffer.from([0]), r]));
   return pngOf([header, ...extra, { type: 'IDAT', data: deflateSync(raw) }, { type: 'IEND', data: Buffer.alloc(0) }]);
 }
 
-/** Every row of `png` carries filter `type` — the premise of a per-filter test. */
 function filterBytes(png: Buffer, rowBytes: number): Set<number> {
   const raw = inflateSync(Buffer.concat(chunksOf(png).filter((c) => c.type === 'IDAT').map((c) => c.data)));
   const seen = new Set<number>();
@@ -260,7 +244,7 @@ describe('fastDecode declines what is not its shape; decodePng answers as pngjs 
     const chunks = chunksOf(withChunks(ok, { type: 'gAMA', data: Buffer.from([0, 0, 177, 143]) }));
     for (const type of ['IHDR', 'IDAT', 'gAMA', 'IEND']) {
       const corrupt = pngOf(chunks.map((c) => (c.type === type ? { ...c, crc: 1 } : c)));
-      expect(() => PNG.sync.read(corrupt), type).toThrow(); // its wording varies with where the parse stops
+      expect(() => PNG.sync.read(corrupt), type).toThrow();
       expectDeclinedToPngjs(corrupt);
     }
   });
@@ -295,8 +279,8 @@ describe('fastDecode declines what is not its shape; decodePng answers as pngjs 
   it('an image stream shorter or longer than the header says', () => {
     const short = Buffer.from([0, 1, 2, 3, 4, 0, 1, 2, 3]);
     const long = Buffer.from([0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 9, 9, 9, 9]);
-    // pngjs's answer to a SHORT stream reads memory it never wrote (its inflate allocates
-    // unfilled), so it is not reproducible call to call — only the decline is pinned there.
+    // pngjs reads memory it never wrote on a short stream, so its answer is not reproducible: only the decline is
+    // pinned.
     expect(fastDecode(pngOf([ihdr(1, 2, 8, 6), { type: 'IDAT', data: deflateSync(short) }, { type: 'IEND', data: Buffer.alloc(0) }]))).toBeUndefined();
     expectDeclinedToPngjs(pngOf([ihdr(1, 2, 8, 6), { type: 'IDAT', data: deflateSync(long) }, { type: 'IEND', data: Buffer.alloc(0) }]));
   });
@@ -321,7 +305,7 @@ describe('fastDecode declines what is not its shape; decodePng answers as pngjs 
   });
 
   it('a file with no IDAT', () => {
-    // pngjs, again, decodes memory it never wrote here — only the decline is pinned.
+    // pngjs decodes memory it never wrote here too: only the decline is pinned.
     expect(fastDecode(pngOf([ihdr(1, 1, 8, 6), { type: 'IEND', data: Buffer.alloc(0) }]))).toBeUndefined();
   });
 });
@@ -337,16 +321,6 @@ describe('decodePng input', () => {
   });
 });
 
-/**
- * A seeded differential sweep: pngjs-encoded images (every filter choice, both
- * colour types plus grey ones, 8- and 16-bit, assorted sizes), half of them
- * damaged — bytes overwritten, then CRCs re-fixed half the time so the damage
- * reaches past the CRC check, or cut short, or extended. Whatever the input,
- * the fast path's answer must be pngjs's: if it decodes, pngjs decodes to the
- * same bytes; if pngjs throws, the fast path declined. Inputs pngjs itself
- * answers differently call to call (it reads memory it never wrote on some
- * short streams) only need the fast path to have declined.
- */
 describe('fastDecode against pngjs, seeded random and damaged inputs', () => {
   let state = 0x5eed;
   const rnd = (n: number): number => {
@@ -390,8 +364,7 @@ describe('fastDecode against pngjs, seeded random and damaged inputs', () => {
     for (let i = 0; i < 400; i++) {
       const bytes = sample();
       const fast = fastDecode(bytes);
-      // A decline is always pngjs's answer (decodePng hands it over), so only a take is checked —
-      // which also keeps pngjs off damaged headers that ask it for gigabytes.
+      // Only a take is checked: on some damaged headers pngjs asks for gigabytes.
       if (fast === undefined) continue;
       taken++;
       const [first, second] = [outcome(bytes), outcome(bytes)];

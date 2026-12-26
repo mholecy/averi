@@ -12,17 +12,6 @@ import { IDB_TYPING } from '../helpers/ios-typing.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-/**
- * Typeability is a per-adapter fact (docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md,
- * D43a): the characters each adapter's `typeText` can deliver, declared on the adapter (`DeviceAdapter.typeable`) and
- * read by one function (adapters/typeable.ts#refusalOf).
- * - iOS over a source that does not type (idb's, the differential harness's recorded one): printable ASCII and `\n` —
- *   idb's KEY_MAP (fb-idb idb/common/hid.py), anything else fails the whole call with a Python trace, the field
- *   untouched. Over a source that types (IosTreeSource.typeable: WDA's, D43): WDA_TYPEABLE (ios-typing.test.ts).
- * - Android: printable ASCII — `input text` NPEs (exit 255) on a character outside the virtual key map, after every
- *   earlier one landed. Conservative: an extended letter the key map may hold (é) is unmeasured, refused too.
- */
-/** The code point `refusalOf` names first in its refusal of `text` — the first character it cannot type — or undefined. */
 const refused = (text: string, typeable: Typeable): string | undefined => refusalOf(text, typeable)?.match(/^cannot type (U\+[0-9A-F]{4,})/)?.[1];
 
 const recordingExec = () => {
@@ -34,7 +23,6 @@ const recordingExec = () => {
   return { fn, calls };
 };
 
-/** A tree source of `kind` — typing WDA's set (IosTreeSource.typeable, D43) only when `types`, else idb's. */
 const treeSource = (kind: 'idb' | 'wda', types = false): IosTreeSource => ({
   kind,
   read: () => Promise.reject(new Error('this test reads no tree')),
@@ -46,7 +34,6 @@ const treeSource = (kind: 'idb' | 'wda', types = false): IosTreeSource => ({
 const ios = (kind: 'idb' | 'wda', types = false): DeviceAdapter => new IosAdapter({ udid: 'AAAA-1111', exec: recordingExec().fn, treeSource: treeSource(kind, types) });
 const android = (): DeviceAdapter => new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: recordingExec().fn });
 
-/** Every character the analysis named (D43): a Czech letter, typographic quotes and dashes, NBSP, a Latin-1 letter, an astral emoji. */
 const UNTYPEABLE: [string, string][] = [
   ['Š', 'U+0160'],
   ['’', 'U+2019'],
@@ -64,11 +51,6 @@ const adapters: [string, () => DeviceAdapter][] = [
   ['Android', android],
 ];
 
-/**
- * D43: the set is the source's fact (IosTreeSource.typeable), not its kind's — an IosAdapter over WDA's source declares
- * WDA_TYPEABLE; over idb's, and the differential harness's RecordedTreeSource (kind `wda`, typing nothing beyond idb),
- * IDB_TYPEABLE.
- */
 describe('IosAdapter.typeable comes from the tree source', () => {
   it('a source that types (WDA\'s): WDA_TYPEABLE', () => {
     expect(ios('wda', true).typeable).toBe(WDA_TYPEABLE);
@@ -134,11 +116,7 @@ describe('the newline: in idb\'s key map, not Android\'s — and refused on both
   });
 });
 
-/**
- * D43a's defensive check: a caller that bypasses interact/ (assertTypeable) must not half-type a value on Android —
- * `input text` types `Jan ` and then exits 255 on `Š`
- * (docs/bugs/2026-10-16-lab-android-type-text-types-a-prefix-then-fails-on-non-ascii.md).
- */
+/** input text types what comes before the character, then exits 255. */
 describe('AndroidAdapter.typeText refuses an untypeable character before any exec', () => {
   it.each(UNTYPEABLE)('%j (%s): throws, nothing sent to the device', async (ch, code) => {
     const { fn, calls } = recordingExec();

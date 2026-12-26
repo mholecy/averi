@@ -6,31 +6,6 @@ import type { CaptureEntry, RunManifest, Screen } from './corpus.js';
 import { syntheticIdb, syntheticUiautomator, withHeaderId, zeroRootWda } from './synthetic.js';
 import { isMain } from '../is-main.js';
 
-/**
- * Builds a corpus (corpus.ts) from these sources:
- *
- *  - DEVICE RUNS (`--runs`, a directory of `run<N>-ios` / `run<N>-android`
- *    device-check scratch directories, read only, subdirectories included):
- *    every file classified by its content (`classify`) — raw WDA
- *    `/source?format=json`, raw idb `describe-all`, raw `uiautomator dump`,
- *    a saved `ui_snapshot` tree (normalized) — and every unfiltered
- *    `ui_snapshot` the averi server logged in `session.log` (`--- #N …
- *    CALL ui_snapshot {…}`, the tree under its `--- #N RESULT` line) as a
- *    normalized `session-<N>.json`. Everything de-duplicated by content
- *    across the runs (`DeviceRunConverter`). Skipped, and listed in the
- *    run's manifest `note` with the reason: a filtered snapshot, WDA's XML
- *    `/source`, and any file that holds no tree.
- *  - SYNTHETIC FROM DEVICE RUNS (with `--runs`): two raw WDA captures with an
- *    identifier given to their status-band header (synthetic.ts#withHeaderId).
- *  - FIXTURES (`--repo`, a checkout: its tests/fixtures and tests/helpers):
- *    the raw WDA sources and captures, the raw idb element lists (whole files
- *    and the per-screen lists inside the documented ones), the normalized
- *    ui_snapshot fixtures, the uiautomator dumps of tests/helpers.
- *  - SYNTHETIC (synthetic.ts): the hand-made raw trees.
- *
- * Usage: node --import tsx scripts/differential/convert.ts --runs <dir> --repo <checkout> --out <corpus dir>
- */
-
 const IPHONE: Screen = { width: 402, height: 874 };
 const PIXEL: Screen = { width: 1080, height: 2220 };
 
@@ -52,20 +27,16 @@ function add(b: Built, file: string, body: string, entry: Omit<CaptureEntry, 'fi
 type Json = Record<string, unknown>;
 const isTree = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as Json).role === 'string';
 const isWdaRaw = (v: unknown): boolean => typeof v === 'object' && v !== null && typeof ((v as Json).value as Json | undefined)?.type === 'string';
-/** idb's `describe-all` element: a `type` and a frame (`frame` object or `AXFrame` string). */
 const isIdbElement = (v: unknown): boolean =>
   typeof v === 'object' && v !== null && typeof (v as Json).type === 'string' && ((v as Json).frame !== undefined || (v as Json).AXFrame !== undefined);
-/** A ui_snapshot node: a `role` and a `rect` — what a filtered snapshot lists. */
 const isUiNode = (v: unknown): boolean => typeof v === 'object' && v !== null && typeof (v as Json).role === 'string' && (v as Json).rect !== undefined;
 
-/** The app a normalized iOS tree is of: WDA's root label, or idb's Application element (its first child). */
 function appOf(tree: Json): string | undefined {
   if (typeof tree.label === 'string' && tree.label.trim() !== '') return tree.label;
   const first = (tree.children as Json[] | undefined)?.[0];
   return typeof first?.label === 'string' && first.label.trim() !== '' ? first.label : undefined;
 }
 
-/** A payload's identity for de-duplication: parsed JSON with the keys sorted, else the text itself. */
 export function contentHash(body: string): string {
   const canon = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(canon) : typeof v === 'object' && v !== null ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Json)[k])])) : v;
@@ -78,7 +49,6 @@ export function contentHash(body: string): string {
   return createHash('sha1').update(text).digest('hex');
 }
 
-/** The end of the JSON value that opens `s` (strings and escapes respected), or -1. */
 function valueEnd(s: string): number {
   let depth = 0;
   let inString = false;
@@ -97,7 +67,6 @@ function valueEnd(s: string): number {
   return -1;
 }
 
-/** Every unfiltered `ui_snapshot` tree a device agent's server logged, in call order: [call number, tree]. */
 export function sessionTrees(log: string): [string, Json][] {
   const out: [string, Json][] = [];
   for (const m of log.matchAll(/^--- #(\d+) \S+ CALL ui_snapshot (\{.*\})$/gm)) {
@@ -120,20 +89,10 @@ export function sessionTrees(log: string): [string, Json][] {
   return out;
 }
 
-/** What a device-run file is: a capture (with the body the corpus keeps) or a reason it is not one. */
 export type Classified =
   | { kind: 'capture'; source: CaptureEntry['source']; form: CaptureEntry['form']; body: string; app?: string }
   | { kind: 'skip'; reason: string };
 
-/**
- * Classify one file of a device run by its content, not its name:
- *  - uiautomator XML (`<hierarchy`) → raw uiautomator; WDA's XML `/source` → skipped (no parser reads it);
- *  - a JSON object with a `value` element → raw WDA (`/source?format=json`);
- *  - a JSON array of idb elements (`type` + `frame`/`AXFrame`) → raw idb (`ui describe-all --json`);
- *  - a UiNode tree (after a `#<call> (<s>)` header line, if any) → normalized, idb when its root is idb's flat list;
- *  - a JSON array of UiNodes → skipped, a filtered snapshot; anything else → skipped, not a tree (`file`'s extension
- *    tells a .json that holds no tree from a text listing).
- */
 export function classify(text: string, platform: 'ios' | 'android', file = ''): Classified {
   if (/^\s*(<\?xml|<hierarchy|\{\s*"value"\s*:\s*"<\?xml)/.test(text)) {
     if (text.includes('<hierarchy')) return { kind: 'capture', source: 'uiautomator', form: 'raw', body: text };
@@ -165,22 +124,15 @@ export function classify(text: string, platform: 'ios' | 'android', file = ''): 
     };
   }
   if (Array.isArray(value) && value.length > 0 && value.every(isUiNode)) return { kind: 'skip', reason: 'a filtered snapshot: a node list, not a tree' };
-  // A .json file that holds no tree (a tool listing behind a header line) is "not a tree"; another file holding no JSON is a listing or a log.
   return { kind: 'skip', reason: value === undefined && !file.endsWith('.json') ? 'not a tree (no JSON in it: a text listing or a log)' : 'not a tree' };
 }
 
-/**
- * The name a device-run file takes in the corpus: its path with subdirectories flattened into it, and an extension
- * that says what it holds — a raw payload `.json` or `.xml`, a normalized tree saved under another extension than
- * `.json` `<name>.snapshot.json`. The rule in full, and the ids it moved: scripts/differential/README.md, "Corpus format".
- */
 export function corpusName(rel: string, c: Extract<Classified, { kind: 'capture' }>): string {
   const flat = rel.replaceAll('/', '.');
   if (c.form === 'normalized') return flat.endsWith('.json') ? flat : flat.replace(/\.(txt|raw|xml)$/, '.snapshot.json');
   return flat.replace(/\.(txt|raw)$/, c.source === 'uiautomator' ? '.xml' : '.json');
 }
 
-/** Every file under `dir`, subdirectories included, as paths relative to it, sorted. */
 async function filesUnder(dir: string, prefix = ''): Promise<string[]> {
   const out: string[] = [];
   for (const e of (await readdir(join(dir, prefix), { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1))) {
@@ -191,16 +143,10 @@ async function filesUnder(dir: string, prefix = ''): Promise<string[]> {
   return out;
 }
 
-/**
- * Device runs into corpus runs, de-duplicated by content across all of them: a screen polled sixty times (run12's
- * F1poll) or logged in a later run's session is taken once. Files first, every run's, then the session logs — so a
- * logged tree that some run saved as a file is the file.
- */
+/** Files before session logs: a logged tree that some run saved as a file is taken as the file. */
 export class DeviceRunConverter {
   private readonly seen = new Set<string>();
-  /** Per run: files taken, repeats dropped, files skipped (and why), session trees logged and taken. */
   readonly counts = new Map<string, { files: number; fileRepeats: number; skipped: string[]; logged: number; loggedTaken: number }>();
-  /** The distinct trees the session logs hold, saved as a file or not. */
   readonly uniqueLogged = new Set<string>();
 
   private take(b: Built, file: string, c: Extract<Classified, { kind: 'capture' }>, note?: string): boolean {
@@ -265,13 +211,9 @@ async function fixtureRuns(repo: string): Promise<{ ios: Built; android: Built }
   add(ios, 'idb-ui-snapshot-account-detail-error.json', JSON.stringify((await j('idb-ui-snapshot-account-detail-error.json')).screen), { source: 'idb', form: 'normalized' });
   for (const [k, v] of Object.entries((await j('ios-ui-snapshot-swift-iban-error.json')).screens as Json)) add(ios, `ios-ui-snapshot-swift-iban-error.${k}.json`, JSON.stringify(v), { source: k === 'idb' ? 'idb' : 'wda', form: 'normalized' });
   for (const [k, v] of Object.entries((await j('wda-ui-snapshot-stacked-layers.json')).screens as Json)) add(ios, `wda-ui-snapshot-stacked-layers.${k}.json`, JSON.stringify(v), { source: 'wda', form: 'normalized' });
-  // The fixture's root lacks `paddedTouchTargets` and `activeWindowOnly`, which AndroidAdapter marks on every root it
-  // reads — added here.
   for (const [k, v] of Object.entries((await j('android-ui-snapshot-compose.json')).screens as Json)) {
     add(android, `android-ui-snapshot-compose.${k}.json`, JSON.stringify({ ...(v as Json), paddedTouchTargets: true, activeWindowOnly: true }), { source: 'uiautomator', form: 'normalized', note: "paddedTouchTargets and activeWindowOnly added to the root: the fixture's root lacks them" });
   }
-  // The dumps exist only as constants in the checkout's tests/helpers (no fixture file holds them), so they are imported
-  // from there — the strings the tests read, not a copy that could drift from them.
   const dumps = (await import(join(repo, 'tests/helpers/android-dumps.ts'))) as { COMPOSE: Record<string, string> };
   const classic = (await import(join(repo, 'tests/helpers/synthetic-android-trees.ts'))) as { CLASSIC_VIEWS: Record<string, string>; SETTINGS_ROW_SLIVER: string };
   for (const [k, xml] of Object.entries({ ...dumps.COMPOSE, ...classic.CLASSIC_VIEWS, settingsRowSliver: classic.SETTINGS_ROW_SLIVER })) add(android, `helpers.${k}.xml`, xml, { source: 'uiautomator', form: 'raw' });
@@ -324,7 +266,6 @@ async function main(): Promise<void> {
     built.push(['fixtures-ios', fx.ios], ['fixtures-android', fx.android], ['synthetic-ios', syn.ios], ['synthetic-android', syn.android]);
   }
   for (const [name, b] of built) await write(out, name, b);
-  // The counts per platform, source kind and form — what the report quotes.
   const counts = new Map<string, number>();
   for (const [, b] of built) for (const c of b.manifest.captures) {
     const k = `${b.manifest.platform} ${c.source} ${c.form}`;

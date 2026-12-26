@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { installShutdownHandlers, SHUTDOWN_SIGNALS, shutdown, type ShutdownSignal } from '../../src/mcp/lifecycle.js';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** A stand-in for process.stdin, so no test listens on the runner's own: only its 'end' is listened to. */
 const fakeInput = () => new EventEmitter();
 
 describe('mcp/lifecycle — shutdown policy', () => {
@@ -73,7 +72,6 @@ describe('mcp/lifecycle — shutdown policy', () => {
 });
 
 describe('mcp/lifecycle — one shutdown, from stdin EOF or any signal', () => {
-  /** Like AdapterRegistry.shutdown: the first call waits on the release, a later one finds nothing left to wait on. */
   function slowDispose() {
     let calls = 0;
     let release!: () => void;

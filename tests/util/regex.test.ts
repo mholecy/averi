@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { escapeRegExp } from '../../src/util/regex.js';
 
-/**
- * A string, escaped, matches as literal text, and the escaped text itself is pinned: the text hint shows it verbatim as
- * the `match:` to write. Pinned directly (T18): the indirect tests through textHint pin only `.`
- * (tests/verify/assert.test.ts, "1,250.00 MDL"), so the other 13 characters of the class would go unpinned.
- */
 describe('escapeRegExp', () => {
-  // Every character the escape's class claims: . * + ? ^ $ { } ( ) | [ ] \
   const EVERY_META = 'a.b*c+d?e^f$g{h}i(j)k|l[m]n\\o';
 
   it('a string of every metacharacter matches itself, anchored, as literal text', () => {
@@ -29,8 +23,8 @@ describe('escapeRegExp', () => {
   });
 
   it('under the unicode flag, where a lone `{`, `}` or `]` is a syntax error, it still round-trips', () => {
-    // Without `u` an unescaped `{`, `}` or `]` reads as itself, so only the
-    // strict grammar tells an escaped one from a forgotten one.
+    // Without `u` an unescaped `{`, `}` or `]` reads as itself: only the strict grammar tells an escaped one from a
+    // forgotten one.
     expect(new RegExp(`^${escapeRegExp(EVERY_META)}$`, 'u').test(EVERY_META)).toBe(true);
   });
 
@@ -49,11 +43,6 @@ describe('escapeRegExp', () => {
   });
 
   it('escapes exactly with a backslash before each metacharacter, nothing else', () => {
-    // The exact text is the contract, not only its matching: the text hint
-    // shows the escaped string verbatim to the agent as the `match:` to write
-    // (src/verify/text-hint.ts#textHint). Known-good literals, written by hand:
-    // letters and `/` (unclaimed — a RegExp constructor needs no `/` escape)
-    // pass through untouched.
     expect(escapeRegExp('a.b(c)/d')).toBe('a\\.b\\(c\\)/d');
     expect(escapeRegExp('$9.99')).toBe('\\$9\\.99');
   });

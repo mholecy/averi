@@ -26,28 +26,19 @@ import {
 } from '../../scripts/truth/truth.js';
 import { pauses, resetPauses } from '../helpers/pause-recorder.js';
 
-// The probe's 1 s for the app to log (capture-run.ts#probe) is recorded, not waited on (tests/helpers/pause-recorder.ts):
-// the fake lab logs a tap's events as it taps.
 vi.mock('../../scripts/truth/lab-device.js', async (original) => ({ ...(await original<object>()), ...(await import('../helpers/pause-recorder.js')) }));
-
-// Phase 3's measured geometry (scripts/truth/truth.ts#geometryOf): where a target's frame lies against the screen, its
-// scroll view's clip, the system bands and the app's chrome — and the capture that measures it only when the app's
-// state reports those (a phase-1/1b/2 state does not, and captures as before).
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const ev = (kind: ProbeEvent['kind'], tag: string): ProbeEvent => ({ kind, tag });
-/** The iPhone 17 in points: the status band 62 pt, the home indicator 34 pt. */
+/** The iPhone 17, in points. */
 const SCREEN = rect(0, 0, 402, 874);
 const SAFE: Insets = { top: 62, left: 0, bottom: 34, right: 0 };
 const LIST = rect(0, 100, 402, 600);
 const TAB = rect(0, 790, 402, 84);
-/** A horizontal carousel's clip: 300 pt wide, ending inside the screen. */
 const CAROUSEL = rect(0, 250, 300, 100);
-/** A carousel's clip inset 100 pt from the left: what cuts a target at its left is the clip, not the screen. */
 const INSET = rect(100, 250, 300, 100);
 const ctx = (over: Partial<GeometryContext> = {}): GeometryContext => ({ screen: SCREEN, safeArea: SAFE, ...over });
 
-// averi's judging order: a cut before a cover (docs/adr/0005-cut-before-cover.md).
 describe('geometryOf — in averi\'s judging order: a cut before a cover', () => {
   it.each([
     ['whole: on the screen, in its clip, clear of bands and chrome', rect(51, 200, 300, 64), ctx({ clip: LIST, chrome: { tabBar: TAB } }), 'whole'],
@@ -86,7 +77,6 @@ describe('geometryOf — in averi\'s judging order: a cut before a cover', () =>
     ['under-chrome: cut by its clip with its centre showing, under a FAB — the probe lands on the FAB', rect(51, 650, 300, 64), ctx({ clip: LIST, chrome: { fab: rect(150, 660, 120, 60) } }), 'under-chrome:fab'],
     ['partly-centre-in: the same cut target, the FAB clear of its centre', rect(51, 650, 300, 64), ctx({ clip: LIST, chrome: { fab: rect(300, 660, 60, 60) } }), 'partly-centre-in'],
     ['a sliver before a cover: cut to 20 pt by its clip, its centre under a FAB', rect(51, 680, 300, 64), ctx({ clip: LIST, chrome: { fab: rect(150, 660, 120, 60) } }), 'sliver'],
-    // A whole target, its centre clear, whose edge a band or the chrome overlaps past ADR 0002's 2-unit slack.
     ['whole: a tab bar from 798 overlaps 51,600 300x200 by 2 — within the slack', rect(51, 600, 300, 200), ctx({ chrome: { tabBar: rect(0, 798, 402, 76) } }), 'whole'],
     ['chrome-overlap: a tab bar from 797 overlaps it by 3 — past the slack', rect(51, 600, 300, 200), ctx({ chrome: { tabBar: rect(0, 797, 402, 77) } }), 'chrome-overlap:tabBar'],
     ['chrome-overlap: the reviewer\'s 51,600 300x200 over a tab bar from 790', rect(51, 600, 300, 200), ctx({ chrome: { tabBar: TAB } }), 'chrome-overlap:tabBar'],
@@ -122,7 +112,6 @@ describe('what shows of it, and where a tap can land', () => {
     expect(bandsOf(SCREEN, undefined)).toEqual({});
   });
 
-  // The tap minimum: docs/adr/0013-refuse-a-tap-on-a-sliver-cut-by-its-scroll-container.md.
   it('the tap minimum is 6 % of the shorter side, rounded: 24 pt on the iPhone 17, 65 px on a 1080-px phone', () => {
     expect(minPiece(SCREEN)).toBe(24);
     expect(minPiece(rect(0, 0, 1080, 2220))).toBe(65);
@@ -158,7 +147,6 @@ describe('what shows of it, and where a tap can land', () => {
     expect(measuredGeometry(rect(51, 900, 300, 64), s, undefined)).toEqual({});
     expect(measuredGeometry(rect(51, 900, 300, 64), { ...s, safeArea: SAFE }, undefined)).toEqual({ geometry: 'off-screen', visible: null, piece: null });
     expect(() => measuredGeometry(rect(51, 200, 300, 64), { ...s, scrollViews: {} }, 'list')).toThrow('no scroll view list');
-    // Any one of the three is enough: a state reporting only its chrome, or only its scroll views, is measured.
     expect(measuredGeometry(rect(51, 760, 300, 64), { ...s, chrome: { tabBar: TAB } }, undefined)).toEqual({ geometry: 'under-chrome:tabBar', visible: rect(51, 760, 300, 64), piece: rect(51, 760, 300, 30) });
     expect(measuredGeometry(rect(51, 720, 300, 64), { ...s, scrollViews: { list: LIST } }, 'list')).toEqual({ geometry: 'outside-scroll-view', visible: null, piece: null });
   });
@@ -183,19 +171,16 @@ describe('consistency with a measured geometry', () => {
   });
   it('unprobedReason: the one rule for which centres the capture never taps — consistency and the capture both read it', () => {
     const screen = { width: 402, height: 874 };
-    // `null`: no screen given (a default parameter would take `undefined` for the screen).
+    // `null` for no screen: `undefined` would take the default.
     const why = (over: Partial<TargetTruth>, s: typeof screen | null = screen) => unprobedReason(T(over), s ?? undefined);
     expect(why({})).toBeUndefined();
     expect(why({ geometry: 'whole' })).toBeUndefined();
-    // An off-screen target, with or without the screen; a centre past the screen's edge, measured or not.
     expect(why({ frame: rect(51, 900, 300, 64), geometry: 'off-screen' })).toEqual({ why: 'off-screen', says: 'its centre (201,932) lies off the 402x874 screen' });
     expect(why({ frame: rect(51, 900, 300, 64), geometry: 'off-screen' }, null)?.why).toBe('off-screen');
     expect(why({ frame: rect(51, 850, 300, 64) })).toEqual({ why: 'centre-off-screen', says: 'its centre (201,882) lies off the 402x874 screen' });
     expect(why({ frame: rect(51, 850, 300, 64), geometry: 'centre-out' })?.why).toBe('centre-off-screen');
     expect(why({ frame: rect(51, 850, 300, 64) }, null)).toBeUndefined();
-    // A centre ON the last row of the screen is probed (the screen is [0, height)).
     expect(why({ frame: rect(51, 810, 300, 127) }, { width: 402, height: 875 })).toBeUndefined();
-    // A centre in a system band is probed, on either platform: what a tap there does is measured (B4).
     expect(why({ frame: rect(51, 840, 300, 24), geometry: 'nav-band' })).toBeUndefined();
     expect(why({ frame: rect(51, 20, 300, 24), geometry: 'status-band' })).toBeUndefined();
   });
@@ -214,14 +199,12 @@ describe('consistency with a measured geometry', () => {
     expect(consistency(cut, 'ios', { width: 402, height: 874 })).toBeUndefined();
     expect(consistency(cut, 'ios')).toMatch(/left no touch/);
     expect(consistency({ ...cut, probe: [ev('touch', '201,882')] }, 'ios', { width: 402, height: 874 })).toBe('its centre (201,882) off the screen, never probed, but the truth holds a probe');
-    // Its rounded centre on the screen's last row is on it: probed as ever.
     expect(consistency(T({ frame: rect(51, 810, 300, 127), geometry: 'partly-centre-in', reached: true, probe: [ev('touch', '201,874')] }), 'ios', { width: 402, height: 875 })).toBeUndefined();
   });
   it('unmeasured, a declared-open target whose centre lies off the screen is broken (the phase-1 rule); presented-over is not', () => {
     const off = T({ frame: rect(51, 850, 300, 64), reached: false, probe: [], drawn: 0.4 });
     expect(consistency(off, 'ios', { width: 402, height: 874 })).toBe('declared open, but its centre (201,882) lies off the screen: never probed');
     expect(consistency({ ...off, declared: 'presented-over' }, 'ios', { width: 402, height: 874 })).toBeUndefined();
-    // Measured, the same frame's geometry says what holds: its centre cut off by the screen's edge, never probed.
     expect(consistency({ ...off, geometry: 'centre-out' }, 'ios', { width: 402, height: 874 })).toBeUndefined();
   });
   it('the status bar on Android swallows the probe (no touch, not reached); on iOS it may (the top of its band): no touch, not reached — else the touch is the app\'s, reached or not', () => {
@@ -231,8 +214,6 @@ describe('consistency with a measured geometry', () => {
     expect(consistency(band, 'ios')).toBeUndefined();
     expect(consistency({ ...band, reached: true }, 'ios')).toMatch(/reached it with no touch logged/);
     expect(consistency({ ...band, geometry: 'whole' }, 'ios')).toMatch(/left no touch/);
-    // Only above the line measured (IOS_STATUS_BAR_SWALLOWS_ABOVE, 54): a centre at y 54 or 58, still in the 62-pt
-    // band, was delivered when measured — no touch there is an undelivered probe; one at y 50 or 53 was swallowed.
     expect(consistency({ ...band, frame: rect(51, 26, 300, 64) }, 'ios')).toMatch(/left no touch/);
     expect(consistency({ ...band, frame: rect(51, 22, 300, 64) }, 'ios')).toMatch(/left no touch/);
     expect(consistency({ ...band, frame: rect(51, 21, 300, 64) }, 'ios')).toBeUndefined();
@@ -243,25 +224,18 @@ describe('consistency with a measured geometry', () => {
   it('the navigation band (measured, B4): the app\'s on iOS and under gesture navigation, the bar\'s under three buttons', () => {
     const nav = T({ frame: rect(51, 820, 300, 64), geometry: 'nav-band', reached: false, probe: [] });
     const hit = { ...nav, reached: true, probe: [ev('touch', '201,852')] };
-    // Android, gesture navigation: the app's — its touch logged, the target reached and drawn.
     expect(consistency(hit, 'android', undefined, 'gesture')).toBeUndefined();
     expect(consistency(nav, 'android', undefined, 'gesture')).toMatch(/left no touch/);
     expect(consistency({ ...hit, reached: false }, 'android', undefined, 'gesture')).toBe('nav-band, the tap the app\'s, but reached false');
-    // The gesture handle is drawn over the band: what of the target is drawn is not held there.
     expect(consistency({ ...hit, drawn: 0.9 }, 'android', undefined, 'gesture')).toBeUndefined();
-    // Android, three buttons: the bar's — not reached.
     expect(consistency(nav, 'android', undefined, 'three-button')).toBeUndefined();
     expect(consistency({ ...nav, reached: true }, 'android', undefined, 'three-button')).toBe('nav-band under three-button navigation, whose bar takes the tap, but the probe reached it');
-    // Android with no mode recorded, or one never measured: the probe says nothing — broken.
     expect(consistency(hit, 'android')).toBe('nav-band on Android under no recorded navigation (CellTruth.navigation): unmeasured, the probe says nothing');
     expect(consistency(nav, 'android', undefined, 'two-button')).toMatch(/^nav-band on Android under two-button navigation/);
-    // iOS's home-indicator band: always the app's — a probe that left no touch is undelivered, not the bar's.
     expect(consistency(hit, 'ios')).toBeUndefined();
     expect(consistency(nav, 'ios')).toMatch(/left no touch/);
     expect(consistency({ ...hit, reached: false }, 'ios')).toBe('nav-band, the tap the app\'s, but reached false, drawn 100%');
-    // On iOS it is asked the open rows: drawn as itself too.
     expect(consistency({ ...hit, drawn: 0.9 }, 'ios')).toBe('nav-band, the tap the app\'s, but reached true, drawn 90%');
-    // The rules never both claim a band (the status bands are systemBarSwallows', statusBarMaySwallow's).
     expect([systemBarSwallows('android', 'status-band'), systemBarSwallows('android', 'nav-band'), systemBarSwallows('ios', 'status-band')]).toEqual([true, false, false]);
     expect([
       navigationBandTakes('android', 'nav-band', 'gesture'),
@@ -280,26 +254,17 @@ describe('consistency with a measured geometry', () => {
     expect(consistency(T({ geometry: 'outside-scroll-view', drawn: 0 }))).toMatch(/outside-scroll-view, but/);
     expect(consistency(T({ geometry: 'sliver', reached: false, drawn: 0.2 }))).toBeUndefined();
     expect(consistency(T({ geometry: 'sliver', drawn: 0.2 }))).toBeUndefined();
-    // Cut with its centre showing under chrome: the probe lands on the chrome — not held to reached.
     expect(consistency(T({ geometry: 'under-chrome:fab', reached: false, drawn: 0.6 }))).toBeUndefined();
-    // Overlapped at its edge, its centre clear: reached, whatever of it is drawn.
     expect(consistency(T({ geometry: 'chrome-overlap:tabBar', drawn: 0.9 }))).toBeUndefined();
     expect(consistency(T({ geometry: 'band-overlap:nav', reached: false }))).toBe('band-overlap:nav, its centre clear, but the probe tap did not reach it');
   });
 });
 
-// --- the capture, measuring the geometry when the state reports it ---
-
 const GREEN = '#43A047';
-/**
- * A 40×40 screen at scale 1: A at 10,10 20×20; B half off the bottom (30..50); C below it (50..70); a 4-unit status
- * band.
- */
 class GeometryLab implements LabDevice {
   readonly platform = 'android';
   readonly app = 'native';
   taps: [number, number][] = [];
-  /** What `navigation()` answers (LabDevice.navigation): none unless a test sets it. */
   mode: NavigationMode | undefined = undefined;
   async navigation() {
     return this.mode;
@@ -322,7 +287,6 @@ class GeometryLab implements LabDevice {
   }
   async tap(x: number, y: number) {
     this.taps.push([x, y]);
-    // A raw tap off the screen reaches no window of the app: nothing logged.
     if (x < 0 || x >= 40 || y < 0 || y >= 40) return;
     this.events.push({ kind: 'touch', tag: `${x},${y}`, at: 0 }, ...(x >= 10 && x < 30 && y >= 10 && y < 40 ? [{ kind: 'tap' as const, tag: y < 30 ? 'A' : 'B', at: 0 }] : []));
   }
@@ -358,13 +322,11 @@ describe('capture with a measured geometry', () => {
     const lab = new GeometryLab({ safeArea: { top: 4, left: 0, bottom: 0, right: 0 }, chrome: { bar: rect(0, 34, 40, 6) } });
     const { broken } = await capture(lab, [CELL], { out, note: 't', catalog: [CELL], log: () => undefined });
     expect(broken).toEqual([]);
-    // A at its centre; B never at its centre ((20,40): off the 40-unit screen, where a raw tap reaches no window of the
-    // app), only at its piece's (30..34: clear of the bar, centred at 32); C never.
     expect(lab.taps).toEqual([
       [20, 20],
       [20, 32],
     ]);
-    expect(pauses).toEqual([1_000, 1_000]); // each probe its own second for the app to log
+    expect(pauses).toEqual([1_000, 1_000]);
     const t = await truthOf();
     expect(t.safeArea).toEqual({ top: 4, left: 0, bottom: 0, right: 0 });
     expect(t.chrome).toEqual({ bar: rect(0, 34, 40, 6) });
@@ -393,7 +355,6 @@ describe('capture with a measured geometry', () => {
     const [a] = (await truthOf()).targets;
     expect([a.geometry, a.reached, a.probe, a.piece, a.reachedAtPiece]).toEqual(['nav-band', true, [ev('touch', '20,20')], rect(10, 10, 20, 9), true]);
     expect(a.unprobed).toBeUndefined();
-    // No mode from the device: the nav-band probe says nothing, and the target is broken.
     lab.mode = undefined;
     expect((await capture(lab, [cell], { out, note: 't', catalog: [cell], log: () => undefined })).broken).toEqual([
       'edges/A: nav-band on Android under no recorded navigation (CellTruth.navigation): unmeasured, the probe says nothing',

@@ -3,17 +3,9 @@ import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 
-// What the WDA parser marks as a PRESENTED LAYER (`UiNode.presentation`, on the layer — a Window's direct child): the
-// source's own word that a layer is presented over the screen beneath. By the type of an element the layer holds
-// (`Alert`, an action sheet `Sheet`, a `Popover` — that element named `UiNode.presentationElement`), or, for a screen
-// with no such type, by WDA's own visibility flags: every node of the screen-sized layer beneath reads `isVisible="0"`
-// while a later screen-sized layer shows. And on the root, whether the source judged presented layers at all
-// (`UiNode.presentationsJudged`): a payload carrying visibility flags.
-
 const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
-/** A synthetic WDA element: visible and accessible unless overridden. */
 const el = (type: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
   type,
   rawIdentifier: null,
@@ -25,9 +17,7 @@ const el = (type: string, over: Record<string, unknown> = {}): Record<string, un
   children: [],
   ...over,
 });
-/** `el` with every node of its subtree `isVisible="0"`. */
 const hiddenAll = (e: Record<string, unknown>): Record<string, unknown> => ({ ...e, isVisible: '0', isAccessible: '0', children: ((e.children as Record<string, unknown>[]) ?? []).map(hiddenAll) });
-/** A flagless element (a hand-reduced payload): no `isVisible`, no `isAccessible`, anywhere. */
 const flagless = (e: Record<string, unknown>): Record<string, unknown> => {
   const { isVisible: _v, isAccessible: _a, children, ...rest } = e;
   return { ...rest, children: ((children as Record<string, unknown>[]) ?? []).map(flagless) };
@@ -35,7 +25,6 @@ const flagless = (e: Record<string, unknown>): Record<string, unknown> => {
 
 const app = (...windows: Record<string, unknown>[]) => el('Application', { label: 'Example', children: windows });
 const win = (...layers: Record<string, unknown>[]) => el('Window', { children: layers });
-/** A screen: a full-screen layer holding a navigation bar and a list of rows. */
 const screen = (name: string) =>
   el('Other', {
     children: [
@@ -43,7 +32,6 @@ const screen = (name: string) =>
       el('Table', { rect: rect(0, 116, 402, 758), children: [el('Cell', { rect: rect(0, 116, 402, 44), children: [el('StaticText', { label: `${name} row`, rect: rect(20, 126, 200, 22) })] })] }),
     ],
   });
-/** A page sheet's layer: the sheet's nav bar and form, laid in a full-screen transition container. */
 const pageSheet = () =>
   el('Other', {
     children: [
@@ -52,10 +40,6 @@ const pageSheet = () =>
     ],
   });
 
-/**
- * A sheet's layer with no content of its own (the lab's medium sheet): its `dismiss popup` and its card, nested empty
- * `Other`s — every element shown, none of a non-structural role.
- */
 const emptySheet = () =>
   el('Other', {
     children: [
@@ -138,9 +122,6 @@ describe('UiNode.presentation "screen" — a later screen-sized layer shown over
   });
 
   it('a sheet with NO content of its own (its dim and its card only empty frames, every one shown) over a hidden screen is marked "screen" — the hidden layer beneath is the fact, the sheet need not hold a button', () => {
-    // docs/bugs/2026-10-16-lab-ios-wda-scrolled-host-beneath-a-medium-sheet-loses-the-presented-remedy.md: the lab's
-    // medium sheet over a scrolled host, as WDA reports it — beneath, every node `0`; the sheet's layer a `dismiss
-    // popup` and the card's nested `Other`s, every one `1`, no element of a non-structural role.
     expect(marks(parseWdaSourceValue(app(win(hiddenAll(screen('Host')), emptySheet()))))).toEqual([['0,0 402x874', 'screen']]);
   });
 
@@ -191,7 +172,7 @@ describe('UiNode.presentation "screen" — a later screen-sized layer shown over
 
   it('a sheet under a typed popover is "screen" when the list beneath it reads invisible, the popover\'s layer typed — two marks, one per layer', () => {
     const sheetUnder: Record<string, unknown> = hiddenAll(pageSheet());
-    // Only the sheet's grabber still reads visible, as WDA reports a sheet with a popover up over it.
+    // As WDA reports a sheet with a popover up over it.
     (sheetUnder.children as Record<string, unknown>[]).push(el('Button', { label: 'Sheet Grabber', rect: rect(180, 66, 42, 10) }));
     const popover = el('Other', { children: [el('Other', { label: 'dismiss popup' }), el('Popover', { rect: rect(10, 78, 240, 169), children: [el('Sheet', { label: 'Discard?', rect: rect(10, 78, 240, 169) })] })] });
     expect(marks(parseWdaSourceValue(app(win(hiddenAll(screen('Contacts')), sheetUnder, popover))))).toEqual([

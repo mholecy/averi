@@ -1,7 +1,3 @@
-/**
- * The tool vocabulary, in registration order — the one owner of "which tools
- * and how many" for the tests. A new tool is added here once.
- */
 export const TOOL_NAMES = [
   'list_devices',
   'select_device',

@@ -34,20 +34,11 @@ import {
 } from '../../scripts/truth/truth.js';
 import { pauses, resetPauses } from '../helpers/pause-recorder.js';
 
-// The probe's 1 s for the app to log (capture-run.ts#probe) is recorded, not waited on (tests/helpers/pause-recorder.ts):
-// the fake lab logs a tap's events as it taps.
 vi.mock('../../scripts/truth/lab-device.js', async (original) => ({ ...(await original<object>()), ...(await import('../helpers/pause-recorder.js')) }));
-
-// The truth's arithmetic (scripts/truth/truth.ts) and the one capture (capture-run.ts) behind a fake LabDevice: where a
-// form control lies from the app's frames, what a probe's events say, when a cell is broken — no device.
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const SCREEN = rect(0, 0, 402, 874);
 
-/**
- * form-keyboard as captured on the iPhone 17: the keyboard's top at 573, the submit pinned at 516.7..563 above it, in
- * its bar (the app reports `submit.bar`: the safe-area inset's 10-pt padding above and below, the screen's width).
- */
 const FORM: CatalogForm = {
   title: 'Transfer details',
   fields: [{ tag: 'phone', kind: 'text', title: 'Phone' }],
@@ -100,11 +91,9 @@ describe('scrollerListedIn — whether a raw tree lists a scroller at a scroll v
     const clip = rect(66, 380, 948, 234);
     for (const cell of ['carousel-lazy', 'carousel-recycler', 'carousel-in-list']) expect(scrollerListedIn(await read(`android-averi_lab-api33/${cell}.xml`), 'uiautomator', clip)).toBe(true);
     expect(scrollerListedIn(await read('android-averi_lab-api33/carousel-lazy.xml'), 'uiautomator', rect(67, 379, 947, 235))).toBe(true);
-    // The boundary: one pixel off on an edge is the same scroller, two are not.
     expect(scrollerListedIn(await read('android-averi_lab-api33/carousel-lazy.xml'), 'uiautomator', rect(66, 380, 949, 234))).toBe(true);
     expect(scrollerListedIn(await read('android-averi_lab-api33/carousel-lazy.xml'), 'uiautomator', rect(66, 380, 950, 234))).toBe(false);
     expect(scrollerListedIn(await read('android-averi_lab-api33/carousel-lazy.xml'), 'uiautomator', rect(64, 380, 950, 234))).toBe(false);
-    // Off by more than a pixel, or not scrollable there (open's targets, no scroller at the clip): none.
     expect(scrollerListedIn(await read('android-averi_lab-api33/carousel-lazy.xml'), 'uiautomator', rect(66, 380, 948, 300))).toBe(false);
     expect(scrollerListedIn('<hierarchy><node scrollable="false" bounds="[66,380][1014,614]" /></hierarchy>', 'uiautomator', clip)).toBe(false);
   });
@@ -144,7 +133,6 @@ describe('nodeFramesIn — the target\'s nodes in a raw tree, the harness\'s own
     expect(nodeFramesIn(await read('ios-iphone17-ios27/open.wda.json'), 'wda', { id: 'lab.open.A' })).toEqual([rect(51, 110, 300, 64)]);
     expect(nodeFramesIn(await read('ios-iphone17-ios27/open.idb.json'), 'idb', { id: 'lab.open.A' })).toEqual([rect(51, 110, 300, 64)]);
     expect(nodeFramesIn(await read('android-averi_lab-api33/open.xml'), 'uiautomator', { id: 'lab.open.A' })).toEqual([rect(127, 303, 825, 176)]);
-    // an id that only starts the same is not it
     expect(nodeFramesIn(await read('ios-iphone17-ios27/open.wda.json'), 'wda', { id: 'lab.open' })).toEqual([]);
   });
   it('a text target by its label (WDA, idb) or its text or content-desc (uiautomator), exactly', () => {
@@ -169,7 +157,6 @@ describe('nodeFramesIn — the target\'s nodes in a raw tree, the harness\'s own
     expect(nodeFramesIn(wda, 'wda', { text: 'Payee’s name' })).toEqual([rect(10, 20, 100, 40)]);
     const xml = '<hierarchy><node text="  Jiří  Dvořák " bounds="[1,2][11,22]" /></hierarchy>';
     expect(nodeFramesIn(xml, 'uiautomator', { text: 'Jiří Dvořák' })).toEqual([rect(1, 2, 10, 20)]);
-    // an identifier is matched exactly, never collapsed
     expect(nodeFramesIn('[{"AXUniqueId":"lab.c.A ","frame":{"x":0,"y":0,"width":1,"height":1}}]', 'idb', { id: 'lab.c.A' })).toEqual([]);
   });
   it('each frame once; an unreadable payload is an error, not an empty tree', () => {
@@ -179,8 +166,6 @@ describe('nodeFramesIn — the target\'s nodes in a raw tree, the harness\'s own
     expect(() => nodeFramesIn('{}', 'uiautomator', { id: 'a' })).toThrow(/no XML dump/);
   });
   it('uiautomator attributes decoded as textListedIn decodes them: numeric character references too', () => {
-    // uiautomator writes non-ASCII as numeric references (docs/bugs/2026-10-15-android-numeric-character-references-
-    // in-uiautomator-attributes-are-not-decoded.md); the text target's node is found by its string.
     const xml = '<hierarchy><node text="&#352;&#357;astn&#xFD;" bounds="[1,2][11,22]" /></hierarchy>';
     expect(nodeFramesIn(xml, 'uiautomator', { text: 'Šťastný' })).toEqual([rect(1, 2, 10, 20)]);
   });
@@ -202,8 +187,6 @@ describe('imePanels — a floating IME\'s panels, from the touchable region', ()
     expect(JSON.stringify(imePanels(await touchable('form-keyboard'), rect(0, 1398, 1080, 822)))).toBe('[]');
     expect(JSON.stringify(imePanels(await touchable('form-keyboard-floating'), BAND))).toBe('[{"x":71,"y":1092,"width":937,"height":792}]');
   });
-  // D69: parsed by averi's own readers (src/adapters/android-wm.ts#parseInputShown, #parseTouchableRegion), the harness's
-  // own rule kept — every rect but the band, no panelsBeyond (ground truth must not use the rule it checks).
   it('whitespace in the region is tolerated, as averi tolerates it', () => {
     expect(imePanels(`${shown}    touchable region=SkRegion( (71, 1092, 1008, 1884) (0,2088,1080,2220) )\n`, BAND)).toEqual([rect(71, 1092, 937, 792)]);
   });
@@ -244,7 +227,6 @@ describe('situationOf', () => {
   });
 
   it("a floating IME's panel: a centre under it is under the keyboard, a part of it only covered; the strip below it still under the keyboard", () => {
-    // averi_lab under a floating Gboard: the app hears of the 132-px strip only; the panel 71,1092 937x792 above it.
     const s = state({ screen: rect(0, 0, 1080, 2220), frames: {}, keyboard: { frame: rect(0, 2088, 1080, 132), visible: true, field: 'postcode' } });
     const panel = [rect(71, 1092, 937, 792)];
     const form = UNPINNED;
@@ -292,7 +274,6 @@ describe('the probe', () => {
     const touch = ev('touch', '1,1');
     expect(readControlProbe([touch, ev('focus', 'phone')], { tag: 'phone', kind: 'field' }, { tag: 'phone', kind: 'text', title: '' }, 'phone').reached).toBe(true);
     expect(readControlProbe([touch], { tag: 'postcode', kind: 'field' }, { tag: 'postcode', kind: 'text', title: '' }, 'postcode').reached).toBe(true);
-    // a floating IME's panel took the tap (no touch logged): the focus stays where the cell put it, no reach
     expect(readControlProbe([], { tag: 'postcode', kind: 'field' }, { tag: 'postcode', kind: 'text', title: '' }, 'postcode').reached).toBe(false);
     expect(readControlProbe([touch, ev('submit', 'invalid')], { tag: 'phone', kind: 'field' }, { tag: 'phone', kind: 'text', title: '' }, 'postcode')).toEqual({
       reached: false,
@@ -330,7 +311,6 @@ describe('consistency', () => {
   it('a probe tap that left no touch is broken, whatever else it says (the positive control)', () => {
     expect(consistency(target({ probe: [] }))).toMatch(/no touch/);
     expect(consistency(target({ declared: 'presented-over', reached: false, drawn: 0, probe: [] }))).toMatch(/no touch/);
-    // A touch elsewhere is not this tap's.
     expect(consistency(target({ probe: [ev('touch', '20,20')] }))).toMatch(/no touch/);
   });
 
@@ -383,13 +363,10 @@ describe('controlConsistency', () => {
   });
 });
 
-// --- the one capture, behind a fake device ---
-
 const GREEN = '#43A047';
 const OPEN: CatalogCell = { id: 'open', layer: 'none', targets: [{ tag: 'A', color: GREEN, slot: 0, declared: 'open' }] };
 const FORM_CELL: CatalogCell = { id: 'form-x', layer: 'none', targets: [], form: { title: 'T', fields: [], submit: { tag: 'submit', title: 'Go' } } };
 
-/** A screen 40×40 at scale 1, target A at (10,10 20×20) painted green; a tap at its centre logs what `onTap` says. */
 class FakeLab implements LabDevice {
   readonly platform = 'android';
   readonly app = 'native';
@@ -445,7 +422,7 @@ describe('capture', () => {
     expect(broken).toEqual([]);
     expect(skipped).toEqual(['form-x: a form cell']);
     expect(lab.taps).toEqual([[20, 20]]);
-    expect(pauses).toEqual([1_000]); // the probe gives the app 1 s to log before it reads the events
+    expect(pauses).toEqual([1_000]);
     const truth = JSON.parse(await readFile(join(out, 'open.truth.json'), 'utf8')) as CellTruth;
     expect(truth.targets).toEqual([
       { tag: 'A', id: 'lab.open.A', color: GREEN, declared: 'open', frame: rect(10, 10, 20, 20), reached: true, probe: [ev('touch', '20,20')], drawn: 1, seen: GREEN },
@@ -461,7 +438,6 @@ describe('capture', () => {
   });
 
   it("the IME-down system bands are read before the probes: a probe that focuses a field leaves the IME up (rn-field's M)", async () => {
-    // Its probe tap focuses a field: the IME comes up, and stays up through the relaunch-free end of the capture.
     class FocusingLab extends FakeLab {
       imeUp = false;
       override async tap(x: number, y: number) {
@@ -483,8 +459,6 @@ describe('capture', () => {
     expect(broken).toEqual([expect.stringMatching(/^open\/A: the probe tap left no touch/)]);
   });
 
-  // carousel-lazy's C: absent at launch by design, opted in by the catalog (CatalogTarget.mayBeAbsent), laid out once its
-  // carousel scrolls right (CatalogTarget.toward).
   const C = { tag: 'C', color: '#D81B60', slot: 1, declared: 'open' as const, scrollView: 'carousel', mayBeAbsent: true as const, toward: 'right' as const };
 
   it('a target the catalog says may be absent, with no frame, is recorded absent — never probed, never a target with a made-up frame — and the cell is captured', async () => {
@@ -494,7 +468,7 @@ describe('capture', () => {
     const { broken, failed, manifest } = await capture(lab, [cell], { out, note: 'test', catalog: [cell], log: (l) => lines.push(l) });
     expect(broken).toEqual([]);
     expect(failed).toEqual([]);
-    expect(lab.taps).toEqual([[20, 20]]); // A's probe only: nothing of C to tap
+    expect(lab.taps).toEqual([[20, 20]]);
     const truth = JSON.parse(await readFile(join(out, 'open.truth.json'), 'utf8')) as CellTruth;
     expect(truth.targets.map((t) => t.tag)).toEqual(['A']);
     expect(truth.absent).toEqual([{ tag: 'C', id: 'lab.open.C', color: '#D81B60', declared: 'open', scrollView: 'carousel', listed: { uiautomator: false }, toward: 'right' }]);
@@ -557,7 +531,6 @@ describe('capture', () => {
 
   it('a cell that throws fails alone, loudly with its stack: the cells after it are captured, the manifest is written and lists it, and it writes no file', async () => {
     const BAD: CatalogCell = { id: 'bad', layer: 'none', targets: [{ tag: 'A', color: GREEN, slot: 0, declared: 'open' }] };
-    // bad's probe tap dies, its trees, screenshot and state read already.
     class FailingLab extends FakeLab {
       private current = '';
       override async launch(cell: string): Promise<LabState> {
@@ -587,7 +560,6 @@ describe('capture', () => {
   });
 
   it("a failed cell's broken targets are not reported: its truth was never written", async () => {
-    // A's probe leaves no touch (broken), then the text target's box is missing: the cell throws.
     const cell: CatalogCell = { ...OPEN, targets: [...OPEN.targets, { tag: 'A', color: GREEN, slot: 1, declared: 'open', text: 'Pay' }] };
     const result = await capture(new FakeLab(() => []), [cell], { out, note: 'test', catalog: [cell], log: () => undefined });
     expect(result.failed).toEqual([{ cell: 'open', reason: "cell open: the app reported no frame for text target A's box (A.box)" }]);
@@ -614,17 +586,15 @@ describe('capture', () => {
         return [{ source: 'uiautomator', suffix: '.xml', payload: '<hierarchy rotation="1"/>' }];
       }
     }
-    // The truth's .tmp cannot be written (a directory stands there): the last of the cell's files.
     await mkdir(join(out, 'open.truth.json.tmp'));
     const { failed } = await run(new Rotated((x, y) => [ev('touch', `${x},${y}`), ev('tap', 'A')]), [OPEN]);
     expect(failed).toEqual([{ cell: 'open', reason: expect.stringMatching(/^EISDIR/) }]);
     for (const [f, text] of Object.entries(before)) expect(await readFile(join(out, f), 'utf8')).toBe(text);
-    expect((await readdir(out)).filter((f) => f.endsWith('.tmp'))).toEqual(['open.truth.json.tmp']); // the planted one alone
+    expect((await readdir(out)).filter((f) => f.endsWith('.tmp'))).toEqual(['open.truth.json.tmp']);
   });
 
   it('a rename that fails after every .tmp was written: the cell fails, its why naming the files renamed and the .tmp left, and the log says it was partly written', async () => {
     const lab = new FakeLab((x, y) => [ev('touch', `${x},${y}`), ev('tap', 'A')]);
-    // The truth, renamed last, cannot replace a directory that holds a file.
     await mkdir(join(out, 'open.truth.json'));
     await writeFile(join(out, 'open.truth.json', 'x'), '');
     const lines: string[] = [];
@@ -652,7 +622,6 @@ describe('capture', () => {
     expect(failedRun.manifest.failed).toEqual([{ cell: 'open', reason: 'uiautomator: could not get idle state' }]);
     expect(await readFile(join(out, 'open.truth.json'), 'utf8')).toBe(before);
 
-    // Failed again: listed once, with the new reason.
     class Dying2 extends FakeLab {
       override async trees(): Promise<RawTree[]> {
         throw new Error('uiautomator: null root node');
@@ -662,12 +631,10 @@ describe('capture', () => {
     expect(twice.manifest.failed).toEqual([{ cell: 'open', reason: 'uiautomator: null root node' }]);
     expect(twice.carried).toEqual([]);
 
-    // A run of no cell: open's failure stays on the manifest, said as carried.
     const other = await run(new FakeLab(() => []), []);
     expect(other.failed).toEqual([]);
     expect(other.carried).toEqual([{ cell: 'open', reason: 'uiautomator: null root node' }]);
     expect(other.manifest.failed).toEqual([{ cell: 'open', reason: 'uiautomator: null root node' }]);
-    // Captured again: its failure is gone (no `failed` left at all).
     const again = await run(lab, [OPEN]);
     expect(again.failed).toEqual([]);
     expect(again.carried).toEqual([]);
@@ -703,7 +670,6 @@ describe('capture', () => {
     ['TypeError', () => new TypeError('x is undefined')],
   ])('a %s halts the run; a plain Error fails its cell alone', async (name, make) => {
     const BAD: CatalogCell = { id: 'bad', layer: 'none', targets: OPEN.targets };
-    // The first cell's trees throw it; every later read is fine.
     class Throwing extends FakeLab {
       private thrown = false;
       constructor(private readonly error: () => Error) {
@@ -756,8 +722,6 @@ describe('capture', () => {
   });
 });
 
-// --- the form path of the capture, behind a fake iOS lab ---
-
 const FORM_KEYBOARD: CatalogCell = {
   id: 'form-k',
   layer: 'none',
@@ -790,12 +754,6 @@ const FORM_PICKER: CatalogCell = {
 };
 const empty = { value: '', focused: false, error: null };
 
-/**
- * The two form cells as the iOS app would report them. form-k: `name` open and focused (an error under it), `phone`
- * under the pinned submit's bar, `vs` under the keyboard (0,573 402x301), a screen-level error; a dirty submit made.
- * form-p: the picker sheet from y 300 over `country` and the submit, row AL on the sheet, row CZ laid out below the
- * screen, row ST not laid out.
- */
 function formState(cell: string): Omit<LabState, 'events'> {
   if (cell === 'form-k') {
     return {
@@ -823,9 +781,8 @@ function formState(cell: string): Omit<LabState, 'events'> {
   };
 }
 
-/** What a raw tap at a point does in the fake app: every tap logs its touch (the keyboard's too, as on iOS), then the control under it acts. */
 const FORM_TAPS: Record<string, (s: { focus: string | null }) => ProbeEvent[]> = {
-  'form-k 201,177': () => [], // the field focused on appear: the focus stays, no focus event — reached by the focus after
+  'form-k 201,177': () => [], // focused already: no focus event
   'form-k 201,547': () => [ev('submit', 'invalid')], // the pinned bar over the phone field
   'form-k 201,621': () => [], // a key of the keyboard
   'form-k 201,540': () => [ev('submit', 'invalid')],
@@ -938,10 +895,6 @@ describe('capture of a form cell (iOS)', () => {
   }, 15_000);
 });
 
-/**
- * The keyboard cell on Android: the IME out of the app's process (a key's touch is never logged), its readings captured
- * (ime), and a tap after `back` (hideKeyboard) reaching the field under it, as the app's layout keeps its place.
- */
 class FakeAndroidFormLab extends FakeIosFormLab {
   override readonly platform = 'android';
   hidden = false;
@@ -959,7 +912,7 @@ class FakeAndroidFormLab extends FakeIosFormLab {
       return;
     }
     if (!this.hidden && `${x},${y}` === '201,621') {
-      this.taps.push(`form-k ${x},${y}`); // on the IME: no touch logged in the app
+      this.taps.push(`form-k ${x},${y}`);
       return;
     }
     await super.tap(x, y);
@@ -988,11 +941,9 @@ describe('capture of a form cell (Android)', () => {
     expect(lab.imeReads).toBe(1);
     const truth = JSON.parse(await readFile(join(out, 'form-k.truth.json'), 'utf8')) as CellTruth;
     expect(truth.ime).toBe('form-k.ime.json');
-    // The screen after ime()'s back, beside the truth: each tree and the state.
     expect(truth.afterBack).toEqual({ state: 'form-k.after-back.state.json', trees: { wda: 'form-k.after-back.wda.json', idb: 'form-k.after-back.idb.json' } });
     expect(JSON.parse(await readFile(join(out, 'form-k.after-back.state.json'), 'utf8')).cell).toBe('form-k');
     expect(JSON.parse(await readFile(join(out, 'form-k.ime.json'), 'utf8')).hidden).toEqual({ inputShown: 'mInputShown=false', touchable: 'touchable false' });
-    // The dump with the IME down is CellTruth.displays, read after ime()'s back — not a second copy in the ime file.
     expect(truth.displays).toBe('form-k.displays.txt');
     expect(await readFile(join(out, 'form-k.displays.txt'), 'utf8')).toBe('displays false');
     const vs = truth.form!.controls.find((c) => c.tag === 'vs')!;
@@ -1000,8 +951,6 @@ describe('capture of a form cell (Android)', () => {
     expect(truth.form!.controls.filter((c) => c.afterBack !== undefined).map((c) => c.tag)).toEqual(['vs']);
   }, 15_000);
 
-  // A floating IME (CatalogCell.ime): the panel read from the shown touchable region; the capture refuses a floating
-  // cell without one and any other form cell with one.
   const floatingIme = (lab: FakeAndroidFormLab, band: string) => {
     const ime = lab.ime.bind(lab);
     lab.ime = async () => {
@@ -1063,7 +1012,6 @@ describe('touchTargetOf: a Compose control\'s 48-dp touch target', () => {
 });
 
 describe('pieceAfterBack: a control\'s piece in the layout after back', () => {
-  // averi_lab's form-keyboard after one back: note at 2024 (99 px, 2.75 dp/px), Continue pinned at 1994..2126.
   const after = state({ screen: rect(0, 0, 1080, 2220), density: 2.75, frames: { submit: rect(55, 1994, 970, 132) }, keyboard: undefined });
   it('is its touch target clear of the pinned submit\'s own frame — as controlPiece clears it — null when nothing is clear', () => {
     expect(pieceAfterBack(rect(55, 2024, 970, 99), after, FORM, { tag: 'note' })).toEqual(rect(55, 2126, 970, 14));

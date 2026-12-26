@@ -4,9 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-// steps.ts#terminalOf against a real closed pipe (batch-11's tee gone with the Ctrl-C): a child process whose stdout's
-// reader has closed its end runs a StepLog on the default terminal. It must not die of EPIPE, and its .out must be
-// whole. Kept apart from steps.test.ts: it spawns a process, which the mutation run's sandbox does not need.
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of steps.test.ts.
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 let dir: string;

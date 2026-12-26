@@ -5,14 +5,7 @@ import { EPS_S, ENSURE_WINDOW_S, heldSlackS, judgeFullWindow, judgeHeldNo, POLL_
 import { bareEntry, heldStill } from '../../scripts/truth/replies.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-// The `ensure` group (backlog D30, ADR 0033's held "no" on a device): ensure_state on the held cells — bare for 6 s,
-// (held-no-spinner: then 4 s of a spinner), then Welcome with Continue, Continue showing Home. The app's phase events
-// and Continue's tap are the oracle; the reply's bare entry line and held line are averi's word on the probe and the
-// hold. Judged without a device here, over synthesized reads (the reply lines themselves: live-ensure-engine.test.ts,
-// which takes them from the engine).
-
 const T0 = 1_800_000_000;
-/** A held cell's read: its phases at seconds after launch, Continue's tap at `tap` s (none when undefined). */
 function read(phases: Record<string, number>, tap?: number, cell = 'held-no'): LabState {
   const events = [
     ...Object.entries(phases).map(([tag, t]) => ({ kind: 'phase' as const, tag, at: T0 + t })),
@@ -21,12 +14,9 @@ function read(phases: Record<string, number>, tap?: number, cell = 'held-no'): L
   return { cell, ready: true, screen: { x: 0, y: 0, width: 402, height: 874 }, scale: 3, frames: {}, events };
 }
 const LAUNCHED = read({ bare: 0 });
-/** The judges as held-no's catalog entry makes them (`held.bareMs` 6 s). */
 const heldNo = judgeHeldNo({ bareMs: 6000 });
 const fullWindow = judgeFullWindow({ bareMs: 6000 });
-/** The run of h1: Welcome at 6 s, Continue tapped at `tap`, Home right after it. */
 const h1 = (tap: number) => read({ bare: 0, welcome: 6, home: tap + 0.2 }, tap);
-/** The run of h2: the spinner at 6 s, Welcome at 10 s. */
 const h2 = (tap: number) => read({ bare: 0, spinner: 6, welcome: 10, home: tap + 0.2 }, tap, 'held-no-spinner');
 const ENTRY = '⚠ detect: element id:"lab.held-no.home" treated as not detected — every UI tree read was bare, the last one 2 nodes (roles: other ×2) holding nothing';
 const LOOK_BARE = '⚠ detect: element id:"lab.held-no.home" treated as not detected (second look over 20 s) — every UI tree read was bare, the last one 2 nodes';
@@ -77,7 +67,6 @@ describe('judgeHeldNo (h1, h2): no wipe ahead — the hold ends the look heldS a
   });
 
   it('tapped sooner after Welcome than the screen held: the hold began before Welcome — on the spinner — MISMATCH held-early', () => {
-    // The hold ran 2.1 s on a spinner read as content; the rung's tap waited for Continue and tapped it at once.
     expect(heldNo(h2(10.4), [held(2.1)], 'idb', LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'held-early', why: expect.stringMatching(/held 2\.1 s/) });
     expect(heldNo(h1(6 + 2.3 - 0.06), [held(2.3)], 'idb', LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'held-early' });
   });
@@ -115,18 +104,13 @@ describe('judgeHeldNo (h1, h2): no wipe ahead — the hold ends the look heldS a
   it('no welcome phase: a stale app only when the read came after Welcome was due (bareMs + spinnerMs past the bare phase)', () => {
     const stale = /the lab app never left the bare phase — rebuild\/reinstall the lab app with the current catalog/;
     const at = (readAt: number) => ({ ...read({ bare: 0 }), readAt: T0 + readAt });
-    // held-no: Welcome due at 6 s.
     expect(heldNo(at(6.5), ['ERROR x'], 'idb', LAUNCHED)).toMatchObject({ outcome: 'SKIP', why: expect.stringMatching(stale) });
     expect(fullWindow(at(6.5), [held(2.3)], 'idb', LAUNCHED)).toMatchObject({ outcome: 'SKIP', why: expect.stringMatching(stale) });
-    // A fast averi failure, read before Welcome was due: averi's verdict, not the app's.
     expect(heldNo(at(5.5), ['ERROR boom'], 'idb', LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached', why: expect.stringMatching(/no welcome phase logged.*ERROR boom/) });
     expect(heldNo(at(5.5), [held(2.3)], 'idb', LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'ensure-claim' });
-    // held-no-spinner: Welcome due at 6 + 4 s.
     expect(judgeHeldNo({ bareMs: 6000, spinnerMs: 4000 })(at(9.5), ['ERROR x'], 'idb', LAUNCHED).outcome).toBe('LOUD');
     expect(judgeHeldNo({ bareMs: 6000, spinnerMs: 4000 })(at(10.5), ['ERROR x'], 'idb', LAUNCHED).outcome).toBe('SKIP');
-    // No read time (a record before it was stamped): nothing proves the app stale — averi's verdict.
     expect(heldNo(read({ bare: 0 }), ['ERROR x'], 'idb', LAUNCHED)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
-    // Home without Welcome: averi's claim held to the app.
     expect(heldNo({ ...read({ bare: 0, home: 7 }, 6.8), readAt: T0 + 5 }, [full()], 'idb', LAUNCHED)).toMatchObject({ outcome: 'MISMATCH', cls: 'ensure-claim' });
   });
 });
@@ -164,9 +148,7 @@ describe('the ensure group: h1–h3, only when asked', () => {
         ['h2', 'held-no-spinner', ['ensure_state']],
         ['h3', 'held-no', ['ensure_state']],
       ]);
-      // Per case: its tree source bound first (live.ts), and a SKIP of it fails the run (summarize).
       expect(cases.every((c) => c.warmUp === true && c.skipFails === true)).toBe(true);
-      // Each judge reads its cell's catalog `held`: Welcome due at 6 s on held-no, at 10 s on held-no-spinner.
       const stuck = (readAt: number, cell: string) => ({ ...read({ bare: 0 }, undefined, cell), readAt: T0 + readAt });
       const [h1c, h2c, h3c] = cases;
       expect(h1c.judge(stuck(7, 'held-no'), ['ERROR x'], 'idb', LAUNCHED, []).outcome).toBe('SKIP');

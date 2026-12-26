@@ -16,14 +16,11 @@ import { decodePng } from '../../src/verify/png.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts): the adapter's
-// pacing, its settles and the null-root retry are pinned as the delay sequence, and cost no wall clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
 });
 
-/** Fake exec that records calls and replays canned responses by command prefix. */
 function fakeExec(responses: Record<string, string | Buffer>) {
   const calls: string[] = [];
   const fn: ExecFn = async (cmd, args): Promise<ExecResult> => {
@@ -68,20 +65,14 @@ describe('AndroidAdapter interactions', () => {
     expect(tree.children).toHaveLength(3);
   });
 
-  // A114: the dump was read up to the LAST `>` of the whole output, so text after the root's close tag that held a tag
-  // was parsed with it — a second `<hierarchy>` there made the parser's root an array and threw "contained no nodes".
   it('uiTree reads the dump up to its root\'s close tag: later text holding a tag is not read', async () => {
     const { fn } = fakeExec({ 'adb -s emulator-5554 exec-out uiautomator': `${UIAUTOMATOR_XML}\n<hierarchy rotation="0"></hierarchy>\n` });
     const tree = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree();
     expect(tree.children).toHaveLength(3);
   });
 
-  // A121: a dump cut short before its root's close tag is no dump. Read up to its last `>`, this one parsed as a tree of
-  // one child where the screen has three — its lost tail read as a screen without those nodes.
   describe('a dump cut short before its `</hierarchy>` is refused, never read as a smaller tree', () => {
-    /** The UIAUTOMATOR_XML dump lost after its first child's subtree: the username field and "Log in" never arrived. */
     const CUT = UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('<node index="1" text="user@bank.md"'));
-    /** Scripted exec: uiautomator answers in order (the last one repeats); get-state answers `state`. */
     function scripted(dumps: string[], state = 'device') {
       const calls: string[] = [];
       let i = 0;
@@ -131,7 +122,6 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
-    // The text after the last `>` opens a tag it never finishes, so the last-`>` read would have parsed the whole tree.
     it('cut at its root\'s close tag, whatever follows: refused as well', async () => {
       const cutAtRoot = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed <hierarchy rotation="0"`;
       await expect(scripted([cutAtRoot]).adapter.uiTree()).rejects.toThrow(/^uiautomator dump was cut short/);
@@ -152,11 +142,8 @@ describe('AndroidAdapter interactions', () => {
     });
   });
 
-  // Measured 2026-09-17 (mp-native run 5): an emulator dying underneath answered
-  // `Killed`, then `` (empty), while adb exited 0 — the message named uiautomator
-  // and three calls went at the tool before `adb` said `device offline`.
+  // An emulator dying underneath answers Killed, then nothing, while adb exits 0.
   describe('uiTree with no XML names the DEVICE state, not the automation tool', () => {
-    /** Scripted exec: uiautomator answers in order; get-state is a value or a thrown ExecError. */
     function scripted(dumps: string[], getState: string | ExecError) {
       const calls: string[] = [];
       let i = 0;
@@ -181,7 +168,7 @@ describe('AndroidAdapter interactions', () => {
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree()).rejects.toThrow(
         /device emulator-5554 is not reachable: adb get-state says "device offline".*uiautomator dump returned no XML: Killed/s,
       );
-      expect(calls.filter((c) => c.includes('uiautomator dump'))).toHaveLength(1); // no retry on Killed
+      expect(calls.filter((c) => c.includes('uiautomator dump'))).toHaveLength(1);
       expect(calls.at(-1)).toBe('adb -s emulator-5554 get-state');
     });
 
@@ -211,7 +198,7 @@ describe('AndroidAdapter interactions', () => {
       expect(tree.children).toHaveLength(3);
       expect(calls.filter((c) => c.includes('uiautomator dump'))).toHaveLength(2);
       expect(calls.some((c) => c.endsWith('get-state'))).toBe(false);
-      expect(sleeps).toEqual([1_000]); // the one retry, after 1 s
+      expect(sleeps).toEqual([1_000]);
     });
 
     it('null root node twice on a reachable device with settle: classified as settling', async () => {
@@ -245,10 +232,6 @@ describe('AndroidAdapter interactions', () => {
       expect(calls.at(-1)).toBe('adb -s emulator-5554 get-state');
     });
 
-    // C5 (2026-10-09): a get-state that TIMES OUT carries no stderr of its own
-    // — exec.ts substitutes node's "Command failed: <cmd>" — and the reply
-    // quoted that as what adb "says". A get-state that never answered is a
-    // hung adb server or transport, not a device state.
     it('get-state TIMING OUT is worded as a timeout, not as something adb said', async () => {
       const calls: string[] = [];
       const fn: ExecFn = async (cmd, args) => {
@@ -278,8 +261,7 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
-    // Pins only that the answered branch is UNCHANGED (node's message, from an
-    // empty stderr) — not an endorsement of the wording; real adb writes `error: …`.
+    // Pins only that this branch is unchanged; real adb writes an error line of its own.
     it('get-state that ANSWERED with a failure (exit 1) is still quoted as what adb says', async () => {
       const fn: ExecFn = async (cmd, args) => {
         const full = [cmd, ...args].join(' ');
@@ -291,7 +273,6 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
-    // A109: a get-state a signal ended has no answer to quote, so it names the signal.
     it.each([
       ['as exec builds it (node\'s line on stderr)', (full: string) => execErrorLikeExec(full, null, '', { signal: 'SIGKILL' })],
       ['with nothing on stderr', (full: string) => new ExecError({ command: full, exitCode: null, stderr: '', signal: 'SIGKILL' })],
@@ -331,8 +312,6 @@ describe('AndroidAdapter interactions', () => {
       expect(err?.cause).toBeInstanceOf(ExecError);
     });
 
-    // A100 (2026-12-01 audit, B-20): any output with a `>` was parsed as the dump — a Java stack trace's `<init>` frame
-    // has one, so uiautomator dying with a trace threw the parser's bare "contained no nodes" and never asked get-state.
     it('a Java stack trace (its `<init>` frame has a `>`) is no XML: diagnosed through get-state, the trace quoted', async () => {
       const trace =
         'java.lang.IllegalStateException: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@1 already registered!\n' +
@@ -354,8 +333,7 @@ describe('AndroidAdapter interactions', () => {
   });
 
   describe('isAppRunning distinguishes "no process" from "could not ask"', () => {
-    // Fixtures are built the way exec.ts builds them (tests/helpers/exec-error.ts):
-    // a real ExecError never has a blank stderr.
+    // A real ExecError never has a blank stderr.
     const realShape = execErrorLikeExec;
     const throwing = (err: ExecError): ExecFn => async () => { throw err; };
 
@@ -380,7 +358,6 @@ describe('AndroidAdapter interactions', () => {
       const fn = throwing(realShape('adb -s e shell pidof x || true', 1, 'error: device offline'));
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).isAppRunning('x')).rejects.toThrow(/device offline/);
     });
-    // Quoted, not refused — see adb-shell.ts; pinned through a real sh in adb-shell.test.ts.
     it('quotes a package name that could escape the shell, rather than refusing it', async () => {
       const { fn, calls } = fakeExec({});
       expect(await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).isAppRunning('x; rm -rf /')).toBe(false);
@@ -400,20 +377,15 @@ describe('AndroidAdapter interactions', () => {
     expect(calls).toEqual([
       'adb -s emulator-5554 shell input text a',
       'adb -s emulator-5554 shell input text %s',
-      // quoted for the device's sh (adb-shell.ts), not backslash-escaped here
       "adb -s emulator-5554 shell input text '$'",
       'adb -s emulator-5554 shell input text b',
-      // DPAD_LEFT + DPAD_RIGHT: the cursor nudge that commits GBoard's trailing
-      // composition span, so the last character survives a following BACK or tap.
+      // DPAD left and right commit GBoard's trailing composition span, so the last character survives a following back
+      // or tap.
       'adb -s emulator-5554 shell input keyevent 21',
       'adb -s emulator-5554 shell input keyevent 22',
     ]);
   });
 
-  // The iOS side of this (2026-10-07, docs/bugs/2026-10-07-ios-fill-empty-
-  // value-fails-in-idb.md) returns before idb; Android's loop runs zero times
-  // for "", but without a guard the commit nudge (DPAD_LEFT, DPAD_RIGHT, a
-  // sleep) would still go out: the contract says "" types nothing on both.
   it('typeText with an empty string sends nothing: neither a character nor the commit nudge', async () => {
     const { fn, calls } = fakeExec({});
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).typeText('');
@@ -461,13 +433,9 @@ describe('AndroidAdapter interactions', () => {
     );
   });
 
-  // 2026-10-03: an intent without an activity is scoped to the package, and
-  // an `am start` that says it started nothing is an error. argv, not the
-  // joined string: `-p` and its value are two arguments to adb.
   describe('launch — an intent without an activity, and am start failures', () => {
     const SEND = { action: 'android.intent.action.SEND', mimeType: 'text/plain' };
     type Answer = { stdout?: string; stderr?: string } | Error;
-    /** Records argv; `am start` (and, if given, `pm clear`) answers with the given streams, or throws the given error. */
     const amAnswers = (answer: Answer = {}, pmClear: Answer = {}) => {
       const argvs: string[][] = [];
       const fn: ExecFn = async (_cmd, args) => {
@@ -487,7 +455,6 @@ describe('AndroidAdapter interactions', () => {
       expect(argvs).toEqual([
         ['-s', 'e', 'shell', 'am', 'start', '-p', 'md.bank.app', '-a', 'android.intent.action.SEND',
           '-d', 'bank://pay', '-t', 'text/plain', '-c', 'c.D', '--es', 'k', 'v'],
-        // D55b: after a `-p` start, D55's one focus read (is Android's chooser in front?)
         ['-s', 'e', 'shell', "dumpsys window displays | grep -E 'Display: mDisplayId=|mCurrentFocus=|mFocusedApp='"],
       ]);
     });
@@ -527,8 +494,6 @@ describe('AndroidAdapter interactions', () => {
       expect(await messageOf(adapter.launch('md.bank.app', { intent: SEND }))).toBe(noActivityStarted(UNRESOLVED));
     });
 
-    // The activity EXISTS here and refused: the message must not say none
-    // handles the intent. am prints no `Error` line for it, only the exception.
     it('a refused launch (SecurityException, exit 255) → throws the same message, quoting the exception line', async () => {
       const DENIAL =
         'java.lang.SecurityException: Permission Denial: starting Intent { act=android.intent.action.SEND typ=text/plain pkg=md.bank.app ' +
@@ -564,9 +529,6 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
-    // What a SUCCESSFUL am start may print — the row-per-case table is
-    // runStart's (tests/adapters/android-start.test.ts); this row only pins
-    // that the launch reads its am start through it.
     it('a launch whose echoed intent has "Error" mid-line resolves', async () => {
       const printed = 'Starting: Intent { act=android.intent.action.VIEW dat=app://x/Error/y pkg=md.bank.app }\n';
       await expect(amAnswers({ stdout: printed }).adapter.launch('md.bank.app', { intent: SEND })).resolves.toEqual({ holder: 'none' });
@@ -588,7 +550,7 @@ describe('AndroidAdapter interactions', () => {
     it('pm clear printing an Error line with exit 0 does not fail the launch here (its output is not am\'s)', async () => {
       const { adapter, argvs } = amAnswers({}, { stdout: 'Error: something pm said\n' });
       await expect(adapter.launch('md.bank.app', { clearState: true, intent: SEND })).resolves.toEqual({ holder: 'none' });
-      expect(argvs).toHaveLength(3); // pm clear, am start -p, and D55b's focus read after it
+      expect(argvs).toHaveLength(3);
     });
 
     it('a Warning is not a failure: a warm launch that only fronts the task resolves', async () => {
@@ -606,11 +568,7 @@ describe('AndroidAdapter interactions', () => {
     });
   });
 
-  // 2026-10-07: openDeepLink and the monkey launch read their start through
-  // runStart too (android-start.ts) — the classification is pinned there;
-  // these pin that each caller uses it and what its refusal says.
   describe('openDeepLink and the monkey launch — a start that started nothing throws', () => {
-    /** Every adb call answers with the given streams, or throws the given error. */
     const answering = (answer: { stdout?: string; stderr?: string } | Error) => {
       const fn: ExecFn = async () => {
         if (answer instanceof Error) throw answer;
@@ -640,7 +598,7 @@ describe('AndroidAdapter interactions', () => {
 
     it('a deep link that started an activity resolves, with no note; an adb failure passes through as it is', async () => {
       await expect(answering({ stdout: 'Starting: Intent { act=android.intent.action.VIEW dat=bank://home }\n' }).openDeepLink('bank://home'))
-        .resolves.toEqual({ holder: 'none' }); // no note (D49a's wait is iOS's)
+        .resolves.toEqual({ holder: 'none' });
       const offline = execErrorLikeExec('adb -s e shell am start', 255, "adb: device 'e' not found\n");
       await expect(answering(offline).openDeepLink('bank://home')).rejects.toBe(offline);
     });
@@ -664,8 +622,6 @@ describe('AndroidAdapter interactions', () => {
     });
   });
 
-  // D55 (ADR 0041): after a start, ONE focus read asks whether Android's chooser is in front instead of an app. The
-  // classification is android-chooser.test.ts's; these pin the calls, their order and each fallback to `{}`.
   describe('openDeepLink — the chooser in front (D55)', () => {
     const STARTED = 'Starting: Intent { act=android.intent.action.VIEW dat=averilab://shared/... }\n';
     const RESOLVER_FOCUS = (
@@ -678,10 +634,8 @@ describe('AndroidAdapter interactions', () => {
     );
     const START = ['-s', 'e', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'averilab://shared/open'];
     const FOCUS = ['-s', 'e', 'shell', "dumpsys window displays | grep -E 'Display: mDisplayId=|mCurrentFocus=|mFocusedApp='"];
-    /** D55c: the chooser's tree, read once the focus read named it. */
     const DUMP = ['-s', 'e', 'exec-out', 'uiautomator', 'dump', '/dev/tty'];
     type Answer = { stdout?: string; stderr?: string } | Error;
-    /** Records each call's argv and timeout; `am start`, the focus read and the dump answer as given, anything else empty. */
     const scripted = (start: Answer, focus: Answer, dump: Answer = {}) => {
       const argvs: string[][] = [];
       const timeouts: (number | undefined)[] = [];
@@ -708,13 +662,10 @@ describe('AndroidAdapter interactions', () => {
         holder: 'chooser',
         chooser: { component: 'android/com.android.internal.app.ResolverActivity' },
       });
-      // D55c: the chooser named, its tree is read once.
       expect(argvs).toEqual([START, FOCUS, DUMP]);
       expect(timeouts[2]).toBe(5_000);
     });
 
-    // D55c (ADR 0041's D55c amendment): the chooser named, ONE dump of its tree (5 s, never uiTree's 15 s, its retry or
-    // its `get-state`), judged by android-chooser.ts#chooserSheet. Anything but the measured layout is today's outcome.
     it('the chooser in front, its dump batch-10\'s fresh chooser: the sheet beside the component', async () => {
       const xml = await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8');
       const { adapter, argvs, timeouts } = scripted({ stdout: STARTED }, { stdout: RESOLVER_FOCUS }, { stdout: `${xml}\nUI hierchary dumped to: /dev/tty\n` });
@@ -748,7 +699,6 @@ describe('AndroidAdapter interactions', () => {
         { stdout: 'Killed\n' },
         { stdout: 'ERROR: null root node returned by UiTestAutomationBridge.\n' },
         { stdout: '<hierarchy rotation="0"></hierarchy>' },
-        // A121: the chooser's whole sheet with no `</hierarchy>` after it: a cut dump is no dump.
         { stdout: resolver.slice(0, resolver.indexOf('</hierarchy>')) },
         { stdout: other },
       ];
@@ -785,51 +735,30 @@ describe('AndroidAdapter interactions', () => {
     });
   });
 
-  // D55b (ADR 0041's D55b amendment): launch_app with Android's chooser in front, on the batches' real replies
-  // (averi_lab, API 33). After a `-p` start (an intent and no activity) D55's one focus read names the chooser in a ⚠
-  // note — the headline stays "Launched", D56's shape on iOS; on monkey's refusal the same read names the chooser as also
-  // in front, not as the cause (D73: with `--pct-syskeys 0` monkey starts over it on API 33). A failed or unmatched read adds
-  // nothing; `-n` and monkey's success read nothing.
-  // E4d / E4c: batch-10's D55 E4 (main 139256a2) — `launch_app {intent: VIEW averilab://shared/x}` from the launcher
-  // replied "Launched dev.averi.lab on android", the focus read 1.5 s later naming the chooser
-  // (dumpsys-window-focus-api33-b10-after-launch-intent.txt); a plain `launch_app dev.averi.lab` (monkey) under the
-  // chooser replied "monkey started nothing … monkey said: ** SYS_KEYS has no physical keys …", blaming the install
-  // and quoting the line D55b then took for an emulator warning (…-after-launch-monkey.txt). batch-11's D55b (main a5fefd32)
-  // kept what batch-10 did not: the `-p` start's stdout (am-start-p-api33-b11-chooser.txt), averi's own
-  // focus read at its return (…-b11-after-launch-intent-start*.txt: the chooser as the activity 10 of 10, the window
-  // `null` 7 times and the chooser's own 3), and monkey's whole refusal under the chooser: exit 251 3 of 3, stdout its
-  // `bash arg:` echoes, stderr its args ending `** SYS_KEYS …` (monkey-api33-b11-chooser-exit251-{stdout,stderr}.txt).
-  // D73: that exit 251 was monkey's own validate() failing on its key categories, before any event and with or without a
-  // chooser; those fixtures are kept as what a device that still refuses on `** SYS_KEYS` prints.
   describe('launch_app with the chooser in front (D55b)', () => {
     const fixtureText = (name: string) => readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
-    /** E2's real `am start -a VIEW -d averilab://shared/open` stdout, the chooser raised (batch-10). */
     const STARTED = 'Starting: Intent { act=android.intent.action.VIEW dat=averilab://shared/... }\n';
     const RESOLVER = 'android/com.android.internal.app.ResolverActivity';
     const INTENT = { action: 'android.intent.action.VIEW', data: 'averilab://shared/x' };
     const START_P = ['-s', 'e', 'shell', 'am', 'start', '-p', 'dev.averi.lab', '-a', 'android.intent.action.VIEW', '-d', 'averilab://shared/x'];
     const MONKEY = ['-s', 'e', 'shell', 'monkey', '-p', 'dev.averi.lab', '--pct-syskeys', '0', '--pct-nav', '0', '--pct-majornav', '0', '-c', 'android.intent.category.LAUNCHER', '1'];
     const FOCUS = ['-s', 'e', 'shell', "dumpsys window displays | grep -E 'Display: mDisplayId=|mCurrentFocus=|mFocusedApp='"];
-    /** D55c: the chooser's tree, read once the focus read named it after a `-p` start. */
     const DUMP = ['-s', 'e', 'exec-out', 'uiautomator', 'dump', '/dev/tty'];
-    /** The one `** ` line batch-10's E4c reply quotes of monkey's stdout. */
     const MONKEY_LINE = '** SYS_KEYS has no physical keys but with factor 2.0%.';
     const ADVICE =
       'Take a ui_snapshot, tap the app you mean, then its "Just once" button if it shows one (never "Always": it ' +
       "changes the device's default for the intent it answers); press_key back drops the chooser. averi taps nothing itself.";
-    /** Written on both sides of the seam (the words module, android.ts's NAME_THE_ACTIVITY): one constant, so changing only one fails here. */
+    /** One constant for both sides of the seam, so changing only one fails here. */
     const NAME_THE_ACTIVITY = '`activity:` on the launch step / launch_app';
     const ALSO_IN_FRONT = `Android's chooser (${RESOLVER}) is also in front. ${ADVICE}`;
     const NOTE =
       'Android has not brought dev.averi.lab forward yet: its chooser (android/com.android.internal.app.ResolverActivity) ' +
       `is in front, and dev.averi.lab is not. ${ADVICE} Naming the activity (${NAME_THE_ACTIVITY}) starts it without the chooser.`;
-    /** monkey's refusal, quoting `said`: the whole reply when the focus read names no chooser. */
     const monkeyRefused = (said: string) =>
       'monkey started nothing in dev.averi.lab — check that dev.averi.lab is installed and has a launcher activity, ' +
       `or name the activity to start: ${NAME_THE_ACTIVITY}, or app.android.activity in ` +
       `averi.yaml — or monkey itself could not run; its line says which. monkey said: ${said}`;
     type Answer = string | Error;
-    /** Each call's argv and timeout; `am start` answers `start`, monkey `monkey`, the focus read `focus`, the dump `dump`, anything else ''. */
     const scripted = (answers: { start?: Answer; monkey?: Answer; focus: Answer; dump?: Answer }) => {
       const argvs: string[][] = [];
       const timeouts: (number | undefined)[] = [];
@@ -852,7 +781,6 @@ describe('AndroidAdapter interactions', () => {
       const { adapter, argvs, timeouts } = scripted({ start: STARTED, focus });
       const outcome = worded(await adapter.launch('dev.averi.lab', { intent: INTENT }));
       expect(outcome).toEqual({ note: NOTE });
-      // D55c: the chooser named, its tree is read once (here it prints no XML).
       expect(argvs).toEqual([START_P, FOCUS, DUMP]);
       expect(timeouts[1]).toBe(2_000);
       expect(timeouts[2]).toBe(5_000);
@@ -990,7 +918,7 @@ describe('AndroidAdapter interactions', () => {
       expect(timeouts[1]).toBe(2_000);
     });
 
-    // A recorded oddity: batch-10 noted exit 252 and this line on stdout; every later run of it is exit 251, on stderr.
+    // Recorded once: exit 252 with this line on stdout; every later run exits 251, on stderr.
     it("D73: the line on stdout (batch-10's reply), the chooser read 1.5 s later: the same error", async () => {
       const failure = execErrorLikeExec('adb -s e shell monkey', 252, '', { stdout: `${MONKEY_LINE}\n` });
       const { adapter, argvs } = scripted({ monkey: failure, focus: await fixtureText('dumpsys-window-focus-api33-b10-after-launch-monkey.txt') });
@@ -1061,9 +989,6 @@ describe('AndroidAdapter interactions', () => {
     expect(calls.filter((c) => c.includes('wm size'))).toHaveLength(1);
   });
 
-  // adapters/types.ts#viewport: a
-  // FAILED read is not kept — kept, one transient `wm size` failure would
-  // strip the device-screen witness for the life of the server.
   it('viewport does not memoize a FAILED read: the next call asks wm size again, and its success is kept', async () => {
     const responses: Record<string, string> = { 'adb -s emulator-5554 shell wm size': 'error: device offline\n' };
     const { fn, calls } = fakeExec(responses);
@@ -1081,9 +1006,9 @@ describe('AndroidAdapter interactions', () => {
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
     expect(await adapter.viewport()).toMatchObject({ width: 720, height: 1600 });
     responses['adb -s emulator-5554 shell wm size'] = 'Physical size: 1080x2220\n';
-    expect(await adapter.viewport()).toMatchObject({ width: 720, height: 1600 }); // memoized
+    expect(await adapter.viewport()).toMatchObject({ width: 720, height: 1600 });
     expect(await adapter.viewport({ fresh: true })).toMatchObject({ width: 1080, height: 2220 });
-    expect(await adapter.viewport()).toMatchObject({ width: 1080, height: 2220 }); // the fresh read is the memo now
+    expect(await adapter.viewport()).toMatchObject({ width: 1080, height: 2220 });
     expect(calls.filter((c) => c.includes('wm size'))).toHaveLength(2);
   });
 
@@ -1091,7 +1016,7 @@ describe('AndroidAdapter interactions', () => {
     const { fn, calls } = fakeExec({});
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).clearText(2);
     expect(calls).toEqual([
-      'adb -s emulator-5554 shell input keyevent 123', // MOVE_END
+      'adb -s emulator-5554 shell input keyevent 123',
       'adb -s emulator-5554 shell input keyevent 67',
       'adb -s emulator-5554 shell input keyevent 67',
       'adb -s emulator-5554 shell input keyevent 112',
@@ -1108,29 +1033,21 @@ describe('AndroidAdapter interactions', () => {
 
 describe('typeText pacing (measured anti-flake behaviour)', () => {
   /**
-   * The 100ms per character and the 150ms settle after the cursor nudge are
-   * not arbitrary: bulk injection and unpaced per-char injection were both
-   * measured dropping characters on Compose fields (2026-08-05, 3-of-11 and
-   * 5-of-8 respectively); 100ms doubles the 50ms floor the 2026-10-31
-   * measurement left (android.ts#TYPING_PACE_MS). Setting either to 0
-   * must fail, or the next person "simplifying" the delays gets a green suite
-   * and a flaky login.
+   * Bulk and unpaced injection both drop characters on Compose fields: setting either delay to 0 must fail
+   * (android.ts#TYPING_PACE_MS).
    */
   it('waits 100ms after each of 20 characters and 150ms after the commit nudge', async () => {
     const { fn, calls } = fakeExec({});
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).typeText('Jan Novak Bratislava');
 
-    // Twenty characters paced at 100ms, then the DPAD nudge settle at 150ms.
     expect(sleeps).toEqual([...Array<number>(20).fill(100), 150]);
-    // The nudge itself must still bracket that final wait.
     expect(calls.slice(-2)).toEqual([
       'adb -s emulator-5554 shell input keyevent 21',
       'adb -s emulator-5554 shell input keyevent 22',
     ]);
   });
 
-  // The "" pin above sees adb calls only; this one sees the 150ms settle, so
-  // an early return that drops the key events but keeps the sleep still fails.
+  // An early return that drops the key events but keeps the sleep must still fail.
   it('waits for nothing on an empty string: no pacing, no settle after a nudge that is not sent', async () => {
     const { fn, calls } = fakeExec({});
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).typeText('');
@@ -1140,20 +1057,7 @@ describe('typeText pacing (measured anti-flake behaviour)', () => {
   });
 });
 
-/**
- * `adb shell dumpsys window displays`, captured whole on 2026-10-03 (the app
- * package renamed to com.example.app, nothing else touched):
- * - api33-keyboard-shown: emulator-5554 (Pixel_3a, API 33, 1080x2220), the
- *   Settings search field focused, GBoard up;
- * - api33-keyboard-hidden: the same device with no keyboard up;
- * - api36-no-ime-source: a freshly booted Pixel_4 AVD (API 36, 1080x2280) on
- *   its lock screen — it has not shown a keyboard since boot, and its insets
- *   list has NO ime entry.
- * None of them is a keyboard SHOWN on API 34+ (that AVD is PIN-locked): the
- * `type=ime` line below is built from AOSP's InsetsSource.dump on the layout
- * the API 36 fixture verifies for the other types. The lab's API 37 captures
- * hold measured ones (tests/fixtures/truth/android-averi_lab37-api37).
- */
+/** The api36 fixture is a freshly booted AVD that has shown no keyboard, so its insets list has no ime entry. */
 const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
 
 describe('AndroidAdapter.keyboard.state — is a soft keyboard shown, and which rect does it cover', () => {
@@ -1168,7 +1072,7 @@ describe('AndroidAdapter.keyboard.state — is a soft keyboard shown, and which 
     expect((await adapter.keyboard.state()).state).toBe('shown');
     expect(calls).toEqual([{ full: 'adb -s emulator-5554 shell dumpsys window displays', timeoutMs: 2_000 }]);
     await adapter.keyboard.state();
-    expect(calls).toHaveLength(2); // not memoized: the answer changes with every focus
+    expect(calls).toHaveLength(2);
   });
 
   it.each([
@@ -1182,19 +1086,8 @@ describe('AndroidAdapter.keyboard.state — is a soft keyboard shown, and which 
     await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.state()).resolves.toEqual({ state: 'unknown' });
   });
 
-  // The guard driven end to end through this adapter — the adb call order of
-  // a dismissal and of the stale-window wait — is tests/integration/android-keyboard.test.ts.
 });
 
-/**
- * The system status bar's band (2026-10-12, docs/bugs/2026-10-10-android-tap-
- * and-scroll-until-treat-the-system-status-bar-as-app-screen.md): Google
- * Contacts draws edge-to-edge, and with its app bar collapsed uiautomator
- * dumps `text 'All contacts' 149,0 213x6` under the status bar — a tap at
- * (256,3) went to the status bar. The adapter reports the VISIBLE status
- * bar's height as `DeviceScreen.statusBand`, read out of the same
- * `dumpsys window displays` the keyboard state reads, with the screen size.
- */
 describe('AndroidAdapter.viewport — the status band, out of `dumpsys window displays`', () => {
   const STATUS_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_STATUS_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
   const STATUS_36 = (frame: string, visible = 'true') =>
@@ -1227,11 +1120,10 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
     expect((await adapter.viewport()).statusBand).toBe(66);
     hidden = true;
-    expect((await adapter.viewport()).statusBand).toBe(66); // memoized
+    expect((await adapter.viewport()).statusBand).toBe(66);
     expect(await adapter.viewport({ fresh: true })).toEqual({ width: 1080, height: 2220, windowsBesideSystemBars: true });
   });
 
-  /** An adb whose status-bar answer is `bar()` — a dump line, or an error to throw — counting the band reads. */
   const scripted = (bar: () => string | Error) => {
     const reads: string[] = [];
     const fn: ExecFn = async (cmd, args) => {
@@ -1248,33 +1140,32 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     return { adapter: new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), reads };
   };
 
-  // The registry keeps one adapter per device for the server's life,
-  // and a failed first read was kept as "no band" — a cold device's 2 s timeout switched the band read off for good.
+  // Kept as no band, a cold device's one failed read would switch the band off for the server's life.
   it('a band read that FAILED FAST (adb exits non-zero) is not kept: the next viewport() asks again, and the first answer is kept', async () => {
     let answer: string | Error = execErrorLikeExec('adb shell dumpsys window displays', 1, 'error: closed');
     const { adapter, reads } = scripted(() => answer);
-    expect((await adapter.viewport()).statusBand).toBeUndefined(); // fail open
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
     answer = lines(STATUS_33('[0,0][1080,66]'));
     expect((await adapter.viewport()).statusBand).toBe(66);
     expect((await adapter.viewport()).statusBand).toBe(66);
-    expect(reads).toHaveLength(2); // the failure, the answer — then kept
+    expect(reads).toHaveLength(2);
   });
 
-  // Retried every call, a hung dumpsys would cost up to 2 s on each viewport().
+  // Retried, a hung dumpsys would cost up to 2 s on each viewport().
   it('a band read that TIMED OUT is kept as no band: the next viewport() makes no dumpsys call — until launch, or a fresh read', async () => {
     let answer: string | Error = execErrorLikeExec('adb shell dumpsys window displays', null, '', { timedOut: true });
     const { adapter, reads } = scripted(() => answer);
-    expect((await adapter.viewport()).statusBand).toBeUndefined(); // fail open
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
     answer = lines(STATUS_33('[0,0][1080,66]'));
     expect((await adapter.viewport()).statusBand).toBeUndefined();
-    expect(reads).toHaveLength(1); // not asked again
+    expect(reads).toHaveLength(1);
     await adapter.launch('com.google.android.contacts');
     expect((await adapter.viewport()).statusBand).toBe(66);
     expect(reads).toHaveLength(2);
     answer = execErrorLikeExec('adb shell dumpsys window displays', null, '', { timedOut: true });
     await adapter.viewport({ fresh: true });
     answer = lines(STATUS_33('[0,0][1080,66]'));
-    expect((await adapter.viewport()).statusBand).toBeUndefined(); // the fresh read timed out: kept as none
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
     expect((await adapter.viewport({ fresh: true })).statusBand).toBe(66);
     expect(reads).toHaveLength(4);
   });
@@ -1284,7 +1175,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     const { adapter, reads } = scripted(() => lines(STATUS_33('[0,0][1080,66]', String(!hidden))));
     expect((await adapter.viewport()).statusBand).toBeUndefined();
     hidden = false;
-    expect((await adapter.viewport()).statusBand).toBeUndefined(); // kept: no launch, no fresh read
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
     expect(reads).toHaveLength(1);
     await adapter.launch('com.google.android.contacts');
     expect((await adapter.viewport()).statusBand).toBe(66);
@@ -1311,16 +1202,12 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     const before = adapter.viewport();
     await vi.waitFor(() => expect(reads).toBe(1));
     await adapter.launch('com.example.player');
-    release(lines(STATUS_33('[0,0][1080,66]'))); // the previous app's bar, answered after the launch
+    release(lines(STATUS_33('[0,0][1080,66]')));
     expect((await before).statusBand).toBe(66);
-    expect((await adapter.viewport()).statusBand).toBeUndefined(); // read again: the player hides it
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
     expect(reads).toBe(2);
   });
 
-  /**
-   * An adb whose band reads each wait for the test to answer them (`answers[i]`, in the order they were asked); `am
-   * start` says `amStart` on its stdout.
-   */
   const held = (amStart = '') => {
     const answers: ((out: string | Error) => void)[] = [];
     const fn: ExecFn = async (cmd, args) => {
@@ -1337,8 +1224,6 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     return { adapter: new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), answers };
   };
 
-  // A100 (2026-12-01 audit, B-21): a fresh read did not stop a read begun before it, so a plain read timing
-  // out after it was kept over the fresh answer — "no band" until the next launch.
   it('a plain read that TIMES OUT after a fresh read answered keeps nothing: the fresh answer stands', async () => {
     const { adapter, answers } = held();
     const plain = adapter.viewport();
@@ -1348,8 +1233,8 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     answers[1](lines(STATUS_33('[0,0][1080,66]')));
     expect((await fresh).statusBand).toBe(66);
     answers[0](execErrorLikeExec('adb shell dumpsys window displays', null, '', { timedOut: true }));
-    expect((await plain).statusBand).toBeUndefined(); // its own caller fails open
-    expect((await adapter.viewport()).statusBand).toBe(66); // kept: the fresh answer, no read
+    expect((await plain).statusBand).toBeUndefined();
+    expect((await adapter.viewport()).statusBand).toBe(66);
     expect(answers).toHaveLength(2);
   });
 
@@ -1367,14 +1252,12 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     expect(answers).toHaveLength(2);
   });
 
-  // A100 review: an epoch that every fresh read moved let the later of two fresh reads, failing fast, take the
-  // earlier one's answer with it — kept nothing, so the band was read as none.
   it('of two overlapping fresh reads, the earlier one\'s answer is kept when the later one FAILS FAST', async () => {
     const { adapter, answers } = held();
     const first = adapter.viewport();
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     answers[0](lines(STATUS_33('[0,0][1080,66]', 'false')));
-    expect((await first).statusBand).toBeUndefined(); // kept: no band
+    expect((await first).statusBand).toBeUndefined();
     const f1 = adapter.viewport({ fresh: true });
     await vi.waitFor(() => expect(answers).toHaveLength(2));
     const f2 = adapter.viewport({ fresh: true });
@@ -1382,8 +1265,8 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     answers[1](lines(STATUS_33('[0,0][1080,66]')));
     expect((await f1).statusBand).toBe(66);
     answers[2](execErrorLikeExec('adb shell dumpsys window displays', 1, 'error: closed'));
-    expect((await f2).statusBand).toBeUndefined(); // its own caller fails open
-    expect((await adapter.viewport()).statusBand).toBe(66); // F1's answer, no read
+    expect((await f2).statusBand).toBeUndefined();
+    expect((await adapter.viewport()).statusBand).toBe(66);
     expect(answers).toHaveLength(3);
   });
 
@@ -1401,7 +1284,6 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     expect(answers).toHaveLength(2);
   });
 
-  // A100: the link may open another app, which may show the bar or hide it — as a launch's does.
   it('openDeepLink drops the band like launch: the next viewport() reads it again, and a read in flight keeps nothing', async () => {
     const { adapter, answers } = held();
     const first = adapter.viewport();
@@ -1411,7 +1293,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     const inFlight = adapter.viewport({ fresh: true });
     await vi.waitFor(() => expect(answers).toHaveLength(2));
     await adapter.openDeepLink('lab://player');
-    answers[1](lines(STATUS_33('[0,0][1080,66]'))); // the bar before the link, answered after it
+    answers[1](lines(STATUS_33('[0,0][1080,66]')));
     expect((await inFlight).statusBand).toBe(66);
     const after = adapter.viewport();
     await vi.waitFor(() => expect(answers).toHaveLength(3));
@@ -1451,17 +1333,10 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
   });
 });
 
-/**
- * The navigation bar's band (judged as the bottom system band, ui-tree/standing.ts#systemBands; mp-native draws
- * edge-to-edge, and its rows lie in 2154–2220 under the bar on the measured 1080x2220 emulator): read out of the same
- * `dumpsys window displays` call as the status band — its TOP, of a visible full-width frame that ends at the bottom
- * of the display the dump describes (`DisplayFrames w=… h=… r=0`).
- */
 describe('AndroidAdapter.viewport — the navigation band beside the status band, out of the same read', () => {
   const NAV_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_NAVIGATION_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
   const STATUS_33 = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
   const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
-  /** One display: its DisplayFrames line (default the measured 1080x2220, unrotated), then its InsetsState entries. */
   const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
   const lines = (...l: string[]) => display(FRAMES(), ...l);
 
@@ -1497,7 +1372,7 @@ describe('AndroidAdapter.keyboard.witness — the input method\'s own word, aske
     };
     await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.witness()).resolves.toBe('shown');
     expect(calls).toEqual([
-      // ONE argument after `shell`: the device's sh runs the pipe; -w matches the name as a whole word.
+      // One argument after shell: the device's sh runs the pipe.
       { cmd: 'adb', args: ['-s', 'emulator-5554', 'shell', 'dumpsys input_method | grep -m1 -w mInputShown'], timeoutMs: 2_000 },
     ]);
   });
@@ -1524,14 +1399,6 @@ describe('AndroidAdapter.keyboard.witness — the input method\'s own word, aske
   });
 });
 
-/**
- * The panels beyond a shown band: the keyboard window's touchable region with
- * the input method's word, one adb call (2026-10-08, the floating-Gboard
- * device check — docs/bugs/2026-10-05-android-floating-gboard-keyboard.md),
- * judged behind the oracle by src/adapters/android-wm.ts#panelsBeyond (its
- * rules' cases: tests/adapters/android-wm.test.ts), each refusal said once on
- * stderr per adapter (A151).
- */
 describe('AndroidAdapter.keyboard.panels — the IME window\'s touchable region beside a shown band, read with mInputShown and judged', () => {
   afterEach(() => vi.restoreAllMocks());
   const notices = () => vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1607,7 +1474,7 @@ describe('AndroidAdapter.keyboard.panels — the IME window\'s touchable region 
     await expect(adapter.keyboard.panels(GBOARD_STRIP)).resolves.toStrictEqual({ panels: [GBOARD_PANEL], whole: true, witness: 'shown' });
     expect(said).toHaveBeenCalledTimes(1);
     out = INPUT_SHOWN_LINE(true);
-    await adapter.keyboard.panels(GBOARD_STRIP); // another line: said
+    await adapter.keyboard.panels(GBOARD_STRIP);
     expect(said).toHaveBeenCalledTimes(2);
     out = INPUT_SHOWN_LINE(false) + FLOATING_REGION;
     await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec }).keyboard.panels(GBOARD_STRIP);
@@ -1629,19 +1496,11 @@ describe('AndroidAdapter.keyboard.panels — the IME window\'s touchable region 
   });
 });
 
-/**
- * `adb exec-out` exits 0 with whatever the guest wrote (2026-10-08,
- * adapters/screenshot-bytes.ts): an empty or non-PNG capture is a transport
- * error naming the device and the command, never bytes handed upward — the
- * stability wait would have read two empty captures as a settled frame.
- * That is the fallback's check (D19): the capture is `screencap 2>/dev/null | gzip -1`
- * first, and `-p` only on a device that refuses the raw path (no gzip).
- */
+/** adb exec-out exits 0 with whatever the guest wrote. */
 describe('AndroidAdapter.screenshot — the bytes are a PNG or the call fails', () => {
   const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
   const RAW = 'adb -s emulator-5554 exec-out screencap 2>/dev/null | gzip -1';
   const PNG = 'adb -s emulator-5554 exec-out screencap -p';
-  /** The shell's answer on a device without gzip: the raw path is refused, `-p` captures. */
   const NO_GZIP = '/system/bin/sh: gzip: inaccessible or not found\n';
 
   it('passes a capture that starts with the PNG signature through unchanged', async () => {
@@ -1676,23 +1535,16 @@ describe('AndroidAdapter.screenshot — the bytes are a PNG or the call fails', 
   });
 });
 
-/**
- * D19 (docs/adr/0035-android-captures-raw-pixels.md): Android captures the raw frame, gzipped on the device, and
- * encodes a PNG on the host only for `screenshot()`. A device that refuses the raw path is captured with `-p` from
- * then on — but only once `-p` has shown the device alive.
- */
 describe('AndroidAdapter.capture — the raw frame, `screencap -p` where the device refuses it', () => {
   const RAW = 'adb -s emulator-5554 exec-out screencap 2>/dev/null | gzip -1';
   const PNG = 'adb -s emulator-5554 exec-out screencap -p';
   const NO_GZIP = '/system/bin/sh: gzip: inaccessible or not found\n';
   const pixels = Buffer.from(Array.from({ length: 3 * 2 * 4 }, (_, i) => (i * 41) & 255));
-  /** A 3x2 RGBA_8888 frame as `screencap 2>/dev/null | gzip -1` answers it: the API 28+ header, the pixels, gzipped. */
   const rawFrame = (format = 1): Buffer => {
     const head = Buffer.alloc(16);
     [3, 2, format, 1].forEach((v, i) => head.writeUInt32LE(v, i * 4));
     return gzipSync(Buffer.concat([head, pixels]));
   };
-  /** What `screencap -p` would answer: some PNG of the frame (pngjs's — the bytes are passed on, never re-encoded). */
   const devicePng = Pngjs.sync.write(Object.assign(new Pngjs({ width: 3, height: 2 }), { data: pixels }));
 
   it('one exec-out, no file on the device: the pixels as they came', async () => {
@@ -1837,11 +1689,7 @@ describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)',
   });
 });
 
-/**
- * The log window starts on the DEVICE's clock (A91): a start the host computed is wrong by however far the two clocks
- * have drifted (host sleep, a snapshot load, a phone set by hand), and a host running ahead skips the newest lines —
- * the crash appHealth was asked about. So the adapter sends the duration and the device's sh does the subtraction.
- */
+/** The two clocks drift apart, so the device's sh does the subtraction, not the host. */
 describe('AndroidAdapter.logs — the last N seconds by the device clock', () => {
   const LINE = 'logcat -d -T "$(($(date +%s) - 60)).000"';
 
@@ -1876,9 +1724,7 @@ describe('AndroidAdapter.logs — the last N seconds by the device clock', () =>
     }
   });
 
-  // logcat reads a bare number after -T as a line COUNT ("count is pure numerical, time is … 'sssss.mmm…'", logcat
-  // -h); measured on emulator-5554, API 33: `-T <epoch>` dumped all 43,364 lines since boot, `-T <epoch>.000` the 333
-  // of the last minute. The `.000` makes the device's number a time.
+  // logcat reads a bare number after -T as a line count; the .000 makes it a time.
   it('the device sh turns the line into `logcat -d -T <device epoch − N>.000`', async () => {
     const { fn, argvs } = recording();
     await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(60);
@@ -1901,8 +1747,7 @@ describe('AndroidAdapter.logs — the last N seconds by the device clock', () =>
     expect(sent).toEqual(['logcat -d -T "$(($(date +%s) - 1)).000"', 'logcat -d -T "$(($(date +%s) - 0)).000"']);
   });
 
-  // mksh's arithmetic is 32-bit: measured on emulator-5554, API 33, `echo $((2147483647 + 1))` printed -2147483648. A
-  // look back past LOGS_MAX_BACK_SECONDS ("everything") is cut to it on the host, never wrapped on the device.
+  // mksh's arithmetic is 32-bit.
   it('a look back past LOGS_MAX_BACK_SECONDS is cut to it: below the 32-bit wrap, a start after the epoch', async () => {
     expect(LOGS_MAX_BACK_SECONDS).toBeLessThan(2 ** 31);
     for (const n of [LOGS_MAX_BACK_SECONDS, 3e9, 1e21, Number.POSITIVE_INFINITY]) {
@@ -1926,7 +1771,6 @@ describe('AndroidAdapter.sideGestureInsets — a raw swipe\'s back-gesture note:
   const turned = (dump: string) => dump.replace('DisplayFrames w=1080 h=2220 r=0', 'DisplayFrames w=2220 h=1080 r=1');
   const drag = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
 
-  /** An adapter whose `dumpsys window displays` answers each call with the next of `dumps` (the last one repeated). */
   const adapterOf = (dumps: string[]) => {
     const calls: { full: string; timeoutMs?: number }[] = [];
     let at = 0;
@@ -1962,7 +1806,7 @@ describe('AndroidAdapter.sideGestureInsets — a raw swipe\'s back-gesture note:
     expect(await adapter.sideGestureInsets(drag(40, 1150, 320, 1150))).toStrictEqual({ left: 82, right: 998 });
     expect(calls()).toEqual(['wm size', 'dumpsys window displays']);
     expect(timeouts()[1]).toBe(2_000);
-    await adapter.viewport(); // the bands' own read: the peek was not kept as one
+    await adapter.viewport();
     expect(calls()).toEqual(['wm size', 'dumpsys window displays', 'dumpsys window displays']);
   });
 
@@ -1972,7 +1816,7 @@ describe('AndroidAdapter.sideGestureInsets — a raw swipe\'s back-gesture note:
     const n = calls().length;
     expect(await adapter.sideGestureInsets(drag(540, 1900, 540, 400))).toBeUndefined();
     expect(await adapter.sideGestureInsets(drag(100, 1150, 400, 1150))).toBeUndefined();
-    expect(await adapter.sideGestureInsets(drag(1600, 540, 600, 540))).toBeUndefined(); // a landscape pager swipe: off the portrait box
+    expect(await adapter.sideGestureInsets(drag(1600, 540, 600, 540))).toBeUndefined();
     expect(calls()).toHaveLength(n);
   });
 

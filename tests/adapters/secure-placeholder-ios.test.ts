@@ -10,10 +10,7 @@ import { findAll } from '../../src/ui-tree/selectors.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { FakeAdapter } from '../helpers/fake.js';
 
-/**
- * iOS secure fields as measured (backlog A192; docs/truth/live-records/ios-measure/a192, iOS 27.0): SwiftUI, UIKit and
- * React Native, each with a word, four bullets and nothing as its placeholder, empty and holding four typed characters.
- */
+/** Measured on iOS 27.0, each field empty and holding four typed characters. */
 const CELLS = [
   { cell: 'secure-fields', tags: ['swiftui', 'uikit'] },
   { cell: 'rn-secure', tags: ['rn'] },
@@ -27,7 +24,6 @@ const fieldIn = (t: UiNode, id: string): UiNode => {
   return found;
 };
 const FIELDS = CELLS.flatMap(({ cell, tags }) => tags.map((kit) => [cell, `lab.${cell}.${kit}`] as const));
-/** The tree with `text` for the reading of the field `id`: a secret no recorded state shows, were a source ever to give one. */
 const reading = (source: 'idb' | 'wda', cell: string, id: string, text: string): UiNode => {
   const swap = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(swap);

@@ -15,14 +15,12 @@ const IOS = new IosAdapter({
   treeSource: { kind: 'idb', read: noExec, applicationLabel: noExec, dispose: () => Promise.resolve(), ...IDB_TYPING },
 });
 const ANDROID = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: noExec });
-/** An iOS adapter over a source that types WDA's set (IosTreeSource.typeable — WDA's, D43). */
 const IOS_WDA = new IosAdapter({
   udid: 'AAAA-1111',
   exec: noExec,
   treeSource: { kind: 'wda', read: noExec, applicationLabel: noExec, dispose: () => Promise.resolve(), typeable: WDA_TYPEABLE, typeWide: () => Promise.resolve() },
 });
 
-/** The refusal's text, or a failure when nothing was refused. */
 function refusal(value: string, adapter: Pick<DeviceAdapter, 'typeable'> = new FakeAdapter({}, 'none')): string {
   try {
     assertTypeable(value, adapter.typeable);
@@ -32,12 +30,6 @@ function refusal(value: string, adapter: Pick<DeviceAdapter, 'typeable'> = new F
   throw new Error(`expected ${JSON.stringify(value)} to be refused`);
 }
 
-/**
- * The refused character is shown as a visible escape (device check
- * 2026-10-08): `JSON.stringify` escapes C0 but not DEL, so a DEL refusal read
- * `cannot type U+007F ("", a control character)` with the raw U+007F
- * invisible inside the quotes.
- */
 describe('assertTypeable shows the refused character as a visible escape', () => {
   it('DEL reads "\\u007f" and the message holds no raw U+007F', () => {
     const msg = refusal('ab\x7fcd');
@@ -67,11 +59,6 @@ describe('assertTypeable shows the refused character as a visible escape', () =>
   });
 });
 
-/**
- * Round 7 (2026-10-09, F-1.2 of the round-6b device check): a refused U+0007
- * was told `input text` would turn it into "a newline into ENTER". ENTER is
- * named for a newline and a return only; any other is a key event.
- */
 describe('assertTypeable names ENTER only for a newline and a return', () => {
   it.each([
     ['\n', 'a newline into ENTER'],
@@ -87,12 +74,6 @@ describe('assertTypeable names ENTER only for a newline and a return', () => {
   });
 });
 
-/**
- * The remedy after the fate told U+0007, a tab
- * and ESC to "send the key deliberately — pressKey('enter')" — a key that is
- * not theirs, and submits the form. `pressKey('enter')` is named for a
- * newline and a return only (adapters/input-text.ts#controlCharRemedy).
- */
 describe('assertTypeable names pressKey(\'enter\') as the remedy only for a newline and a return', () => {
   it.each(['\n', '\r'])('%j: send ENTER deliberately', (ch) => {
     expect(refusal(`a${ch}b`)).toMatch(/before anything was sent\. Type the text without it and send the key deliberately — pressKey\('enter'\) \(the `press_key` tool, `key: enter`\)\.$/);
@@ -111,13 +92,6 @@ describe('assertTypeable names pressKey(\'enter\') as the remedy only for a newl
   });
 });
 
-/**
- * D43a (docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md): a character the adapter
- * cannot type is refused here too, after the control-character check, before anything is sent — iOS's `idb ui text`
- * failed the whole call on it with a Python trace, Android's `input text` typed the characters before it and then
- * crashed. The message names the character by code point (and shows it where it is visible), says nothing was sent
- * and what the adapter types — and never the value around it.
- */
 describe('assertTypeable refuses a character the adapter cannot type', () => {
   it.each([
     ['iOS', IOS, /idb ui text/],
@@ -170,11 +144,6 @@ describe('assertTypeable refuses a character the adapter cannot type', () => {
   });
 });
 
-/**
- * D43 (ADR 0037's D43 amendment): every refusal ends with the remedy true for its adapter (Typeable.otherPath). idb's
- * names the WDA tree source for a character WebDriverAgent types, and no path for one it does not; Android names none
- * on API 33; WDA's names none, its set saying what is not measured. None of them quotes the value.
- */
 describe('assertTypeable ends each refusal with its adapter\'s remedy', () => {
   it('iOS (idb): a character WebDriverAgent types — names WebDriverAgent as the tree source, `auto` (the default) or `wda`', () => {
     expect(refusal('Jan Šťastný', IOS)).toMatch(/nothing tapped, cleared or typed\. A project whose tree source is WebDriverAgent types it \(`ios\.treeSource: auto`, the default, once WebDriverAgent comes up, or `wda`; ADR 0037\); otherwise use a value without it, or enter it by hand\.$/);

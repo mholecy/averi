@@ -2,12 +2,6 @@ import { isAbsolute } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isPortableSide, SIDE_LABEL, sideLabel, THIS_CHECKOUT } from '../../scripts/truth/live-cases.js';
 
-/**
- * The `side` live.ts writes into a record (T8): a run of this checkout says THIS_CHECKOUT; a `--side` run says which
- * checkout by a portable label — never the host's absolute path (a record is committed), and never THIS_CHECKOUT (a
- * `--side` run is a calibration, not held to live-known.ts: live-cases.ts#summarize reads `side`). Made-up paths only;
- * the repo root and the working directory are given, never this process's own.
- */
 describe('sideLabel: the side a record names', () => {
   const at = { root: '/work/averi', cwd: '/work/averi' };
 

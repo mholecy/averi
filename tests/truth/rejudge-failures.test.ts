@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FAILURES_SUFFIX, failuresJson, failuresOf } from '../../scripts/truth/rejudge-failures.js';
 
-// scripts/truth/rejudge-failures.ts: the `.rejudge.json` format (A21) — a rejudge's failure reasons, written by
-// live.ts --rejudge --failures, read back by the standing batches' judge (batch/standing.ts), fail closed.
-
 describe('failuresJson and failuresOf — a rejudge\'s failure reasons as data beside its summary (A21)', () => {
   it('the suffix beside a run\'s name', () => {
     expect(FAILURES_SUFFIX).toBe('.rejudge.json');

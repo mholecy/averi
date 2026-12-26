@@ -24,32 +24,8 @@ import { IDB_TYPEABLE, WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { escapeRegExp } from '../../src/util/regex.js';
 import { PROTO_KEY_REFUSED } from '../../src/util/record.js';
 
-/**
- * The MCP layer through its interface: every call here goes client →
- * in-memory transport → the real McpServer → the registered handler, so what
- * is pinned is what an MCP client sees (tool names, response content,
- * `isError`), not how a handler is written. The one seam used is the
- * registry's AdapterFactory; averi.yaml and contract files are real files in
- * a temp dir, passed as `configPath`/`contract` the way a user passes them.
- *
- * Why these and not all 18 tools: each test below is a decision the handler
- * makes that no lower layer can make for it — which ambiguity mode, a
- * settled frame rather than a bare screenshot, when the config is consulted
- * and when its absence or invalidity is tolerated, what is loaded before a
- * device is touched. The one-line delegations (terminate_app, press_key, …)
- * get one call each in the adapter-binding tests below, which pin only that
- * the call succeeds on the bound adapter.
- */
-
-// The one sleep owner (util/sleep.ts) is recorded, not waited on — as in
-// tests/verify/capture.test.ts. Yields a macrotask so a deadline loop on
-// Date.now still advances and nothing spins.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-// File reads are COUNTED, never changed: the real readFile answers, and the
-// path of every call is kept, so "a tap reads averi.yaml once" (K3) can be
-// pinned on the file system rather than on stderr, where the loader's
-// once-per-file memo hides a second load.
 const reads = vi.hoisted(() => ({ paths: [] as string[] }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
@@ -59,9 +35,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }) as typeof real.readFile;
   return { ...real, readFile };
 });
-/** How many times THIS config file was read since the last reset — the exact path the tool was given, not any averi.yaml. */
 const configReads = (configPath: string) => reads.paths.filter((p) => p === configPath).length;
-/** How many times the .env.averi beside the test's config was read since the last reset. */
 const envReads = () => reads.paths.filter((p) => p === join(dir, '.env.averi')).length;
 
 let dir: string;
@@ -84,16 +58,6 @@ const booted = (platform: Platform): Device => ({
   state: 'booted',
 });
 
-/**
- * A server built by the module under test, over a registry whose factory
- * hands out the test's fakes, connected to a real SDK client in memory.
- * `factoryCalls` records every adapter the registry asked for and every
- * device listing it made (an entry without a deviceId — the discovery seam)
- * — which is how "no device was touched" is asserted.
- *
- * Without arguments both platforms get a `home()` device, returned as
- * `fakes`; a test that needs a particular screen passes its own.
- */
 async function connect(
   fakes: Partial<Record<Platform, FakeAdapter>> = { android: home(), ios: home() },
   version = '0.0.0-test',
@@ -127,19 +91,15 @@ async function connect(
     return {
       isError: result.isError === true,
       text: content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'),
-      /** The text blocks one by one — `text` joins them, which hides where one ends (ui_snapshot's array + note). */
       texts: content.filter((c) => c.type === 'text').map((c) => c.text ?? ''),
       images: content.filter((c) => c.type === 'image').map((c) => Buffer.from(c.data ?? '', 'base64')),
-      /** The content blocks IN ORDER, as `[type]` or `[type, mimeType]` — `text` and `images` above lose the order. */
       shape: content.map((c) => (c.mimeType === undefined ? [c.type] : [c.type, c.mimeType])),
     };
   };
-  /** The adapters the registry BOUND to a device (probes excluded), in order. */
   const bound = () => factoryCalls.filter((c) => c.deviceId !== undefined);
   return { client, call, factoryCalls, bound, fakes };
 }
 
-/** Writes a file into the test's temp dir and returns its absolute path. */
 async function file(name: string, content: string): Promise<string> {
   const path = join(dir, name);
   await writeFile(path, content);
@@ -169,22 +129,16 @@ flows:
       - tap: { id: home_root }
 `;
 
-/** Present, and not a config: `app` is required. */
 const INVALID_CONFIG = 'flows: 12\n';
 
 const homeScreen = (): Record<string, UiNode> => ({
   home: screen(el({ role: 'container', identifier: 'home_root' })),
 });
 const home = () => new FakeAdapter(homeScreen(), 'home');
-/**
- * The home screen with a text of the app's on it: rendered, so a scroll_until on it strokes — the bare `home` is a
- * screen not yet rendered, which no stroke follows (ui-tree/miss.ts#awaitingRender).
- */
 const renderedHome = () => new FakeAdapter({ home: screen(el({ role: 'container', identifier: 'home_root' }), el({ role: 'text', label: 'Home' })) }, 'home');
 
 const frame = (tag: string): Buffer => Buffer.from(`frame:${tag}`);
 
-/** Successive screenshots come from a queue; the last one repeats. */
 function withFrames(fake: FakeAdapter, frames: Buffer[]): FakeAdapter {
   let i = 0;
   fake.screenshot = async () => {
@@ -196,9 +150,6 @@ function withFrames(fake: FakeAdapter, frames: Buffer[]): FakeAdapter {
 }
 
 describe('the server itself', () => {
-  // A sentinel, so this is the pass-through alone. That the ENTRY hands over
-  // package.json's version is tests/mcp/server.test.ts's, against the real
-  // process.
   it('reports the version it was built with in serverInfo', async () => {
     const { client } = await connect({}, '9.9.9-test');
     expect(client.getServerVersion()).toMatchObject({ name: 'averi', version: '9.9.9-test' });
@@ -211,10 +162,6 @@ describe('the server itself', () => {
     expect(TOOL_NAMES).toHaveLength(18);
   });
 
-  // The policy table (mcp/config-policy.ts#TOOL_CONFIG) declares what every
-  // config-reading tool reads. A tool given a `configPath` but missing from
-  // the table would choose its own loader; one in the table without the
-  // argument could not be pointed at a config.
   it('the tools that take a configPath are exactly the ones the config policy table declares', async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
@@ -276,7 +223,7 @@ describe('screenshot and ensure_state return a SETTLED frame', () => {
     const result = await call('screenshot', { platform: 'android' });
     expect(result.isError).toBe(false);
     expect(result.images).toEqual([frame('c')]);
-    expect(result.shape).toEqual([['image', 'image/png']]); // a settled frame comes alone: no note block
+    expect(result.shape).toEqual([['image', 'image/png']]);
     expect(fake.screenshots).toEqual([frame('a'), frame('b'), frame('c'), frame('c')]);
   });
 
@@ -287,7 +234,7 @@ describe('screenshot and ensure_state return a SETTLED frame', () => {
     expect(result.isError).toBe(false);
     expect(result.shape).toEqual([['text'], ['image', 'image/png']]);
     expect(result.text).toBe('⚠ frame: the screen did not settle: 6 captures, each different from the last, before the stability budget or the deadline ran out — an animation or live content; wait for it to finish or hide the live content and re-run — the last capture is returned as the best available');
-    expect(result.images).toEqual([frame('f')]); // 6 captures: the last one
+    expect(result.images).toEqual([frame('f')]);
   });
 
   it('ensure_state: the trace, the health line, and a settled image — not the first capture', async () => {
@@ -301,7 +248,7 @@ describe('screenshot and ensure_state return a SETTLED frame', () => {
     expect(result.isError).toBe(false);
     expect(result.text).toContain('appAlive: true');
     expect(result.images).toEqual([frame('c')]);
-    expect(result.shape).toEqual([['text'], ['image', 'image/png']]); // the report first, then the frame
+    expect(result.shape).toEqual([['text'], ['image', 'image/png']]);
     expect(fake.screenshots).toEqual([frame('a'), frame('b'), frame('c'), frame('c')]);
   });
 });
@@ -318,7 +265,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(result.shape).toEqual([['text']]);
   });
 
-  // verify takes `platforms`, the other two `platform`; each ignores the other's.
   it.each(['run_flow', 'ensure_state', 'verify'])('%s: the `environment` argument reaches the engine — the trace opens with it', async (tool) => {
     const { call } = await connect();
     const result = await call(tool, {
@@ -333,8 +279,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(result.text).toContain('environment staging');
   });
 
-  // The pre-flight (run/preflight.ts#preflight) through the
-  // protocol: each engine tool answers isError, naming the environment.
   it.each(['run_flow', 'ensure_state', 'verify'])('%s: an `environment` averi.yaml does not declare is an error naming it', async (tool) => {
     const { call, bound } = await connect();
     const result = await call(tool, {
@@ -347,7 +291,7 @@ describe('ensure_state and run_flow — the flow tools', () => {
     });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('Unknown environment "nope"');
-    expect(bound()).toEqual([]); // refused before any device
+    expect(bound()).toEqual([]);
   });
 
   it.each(['run_flow', 'ensure_state', 'verify'])('%s: a state or flow averi.yaml does not define is an error naming it, before any device', async (tool) => {
@@ -360,14 +304,12 @@ describe('ensure_state and run_flow — the flow tools', () => {
       configPath: await validConfig(),
     });
     expect(result.isError).toBe(true);
-    // run_flow names only its flow and ensure_state only its state; verify takes both, in one refusal.
     if (tool !== 'run_flow') expect(result.text).toContain('Unknown state "hom"');
     if (tool !== 'ensure_state') expect(result.text).toContain('Unknown flow "touch_hom"');
     expect(result.text).toContain('Nothing was run on a device.');
     expect(bound()).toEqual([]);
   });
 
-  // `required` + env (flow/tool-config.ts).
   it.each([
     ['run_flow', 'missing', async () => missing()],
     ['run_flow', 'invalid', invalidConfig],
@@ -393,12 +335,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(envReads()).toBe(1);
   });
 
-  /**
-   * The `⚠ clearState` line's running count is the SESSION's — the server's,
-   * shared by every tool that runs the engine. A module-global count would
-   * carry over from one server to the next, so a second server starting at 1
-   * is pinned.
-   */
   it('the clearState count belongs to the server: its three engine tools share it, both verify legs too, a second server starts at 1', async () => {
     const configPath = await file(
       'averi.yaml',
@@ -407,12 +343,10 @@ describe('ensure_state and run_flow — the flow tools', () => {
         'states:\n  wiped:\n    detect: { element: { id: login_root } }\n    reach: [wipe]\n',
       ) + '  wipe:\n    steps:\n      - launch: { clearState: true }\n',
     );
-    // A device whose wipe lands on the login screen, so `wiped` is reached by its one rung.
     resetLayout();
     const wipeable = () => {
       const fake = new FakeAdapter(
         {
-          // Rendered, not bare: a labeled control, so the ladder may run its destructive rung.
           home: screen(el({ role: 'container', identifier: 'home_root' }), el({ role: 'button', label: 'Settings' })),
           login: screen(el({ role: 'container', identifier: 'login_root' }), el({ role: 'button', label: 'Log in' })),
         },
@@ -433,7 +367,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(counts(ensured.text)).toEqual([1]);
     const flow = await first.call('run_flow', { platform: 'android', flow: 'wipe', configPath });
     expect(counts(flow.text)).toEqual([2]);
-    // Two legs, run concurrently: one wipe each, both counted in the one session.
     const verify = await first.call('verify', { platforms: ['android', 'ios'], flow: 'wipe', configPath });
     expect(counts(verify.text).sort()).toEqual([3, 4]);
 
@@ -442,8 +375,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(counts(fresh.text)).toEqual([1]);
   });
 
-  // launch_app wipes as a flow's launch step does: the one launch
-  // (flow/launch.ts) says so and counts the wipe for both.
   it('launch_app { clearState: true } is counted in the same session and replies with the flow\'s ⚠ clearState line', async () => {
     const configPath = await file('averi.yaml', VALID_CONFIG + '  wipe:\n    steps:\n      - launch: { clearState: true }\n');
     const { call } = await connect();
@@ -458,7 +389,6 @@ describe('ensure_state and run_flow — the flow tools', () => {
     expect(flow.text).toContain('(2 this session)');
     const again = await call('launch_app', { platform: 'ios', appId: 'md.bank.app', clearState: true, configPath });
     expect(again.text).toMatch(/\(3 this session\)$/);
-    // No wipe, no line, no count.
     const warm = await call('launch_app', { platform: 'android', appId: 'md.bank.app', clearState: false, configPath });
     expect(warm.text).toBe('Launched md.bank.app/.MainActivity on android');
     const last = await call('run_flow', { platform: 'android', flow: 'wipe', configPath });
@@ -504,8 +434,6 @@ describe('install_app — which build', () => {
     expect(installed).toEqual([]);
   });
 
-  // `required` (flow/tool-config.ts): without a path the config is the only
-  // source of the build, so neither a missing nor a broken one can be passed over.
   it.each([
     ['missing', async () => missing()],
     ['invalid', invalidConfig],
@@ -556,8 +484,6 @@ describe('launch_app — the entry activity', () => {
     expect(launches[0].activity).toBe('.ShareActivity');
   });
 
-  // A JSON `"__proto__"` key is an own key of the parsed arguments, which zod's record would leave out: the launch
-  // would go without the extra the caller sent. The key is refused naming its path instead, and nothing is launched.
   it('an intent extra keyed __proto__ is an argument error naming its path, and nothing is launched', async () => {
     const { call, fakes } = await connect();
     const extras = JSON.parse('{"__proto__": "v", "k": "w"}') as Record<string, string>;
@@ -575,10 +501,6 @@ describe('launch_app — the entry activity', () => {
     expect(launches).toEqual([{ appId: 'md.bank.app', clearState: undefined, activity: undefined, intent }]);
   });
 
-  // One rule for both ways of launching: what is pinned is that the adapter
-  // cannot tell the two callers apart, in any of the four cases — not what
-  // either hands over (the tests above and tests/flow/engine.test.ts "launch
-  // step" own that).
   it.each([
     ['neither', {}, '.MainActivity'],
     ['an activity', { activity: '.ShareActivity' }, '.ShareActivity'],
@@ -599,8 +521,6 @@ describe('launch_app — the entry activity', () => {
     expect(byTool).toEqual({ appId: 'md.bank.app', ...entry, activity });
   });
 
-  // What the adapter's launch says (AppHolder's `unknown` — iOS's foreground
-  // wait, adapters/ios-foreground.ts) reaches the reply.
   it("the launch's note reaches the reply as a ⚠ line; a launch with none replies with the one line", async () => {
     const ios = home();
     ios.launchDetail = '3 s after launching md.bank.app, the UI tree was still the app labelled "Contacts"';
@@ -621,8 +541,6 @@ describe('launch_app — the entry activity', () => {
     expect(result.text).toBe(`Launched md.bank.app on ios\n⚠ ${ios.launchDetail}`);
   });
 
-  // D49a: open_deep_link hands the iOS adapter the project's app — a link to its own scheme waits until it
-  // is in front (adapters/ios.ts#openDeepLink) — and the adapter's note reaches the reply as launch_app's does.
   it("open_deep_link on ios hands the adapter averi.yaml's bundle id, and the link's note reaches the reply as its ⚠ line", async () => {
     const ios = home();
     ios.deepLinkAnswer = { holder: 'unknown', wait: 'not-asked', app: 'md.bank.app' };
@@ -659,8 +577,6 @@ describe('launch_app — the entry activity', () => {
     expect(launches[0].activity).toBeUndefined();
   });
 
-  // A catch-all launching here without the activity would start — on a debug
-  // build bundling LeakCanary — the wrong app, silently.
   it('android, nothing named, an INVALID averi.yaml → an error naming the file, nothing launched, no device bound', async () => {
     const { call, fakes, bound } = await connect();
     const configPath = await invalidConfig();
@@ -671,8 +587,6 @@ describe('launch_app — the entry activity', () => {
     expect(bound()).toEqual([]);
   });
 
-  // The same broken file beside a call that would use nothing from it: not read. (iOS reads it for the tree source,
-  // D41 — its own describe below.)
   it.each([
     ['android, an activity named', 'android', { activity: '.ShareActivity' }],
     ['android, an intent given', 'android', { intent: { action: 'android.intent.action.SEND' } }],
@@ -695,13 +609,6 @@ describe('launch_app — the entry activity', () => {
   });
 });
 
-// docs/bugs/2026-10-07-ios-fill-empty-value-fails-in-idb.md: `text: ""` is a
-// legal call on both of the tool's paths — with a selector it is a clear
-// alone or a focus without typing; without one it is a no-op — and the
-// handler hands the "" to the adapter on both, which is why the guard lives
-// in IosAdapter.typeText (idb refuses `ui text ''`) and not in fillField:
-// a fill-only skip would have left the selector-less path throwing idb's
-// bare error. Pinned here: the response, and that "" reaches the adapter.
 describe('what a failed host command replies (D70, D65; ADR 0043): the tools quote the error, no tool words it', () => {
   it('type_text: a crash, its one line, no frame, no home, no typed text', async () => {
     const ios = home();
@@ -768,14 +675,11 @@ describe('type_text with an empty text', () => {
     expect(result.text).toBe('Filled id:amount_input (0 characters, cleared 4 characters first)');
     expect(fake.taps).toEqual(['amount_input']);
     expect(fake.deletes).toEqual([4]);
-    expect(fake.typed).toEqual(['']); // deliberate: the "" reaches the adapter, whose contract makes it a no-op — fillField adds no second guard
-    expect(fake.focused?.value ?? '').toBe(''); // the fake appends the "" to a cleared (null) field: nothing held
+    expect(fake.typed).toEqual(['']);
+    expect(fake.focused?.value ?? '').toBe('');
   });
 });
 
-// docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md:
-// the measured reply was `Filled text:"IBAN*" (22 characters, cleared first)`
-// with nothing cleared and nothing typed.
 describe('type_text on the measured iOS idb floating label (2026-10-08)', () => {
   it('a floated label: "Typed … — NOT verified", no "cleared", and a ⚠ line naming the input', async () => {
     const fake = idbFloatingLabelFake('IBAN*', 'XX12345');
@@ -816,10 +720,6 @@ describe('type_text on the measured iOS idb floating label (2026-10-08)', () => 
     expect(result.text).toBe('Filled role:textfield value:"XX12345" (22 characters, cleared 7 characters first)');
   });
 
-  // iOS device check (2026-10-08, re-run at e9e6509): the screen's id set
-  // changed during typing (`iban_input_error` went, `iban_notice` came), the
-  // identity fallback rightly refused, and the reply blamed the textfield
-  // for exposing no value although it held the typed text.
   it('the screen changes while typing: "the field could not be found again", not "exposes no value", and no ⚠', async () => {
     const fake = idbFloatingLabelFake('IBAN*', 'XX12345');
     const children = () => fake.live().children;
@@ -844,9 +744,6 @@ describe('type_text on the measured iOS idb floating label (2026-10-08)', () => 
   });
 });
 
-// interact/type-text.ts: the device check saw the tool's selector tap go out
-// before the Android adapter refused a tab. The refusal comes first, on both
-// platforms, with or without a selector.
 describe('type_text refuses a control character before anything is sent', () => {
   const form = () => new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'amount_input', value: '2.50' })) }, 'form');
 
@@ -859,7 +756,7 @@ describe('type_text refuses a control character before anything is sent', () => 
       expect(result.isError).toBe(true);
       expect(result.text).toContain('cannot type U+0009');
       expect(result.text).toContain('there is no tab key');
-      expect(result.text).not.toContain("pressKey('enter')"); // ENTER is a newline's and a return's remedy only
+      expect(result.text).not.toContain("pressKey('enter')");
       expect(fake.taps).toEqual([]);
       expect(fake.deletes).toEqual([]);
       expect(fake.typed).toEqual([]);
@@ -877,8 +774,6 @@ describe('type_text refuses a control character before anything is sent', () => 
   }
 });
 
-// D43a (docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md): a character the adapter
-// cannot type is refused where a control character is — before the selector's tap, the clear, or any typing.
 describe('type_text refuses a character the adapter cannot type before anything is sent', () => {
   const form = () => new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'amount_input', value: '2.50' })) }, 'form');
 
@@ -909,8 +804,6 @@ describe('type_text refuses a character the adapter cannot type before anything 
   }
 });
 
-// D43 (ADR 0037's D43 amendment): an iOS adapter over WDA's source declares WDA_TYPEABLE — type_text types `Šťastný` and
-// `O’Brien` there, with and without a selector; over idb's source the refusal stays, naming the WDA tree source.
 describe('type_text with non-ASCII on iOS: typed over WDA\'s set, refused over idb\'s with the remedy', () => {
   const form = () => {
     const fake = new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'amount_input', value: '' })) }, 'form');
@@ -971,16 +864,8 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(bound).toEqual([]);
   });
 
-  // 2026-10-06 (docs/bugs/2026-10-06-ui-snapshot-empty-right-after-launch.md):
-  // `ui_snapshot { filter: role:button }` 2 s after launch_app returned `[]`
-  // on a PIN screen with ten buttons. The array stays as it was — a parser
-  // reading the first text block sees exactly what it saw before — and a
-  // no-match or a bare tree gains a SECOND text block, the screenshot
-  // tool's unsettled-note mechanism. The wording's rule is pinned in
-  // tool-text.test.ts against the real tree-source shapes; here: the blocks.
   const pin = () =>
     new FakeAdapter({ pin: screen(el({ role: 'button', label: 'Forgot PIN?' }), el({ role: 'text', label: 'Enter your PIN' })) }, 'pin');
-  /** idb for an app with no accessible elements yet: the synthetic root alone. */
   const launching = () => new FakeAdapter({ launching: node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 } }) }, 'launching');
 
   it('ui_snapshot: a filter that matches returns the array ALONE, byte-identical to before', async () => {
@@ -1030,8 +915,7 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
   });
 
   describe("ui_snapshot prints an input's reading masked in part as bullets, its length kept (ADR 0043, A157)", () => {
-    // Android's show-the-last-character password field: the value `•••••t`, and the same text as the label of an
-    // EditText with no content-desc (android-tree-dialect.ts#normalizeNode).
+    // Android's show-the-last-character password field.
     const field = (over: Partial<UiNode>) => node({ role: 'textfield', label: '•••••t', value: '•••••t', rect: { x: 0, y: 100, width: 1080, height: 120 }, ...over });
     const read = async (tree: UiNode, filter?: string) => {
       const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
@@ -1072,8 +956,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
   });
 
   describe("ui_snapshot prints a secure input's reading with no bullet as bullets, and says so beneath (ADR 0043, A189)", () => {
-    // The lab's views-password-reveal (A163): a hidden Material password field is dumped `password="true"` over its
-    // plain text, and an empty one over its hint; neither has a content-desc, so the label repeats the text.
     const rect = { x: 0, y: 100, width: 1080, height: 120 };
     const field = (identifier: string, text: string, secure: boolean) => node({ role: 'textfield', identifier, label: text, value: text, secure, rect });
     const tree = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [field('hidden', 'Secret42', true), field('empty', 'Password', true), field('shown', 'Secret42', false)] });
@@ -1181,10 +1063,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(empty.texts[1]).toMatch(/^⚠ The tree is bare: 1 node, nothing of the app's/);
   });
 
-  // docs/bugs/2026-10-06-ios-idb-empty-tree-persists-on-pin-screen.md: idb's
-  // stuck 0×0 tree is a read error at the source, so ui_snapshot does not
-  // show it as a bare `[]` — the call fails, carrying the cause and the
-  // advice.
   it('ui_snapshot: an idb read that returns no tree (IdbEmptyTreeError) is an error result naming the cause and the way out', async () => {
     const stuck = new FakeAdapter({}, 'none');
     stuck.uiTree = async () => {
@@ -1198,9 +1076,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(result.text).toContain('app.ios.treeSource: wda');
   });
 
-  // D21 (2026-10-31): idb's wedged accessibility service ("named no frontmost application") lasts until a reboot. A
-  // tap on it fails on its first read — not after its budget — and the reply carries the cure, the bound UDID in it.
-  // Both pins are bounded to the one read (D38, tests/helpers/terminal-read.ts).
   it('tap: idb\'s wedged accessibility service (IdbNoFrontmostError) fails on the first read, the reply naming the reboot', async () => {
     const wedged = new FakeAdapter({}, 'none');
     let reads = 0;
@@ -1217,8 +1092,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(result.text).toContain('app.ios.treeSource: wda');
   });
 
-  // D21: the `assert` tool is one of the two callers that ask for a FAILING result on a read no wait
-  // cures (persistentRead: 'fail'): the reply is the assert's FAIL line with the error's message, after one read.
   it('assert: idb\'s wedged accessibility service fails the assert after one read — a result, not an error', async () => {
     const wedged = new FakeAdapter({}, 'none');
     let reads = 0;
@@ -1234,12 +1107,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(result.text).toContain("idb cannot read the UI tree: the simulator's accessibility service named no frontmost application");
   });
 
-  // docs/plans/2026-10-08-round3-phase2-device-check.md, finding 5:
-  // ui_snapshot is the one-shot read that asks the adapter to wait out a launch
-  // transient — Android's null root, iOS idb's empty tree — so it must pass
-  // `settle: true`; the retry itself is the adapter's
-  // (tests/adapters/ios.test.ts, tests/adapters/android.test.ts). Both
-  // platforms, since the handler does not branch.
   it.each(['android', 'ios'] as const)('ui_snapshot on %s reads the tree with settle: true — the one-shot caller of the adapter\'s transient retry', async (platform) => {
     const seen: ({ settle?: boolean } | undefined)[] = [];
     const recording = home();
@@ -1262,12 +1129,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(JSON.parse(result.texts[0])).toMatchObject({ role: 'container', children: [{ label: 'Forgot PIN?' }, { label: 'Enter your PIN' }] });
   });
 
-  /**
-   * The same policy for every tool in the group, not only ui_snapshot: each
-   * declares it in mcp/config-policy.ts#TOOL_CONFIG and reads through the one
-   * loader. `assert` is in the iOS half only — on android it reads averi.yaml
-   * for its health line (its own describe).
-   */
   const TREE_CALLS: Record<string, Record<string, unknown>> = {
     ui_snapshot: { filter: 'id:home_root' },
     tap: { selector: 'id:home_root' },
@@ -1318,7 +1179,6 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(bound).toEqual([{ platform: 'ios', deviceId: 'ios-1', treeSource: 'wda' }]);
   });
 
-  // Reading no config, coordinates would stroke on another adapter than a direction in a wda project (D41).
   it('ios swipe: a direction and coordinates alike go through the configured source', async () => {
     const harness = await connect();
     const configPath = await file('averi.yaml', 'app:\n  ios: { bundleId: md.bank.app, treeSource: wda }\n');
@@ -1329,16 +1189,8 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
   });
 });
 
-/**
- * D41: one adapter per simulator and configured tree source, for EVERY tool. Asking the registry without a kind, the
- * eight tools below would be served in a `treeSource: wda` project by a second adapter — launch_app's foreground wait
- * and terminate_app's front-app memory on the wrong adapter, a screenshot from another source than assert's frames, a
- * coordinate swipe stroked on another adapter than a direction swipe. Each reads the project's tree source like the
- * tree tools (ADR 0032, amendment D41).
- */
 describe('every tool gets the project\'s adapter — one per simulator and configured tree source (D41)', () => {
   const WDA_PROJECT = 'app:\n  ios: { bundleId: md.bank.app, treeSource: wda }\n';
-  /** D41's eight tools: what an iOS call of each needs, and an Android one where it differs. */
   interface DeviceCall {
     tool: string;
     label: string;
@@ -1366,17 +1218,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     expect(harness.bound()).toEqual([{ platform: 'ios', deviceId: 'ios-1', treeSource: 'wda' }]);
   });
 
-  /**
-   * EVERY tool that resolves a device — the policy table's tools, which tests below pin to be exactly the ones whose
-   * schema takes a `configPath` — keyed by the table, so a tool added to it fails to typecheck here until it has a
-   * call. Each is called in one wda project; the registry must have bound ONE adapter, of the project's kind, and
-   * nothing else. This is the D41 invariant's guard, by behaviour (A30): a handler that resolves its device with the
-   * WRONG kind — a `registry.get` with another kind, an aliased registry, a lazy resolver handed the wrong config —
-   * binds a non-wda adapter here. A second get of the SAME kind is the registry's cached adapter and is not seen: it is
-   * also not a D41 violation. One call per tool takes one branch of it: `swipe` is called twice, by direction (it
-   * reads the tree) and by coordinates (D41's eighth tool); the other branches (tap and type_text with or without a
-   * selector, install_app without a path) resolve through the same call (ADR 0032, amendment A30).
-   */
   const EVERY_DEVICE_CALL: Record<keyof typeof TOOL_CONFIG, Record<string, unknown>> = {
     install_app: { platform: 'ios', path: '/builds/Bank.app' },
     launch_app: { platform: 'ios', appId: 'md.bank.app' },
@@ -1410,7 +1251,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
   });
 
   it('ios without a project config: one auto adapter, shared by the tree tools and the rest', async () => {
-    // `missing()` stands in for the default ./averi.yaml: the server's working directory is the repo, not a test's own.
     const harness = await connect();
     for (const { tool, label, args } of DEVICE_CALLS) {
       expect((await harness.call(tool, { platform: 'ios', configPath: missing(), ...args })).isError, label).toBe(false);
@@ -1419,11 +1259,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     expect(harness.bound()).toEqual([{ platform: 'ios', deviceId: 'ios-1', treeSource: 'auto' }]);
   });
 
-  /**
-   * A41a: an adapter under `treeSource: auto` whose WebDriverAgent did not come up says so (DeviceAdapter.fallback) on
-   * every reply that claims what it read — a tap or fill on a selector, a scroll_until, an assert, a flow, an ensure, a
-   * verify — as one `⚠` line after it, and on no other reply.
-   */
   const CLAIMING = new Set(['tap', 'scroll_until', 'assert', 'ensure_state', 'run_flow', 'verify']);
   it.each([...EVERY_CASE, ['type_text (fill)', 'type_text', { platform: 'ios', text: 'a', selector: 'id:home_root' }] as [string, string, Record<string, unknown>]])(
     'ios %s: the claim note of an auto adapter fallen back to idb is the reply\'s last line exactly when the reply claims a read',
@@ -1445,7 +1280,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     ['run_flow', { platform: 'ios', flow: 'tap_then_miss' }],
     ['ensure_state', { platform: 'ios', state: 'missed' }],
   ] as const)('ios %s: an engine run that throws after a claimed tap carries the claim note on its error, once (A41a review M1)', async (tool, args) => {
-    // Rendered, not bare (a labelled control): the ensure's ladder judges the screen at once, with no second look.
     const rendered = new FakeAdapter({ home: screen(el({ role: 'container', identifier: 'home_root' }), el({ role: 'button', label: 'Settings' })) }, 'home');
     const ios = Object.assign(rendered, { fallback: { note: 'read through idb: the note' } });
     const harness = await connect({ android: home(), ios });
@@ -1456,9 +1290,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     expect(result.text.split('read through idb: the note'), result.text).toHaveLength(2);
   });
 
-  // A flow's `fill:` of a value the fallen-back adapter cannot type is refused WITH the note (its set's own,
-  // adapters/typeable.ts#Typeable.note, as AutoTreeSource.typeable's); the FlowError, the run's error and verify's reply
-  // must not add it again.
   const FILL_WDA_ONLY = `${VALID_CONFIG.replace('states:\n', 'states:\n  filled:\n    detect: { element: { id: nowhere } }\n    reach: [fill_wda_only]\n')}  fill_wda_only:\n    steps:\n      - tap: { id: home_root }\n      - fill: { id: home_root, value: "Šťastný" }\n`;
 
   it.each([
@@ -1509,8 +1340,6 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     expect(harness.bound()).toEqual([]);
   });
 
-  // Android has no tree source: these tools read nothing there, so a broken file beside them is not their business.
-  // launch_app is left out: with nothing named it reads the activity fallback (its own describe).
   it.each(DEVICE_CALLS.filter((c) => c.tool !== 'launch_app'))('android $label: an INVALID averi.yaml is not read at all', async ({ tool, args, androidArgs }) => {
     const harness = await connect();
     const configPath = await invalidConfig();
@@ -1521,16 +1350,7 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
   });
 });
 
-/**
- * Stage B: the tap and type_text tools hand averi.yaml's
- * `app.ios.keyboardDismiss` to the keyboard guard (flow/tool-config.ts#
- * iosToolSettings over the call's one read, which also gives the tree
- * source). The measured iOS login in points: `login_submit` under the band
- * the WDA source marks, the title above it; the fake plays the app (K5b: a
- * tap on the title hides the keyboard).
- */
 describe('tap / type_text pass app.ios.keyboardDismiss to the guard', () => {
-  /** The password field under the band, so type_text's focus tap is the guarded one. */
   const iosLogin = (hides = true) => iosLoginFake({ password: { x: 90, y: 600, width: 222, height: 20 }, onTap: hides ? hidesKeyboardOn('login_title') : undefined });
   const CONFIGURED = 'app:\n  ios: { bundleId: md.bank.app, treeSource: wda, keyboardDismiss: [{ tap: { id: login_title } }, { accessory: true }] }\n';
 
@@ -1570,7 +1390,7 @@ describe('tap / type_text pass app.ios.keyboardDismiss to the guard', () => {
     expect(result.text).toBe('Filled id:login_password (6 characters) (the soft keyboard covered id:login_password; hidden by tapping id:"login_title" before tapping)');
     expect(fake.taps).toEqual(['login_title', 'login_password']);
     expect(fake.typed).toEqual(['secret']);
-    expect(fake.keys).toEqual([]); // nothing dismissed AFTER typing: the tool has no dismissKeyboard
+    expect(fake.keys).toEqual([]);
   });
 
   it('android: the config is not read for the dismissals either — a present-but-invalid averi.yaml does not break an android tap, and the file is not read at all', async () => {
@@ -1584,11 +1404,6 @@ describe('tap / type_text pass app.ios.keyboardDismiss to the guard', () => {
     expect(configReads(configPath)).toBe(0);
   });
 
-  /**
-   * K3: the tree source and the dismissals come from ONE load per call. The
-   * loader's inert-note memo would hide a second load on stderr, which is why
-   * this counts reads of the file itself.
-   */
   it('tap and type_text read averi.yaml ONCE per call: the tree source and the dismissals come from one load', async () => {
     const fake = iosLogin();
     const { call } = await connect({ ios: fake });
@@ -1623,8 +1438,6 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     expect(result.text).toBe(`${bare.text}\nappAlive: true`);
   });
 
-  // One broken file, one verdict on both platforms: a catch-all that dropped the health line would pass the android
-  // call while the ios call failed.
   it.each(['android', 'ios'] as const)('%s: an INVALID averi.yaml fails the call naming the file, before a device is bound', async (platform) => {
     const configPath = await invalidConfig();
     const result = await run(configPath, platform);
@@ -1633,8 +1446,6 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     expect(result.bound).toEqual([]);
   });
 
-  // Device check (2026-10-08): a YAML SYNTAX error surfaced as the parser's
-  // bare message, naming no file.
   it('android: an averi.yaml that is not even YAML → an error naming the file, before a device is bound', async () => {
     const configPath = await file('averi.yaml', 'app: {}\nflows: { f:\n  steps:\n    - tap: x\n}\n');
     const result = await run(configPath);
@@ -1644,9 +1455,6 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     expect(result.bound).toEqual([]);
   });
 
-  // Only a MISSING file means "no averi.yaml". A path the
-  // file cannot be read from for another reason (here a directory) fails the
-  // call, naming the file.
   it('android: a configPath that is a directory → an error (EISDIR) naming it, before a device is bound', async () => {
     const configPath = join(dir, 'averi.yaml');
     await mkdir(configPath);
@@ -1656,9 +1464,6 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     expect(result.bound).toEqual([]);
   });
 
-  // The ios call needs averi.yaml twice — the tree source and the health
-  // line — and reads it once, without .env.averi, which the health line has
-  // no use for.
   it.each(['android', 'ios'] as const)('%s: averi.yaml is read ONCE per call, and .env.averi not at all', async (platform) => {
     const configPath = await file('averi.yaml', `${VALID_CONFIG.replace('ios:     { bundleId: md.bank.app }', 'ios:     { bundleId: md.bank.app, treeSource: wda }')}`);
     await file('.env.averi', 'AVERI_TOOLS_TEST=1\n');
@@ -1668,15 +1473,10 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     expect(result.text).toContain('appAlive: true');
     expect(configReads(configPath)).toBe(1);
     expect(envReads()).toBe(0);
-    // ...and that one read served the tree source too.
     expect(result.bound).toEqual([{ platform, deviceId: `${platform}-1`, treeSource: platform === 'ios' ? 'wda' : undefined }]);
   });
 });
 
-/**
- * A19: a duration is one schema (util/duration.ts#durationSchema), so a `timeout` parseDuration cannot read is refused
- * where the arguments are parsed — not thrown mid-poll, after a device was bound — in every assert kind that takes one.
- */
 describe('a duration that does not parse is refused at parse, before a device is bound (A19)', () => {
   it.each([
     ['element', { element: { id: 'home_root' }, timeout: '5 sec' }],
@@ -1688,7 +1488,6 @@ describe('a duration that does not parse is refused at parse, before a device is
     const { call, bound } = await connect();
     const result = await call('assert', { platform: 'android', asserts: [{ element: { id: 'home_root' } }, bad], configPath: missing() });
     expect(result.isError).toBe(true);
-    // The SDK's refusal quotes zod's issues as JSON, so the string's quotes arrive escaped.
     expect(result.text).toMatch(/Invalid duration (?:\\"5 sec\\"|-1) — use e\.g\. 500ms, 15s, 2m/);
     expect(bound()).toEqual([]);
   });
@@ -1704,14 +1503,6 @@ describe('a duration that does not parse is refused at parse, before a device is
   });
 });
 
-/**
- * A regex field that does not compile is refused with the arguments it
- * came in — or with averi.yaml, at load — and never reaches a device.
- * Unchecked, an element assert's bad `match` would throw out of the poll
- * mid-batch, an ocr assert's poll its whole 12 s budget as "OCR failed", a
- * flow's load clean and fail mid-run, and get_logs' grep throw after the logs
- * were pulled.
- */
 describe('a regex that does not compile is refused at parse, before a device is bound', () => {
   it.each([
     ['element match', { element: { id: 'home_root' }, match: '(' }],
@@ -1751,8 +1542,6 @@ describe('a regex that does not compile is refused at parse, before a device is 
   });
 });
 
-// A91: the adapter is asked for the last N seconds, never a start the host clock computed — on Android the device
-// counts back on its own clock (adapters/android.ts#AndroidAdapter.logs).
 describe('get_logs asks the adapter for a duration', () => {
   it('sinceSeconds as given, 60 by default, whatever the host clock says', async () => {
     useVirtualTime();
@@ -1769,18 +1558,11 @@ describe('get_logs asks the adapter for a duration', () => {
   });
 });
 
-/**
- * A87: what the arguments alone show is wrong is refused before the handler's `serve` — no averi.yaml read, no device
- * listed or bound, no tree read. A selector that does not parse (its grammar, or a `~` regex that does not compile) is
- * refused by the schema (ui-tree/selectors.ts#selectorString); a combination or a sign the raw shape cannot say, by
- * the handler's first lines.
- */
 describe('arguments that cannot be served are refused before anything is read or bound', () => {
   const refusedUnread = async (name: string, args: Record<string, unknown>, says: string | RegExp) => {
     const { call, factoryCalls, fakes } = await connect();
     const configPath = await validConfig();
     reads.paths.length = 0;
-    // iOS: every one of these tools reads averi.yaml there (its tree source), so no read of it shows the refusal came first.
     const result = await call(name, { platform: 'ios', ...args, configPath });
     expect(result.isError, result.text).toBe(true);
     expect(result.text).toMatch(says);
@@ -1790,7 +1572,6 @@ describe('arguments that cannot be served are refused before anything is read or
     expect(fakes.ios!.swipes).toEqual([]);
   };
   const BAD_REGEX = 'role:button label~"Pay ("';
-  /** A schema refusal as the SDK replies it: zod's issues as JSON (the message's quotes escaped), the field its path. */
   const schemaRefusal = (field: string, message: string) =>
     new RegExp(`${escapeRegExp(JSON.stringify(message).slice(1, -1))}",\\s*"path": \\[\\s*"${field}"`);
 
@@ -1862,9 +1643,6 @@ describe('scroll_until', () => {
   it('timeoutMs is plain milliseconds, passed through: the timeout error quotes it', async () => {
     const { call, fakes } = await connect();
     const fake = fakes.android!;
-    // A screen that changes on every swipe (a ticking label): a static one
-    // fails after 2 swipes that change nothing (the whole-tree exhaustion),
-    // before any timeout — this test is about the timeout.
     const read = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       const tree = await read();
@@ -1874,23 +1652,18 @@ describe('scroll_until', () => {
       platform: 'android',
       selector: 'id:never_there',
       timeoutMs: 7,
-      // Out of reach in 7 ms (each mocked settle delay still yields a ≥1 ms
-      // macrotask), yet finite: a handler that dropped or rescaled timeoutMs
-      // ends at "after 200 swipes (maxSwipes)" and fails the assertion below
-      // with a readable diff, instead of looping into the test timeout.
+      // Out of reach in 7 ms, yet finite: a handler that dropped timeoutMs then fails the assertion instead of hanging
+      // the test.
       maxSwipes: 200,
       configPath: missing(),
     });
     expect(result.isError).toBe(true);
     expect(result.text).toMatch(/failed after \d+ms \(timeout 7ms; \d+ swipes? sent; \d+ tree reads? took \d+ms/);
-    // The settle delays between swipes were recorded, not waited on.
     expect(fake.swipes.length).toBeLessThan(200);
     expect(sleeps.length).toBe(fake.swipes.length);
     expect(new Set(sleeps)).toEqual(new Set([400]));
   });
 
-  // A19: the flow step's `timeout:` refuses a negative budget at load (durationSchema); the tool's timeoutMs refuses it
-  // at parse too, before a device is bound. (Infinity cannot cross JSON; `.finite()` holds it for any other caller.)
   it('a negative timeoutMs is refused at parse, nothing bound', async () => {
     const { call, bound } = await connect();
     const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: -1, configPath: missing() });
@@ -1900,7 +1673,6 @@ describe('scroll_until', () => {
     expect(bound()).toEqual([]);
   });
 
-  // A99: past 2³¹−1 ms is no duration (util/duration.ts#MAX_DURATION_MS), at parse as at load; 2³¹−1 itself passes.
   it('a timeoutMs past 2³¹−1 ms is refused at parse, nothing bound', async () => {
     const { call, bound } = await connect({ android: renderedHome() });
     const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 2 ** 31, configPath: missing() });
@@ -1913,8 +1685,6 @@ describe('scroll_until', () => {
   });
 });
 
-// A165's review (M2): scroll_until quotes a failed read on one line in its sentence; the read error's later lines are
-// said once, on a `↳ read error` line beneath it (ui-tree/miss.ts#withReadAdvice).
 describe('scroll_until on reads that fail with advice beneath their first line', () => {
   it('says the advice once, on a `↳ read error` line after its sentence', async () => {
     const { call, fakes } = await connect();
@@ -1972,7 +1742,7 @@ describe('scroll_until within (D78) — a selector or a rect, passed through; a 
 describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', () => {
   it('direction swipes the finger over the device screen, as a flow swipe: step does, and the reply gives the stroke', async () => {
     const { call, fakes } = await connect();
-    fakes.android!.viewportSize = { width: 1080, height: 2400 }; // the panel, not the 1000x2000 tree root
+    fakes.android!.viewportSize = { width: 1080, height: 2400 };
     const result = await call('swipe', { platform: 'android', direction: 'up' });
     expect(result.isError).toBe(false);
     expect(fakes.android!.swipes).toEqual([{ from: { x: 540, y: 1920 }, to: { x: 540, y: 480 } }]);
@@ -2014,7 +1784,6 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
     expect(fakes.ios!.swipes).toEqual([{ from: { x: 201, y: 860 }, to: { x: 201, y: 400 } }]);
     expect(zone.text).toBe("Swiped (201,860) → (201,400)\n⚠ the start (201,860) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
     expect((await call('swipe', { platform: 'ios', fromX: 201, fromY: 800, toX: 201, toY: 400 })).text).toBe('Swiped (201,800) → (201,400)');
-    // Held sideways, a coordinate past the upright width says so (A219).
     fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     expect((await call('swipe', { platform: 'ios', fromX: 437, fromY: 390, toX: 437, toY: 200 })).text).toContain('(y ≥ 382)');
     fakes.android!.viewportSize = { width: 402, height: 874, gestureBand: { upright: 840, sideways: 382 } };
@@ -2035,7 +1804,7 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
       "Swiped (1040,1150) → (760,1150)\n⚠ the start (1040,1150) lies in Android's right side gesture inset (x ≥ 998) and the drag moves inward, which Android takes as the back gesture",
     );
     expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1400, toX: 40, toY: 900 })).text).toBe('Swiped (40,1400) → (40,900)');
-    fakes.android!.sideGestureInsets = async () => undefined; // no candidate, or a turned display / 3-button navigation
+    fakes.android!.sideGestureInsets = async () => undefined;
     expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1150, toX: 320, toY: 1150 })).text).toBe('Swiped (40,1150) → (320,1150)');
   });
 
@@ -2080,12 +1849,9 @@ describe('verify', () => {
     });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('no-such-contract.json');
-    expect(harness.factoryCalls).toEqual([]); // not even a device probe
+    expect(harness.factoryCalls).toEqual([]);
   });
 
-  // A bad field VALUE is the same class of mistake as a typo'd path:
-  // unchecked, it would cost both legs before it surfaced as `FAILED:` in the
-  // color table. The handler only delegates; what an MCP client sees is pinned.
   it('a contract with an invalid colour field is refused, naming the field, before any device is touched', async () => {
     const harness = await connect();
     const { android, ios } = harness.fakes;
@@ -2095,12 +1861,11 @@ describe('verify', () => {
     );
     const result = await harness.call('verify', { configPath: await validConfig(), contract });
     expect(result.isError).toBe(true);
-    // Names the file as the user passed it, like a parse error does.
     expect(result.text).toContain(`the layout contract ${contract} has 1 invalid field`);
     expect(result.text).toContain("color parity: anchor home_root: 'bg' value '#white' is neither #RRGGBB(AA) nor");
     expect(result.text).toContain('Fix the contract and re-run; nothing was run on a device.');
     expect(result.images).toEqual([]);
-    expect(harness.factoryCalls).toEqual([]); // not even a device probe
+    expect(harness.factoryCalls).toEqual([]);
     expect([android!.screenshots.length, ios!.screenshots.length]).toEqual([0, 0]);
   });
 
@@ -2122,8 +1887,6 @@ describe('verify', () => {
     const harness = await connect();
     harness.fakes.android!.nextScreenshot = frame('android');
     harness.fakes.ios!.nextScreenshot = frame('ios');
-    // Input order reversed on purpose: the tool description promises the
-    // legs — sections and images — android first regardless.
     const result = await harness.call('verify', { platforms: ['ios', 'android'], configPath: await validConfig() });
     expect(result.isError).toBe(false);
     expect(result.shape).toEqual([['text'], ['image', 'image/png'], ['image', 'image/png']]);
@@ -2135,7 +1898,6 @@ describe('verify', () => {
 
 describe('tap and type_text under the Android soft keyboard', () => {
   const KEYBOARD = { x: 0, y: 1285, width: 1080, height: 935 };
-  /** The measured login screen (see tests/interact/keyboard-window.test.ts); back hides the keyboard and the button moves down. */
   function loginFake() {
     const submit = nodeAt('button', 'login_submit', { x: 99, y: 1400, width: 300, height: 132 });
     const otp = nodeAt('textfield', 'login_otp', { x: 99, y: 1600, width: 882, height: 132 });
@@ -2158,7 +1920,6 @@ describe('tap and type_text under the Android soft keyboard', () => {
     expect(fake.tapPoints).toEqual([{ x: 249, y: 1766 }]);
   });
 
-  // D66: the mark read is the node the guard hands back after hiding the keyboard, not the first look's.
   it('tap under the keyboard: the node found again after back carries the mark → the ⚠ line, tapped at the re-resolved point', async () => {
     const fake = loginFake();
     fake.onKey = (key, self) => {
@@ -2185,7 +1946,6 @@ describe('tap and type_text under the Android soft keyboard', () => {
     expect(result.text).toBe('Tapped id:login_submit (the soft keyboard covered id:login_submit; hidden before tapping)');
   });
 
-  // D66: the handler hands the tapped node's mark to the reply (tool-text.ts#tapText); the tap is sent either way.
   it('tap by selector on a node marked disabled: tapped all the same, the reply\'s ⚠ line says the tree marks it so', async () => {
     const fake = new FakeAdapter({ s: screen(node({ role: 'button', identifier: 'go', rect: { x: 100, y: 200, width: 40, height: 20 }, disabled: true })) }, 's');
     const { call } = await connect({ android: fake });
@@ -2253,13 +2013,6 @@ describe('tap and type_text under the Android soft keyboard', () => {
   });
 });
 
-/**
- * A dead device's capture fails the `screenshot` tool: unrefused, `adb
- * exec-out screencap -p` exiting 0 with nothing would come back as a SETTLED
- * 0-byte image with no note. The adapter refuses it, naming its device and
- * command (adapters/screenshot-bytes.ts); the capture refuses an adapter that
- * returns 0 bytes anyway.
- */
 describe('screenshot: an empty capture is an error, not an image', () => {
   it('the adapter\'s refusal reaches the agent as isError, with no image', async () => {
     const fake = home();
@@ -2283,7 +2036,6 @@ describe('screenshot: an empty capture is an error, not an image', () => {
   });
 });
 
-/** ensure_state and verify after a refused final capture: the report stands, no image block (run/run-reply.ts#finalFrame). */
 describe('ensure_state and verify: a refused final screenshot is a ⚠ line, not an image or an error', () => {
   const refusing = () => {
     const fake = home();
@@ -2312,10 +2064,6 @@ describe('ensure_state and verify: a refused final screenshot is a ⚠ line, not
   });
 });
 
-/**
- * The assert tool on a device whose capture is refused: that assert fails closed, the rest is evaluated
- * (pixel-poll.ts's header).
- */
 describe('assert: a refused capture is one failed assert, not a failed call', () => {
   it('the color assert FAILs with the transport message; the element assert beside it PASSes', async () => {
     const fake = home();
@@ -2334,15 +2082,12 @@ describe('assert: a refused capture is one failed assert, not a failed call', ()
   });
 });
 
-// D35 → L5 (ADR 0040): the tools pin no settle cadence, so an idb-wired adapter's fact (300) is the settle's, while
-// type_text's value poll keeps its own 400 (fill.ts#DEFAULT_VALUE_POLL_MS). On virtual time: a fake read costs 0 ms.
 describe('tap and type_text settle at the adapter\'s cadence (ADR 0040)', () => {
   beforeEach(() => {
     useVirtualTime();
   });
   afterEach(() => vi.useRealTimers());
 
-  /** An iOS fake as the registry wires IosAdapter over IdbTreeSource: no oracle, the source's 300 as its fact. */
   const idbWired = () => {
     resetLayout();
     const fake = new FakeAdapter(
@@ -2371,13 +2116,10 @@ describe('tap and type_text settle at the adapter\'s cadence (ADR 0040)', () => 
     const result = await call('type_text', { platform: 'ios', selector: 'id:amount', text: 'abc', configPath: missing() });
     expect(result.isError).toBe(false);
     expect(fake.typed).toEqual(['abc']);
-    expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 400]); // the settle, the focus delay, one value-poll round
+    expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 400]);
   });
 });
 
-// A167: the bare note's "a longer timeout may be all it needs" is a flow step's and an assert's advice, each of which
-// takes a timeout. The MCP tap and type_text take none: theirs says what the caller can do instead — assert the target
-// present with a longer timeout first (ui-tree/miss.ts#bareNote).
 describe('tap and type_text on a bare read: the bare note says what a call without a timeout can do (A167)', () => {
   beforeEach(() => {
     useVirtualTime();
@@ -2400,4 +2142,3 @@ describe('tap and type_text on a bare read: the bare note says what a call witho
     expect(result.text).not.toContain('a longer timeout may be all it needs');
   });
 });
-

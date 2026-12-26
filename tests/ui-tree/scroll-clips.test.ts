@@ -3,33 +3,17 @@ import type { Rect, ScrollAxis, UiNode } from '../../src/adapters/types.js';
 import { clipsOf, cutAtScreenEdges, drawnPart, isUntold, toldFrame } from '../../src/ui-tree/scroll-clips.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * scroll-clips.ts#clipsOf asked directly (backlog D45): what a read lists of a scroll view's content toward an edge
- * (`Clips.contentToward`, ADR 0021's `blank` and the end proof), a scroll view's axes (`Clips.axesOf`), and the corners
- * of `drawnIn` and `cutSliver` no caller's suite reached; and the drawn-frame and screen-edge arithmetic (`drawnPart`,
- * `toldFrame`, `cutAtScreenEdges`). The shapes are the lab app's measured ones where one exists (`scroll-bounded`'s
- * `lower`, `tabbar-floating`'s `list`, `carousel-in-list`'s carousel); the parsed captures are
- * tests/ui-tree/listed-content.test.ts's and scroll-containers.test.ts's, and whole trees scroll-clips-trees.test.ts's.
- */
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const box = (frame: Rect, ...children: UiNode[]): UiNode => node({ rect: frame, children });
-/** A scroll view (role `scrollable`, scroll-containers.ts#scrolls), its axis as the tree says it when given. */
 const scroller = (frame: Rect, axis: ScrollAxis | undefined, ...children: UiNode[]): UiNode =>
   node({ role: 'scrollable', rect: frame, children, ...(axis !== undefined && { scrollAxis: axis }) });
-/** An iPhone 17 window, 402x874 pt. */
 const iphone = (...children: UiNode[]): UiNode => node({ role: 'container', rect: rect(0, 0, 402, 874), children });
-/** A Pixel 3a window, 1080x2220 px. */
 const android = (...children: UiNode[]): UiNode => node({ role: 'container', rect: rect(0, 0, 1080, 2220), children });
 
-/** WDA's dialect: nested, frames unclipped (dialect.ts#TreeDialect.framesUnclipped). */
 const WDA = { ancestry: true, unclipped: true } as const;
-/** uiautomator's: nested, rects cut to their scroll view. */
 const UIAUTOMATOR = { ancestry: true } as const;
-/** idb's flat list: no ancestry. */
 const FLAT = { ancestry: false, unclipped: true } as const;
 
-/** The lab's `scroll-bounded` (iOS 27, WDA): `lower` 0,380 402x180 at rest, its content 0,380 402x1300 — nothing above its top, 1120 pt below its bottom. */
 const LOWER = rect(0, 380, 402, 180);
 const scrollBounded = ({ content = rect(0, 380, 402, 1300), axis = 'vertical', rows = [rect(51, 400, 300, 64), rect(51, 620, 300, 64)] }: { content?: Rect; axis?: ScrollAxis | 'untold'; rows?: Rect[] } = {}) => {
   const view = scroller(LOWER, axis === 'untold' ? undefined : axis, box(content, ...rows.map((row) => box(row))));
@@ -55,7 +39,6 @@ describe('Clips.contentToward — the end proof (`ends`): on unclipped frames, a
     const pixelPast = atEnd(561);
     expect(clipsOf(pixelPast.tree, WDA).contentToward(LOWER, 'bottom')).toEqual({ kind: 'ends', view: pixelPast.view });
     expect(clipsOf(atEnd(562).tree, WDA).contentToward(LOWER, 'bottom')).toEqual({ kind: 'listed' });
-    // Its top lies far above: the content runs on that way.
     expect(clipsOf(pixelPast.tree, WDA).contentToward(LOWER, 'top')).toEqual({ kind: 'listed' });
   });
 
@@ -83,17 +66,14 @@ describe('Clips.contentToward — the end proof (`ends`): on unclipped frames, a
   it('no end proof on rects cut to their scroll view (uiautomator: content past an edge reads flush with it), nor on an axis the tree cannot tell, nor along the other axis', () => {
     const { tree } = scrollBounded();
     expect(clipsOf(tree, UIAUTOMATOR).contentToward(LOWER, 'top')).toEqual({ kind: 'listed' });
-    // A scroll view whose content shows motion, but runs past no edge: no axis to read — and so no proof.
     const form = scroller(rect(0, 0, 402, 780), undefined, box(rect(24, 120, 354, 52)), box(rect(24, 300, 354, 52)));
     expect(clipsOf(iphone(form), WDA).contentToward(form.rect, 'bottom')).toEqual({ kind: 'listed' });
-    // A vertical list asked sideways: its rows show motion along y, but the proof is only along the axis it scrolls on.
     const list = scroller(rect(0, 0, 402, 780), 'vertical', box(rect(24, 120, 300, 52)), box(rect(24, 300, 300, 52)));
     expect(clipsOf(iphone(list), WDA).contentToward(list.rect, 'right')).toEqual({ kind: 'listed' });
   });
 });
 
 describe('Clips.contentToward — `blank`: nothing under the scroll view of some area has an edge where the content\'s motion would show', () => {
-  /** The lab's `tabbar-floating` `list` 0,550 1080x1670, a Compose verticalScroll (uiautomator). */
   const LIST = rect(0, 550, 1080, 1670);
   const tabbar = (...rows: Rect[]) => {
     const view = scroller(LIST, undefined, ...rows.map((row) => box(row)));
@@ -130,7 +110,6 @@ describe('Clips.contentToward — `blank`: nothing under the scroll view of some
     const rows = [rect(0, 600, 1080, 150), rect(0, 760, 1080, 150), rect(0, 920, 1080, 150)];
     expect(tabbar(...rows).clips.contentToward(LIST, 'left')).toEqual({ kind: 'listed' });
     expect(tabbar(...rows).clips.contentToward(LIST, 'right')).toEqual({ kind: 'listed' });
-    // One full-width, full-height node asked sideways: no x edge inside, nothing beside it — blank.
     const spanning = tabbar(LIST);
     expect(spanning.clips.contentToward(LIST, 'right')).toEqual({ kind: 'blank', view: spanning.view });
   });
@@ -140,7 +119,6 @@ describe('Clips.contentToward — `blank`: nothing under the scroll view of some
     expect(tabbar(rect(0, 550, 541, 1670), rect(540, 550, 540, 1670)).clips.contentToward(LIST, 'bottom')).toEqual({ kind: 'listed' });
     const overlapping = tabbar(rect(0, 550, 542, 1670), rect(540, 550, 540, 1670));
     expect(overlapping.clips.contentToward(LIST, 'bottom')).toEqual({ kind: 'blank', view: overlapping.view });
-    // The order they are listed in does not matter.
     expect(tabbar(rect(540, 550, 540, 1670), rect(0, 550, 540, 1670)).clips.contentToward(LIST, 'bottom')).toEqual({ kind: 'listed' });
   });
 
@@ -152,13 +130,11 @@ describe('Clips.contentToward — `blank`: nothing under the scroll view of some
 });
 
 describe('Clips.contentToward — a scroll view the tree says scrolls on the OTHER axis', () => {
-  /** carousel-in-list's carousel 66,380 948x234 (a HorizontalScrollView). */
   const CAROUSEL = rect(66, 380, 948, 234);
 
   it('moves none of its content along this one: listed, never blank — empty, or its cards filling its height', () => {
     expect(clipsOf(android(scroller(CAROUSEL, 'horizontal')), UIAUTOMATOR).contentToward(CAROUSEL, 'bottom')).toEqual({ kind: 'listed' });
     expect(clipsOf(android(scroller(CAROUSEL, 'horizontal', box(rect(66, 380, 400, 234)))), WDA).contentToward(CAROUSEL, 'top')).toEqual({ kind: 'listed' });
-    // A scroll view under it that scrolls its way too changes nothing.
     const inner = scroller(rect(66, 380, 600, 234), 'horizontal');
     expect(clipsOf(android(scroller(CAROUSEL, 'horizontal', inner)), UIAUTOMATOR).contentToward(CAROUSEL, 'bottom')).toEqual({ kind: 'listed' });
   });
@@ -174,7 +150,6 @@ describe('Clips.contentToward — a scroll view the tree says scrolls on the OTH
     const vertical = pager(scroller(PAGE, 'vertical'));
     expect(vertical.clips.contentToward(PAGE, 'bottom')).toEqual({ kind: 'blank', view: vertical.view });
     expect(pager(scroller(PAGE, 'vertical', box(rect(0, 900, 1080, 200)))).clips.contentToward(PAGE, 'bottom')).toEqual({ kind: 'listed' });
-    // A plain (non-scrolling) container of the same rect is no such view: the pager's read stays `listed`.
     expect(pager(box(PAGE)).clips.contentToward(PAGE, 'bottom')).toEqual({ kind: 'listed' });
   });
 });
@@ -233,7 +208,6 @@ describe('Clips.axesOf — a scroll view\'s axis and those of the scroll views n
     expect(clips.toldOn('horizontal', PAGE, () => false)).toEqual([chips, inner]);
     expect(clips.toldOn('vertical', PAGE, () => false).map((n) => n.rect)).toEqual([PAGE]);
     expect(clipsOf(tree, FLAT).toldOn('horizontal', PAGE, () => false)).toEqual([]);
-    // Only those meeting the screen given, and none the caller says are the keyboard's own.
     expect(clips.toldOn('horizontal', rect(0, 200, 402, 600), () => false)).toEqual([inner]);
     expect(clips.toldOn('horizontal', PAGE, (n) => n === chips)).toEqual([inner]);
   });
@@ -270,10 +244,6 @@ describe('Clips.drawnIn — scrollers that share no area leave no frame, however
 });
 
 describe('Clips.cutSliver — an inherited cut is the edge the node lies flush with, not another', () => {
-  /**
-   * A short list 0,500 1080x40 (uiautomator): a row filling it, cut at its TOP (a child dumped running on above it). The
-   * leaf at its bottom is 7 px thin — no inside evidence of a bottom cut, so the row's only evidenced edge is the top.
-   */
   it('a leaf flush with the list\'s bottom inside a row cut to a sliver at the TOP inherits nothing; flush with the top, it inherits the top', () => {
     const LIST = rect(0, 500, 1080, 40);
     const atBottom = box(rect(0, 533, 1080, 7));
@@ -287,7 +257,6 @@ describe('Clips.cutSliver — an inherited cut is the edge the node lies flush w
 });
 
 describe('Clips.cutSliver — the evidence at the edges tests/ui-tree/scroll-clips-trees.test.ts does not measure: the top from inside, the sides of a carousel off the origin', () => {
-  /** The cut `target`'s own content evidences inside clipping containers of `chain`'s rects, nearest first, at any depth. */
   const cutOf = (target: UiNode, ...chain: Rect[]) => {
     let inner = target;
     for (const frame of chain) inner = node({ rect: frame, children: [inner], clipsDescendants: true });
@@ -362,7 +331,6 @@ describe('cutAtScreenEdges — sides a source cut at the screen', () => {
     expect(cutAtScreenEdges(rect(200, 0, 300, 400), column, SCREEN)).toEqual(['top']);
     expect(cutAtScreenEdges(rect(200, 1900, 300, 320), column, SCREEN)).toEqual(['bottom']);
     expect(cutAtScreenEdges(rect(0, 700, 1080, 176), rect(0, 0, 1080, 2220), SCREEN)).toEqual([]);
-    // A frame a pixel inside the screen is the screen's edge: the cut may be the frame's.
     expect(cutAtScreenEdges(rect(586, 380, 494, 234), rect(66, 380, 1013, 234), SCREEN)).toEqual([]);
   });
 });

@@ -4,15 +4,6 @@ import { runStart, startSaid, type StartCommand, type StartRefused } from '../..
 import { ExecError, type ExecResult } from '../../src/adapters/exec.js';
 import { execErrorLikeExec } from '../helpers/exec-error.js';
 
-/**
- * runStart — "did the device start anything?" — read from what the start
- * command printed (android-start.ts). The `am start` lines are the shapes
- * the 2026-10-03 launch tests used (android.test.ts) and the review's
- * 2026-10-07 measurement of a deep link nothing handles (exit 0 and an
- * `Error: Activity not started` line). The monkey line is AOSP Monkey.java's,
- * measured on stdout at exit 252 (D73).
- */
-
 const prints = (stdout: string, stderr = '') => async (): Promise<ExecResult> => ({ stdout: Buffer.from(stdout), stderr });
 const throws = (error: unknown) => async (): Promise<ExecResult> => {
   throw error;
@@ -60,10 +51,6 @@ describe('runStart — am start', () => {
     });
   });
 
-  // T4: batch-4's D55 `am start -W -a android.intent.action.VIEW -d <url>` (averi_lab, API 33), stdout as the device
-  // printed it: a one-handler https link that brought Chrome's FirstRunActivity to the front (WARM), and the lab's own
-  // averilab://cell/open (COLD). averi's starts send no `-W`; these pin that the wait's `Status: ok` / `LaunchState:` /
-  // `Activity:` / `Complete` lines are read as a start that happened.
   it.each([
     ['WARM, Chrome\'s FirstRunActivity', 'am-start-w-api33-b4-warm-chrome-firstrun.txt'],
     ['COLD, the lab\'s MainActivity', 'am-start-w-api33-b4-cold-lab.txt'],
@@ -73,7 +60,6 @@ describe('runStart — am start', () => {
     expect(await runStart(AM, prints(printed))).toEqual({ kind: 'started' });
   });
 
-  // What a SUCCESSFUL start may print. Every row is a start that happened.
   it.each([
     ['nothing'],
     ['"Error" mid-line in the echoed intent data', 'Starting: Intent { act=android.intent.action.VIEW dat=app://x/Error/y }\n'],
@@ -82,9 +68,7 @@ describe('runStart — am start', () => {
     ['a lowercase "error:" line that is not am\'s', 'Starting: Intent { pkg=p }\nerror: could not set locale, continuing\n'],
     ['a java.lang class mid-line', 'Starting: Intent { dat=app://x/java.lang.IllegalStateException }\n'],
     ['a Warning (a warm launch that only fronts the task)', 'Warning: Activity not started, its current task has been brought to the front\n'],
-    // The narrowing, as a decision (2026-10-03): am's diagnoses start in
-    // column 0, and an "Exception in thread" line at exit 0 is left alone —
-    // see AM_ERROR_LINE_RE for why that is acceptable.
+    // am's own diagnoses start in column 0: src/adapters/android-start.ts#AM_ERROR_LINE_RE.
     ['an indented "Error:" line', 'Starting: Intent { pkg=p }\n  Error: something\n'],
     ['an "Exception in thread" line at exit 0', 'Exception in thread "main" java.lang.IllegalArgumentException: Unknown option: --bogus\n'],
   ])('exit 0 having printed %s, on either stream → started', async (_what, printed = '') => {
@@ -130,8 +114,7 @@ describe('runStart — monkey', () => {
     );
     expect(thrown).toBeInstanceOf(ExecError);
     expect(thrown.message).toBe(`${before}\nmonkey printed: two / three / four`);
-    // A new error, so the reason is in the stack too (V8 writes its header at
-    // construction — a message mutated afterwards never reached it).
+    // V8 writes the stack's header at construction, so a message changed later never reaches it.
     expect(thrown.stack).toContain('monkey printed: two / three / four');
     expect(thrown.cause).toBe(failure);
     expect(failure.message).toBe(before);
@@ -225,8 +208,6 @@ describe('runStart — the argv picks the reading, and is sent as it is', () => 
   });
 });
 
-// A refusal's lines as the messages quote them, all of them (D73, ADR 0041's D73 amendment): `** SYS_KEYS …` is monkey's
-// reason, not a warning to leave out.
 describe('startSaid — what a refusal quotes', () => {
   const SYS_KEYS = '** SYS_KEYS has no physical keys but with factor 2.0%.';
   const refused = (command: StartCommand, lines: string[]): StartRefused => ({ kind: 'refused', command, lines });

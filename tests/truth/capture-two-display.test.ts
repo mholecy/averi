@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '../../scripts/truth/capture-two-display.js';
 
-// scripts/truth/capture-two-display.ts#waitFor on fake time: its 15 s deadline is elapsed time, so a wall clock set
-// under the capture (vi.setSystemTime moves the wall clock alone) neither ends the wait unread nor stretches it.
-
 afterEach(() => {
   vi.useRealTimers();
 });

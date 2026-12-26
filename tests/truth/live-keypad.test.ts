@@ -5,10 +5,6 @@ import { caseConfig, selectCases } from '../../scripts/truth/live-cases.js';
 import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadCases, keypadFlow, motionSaid } from '../../scripts/truth/live-keypad.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
-// The keypad cases (scripts/truth/live-keypad.ts, backlog A105a): a flow's `type_pin:` with `keypad:` on each keypad
-// cell (fixtures/apps/cells/keypad.json), by id_pattern and by text_pattern, judged by the digits the app's model
-// received (Keypad.kt, the state's `fields.pin`).
-
 const state = (pin: string | undefined): LabState =>
   ({ cell: 'keypad-static', ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: [], ...(pin !== undefined && { fields: { pin: { value: pin, focused: false, error: null } } }) }) as LabState;
 const DONE = 'flow pin_it: start\ntype_pin: 6 digits\nflow pin_it: done\nappAlive: true';

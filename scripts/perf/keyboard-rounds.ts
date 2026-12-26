@@ -11,36 +11,7 @@ import { isMain } from '../is-main.js';
 import { median } from './stats.js';
 import { commitOf } from './session.js';
 
-/**
- * The keyboard reading's three Android calls, sampled in rounds (backlog A225): the sampler behind ADR 0027's A169 and
- * A215 amendments, kept so the next measurement is reproducible. Each round asks, back to back and in the reading's
- * order, each as one adb call through execFile as the adapter makes it (src/adapters/android.ts): the state
- * (`dumpsys window displays`, android-wm.ts#DISPLAYS_ARGV, read by parseImeInsets), the panels call
- * (android-wm.ts#TOUCHABLE_COMMAND, its `mInputShown` read by touchableRead), then the separate witness
- * (android-wm.ts#INPUT_SHOWN_COMMAND, parseInputShown). The commands and their budgets are the adapter's, imported. Read
- * only: nothing is typed, tapped or set.
- *
- *   node --import tsx scripts/perf/keyboard-rounds.ts --serial emulator-5554 --leg idle --seconds 8 --out <fixture.json>
- *   node --import tsx scripts/perf/keyboard-rounds.ts --serial emulator-5554 --leg live --seconds 180 --out <fixture.json>
- *
- * One leg per run (`--seconds` or `--rounds` bound it; Ctrl-C ends it early, the rounds done kept): `idle` on the
- * launcher with the keyboard down, `live` while scripts/truth/live.ts runs keyboard cases in another terminal, so the
- * keyboard goes up and down under the cases' own calls. A leg is written into `--out`, beside the other leg if the file
- * holds one from the same commit and device; else the file is refused, and so is a leg the file already holds unless
- * `--replace` is given. A checkout with uncommitted changes to tracked files is refused: a fixture names the commit
- * that took it. The fixture's shape is that of tests/fixtures/touchable-witness-api33-docked-a215.json (A169's fixture
- * is the same but for its band, kept there as the string "x,y wxh"): `note`, `commit`, `device`, `columns` and a leg
- * `{ panelsOutputs, rounds }` each, a round `[atMs, state, band, stateMs, panelsMs, panelsWitness, panelsOutput,
- * witnessMs, witness]` (ROUND_COLUMNS): band `[x, y, width, height]` when the state is shown, else null; panelsOutput
- * an index into the leg's distinct TOUCHABLE_COMMAND outputs, null when the call failed; times the wall ms of the whole
- * adb call, in tenths. A failed call is a leg's `failures` entry `[round, call, message]`, present only when one
- * failed. Ctrl-C drops the round under way: its adb call is killed with the sampler, no failed call of the device's.
- * Printed at the end: the leg's medians and 90th percentiles by band up and down, and the rounds whose two words
- * disagree (legTable).
- *
- * Every adb call names `--serial`; one naming another, or none, is refused before it runs (boundExec), and the device
- * must answer `adb get-state` with `device` before the first round.
- */
+/** The sampler behind docs/adr/0027's keyboard measurements. */
 
 export const ROUND_COLUMNS = ['atMs', 'state', 'band', 'stateMs', 'panelsMs', 'panelsWitness', 'panelsOutput', 'witnessMs', 'witness'] as const;
 export const LEGS = ['idle', 'live'] as const;
@@ -67,18 +38,15 @@ export interface Options {
   serial: string;
   leg: LegName;
   out: string;
-  /** Ends the leg: whichever is reached first. At least one is given. */
   seconds?: number;
   rounds?: number;
   device?: string;
   note?: string;
-  /** Write the leg over one the fixture already holds. */
   replace?: boolean;
 }
 
 const USAGE = 'usage: keyboard-rounds.ts --serial <serial> --leg idle|live (--seconds N | --rounds N) --out <fixture.json> [--device <label>] [--note <text>] [--replace]';
 
-/** The command line read, or the reason it is refused (thrown, USAGE beside it). */
 export function parseOptions(argv: readonly string[]): Options {
   const { values } = parseArgs({
     args: [...argv],
@@ -113,7 +81,6 @@ export function parseOptions(argv: readonly string[]): Options {
   };
 }
 
-/** `exec` for adb calls on `serial` alone: any other command, or an adb argv not starting `-s <serial>`, is refused unrun. */
 export function boundExec(serial: string, run: ExecFn): ExecFn {
   return (cmd, args, opts) => {
     if (cmd !== 'adb' || args[0] !== '-s' || args[1] !== serial) {
@@ -123,7 +90,6 @@ export function boundExec(serial: string, run: ExecFn): ExecFn {
   };
 }
 
-/** The three calls of a round, as argv for `adb`, with the adapter's budgets. */
 export function roundCalls(serial: string): Record<CallName, { args: string[]; timeoutMs: number }> {
   return {
     state: { args: adbShellArgv(serial, DISPLAYS_ARGV), timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS },
@@ -132,16 +98,10 @@ export function roundCalls(serial: string): Record<CallName, { args: string[]; t
   };
 }
 
-/** One call's answer: its output, or the message it failed with, and its wall ms. */
 export type Answer = { ms: number; out: string } | { ms: number; error: string };
 
-/** Wall ms in tenths, as the fixtures keep them. */
 export const tenths = (ms: number): number => Math.round(ms * 10) / 10;
 
-/**
- * One round's answers added to `leg`: read by the adapter's own readers (a failed state call `unknown`, as
- * keyboardState answers; a failed panels or witness call `unknown`, as keyboardTouchable and keyboardWitness answer).
- */
 export function addRound(leg: Leg, atMs: number, answers: Record<CallName, Answer>): Round {
   const index = leg.rounds.length;
   const failed = (call: CallName, a: Answer) => {
@@ -171,14 +131,9 @@ export function addRound(leg: Leg, atMs: number, answers: Record<CallName, Answe
   return round;
 }
 
-/** The note a fixture carries when `--note` gives none: how it was made. */
 export const defaultNote = (serial: string): string =>
   `scripts/perf/keyboard-rounds.ts: the keyboard reading's three Android oracle calls in its own order, back to back, each one adb call through Node's execFile as the adapter makes it (adb -s ${serial} shell <line>), read only: state (dumpsys window displays, parsed by parseImeInsets), panels (TOUCHABLE_COMMAND, its mInputShown parsed by touchableRead), then the separate witness (INPUT_SHOWN_COMMAND, parseInputShown). Leg idle: on the launcher, keyboard down. Leg live: the same loop while live.ts ran keyboard cases. A round is [atMs, state, band, stateMs, panelsMs, panelsWitness, panelsOutputs index, witnessMs, witness]; band is [x, y, width, height] when state is shown; times are wall ms of the whole adb call.`;
 
-/**
- * `leg` written into the fixture `existing` (undefined: a new one). Refused: a file of another commit, device or
- * columns, so one fixture is one checkout on one device, and a leg already there unless `replace`.
- */
 export function withLeg(existing: Fixture | undefined, name: LegName, leg: Leg, meta: { commit: string; device: string; note: string }, replace = false): Fixture {
   if (existing !== undefined) {
     if (existing[name] !== undefined && !replace) throw new Error(`refused: the fixture already holds a ${name} leg (${existing[name].rounds.length} rounds); --replace writes over it`);
@@ -191,7 +146,6 @@ export function withLeg(existing: Fixture | undefined, name: LegName, leg: Leg, 
   return { note: base.note, commit: base.commit, device: base.device, columns: base.columns, ...(legs.idle && { idle: legs.idle }), ...(legs.live && { live: legs.live }) };
 }
 
-/** The 90th percentile, linear between the two nearest ranks (the ADR's tables). */
 export function p90(xs: readonly number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const at = 0.9 * (s.length - 1);
@@ -206,7 +160,6 @@ export interface TableRow {
   witness: { median: number; p90: number };
 }
 
-/** A leg's rows of ADR 0027's tables: band up (state shown) and keyboard down; each median and p90 in tenths. */
 export function legTable(leg: Leg): TableRow[] {
   const row = (rows: string, rounds: Round[]): TableRow => {
     const spread = (col: 4 | 7) => {
@@ -220,10 +173,8 @@ export function legTable(leg: Leg): TableRow[] {
   return [...(up.length > 0 ? [row('band up (state shown)', up)] : []), ...(down.length > 0 ? [row('keyboard down', down)] : [])];
 }
 
-/** The indices of the rounds whose panels call and separate witness said different words. */
 export const disagreements = (leg: Leg): number[] => leg.rounds.flatMap((r, i) => (r[5] === r[8] ? [] : [i]));
 
-/** What the run prints once the leg is written. */
 export function summaryLines(name: LegName, leg: Leg, out: string): string[] {
   return [
     `${name}: ${leg.rounds.length} rounds into ${out}, ${leg.failures?.length ?? 0} failed call(s)`,
@@ -235,10 +186,8 @@ export function summaryLines(name: LegName, leg: Leg, out: string): string[] {
 }
 
 /**
- * The leg's rounds, until `done` says so (asked before each round, with the rounds taken and the ms since the first):
- * each round's three calls through `run`, in order, back to back. `stopped` (Ctrl-C) is asked once a round's calls are
- * back: set, that round is dropped, not added, and the leg ends — the signal killed the adb call in flight, so a
- * failure in it is the sampler's own, not the device's.
+ * `stopped` is asked once a round's calls are back: Ctrl-C kills the adb call in flight, and that failure is not the
+ * device's.
  */
 export async function sampleLeg(
   serial: string,

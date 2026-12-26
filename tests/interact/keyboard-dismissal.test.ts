@@ -13,25 +13,13 @@ import { usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { bandNode, dropBand, FAST, FakeAdapter, hidesKeyboardOn, iosLoginFake, node } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The in-tree model's dismissal strategies (interact/keyboard-dismissal.ts): the configured ones, then — after a
-// configured move left the keyboard up — averi's own upward drag, tried one move at a time
-// (docs/adr/0022-averi-hides-the-keyboard-when-the-configured-dismissal-does-not.md). Through the guard's interface
-// (tapElement) on the lab's real form-keyboard capture, and through the strategy list's own (`nextMove`) for where the
-// drag may touch down.
 vi.mock('../../src/util/sleep.js', () => ({ sleep: async () => {} }));
 
-/** The lab's form-keyboard cell as WDA read it (tests/fixtures/wda-capture-lab-form-keyboard.json's comment). */
 const CAPTURE = readFileSync(new URL('../fixtures/wda-capture-lab-form-keyboard.json', import.meta.url), 'utf8');
 const TITLE: KeyboardDismissal = { kind: 'tap', target: { text: 'Transfer details' } };
 const VS = 'id:lab.form-keyboard.vs';
-/** iOS's status band on the iPhone 17 (adapters/ios-screen-bands.ts), as IosAdapter's viewport reports it. */
 const IPHONE_17 = { width: 402, height: 874, statusBand: 62 };
 
-/**
- * What the app does on each move: `hides` the move that hides the keyboard (the title never does on the lab's cell — it
- * has no gesture); `lifts`, a drag that scrolls the form by its length, the keyboard staying (the lab's SwiftUI form,
- * measured live). Taps go to the tree's hit test only for the target.
- */
 type Move = 'title' | 'drag';
 function labFake({ hides, lifts = false }: { hides?: Move; lifts?: boolean } = {}): FakeAdapter & { moves: string[] } {
   const fake = Object.assign(new FakeAdapter({ form: parseWdaSource(CAPTURE) }, 'form'), { moves: [] as string[] });
@@ -58,7 +46,6 @@ function labFake({ hides, lifts = false }: { hides?: Move; lifts?: boolean } = {
   };
   return fake;
 }
-/** The keyboard leaving the WDA tree: the band and its two Windows' marks go with it — dropBand on the Window that holds the band. */
 const dropKeyboard = (live: UiNode): void => {
   for (const n of everyNode(live)) if (n.children.some((c) => c.role === 'keyboard')) dropBand(n);
 };
@@ -87,7 +74,7 @@ describe('the guard: when the configured dismissal leaves the keyboard up, averi
   it('a target deeper under the keyboard (note, centre 843): the drag lifts its centre to its own start — the lowest point nothing lies over, above the pinned Continue bar — plus the pan\'s slop: 357 pt, not only DRAG_LENGTH — at the same speed, so it takes longer', async () => {
     const fake = labFake();
     await tapElement(fake, 'id:lab.form-keyboard.note', { ...FAST, dismissals: [TITLE] }).catch(() => undefined);
-    expect(fake.moves.at(-1)).toBe('drag (201,502)→(201,145) 1488ms'); // 843 − 502 + 16 = 357 pt at 240 pt/s
+    expect(fake.moves.at(-1)).toBe('drag (201,502)→(201,145) 1488ms');
   });
 
   it('the title already hides it: no drag at all', async () => {
@@ -141,7 +128,6 @@ describe('the guard: when the configured dismissal leaves the keyboard up, averi
   });
 });
 
-/** A WDA-shaped screen: the app's window holding `content` under an identified navigation bar, and the band 0,573 402x301. */
 const FULL: Rect = { x: 0, y: 0, width: 402, height: 874 };
 const BAND: Rect = { x: 0, y: 573, width: 402, height: 301 };
 const NAV = node({ role: 'container', identifier: 'Title', rect: { x: 0, y: 62, width: 402, height: 54 } });
@@ -152,7 +138,6 @@ function screenWith(content: UiNode[], after: UiNode[] = [], band: Rect = BAND):
   const tree = node({ role: 'container', rect: FULL, children: [node({ role: 'container', rect: FULL, children: [NAV, scroller, ...after] }), bandNode(band)] });
   return { tree, target };
 }
-/** Averi's own strategies on `tree`: the drag's from/to, or every skip line. */
 async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 & { gestureBand?: GestureBand } = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
   const fake = new FakeAdapter({ s: tree }, 's');
   fake.keyboard = undefined;
@@ -190,7 +175,6 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
   });
 
   it('never past the status band: a lift longer than the room above stops at the area\'s top', async () => {
-    // A keyboard (with an accessory bar) up to y 200: the target's centre 621 asks a lift of 621 − 190 + 16 = 447 pt.
     const { tree, target } = screenWith([], [], { x: 0, y: 200, width: 402, height: 674 });
     expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 190 }, to: { x: 201, y: 62 } });
   });
@@ -242,16 +226,10 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
     expect(await dragOn({ tree: { ...tree, flatList: true }, target })).toEqual(['a drag: no scroll view holds the target']);
   });
 
-  /**
-   * Recorded, not reached: the drag is averi's own in the in-tree keyboard model only (keyboard-in-tree.ts#inTreeModel),
-   * which an adapter without the keyboard oracle gets (keyboard.ts's `keyboardModel`) — never Android's, whose oracle
-   * gives it the window model. On a tree that marks clipping, the drag's scroll view is the nearest clipping one.
-   */
   it("Android's chooser shape (the resolver dump): the nearest CLIPPING scroll view, `contentPanel` — not the `resolver_list` nearer the row, whose content fits", async () => {
     const tree = parseDump(readFileSync(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));
     const target = [...everyNode(tree)].find((n) => n.label === 'AveriLab twin')!;
     const drag = await dragOn({ tree, target }, { width: 1080, height: 2220, statusBand: 66 });
-    // Touched down at y 1458, above the list's top (1650): in `contentPanel` alone, lifted to the row's centre.
     expect(drag).toEqual({ from: { x: 540, y: 1458 }, to: { x: 540, y: 989 } });
   });
 

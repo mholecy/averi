@@ -7,17 +7,12 @@ import { exec, ExecError } from '../../src/adapters/exec.js';
 import { withUdid } from '../../src/adapters/idb.js';
 import { IdbHelper, idbInterpreter, type IdbHelperReply } from '../../src/adapters/idb-helper.js';
 
-// The helper's contract with fb-idb (D7a): `gen_main` run in-process by the helper's script answers as the `idb` CLI
-// does — the same exit code, the same stderr, the same stdout bytes. `gen_main` is not public fb-idb API; this is the
-// test that catches an fb-idb that changed under it. It runs the real interpreter idb's shebang names, and needs no
-// simulator: a companion at localhost:1 fails to connect the same way in both, and `--help` is answered before any
-// connection. Skipped where idb (with a Python shebang) is not installed. The bootstrap — what the helper imports, and
-// its exit code — is checked below against a fake fb-idb under the same interpreter.
+// gen_main is not public fb-idb API: this catches an fb-idb that changed under the helper. A companion at localhost:1
+// fails to connect the same way in both.
 
 const found = await idbInterpreter(process.env);
 const UDID = 'D8DACDE6-6352-437C-AA22-86FB06275C3F';
 
-/** The CLI's answer, as exec gives it — the result or the ExecError's code, stdout and stderr. */
 async function cli(argv: string[]) {
   try {
     const r = await exec('idb', argv, { timeoutMs: 20_000 });
@@ -28,7 +23,6 @@ async function cli(argv: string[]) {
   }
 }
 
-/** The helper's answer, once it is ready: the first `run` starts it, and each later one waits for ready. */
 async function untilReady(helper: IdbHelper, argv: string[]): Promise<IdbHelperReply> {
   const deadline = Date.now() + 20_000;
   for (;;) {
@@ -39,7 +33,7 @@ async function untilReady(helper: IdbHelper, argv: string[]): Promise<IdbHelperR
   }
 }
 
-/** logging's asctime (`2026-10-31 13:40:02,494`): the one thing two runs of the same failure print differently. */
+/** The one thing two runs of the same failure print differently. */
 const untimed = (text: string) => text.replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+/g, '<time>');
 
 describe.skipIf(found === undefined)('the idb helper against the idb CLI (real fb-idb)', () => {
@@ -71,7 +65,6 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
   }, 60_000);
 
   it('prints a traceback through the logging handler as the CLI does — same code, same stderr but the timestamp', async () => {
-    // `localhost:abc` fails in int(): gen_main's `logger.exception` writes through basicConfig's handler, not print.
     const argv = ['--companion', 'localhost:abc', 'ui', 'describe-all', '--json', '--udid', UDID];
     const [byHelper, byCli] = [await viaHelper(argv), await cli(argv)];
     expect(byHelper.kind).toBe('answer');
@@ -81,10 +74,7 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
     expect(byHelper.stderr).toMatch(/\[ERROR\] - root - Exception thrown in main\n[\s\S]*ValueError: invalid literal for int/);
   }, 60_000);
 
-  // D7b: every HID argv IosAdapter sends (ios.ts), against a companion that is not there — the same failure, the same
-  // code and stderr as the CLI, the --udid where runIdb puts it (withUdid). D74: a text after `--` is the positional
-  // whatever it starts with, so `-h` is no help (exit 0, nothing typed) and `-hunter2` no option (argparse's exit 2):
-  // every typing reaches the companion, and fails to connect with 1.
+  // After --, argparse takes a text that starts with - as the positional.
   it.each([
     ['ui', 'tap', '1', '1'],
     ['ui', 'tap', '1', '1', '--duration', '0.8'],
@@ -119,7 +109,6 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
     expect(byHelper.stdout.toString()).toMatch(/^usage: idb ui tap/);
   }, 60_000);
 
-  // D26b: iOS's screenshot, `screenshot -` — a read the helper serves.
   it('fails `screenshot -` with the same code and stderr as the CLI (D26b)', async () => {
     const argv = ['--companion', 'localhost:1', 'screenshot', '-', '--udid', UDID];
     const [byHelper, byCli] = [await viaHelper(argv), await cli(argv)];
@@ -132,7 +121,6 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
     expect(byHelper.stderr).toMatch(/companion/);
   }, 60_000);
 
-  // A248: the viewport, `describe --json` — a read the helper serves.
   it('fails `describe --json` with the same code and stderr as the CLI (A248)', async () => {
     const argv = ['--companion', 'localhost:1', 'describe', '--json', '--udid', UDID];
     const [byHelper, byCli] = [await viaHelper(argv), await cli(argv)];
@@ -166,8 +154,8 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
 });
 
 describe.skipIf(found === undefined)('the helper\'s bootstrap — what it imports, and the exit code (a fake fb-idb, the real interpreter)', () => {
-  // A fake `idb.cli.main` beside a fake idb script, reached through a symlink as uv's ~/.local/bin/idb is: the helper
-  // must import the one beside the script's REAL path, never one planted in its cwd.
+  // Reached through a symlink, as uv installs idb: the helper must import the module beside the script's real path,
+  // never one in its cwd.
   let dir: string;
   let helper: IdbHelper;
   const pkg = (who: string) => [
@@ -182,22 +170,18 @@ describe.skipIf(found === undefined)('the helper\'s bootstrap — what it import
     "    if argv[0] == 'log':",
     "        logging.getLogger().error('through the handler')",
     '        return 0',
-    // fb-idb's `screenshot -`, `file pull … -` and `video` write bytes to sys.stdout.buffer (D7b, ADR 0032 NIT-2).
     "    if argv[0] == 'bytes':",
     "        print('text first, é')",
     '        sys.stdout.flush()',
     "        sys.stdout.buffer.write(bytes([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0x0a]))",
     "        sys.stderr.buffer.write(b'raw \\xff\\n')",
     '        return 0',
-    // D26b: a screenshot's size of binary — 5 MB of NUL, newline, 0xFF and CR — written as fb-idb's `screenshot -` does.
     "    if argv[0] == 'big':",
     '        sys.stdout.buffer.write(bytes([0x00, 0x0a, 0xff, 0x0d, 0x89, 0x50]) * (5 * 1024 * 1024 // 6))',
     '        return 0',
-    // A helper that dies inside gen_main — after it acknowledged the request (D7b).
     "    if argv[0] == 'exit':",
     '        import os',
     '        os._exit(9)',
-    // A surrogate escape (an undecodable byte of an argv or a file name) printed as text: stderr's error handler.
     "    if argv[0] == 'surrogate':",
     "        print('\\udcff', file=sys.stderr)",
     '        return 0',
@@ -212,7 +196,6 @@ describe.skipIf(found === undefined)('the helper\'s bootstrap — what it import
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'averi-idb-bootstrap-'));
     await fakeIdb(join(dir, 'tool'), 'beside the script');
-    // Runnable as the CLI is: the fake's own `idb` process, for what the real stderr does.
     await writeFile(
       join(dir, 'tool', 'idb-script'),
       '#!/usr/bin/env python3\nimport asyncio, sys\nfrom idb.cli.main import gen_main\nsys.exit(asyncio.run(gen_main(sys.argv[1:])))\n',
@@ -246,7 +229,7 @@ describe.skipIf(found === undefined)('the helper\'s bootstrap — what it import
     expect(r).toMatchObject({ kind: 'answer', code: 0 });
     if (r.kind !== 'answer') return;
     expect(r.stdout.equals(Buffer.concat([Buffer.from('text first, é\n'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0x0a])]))).toBe(true);
-    expect(r.stderr).toBe('raw \uFFFD\n'); // exec: stderr.toString('utf8')
+    expect(r.stderr).toBe('raw \uFFFD\n');
   }, 30_000);
 
   it('carries a 5 MB binary stdout back byte-equal — the size of a large screenshot, every byte value a text protocol trips on (D26b)', async () => {
@@ -269,7 +252,7 @@ describe.skipIf(found === undefined)('the helper\'s bootstrap — what it import
   }, 30_000);
 
   it('answers `died`, not `unsent`, for a request gen_main was running when the process died — the ack is read', async () => {
-    // A helper of its own each time: one that dies before its first answer counts as a failed start (two turn it off).
+    // A helper of its own each time: two failed starts turn one off.
     for (let i = 0; i < 5; i++) {
       const dying = new IdbHelper({ interpreter: async () => ({ python: found!.python, idb: join(dir, 'bin', 'idb') }) });
       try {

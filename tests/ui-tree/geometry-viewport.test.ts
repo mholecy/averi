@@ -17,26 +17,12 @@ import {
 } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * geometry.ts's viewport and screen arithmetic, asked directly (backlog D45): which way a window says the screen faces
- * (`windowTurnsScreen`), which edges a rect runs past (`clippedEdges`) or lies wholly past (`wholePast`), how much of it
- * a box holds (`visibleFractionInViewport`), the system bands a box loses (`belowStatusBand`, `aboveNavigationBand`),
- * and how far a side lies inside another (`distanceInside`). `inferScreenSize` and `screenOf` are
- * geometry-screen-size.test.ts's, the rect spellings geometry-text.test.ts's, the drawn-frame and screen-edge arithmetic
- * scroll-clips.test.ts's.
- */
-
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
-/** The iPhone 17 panel as `idb describe` reports it: portrait, as built. */
 const IPHONE: DeviceScreen = { width: 402, height: 874 };
-/** A 1080x2400 Android panel as `wm size` reports it, whose windows may sit beside its system bars. */
 const PIXEL: DeviceScreen = { width: 1080, height: 2400, windowsBesideSystemBars: true };
-/** A tree's own window, its sides its own (`trustworthyHeight`). */
 const windowed = (width: number, height: number): ScreenSize => ({ width, height, reliable: true, trustworthyHeight: true, windowLeg: 'root' });
-/** A walked extent the tree vouches for by width only: its height is the lowest content edge. */
 const walked = (width: number, height: number): ScreenSize => ({ width, height, reliable: true, trustworthyHeight: false });
-/** A tree that cannot say its screen, offering the window in its position that starts inset. */
 const inset = (insetWindow: Rect | undefined, width = 2400, height = 1080): ScreenSize => ({ width, height, reliable: false, trustworthyHeight: false, ...(insetWindow !== undefined && { insetWindow }) });
 
 describe('windowTurnsScreen — a window whose reach fits the panel turned sideways, and does not fit it as built', () => {
@@ -60,7 +46,6 @@ describe('windowTurnsScreen — a window whose reach fits the panel turned sidew
     expect(windowTurnsScreen(windowed(2449, 1080), PIXEL)).toBe(false);
     expect(windowTurnsScreen(windowed(2400, 1101), PIXEL)).toBe(true);
     expect(windowTurnsScreen(windowed(2400, 1102), PIXEL)).toBe(false);
-    // …and as built: a window within 2 % of the portrait panel fits it unturned, so it says nothing.
     expect(windowTurnsScreen(windowed(1101, 1101), PIXEL)).toBe(false);
   });
 
@@ -68,22 +53,18 @@ describe('windowTurnsScreen — a window whose reach fits the panel turned sidew
     const panel: DeviceScreen = { width: 393, height: 852 };
     expect(windowTurnsScreen(walked(852, 3000), panel)).toBe(true);
     expect(windowTurnsScreen(walked(393, 3000), panel)).toBe(false);
-    // The width's slack either way: within 2 % of the side as built is that side; past 2 % of the long side is neither.
     expect(windowTurnsScreen(walked(400, 3000), panel)).toBe(false);
     expect(windowTurnsScreen(walked(401, 3000), panel)).toBe(true);
     expect(windowTurnsScreen(walked(869, 3000), panel)).toBe(true);
     expect(windowTurnsScreen(walked(870, 3000), panel)).toBe(false);
-    // A walked height that would say "landscape" says nothing: the width says portrait.
     expect(windowTurnsScreen(walked(393, 200), panel)).toBe(false);
   });
 
   it("windows beside system bars: an unreliable tree's inset window witnesses by its reach", () => {
     expect(windowTurnsScreen(inset(rect(126, 0, 2274, 1080)), PIXEL)).toBe(true);
     expect(windowTurnsScreen(inset(rect(126, 63, 2274, 1017)), PIXEL)).toBe(true);
-    // Its reach, not its size: the same window laid at 300 reaches past the turned panel.
     expect(windowTurnsScreen(inset(rect(300, 0, 2274, 1080)), PIXEL)).toBe(false);
     expect(windowTurnsScreen(inset(rect(126, 200, 2274, 1017)), PIXEL)).toBe(false);
-    // A portrait inset window fits the panel as built: not turned.
     expect(windowTurnsScreen(inset(rect(0, 63, 1080, 2337), 1080, 2400), PIXEL)).toBe(false);
   });
 
@@ -184,7 +165,6 @@ describe('visibleFractionInViewport — how much of a rect a box holds, as a fra
     expect(visibleFractionInViewport(rect(0, 800, 100, 100), vp)).toBe(0);
     expect(visibleFractionInViewport(rect(500, 0, 100, 100), vp)).toBe(0);
     expect(visibleFractionInViewport(rect(0, 900, 100, 100), vp)).toBe(0);
-    // Wholly past on both axes: nothing of it inside.
     expect(visibleFractionInViewport(rect(500, 900, 100, 100), vp)).toBe(0);
   });
 
@@ -210,7 +190,6 @@ describe('clearOfSystemBands — a portrait box less both system bands', () => {
     expect(clearOfSystemBands(box, undefined)).toEqual(box);
     const wide: Rect = { x: 0, y: 0, width: 2220, height: 1080 };
     expect(clearOfSystemBands(wide, { statusBand: 66, navigationBand: 1000 })).toEqual(wide);
-    // `shape` says portrait for a box cut from the screen (above a keyboard), as for each band's own helper.
     expect(clearOfSystemBands({ x: 0, y: 0, width: 1080, height: 900 }, { statusBand: 66, navigationBand: 850 }, box)).toEqual({ x: 0, y: 66, width: 1080, height: 784 });
   });
 });

@@ -7,9 +7,6 @@ import { ACTIVITIES_COMMAND, AndroidLab, LAB_AVDS, DEVICE_CHECK_SIMULATOR, FOCUS
 import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import { parseLabApp, type CatalogCell, type LabState } from '../../scripts/truth/schema.js';
 
-// The lab devices' guards (scripts/truth/lab-device.ts): a capture or a live run touches the lab's own simulator or
-// AVD, or nothing — checked against what simctl and adb report, through a fake exec (no device).
-
 const LAB_UDID = '0F6C2D3E-1111-4222-8333-944455556666';
 const OTHER_UDID = 'A1B2C3D4-0000-4000-8000-000000000000';
 const SUFFIXED_UDID = 'B2C3D4E5-0000-4000-8000-000000000000';
@@ -26,10 +23,8 @@ const SIMCTL = JSON.stringify({
   },
 });
 
-/** A touchable dump of the shape averi's query prints (batch-11's panel). */
 const B11_DUMP = '  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true\n    touchable region=SkRegion((87,1243,1024,2035)(0,2088,1080,2220))\n';
 
-/** A fake exec answering simctl's list and adb's AVD name and getprop; every other command recorded and refused. */
 function fakeExec(avd = 'averi_lab\r\nOK') {
   const calls: string[] = [];
   const exec: Exec = async (file, args) => {
@@ -212,7 +207,6 @@ describe('AndroidLab: the averi_lab AVD or nothing', () => {
       calls.push(`${file} ${args.join(' ')}`);
       return { stdout: answers[asked] };
     };
-    // ime() hides the keyboard with a back and waits 1.5 s for it: on fake time, real timers back after.
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {
       const pending = new AndroidLab('emulator-5556', { exec: answering }).ime();
@@ -227,7 +221,6 @@ describe('AndroidLab: the averi_lab AVD or nothing', () => {
 });
 
 describe('AndroidLab: the chooser group\'s reads and steps (T7b)', () => {
-  /** A fake exec that answers `answers` (by the shell words after `adb -s <serial> shell`), else fakeExec's. */
   const answeringWith = (answers: Record<string, string | Error>) => {
     const { exec, calls } = fakeExec();
     const answering: Exec = async (file, args) => {
@@ -241,7 +234,6 @@ describe('AndroidLab: the chooser group\'s reads and steps (T7b)', () => {
     return { answering, calls };
   };
   const shell = (command: string) => `adb -s emulator-5556 shell ${command}`;
-  /** The lab's own waits run on fake time (1 s after each key), real timers back after. */
   async function onFakeTime<T>(run: () => Promise<T>): Promise<T> {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {
@@ -273,7 +265,6 @@ describe('AndroidLab: the chooser group\'s reads and steps (T7b)', () => {
     };
     expect(await onFakeTime(() => new AndroidLab('emulator-5556', { exec: answering }).focus())).toEqual({ window: windows[2], activities: 'stack', settle: { waitedMs: 600, firstWindow: windows[0] } });
     expect(calls.slice(1)).toEqual(['window', 'window', 'window', 'activities']);
-    // Never settled: the last read kept after exactly 5 s (16 polls of 300 ms, one of 200), the wait said.
     const stuck: Exec = async (file, args) => (args.slice(3).join(' ') === FOCUS_WINDOW_COMMAND ? { stdout: '  mCurrentFocus=null\n' } : args.slice(3).join(' ') === ACTIVITIES_COMMAND ? { stdout: 'stack' } : exec(file, args));
     expect(await onFakeTime(() => new AndroidLab('emulator-5556', { exec: stuck }).focus())).toEqual({ window: '  mCurrentFocus=null\n', activities: 'stack', settle: { waitedMs: 5_000, firstWindow: '  mCurrentFocus=null\n' } });
   });

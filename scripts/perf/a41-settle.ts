@@ -4,22 +4,8 @@ import { driveBothClocks, SLEEP_OWNER } from '../differential/clock.js';
 import { censoredAt, classesOf, movedId, wrongSettle, type CadencePass, type Trial } from './a41.js';
 
 /**
- * A settle trace replayed through the production settle (A41b's cadence question, ADR 0040): resolveSettled →
- * settleCadence → pollTree → pauseAfterRead, all unmodified, once per (trial, id), at an explicit `pollMs` — the
- * caller's cadence wins over the adapter's fact (ADR 0040), so no product default is touched. The rule is
- * tests/interact/settle-trace.test.ts's (T5), here as a module so a device trace of another source (WebDriverAgent's,
- * scripts/perf/a41-probe.ts `--mode cadence`) is judged the same way; tests/perf/a41-settle.test.ts holds it to T5's
- * pins on the d35 fixture.
- *
- * Virtual time (ReplayClock): a read asked for at trace time T is the first recorded read starting at or after T; the
- * clock then advances by that read's own length, so pollTree's readMs is the device's. The clock is whole
- * milliseconds, as T5's virtual time is. The settle starts at the trial's first read. When the recorded window ends the
- * fake throws a PersistentReadError, which ends the settle at once: not settled in the window. A settle is wrong when
- * a later read in the window has the id at another rect (a41.ts#wrongSettle); a41.ts#CadencePass says
- * which settles are judged.
- *
- * The clock is the caller's: a test fakes the clocks (tests/helpers/virtual-time.ts) and mocks src/util/sleep.ts
- * (T5's way); a device-free process installs installReplayClock for itself.
+ * The caller's `pollMs` wins over the adapter's cadence (docs/adr/0040), so no product default is touched. A read asked
+ * for at trace time T is the first recorded read starting at or after T.
  */
 
 export interface ReplayClock {
@@ -29,11 +15,10 @@ export interface ReplayClock {
 
 class WindowEnded extends PersistentReadError {}
 
-/** A trace id: a `lab.*` identifier, or `label:<text>` (a row the source lists without one). */
 const parseId = (id: string): { kind: 'identifier' | 'label'; text: string } =>
   id.startsWith('label:') ? { kind: 'label', text: id.slice('label:'.length) } : { kind: 'identifier', text: id };
 
-/** The class as a rect: equal JSON iff the device's rects were equal, and every rect has area. */
+/** The class as a rect: equal iff the device's rects were equal, and every rect has area. */
 const leaf = (id: string, cls: number): UiNode => {
   const { kind, text } = parseId(id);
   const rect = { x: cls, y: 0, width: 1, height: 1 };
@@ -49,7 +34,6 @@ const selectorOf = (id: string): string => {
 
 type SettleAdapter = Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice' | 'settleCadenceMs'>;
 
-/** The device's reads, served in virtual time. No settle cadence of its own: the replay's `pollMs` decides. */
 function tracedAdapter(t: Trial, trees: readonly UiNode[], clock: ReplayClock): SettleAdapter {
   let shift = 0; // trace time − clock
   return {
@@ -65,7 +49,6 @@ function tracedAdapter(t: Trial, trees: readonly UiNode[], clock: ReplayClock): 
   };
 }
 
-/** Every (trial, id) settle of the trace at `pollMs`: the settles per motion and the wrong ones. */
 export async function replaySettles(trials: readonly Trial[], o: { pollMs: number }, clock: ReplayClock): Promise<CadencePass> {
   const pass: CadencePass = { pollMs: o.pollMs, settles: Object.fromEntries(trials.map((t) => [t.motion, 0])), wrong: [], moving: 0, censored: 0, judged: 0, wrongJudged: 0 };
   for (const t of trials) {
@@ -102,14 +85,6 @@ export async function replaySettles(trials: readonly Trial[], o: { pollMs: numbe
   return pass;
 }
 
-/**
- * Virtual time for a replay process (scripts/differential/clock.ts's technique): `Date.now` and `performance.now` (the
- * code's elapsed clock, src/util/clock.ts) read a whole-millisecond clock that only `set` and the code's own sleeps
- * move, both through scripts/differential/clock.ts#driveBothClocks with an epoch of 0 — `Date.now` reads the trace
- * time itself, as `performance.now` does. A timer set from averi's one sleep owner (SLEEP_OWNER, read off the stack)
- * advances the clock by its length and fires on the next turn; every other timer stays real. `uninstall` puts all
- * three back.
- */
 export function installReplayClock(): ReplayClock & { uninstall(): void } {
   const realSetTimeout = globalThis.setTimeout;
   let clock = 0;

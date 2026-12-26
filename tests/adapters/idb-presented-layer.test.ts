@@ -9,25 +9,15 @@ import { presentedRemedy, presentedStop } from '../../src/ui-tree/remedy-text.js
 import { ElementNotFoundError, resolveSettled } from '../../src/interact/resolve.js';
 import { failureOf, play, resultOf, type Row } from '../helpers/rounds.js';
 
-// IDB'S PRESENTED LAYER (iOS point 4, docs/truth/live-ios-2026-10-18-visibility.md; ADR 0018 residual 6): idb's
-// describe-all lists only what a presentation leaves to accessibility, so beneath the lab's medium sheet the host's
-// targets are not in the tree. When the list holds UIKit's dismiss region over the whole screen, the idb parser marks
-// its root presented (adapters/ios-tree-source.ts#listsPresentedLayer) — and the verbs read it as Android's presented
-// window: scroll_until sends no stroke (one at (201,175) on the dim DISMISSED the sheet live and claimed "fully visible
-// after 1 swipe"), the tap's wait says close it first. Over the lab's committed idb captures, unchanged.
+// idb lists only what a presentation leaves to accessibility (ADR 0018, residual 6).
 
 const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
-/** A lab idb capture's raw element list. */
 const raw = (cell: string): string => readFileSync(new URL(`${cell}.idb.json`, TRUTH), 'utf8');
 const capture = (cell: string): UiNode => parseIdbDescribeAll(raw(cell));
 
 const IPHONE: DeviceScreen = { width: 402, height: 874, statusBand: 62 };
 const RULES = { direction: 'down', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: IPHONE } as const;
 
-/**
- * Every raw idb element list committed (an array of elements at any depth of their JSON): the lab's captures, the
- * device dumps under tests/fixtures, and the describe-all records under docs/truth/live-records.
- */
 function everyIdbList(): { file: string; elements: unknown[] }[] {
   const lists: { file: string; elements: unknown[] }[] = [];
   const isList = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0 && v.every((e) => typeof e === 'object' && e !== null && 'type' in e && 'frame' in e);
@@ -151,10 +141,7 @@ describe('tap: the wait for a target beneath idb\'s presented layer names the la
   });
 });
 
-// IDB'S BACKDROP (A38a; ADR 0018, the amendment "idb's backdrop"): on the lab's blur-menu-unhidden idb lists `K, W,
-// GenericElement 0,0 402x874 (no label, no id), A, B, C, D` — the menu's card, its backdrop, the screen beneath. The
-// parser marks the backdrop (adapters/ios-tree-source.ts#backdropOf), and on a flat list a marked layer covers what is
-// listed AFTER it (ui-tree/presentation.ts#byMarks), never what is listed before it.
+// On a flat list a backdrop covers what is listed after it (ADR 0018).
 describe('the idb parser marks an unlabelled, id-less element over the whole screen a `backdrop`', () => {
   type El = { AXLabel?: string | null; AXUniqueId?: string | null; AXValue?: string | null; type?: string; frame: { x: number; y: number; width: number; height: number } };
   const elements = (): El[] => JSON.parse(raw('blur-menu-unhidden')) as El[];

@@ -7,8 +7,6 @@ import { ADAPTER_SURFACE } from '../../src/ui-tree/read-handoff.js';
 import { drawnOverStrip, UIAUTOMATOR_XML } from '../helpers/android-dumps.js';
 import { FakeReaderChild } from '../helpers/reader-child.js';
 
-/** The Android adapter with its reader (ADR 0050): what goes to the reader, and what the reader is told of. */
-
 const DUMP = 'exec-out uiautomator dump /dev/tty';
 const CHOOSER_FOCUS = '  mCurrentFocus=Window{9e8d u0 android/com.android.internal.app.ResolverActivity}\n';
 
@@ -17,7 +15,6 @@ afterEach(() => void vi.useRealTimers());
 
 function setup(o: { read?: (id: string) => string; answers?: (command: string) => string | undefined } = {}) {
   const events: string[] = [];
-  /** The commands under way that the reader counts as an action. */
   let acting = 0;
   const actions: string[] = [];
   const exec: ExecFn = async (_cmd, args) => {
@@ -48,7 +45,6 @@ function setup(o: { read?: (id: string) => string; answers?: (command: string) =
     }
   };
   const adapter = new AndroidAdapter({ serial: 'S', exec, drawnOverStrip, reader });
-  /** `work` on the virtual clock. */
   const done = async <T>(work: Promise<T>): Promise<T> => {
     const settled = work.then((value) => ({ value }), (error: unknown) => ({ error }));
     await vi.advanceTimersByTimeAsync(30_000);
@@ -61,7 +57,6 @@ function setup(o: { read?: (id: string) => string; answers?: (command: string) =
 
 const P = { x: 1, y: 2 };
 const STROKE = { from: P, to: { x: 1, y: 900 } };
-/** Each member that calls the device, called; `undefined` for one that never does. */
 const CALLS: Record<keyof DeviceAdapter, ((a: AndroidAdapter) => Promise<unknown>) | undefined> = {
   platform: undefined,
   install: (a) => a.install('/x.apk'),
@@ -113,7 +108,7 @@ describe('what counts as averi’s action', () => {
       expect(wrote.length).toBeGreaterThan(0);
       expect(actions).toEqual(wrote);
       await done(call(adapter).then(() => adapter.uiTree()));
-      // At most what the member does after its last command: a focus read, the commit's settle.
+      // After its last command a member may still read the focus or let the commit settle.
       const since = Number(events.filter((e) => / read /.test(e)).at(-1)?.split(' ')[3]);
       expect(since).toBeGreaterThanOrEqual(0);
       expect(since).toBeLessThan(200);
@@ -190,7 +185,7 @@ describe('the tree', () => {
           at.push(performance.now());
           return at.length === 1 || lasting ? refused() : { stdout: Buffer.from(UIAUTOMATOR_XML), stderr: '' };
         };
-        // The first read, a dump whatever the reader is.
+        // A first read is a dump whatever the reader is.
         const adapter = new AndroidAdapter({ serial: 'S', exec, drawnOverStrip, reader: new AndroidReader({ serial: 'S', exec }) });
         const read = adapter.uiTree().then(() => 'read', () => 'failed');
         await vi.advanceTimersByTimeAsync(5_000);

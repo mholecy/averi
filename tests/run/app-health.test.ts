@@ -4,11 +4,6 @@ import { parseConfig } from '../../src/flow/config.js';
 import { appHealth } from '../../src/run/app-health.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
 
-/**
- * App health (run/app-health.ts): the `appAlive:` line and the crash scan behind it. What is pinned here is the line
- * itself and its one failure policy — every device failure is worded into the line, and nothing else is caught.
- */
-
 const CFG = parseConfig(
   ['app:', '  android: { package: com.example.app }', '  ios: { bundleId: com.example.app }'].join('\n'),
 );
@@ -24,8 +19,6 @@ describe('appHealth', () => {
     expect(await appHealth(fake('android'), CFG)).toEqual({ state: 'running', line: 'appAlive: true' });
   });
 
-  // Measured 2026-09-17 (finportal, host load avg 28): a timed-out `adb shell pidof`
-  // read as `appAlive: false` for an app that was alive on the expected screen.
   it('reports UNKNOWN, never dead, when the device cannot be asked', async () => {
     const loaded = fake('android');
     loaded.isAppRunning = async () => {
@@ -51,7 +44,6 @@ describe('appHealth', () => {
     expect(health).toContain('Main.kt:42');
   });
 
-  // A91: a duration, never a start the host clock computed — the device counts it back on its own clock.
   it('reads the last 60 s of logs, asked as a duration, on either platform', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -90,7 +82,6 @@ describe('crash scanning is platform-specific', () => {
     dead.logLines = ['Terminating app due to uncaught exception NSRangeException'];
     expect((await appHealth(dead, CFG)).line).toContain('Crash excerpt:');
 
-    // An Android-only signature must NOT be picked up on an iOS leg.
     const other = fake('ios');
     other.appRunning = false;
     other.logLines = ['FATAL EXCEPTION: main'];
@@ -141,11 +132,6 @@ describe('the crash excerpt', () => {
   });
 });
 
-/**
- * The one failure policy (A29): appHealth words every DEVICE failure into the line itself, so a caller needs no catch;
- * what it does not catch is an adapter breaking its contract, which fails the calling command (the callers' own tests
- * pin that).
- */
 describe('one failure policy: the device\'s failures are the line\'s, nothing else is caught', () => {
   it('a question the device cannot answer is `unknown`, on either platform, naming the platform\'s check', async () => {
     for (const [platform, check] of [
@@ -174,8 +160,6 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     );
   });
 
-  // A log read that throws before it returns its promise is a device failure like one that rejects: the call is made
-  // inside a promise, so both cost the excerpt alike.
   it('a log read that throws synchronously costs the excerpt too', async () => {
     const dead = fake('android');
     dead.appRunning = false;

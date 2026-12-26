@@ -2,9 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type DeviceRound, stateOf } from '../../scripts/truth/device-state.js';
 
-// T16's rule against every label T11's and T12's runs wrote (their label-group.mjs, from the raw-strokes reads beside
-// the records): device-state.ts#stateOf reads each the same. Apart from device-state.test.ts so the mutation sandbox
-// (stryker.config.mjs) does not copy the folders' every record.
+// Apart from device-state.test.ts so that the mutation sandbox need not copy the record folders.
 
 const RECORDS = new URL('../../docs/truth/live-records/', import.meta.url);
 const roundsIn = (file: string): DeviceRound[] =>

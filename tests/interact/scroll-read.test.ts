@@ -10,23 +10,11 @@ import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { node } from '../helpers/fake.js';
 import { BACK, coverOver, match, NO_BACK, treeOf, type Row } from '../helpers/rounds.js';
 
-/**
- * `scroll_until`'s ONE read, judged (interact/scroll-read.ts#judgeRead): a
- * table of reads, each row a tree, its matches and its keyboard facts, and
- * what the read means — the witness asked, or the judgement: the match
- * judged best, the cover applied and the one offered, the frames the far
- * edge is judged in and the line the strokes stay above. The rounds'
- * sequences stay in tests/interact/scroll-rounds.test.ts; a per-read case
- * is a row here.
- */
-
 const box = (width: number, height: number): Rect => ({ x: 0, y: 0, width, height });
 const PHONE = box(1000, 2000);
-/** A usable screen of `boxes` (the first the box) and `bands`, from the device. */
 const screenOf = (boxes: Rect[], bands: Pick<UsableScreen, 'statusBand' | 'navigationBand'> = {}): UsableScreen => ({ box: boxes[0], boxes, oriented: boxes[0], from: 'device', ...bands });
 const AS_BUILT = screenOf([PHONE]);
 
-/** A read of `row`'s tree on `screen`, its reading's facts: no node the keyboard's, the cover's remedy (else the in-tree model's). */
 const readOf = (row: Row & { ofKeyboard?: (n: UiNode) => boolean }, screen: Rect = PHONE): RoundRead => ({
   tree: treeOf(row, screen),
   found: row.found ?? [],
@@ -35,13 +23,11 @@ const readOf = (row: Row & { ofKeyboard?: (n: UiNode) => boolean }, screen: Rect
   ...(row.cover !== undefined && { cover: row.cover }),
 });
 
-/** The judgement, or the test fails naming the ask. */
 const judged = (j: ReturnType<typeof judgeRead>): ReadJudgement => {
   if ('ask' in j) throw new Error(`asked ${j.ask}`);
   return j;
 };
 
-/** What a judgement says, as one plain value: the best match's id, its standing's kind, whether it was judged under the cover; the cover applied and the one offered (their tops); the frames; the keyboard the strokes stay above. */
 const said = (j: ReadJudgement) => ({
   best: j.best === undefined ? undefined : { id: j.best.node.identifier, kind: j.best.standing.kind, under: j.best.under !== undefined },
   cover: j.cover?.topCover.y,
@@ -51,7 +37,6 @@ const said = (j: ReadJudgement) => ({
   strokeKeyboard: j.strokeKeyboard,
 });
 
-/** The Android window model's band over the bottom quarter of the phone. */
 const IME = { x: 0, y: 1500, width: 1000, height: 500 };
 
 describe('judgeRead — what one read means, row by row', () => {
@@ -171,7 +156,7 @@ describe('judgeRead — what one read means, row by row', () => {
   });
 
   it('of two matches that both stop the round, the one more of which shows — not the first in tree order', () => {
-    const cut = match({ x: 0, y: -20, width: 100, height: 100 }, 'cut'); // its centre on the screen, its top 20 px above it
+    const cut = match({ x: 0, y: -20, width: 100, height: 100 }, 'cut');
     const whole = match({ x: 0, y: 500, width: 100, height: 100 }, 'whole');
     const j = judged(judgeRead(readOf({ found: [cut, whole] }), AS_BUILT, false));
     expect(j.best?.node.identifier).toBe('whole');
@@ -179,7 +164,6 @@ describe('judgeRead — what one read means, row by row', () => {
 
   it('two boxes, box-major: of two matches each reachable in one box only, the FIRST box\'s wins the tie', () => {
     const IPHONE = box(402, 874);
-    // A only inside the turned box (874 wide), B only inside the upright one (874 high).
     const a = match({ x: 500, y: 100, width: 100, height: 50 }, 'A');
     const b = match({ x: 10, y: 600, width: 100, height: 50 }, 'B');
     const j = judged(judgeRead(readOf({ found: [a, b] }, IPHONE), screenOf([IPHONE, box(874, 402)]), false));
@@ -205,7 +189,6 @@ describe('strokeLine — the line a read\'s strokes stay above', () => {
 });
 
 describe('shortOf — a clipped match carries what cuts it (`ClipCause`), decided once', () => {
-  /** The cause of the best match's shortfall, as one plain value: of what, the keyboard's top, the scroll view's cut. */
   const causeOf = (j: ReadJudgement) => {
     if (j.best === undefined) throw new Error('no match');
     const short = shortOf(j.best);
@@ -280,22 +263,13 @@ describe('shortOf — a clipped match carries what cuts it (`ClipCause`), decide
   });
 });
 
-/**
- * D52: a `fully: true` target as wide (or tall) as its scroll view, or more (`unfitAlong`): fully shown at one exact
- * offset at most, which no swipe can be aimed at. Its facts as the standing gives them — the frame judged in (`screen`,
- * cut to the drawn frame), the edges it is clipped at, the drawn frame and the sides uiautomator cut at the screen —
- * and its scroll views, nearest first, each with the axis the tree tells it scrolls on.
- * The lab carousel: `[66,380][1014,614]`, 948 wide, horizontal, in the screen's vertical ScrollView.
- */
 describe('unfitAlong — a target too large for its scroll view to show whole', () => {
   const CAROUSEL: Rect = { x: 66, y: 380, width: 948, height: 234 };
   const carousel = { node: node({ role: 'scrollable', rect: CAROUSEL }), axis: 'horizontal' as const };
   const page = { node: node({ role: 'scrollable', rect: { x: 0, y: 0, width: 1080, height: 2220 } }), axis: 'vertical' as const };
   const VIEWS = [carousel, page];
-  /** C laid at x 45, `width` wide: clipped at the carousel's left, its right side inside it. */
   const card = (width: number): Rect => ({ x: 45, y: 380, width, height: 234 });
   const facts = { screen: CAROUSEL, drawn: CAROUSEL, clipped: ['left'] as const };
-  /** A call that has moved nothing yet: no axis inferred (D59). */
   const STILL: CallMotion = { direction: 'left', moves: [] };
 
   it.each([
@@ -348,7 +322,6 @@ describe('unfitAlong — a target too large for its scroll view to show whole', 
   it('B1: the drawn frame shrunk by an outer scroll view\'s position (the page cuts the carousel to 600 of its 948): none, though the card is larger than that frame', () => {
     const shrunk: Rect = { ...CAROUSEL, width: 600 };
     expect(unfitAlong({ screen: shrunk, drawn: shrunk, clipped: ['left'] }, { x: 40, y: 380, width: 900, height: 234 }, VIEWS, STILL)).toBeUndefined();
-    // Within FIT_ROOM_PX of the room-giving view, the frame still counts as its.
     const near: Rect = { ...CAROUSEL, width: 947 };
     expect(unfitAlong({ screen: near, drawn: near, clipped: ['left'] }, card(948), VIEWS, STILL)).toEqual({ along: 'horizontal', size: 948, scrollView: carousel.node });
     const short: Rect = { ...CAROUSEL, width: 946 };
@@ -359,7 +332,6 @@ describe('unfitAlong — a target too large for its scroll view to show whole', 
     const outer = { node: node({ role: 'scrollable', rect: CAROUSEL }), axis: 'horizontal' as const };
     const inner = { node: node({ role: 'scrollable', rect: { ...CAROUSEL, width: 1200 } }), axis: 'horizontal' as const };
     expect(unfitAlong(facts, card(948), [inner, outer], STILL)).toEqual({ along: 'horizontal', size: 948, scrollView: outer.node });
-    // Two of one size: the nearest.
     const twin = { node: node({ role: 'scrollable', rect: CAROUSEL }), axis: 'horizontal' as const };
     expect(unfitAlong(facts, card(948), [twin, outer], STILL)?.scrollView).toBe(twin.node);
   });
@@ -377,12 +349,6 @@ describe('unfitAlong — a target too large for its scroll view to show whole', 
   });
 });
 
-/**
- * The scroll views `unfitAlong` judges against (`drawnScrollViews`): the drawn frame's makers — every ancestor that
- * scrolls, as the frame was cut by them — not the scroll views a stroke can move it in (Clips.scrollViewsOf), which on
- * the chooser are the clipping `contentPanel` alone. The two differ there and on scroll-collapsing only
- * (tests/ui-tree/scroll-clips-trees.test.ts's sweep); here the chooser's.
- */
 describe('drawnScrollViews — the drawn frame\'s makers, with their axes, for unfitAlong', () => {
   it('on the chooser dump: nearest the `resolver_list`, then `profile_pager`, then the clipping `contentPanel`, each axis by its rect (the list shares the pager\'s, whose class says horizontal) — a row as wide as the list is unfit in `resolver_list`, the nearest of equal room, not in the clipping root', async () => {
     const tree = parseDump(await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));

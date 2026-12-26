@@ -7,15 +7,13 @@ import { axisOf, dragMs, EDGE_TOWARD, MIN_DRAG_MS, MIN_STROKE_FRACTION, sameStro
 import { el, FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
-// The scroll loop's settle pause is recorded, not waited on.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 const fresh = () => {
   resetLayout();
-  return new FakeAdapter({ s: screen(el({ identifier: 'anything' })) }, 's'); // 1000x2000 root, viewport derived from it
+  return new FakeAdapter({ s: screen(el({ identifier: 'anything' })) }, 's');
 };
 
-/** A fake whose tree is `root` and whose device reports `viewport` (or throws it, as a failed `wm size` would). */
 function device(root: UiNode, viewport: DeviceScreen | Error): FakeAdapter {
   const fake = new FakeAdapter({ s: root }, 's');
   if (viewport instanceof Error) {
@@ -28,9 +26,6 @@ function device(root: UiNode, viewport: DeviceScreen | Error): FakeAdapter {
   return fake;
 }
 
-// The swipe opts out of the read seam's throw (ADR 0036: a swipe's orientation read loses only its witness;
-// ARCHITECTURE.md §2, Interaction): a failure no wait cures still lets the swipe go over the device box, and the note
-// quotes it.
 describe('swipeScreen — a read failure no wait cures', () => {
   it('still swipes, and its note quotes the message', async () => {
     const fake = fresh();
@@ -79,11 +74,6 @@ describe('swipeScreen — one table, two meanings', () => {
   });
 });
 
-/**
- * The box's derivation is ui-tree/usable-screen.ts#usableScreenOf's, pinned in tests/ui-tree/usable-screen.test.ts (the
- * device size over the tree root, the turn a window witnesses, an inset window beside a nav bar, a walked height, the
- * fallback window); what stays here is the swipe drawn over it — `oriented`, not the judged box — its note and its throw.
- */
 describe('screenBox — the device screen is the box a gesture swipes in', () => {
   it('a tree that cannot be read loses only the orientation witness: the device box still stands, and the note says so', async () => {
     const fake = device(screen(), { width: 1000, height: 2000 });
@@ -101,7 +91,7 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
     const tree = node({ rect: { x: 0, y: 0, width: 0, height: 0 }, children: [node({ rect: { x: 0, y: 0, width: 500, height: 300 } }), node({ rect: { x: 425, y: 400, width: 50, height: 40 } })] });
     const fake = device(tree, { width: 402, height: 874 });
     await swipeScreen(fake, { direction: 'up', meaning: 'finger' });
-    expect(fake.swipes).toEqual([{ from: { x: 437, y: 322 }, to: { x: 437, y: 80 } }]); // 874x402; as built it would be (201,699)→(201,175)
+    expect(fake.swipes).toEqual([{ from: { x: 437, y: 322 }, to: { x: 437, y: 80 } }]);
   });
 
   it('an unreadable device size falls back to a reliable tree window, and says so', async () => {
@@ -114,8 +104,6 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
   });
 
   it('a 0×0 device size falls back too — the WDA sheet: the screen-shaped child window, not the off-layout scrim', async () => {
-    // The PopoverDismissRegion parked at {-402,-874} is not layout; a union of
-    // the children would read 804x1748 and centre the swipe on the corner.
     const root = node({
       rect: { x: 0, y: 0, width: 0, height: 0 },
       children: [
@@ -124,7 +112,7 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
       ],
     });
     const fake = device(root, { width: 0, height: 0 });
-    const drawn = await swipeScreen(fake, { direction: 'up', meaning: 'finger' }); // 402x874 → centre (201,437), dy 262
+    const drawn = await swipeScreen(fake, { direction: 'up', meaning: 'finger' });
     expect(fake.swipes).toEqual([{ from: { x: 201, y: 699 }, to: { x: 201, y: 175 } }]);
     expect(drawn.note).toBe("the device reported 0x0; swiped over the UI tree's window, 402x874");
   });
@@ -138,8 +126,6 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
   });
 
   it("a walked tree is no box: its height is the lowest content edge, not a window's", async () => {
-    // A synthetic 0×0 root over two rows and nothing screen-shaped: no
-    // window, the walk answers 300x800 — reliable as a width, not as a height.
     const root = node({
       rect: { x: 0, y: 0, width: 0, height: 0 },
       children: [
@@ -155,7 +141,6 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
   });
 
   it('an unreliable tree is no box either, and neither is an unread one', async () => {
-    // Content starting inset: a CONTENT width, not a window.
     const inset = node({ rect: { x: 0, y: 0, width: 0, height: 0 }, children: [node({ rect: { x: 50, y: 0, width: 300, height: 600 } })] });
     await expect(screenBox(device(inset, { width: 0, height: 0 }), { tree: inset })).rejects.toThrow(
       "the UI tree's 350x600 is not a window it can vouch for",
@@ -179,22 +164,13 @@ describe('screenBox — the device screen is the box a gesture swipes in', () =>
   });
 });
 
-/**
- * 2026-10-08, the iOS device check of
- * docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md and
- * The stroke drawn over a keyboard is the uncovered box's,
- * its TOUCH-DOWN never inside the keyboard clearance (0.8 of the uncovered
- * height) nor higher than the keyboard-less stroke's touch-down.
- */
 describe('swipeVectorAbove — the touch-down placed clear of a keyboard, never higher than without one', () => {
-  /** The measured iPhone 17 (402x874 pt) and the WDA pad's band top (0 572 402 302). */
   const IOS = { x: 0, y: 0, width: 402, height: 874 };
-  /** The measured Pixel_3a (1080x2220) and its IME's top edge ([0,1398][1080,2220]). */
   const ANDROID = { x: 0, y: 0, width: 1080, height: 2220 };
 
   it('iOS, content UP (finger down): touches down at y 175, as without a keyboard — not at 114 in the top bar, where the stroke over the box above the pad touched down and moved nothing', () => {
     expect(swipeVectorAbove(IOS, 572, 'up', 'content')).toEqual({ from: { x: 201, y: 175 }, to: { x: 201, y: 458 } });
-    expect(swipeVector({ ...IOS, height: 572 }, 'up', 'content').from.y).toBe(114); // the first fix's touch-down, measured dead
+    expect(swipeVector({ ...IOS, height: 572 }, 'up', 'content').from.y).toBe(114);
   });
 
   it('content DOWN (finger up) is the uncovered box\'s own stroke, as both device checks ran it: iOS 458 → 114, Android 1118 → 280 — no length cut', () => {
@@ -213,27 +189,22 @@ describe('swipeVectorAbove — the touch-down placed clear of a keyboard, never 
   it('left/right: along the keyboard-less centre line (y 437 on iOS, not the 286 centre of the box above the pad), pulled up to the clearance only when that line lies inside it', () => {
     expect(swipeVectorAbove(IOS, 572, 'right', 'content')).toEqual(swipeVector(IOS, 'right', 'content'));
     expect(swipeVectorAbove(IOS, 572, 'left', 'content').from.y).toBe(437);
-    // A keyboard from y 400: the centre line 437 lies inside the clearance (0.8 × 400 = 320).
     expect(swipeVectorAbove(IOS, 400, 'left', 'content')).toEqual({ from: { x: 80, y: 320 }, to: { x: 322, y: 320 } });
   });
 
   it('a keyboard over most of the screen (unmeasured): a content-up stroke left shorter than half the uncovered box\'s own falls back to that stroke — never a near-zero drag, which is a tap', () => {
-    // Band at 262 of 874: the keyboard-less touch-down 175 against a clearance of 210 — a 35-pt drag; the box's own is 158.
     expect(swipeVectorAbove(IOS, 262, 'up', 'content')).toEqual(swipeVector({ ...IOS, height: 262 }, 'up', 'content'));
   });
 
   it('the fallback\'s boundary: a stroke of EXACTLY half the uncovered box\'s reach is kept', () => {
-    // 400x1000, band at 400: box stroke 80 → 320 (240); keyboard-less touch-down 200 → placed 200 → 320 (120 = 240 / 2).
     const box = { x: 0, y: 0, width: 400, height: 1000 };
     expect(swipeVectorAbove(box, 400, 'up', 'content')).toEqual({ from: { x: 200, y: 200 }, to: { x: 200, y: 320 } });
-    // Just below it falls back: band at 398 → box stroke 80 → 318 (238), placed 200 → 318 (118 < 119).
     expect(swipeVectorAbove(box, 398, 'up', 'content')).toEqual({ from: { x: 200, y: 80 }, to: { x: 200, y: 318 } });
   });
 });
 
-/** The stroke `scroll_until` shortens after each turn round a target a fling carried past. */
 describe('shortenStroke — the touch-down kept, the reach scaled, never a tap', () => {
-  const down = { from: { x: 201, y: 458 }, to: { x: 201, y: 114 } }; // the WDA content-down stroke, 344 pt
+  const down = { from: { x: 201, y: 458 }, to: { x: 201, y: 114 } };
 
   it('scales the reach toward the touch-down, which stays where it was placed', () => {
     expect(shortenStroke(down, 0.5, 874)).toEqual({ from: { x: 201, y: 458 }, to: { x: 201, y: 286 } });
@@ -247,9 +218,8 @@ describe('shortenStroke — the touch-down kept, the reach scaled, never a tap',
 
   it('never below MIN_STROKE_FRACTION (3 %) of the side along the stroke: on the 2220-px Pixel_3a 67 px, not the slop floor\'s 48', () => {
     expect(MIN_STROKE_FRACTION).toBe(0.03);
-    const androidDown = { from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } }; // 838 px; × 1/32 = 26
+    const androidDown = { from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } };
     expect(shortenStroke(androidDown, 1 / 32, 2220)).toEqual({ from: { x: 540, y: 1118 }, to: { x: 540, y: 1051 } });
-    // Sideways the side is the width: 3 % of 1080 = 32.4, under the slop floor — 48.
     expect(shortenStroke({ from: { x: 216, y: 1110 }, to: { x: 864, y: 1110 } }, 1 / 32, 1080)).toEqual({ from: { x: 216, y: 1110 }, to: { x: 264, y: 1110 } });
   });
 
@@ -277,9 +247,9 @@ describe('sameStroke — the same touch-down and lift-off, point for point', () 
 describe('dragMs — a stroke\'s duration at the adapter\'s drag speed (2026-10-09)', () => {
   const PIXEL_3A = { width: 1080, height: 2220 };
   it('length ÷ (speed × the long side), in whole ms rounded up: 0.45 of 2220 is 999 px/s', () => {
-    expect(dragMs({ from: { x: 540, y: 1776 }, to: { x: 540, y: 444 } }, 0.45, PIXEL_3A)).toBe(1334); // the screen stroke, 1332 px
-    expect(dragMs({ from: { x: 540, y: 1871 }, to: { x: 540, y: 1021 } }, 0.45, PIXEL_3A)).toBe(851); // Settings' list stroke
-    expect(dragMs({ from: { x: 0, y: 0 }, to: { x: 1332, y: 0 } }, 0.45, { width: 2220, height: 1080 })).toBe(1334); // landscape: the long side still
+    expect(dragMs({ from: { x: 540, y: 1776 }, to: { x: 540, y: 444 } }, 0.45, PIXEL_3A)).toBe(1334);
+    expect(dragMs({ from: { x: 540, y: 1871 }, to: { x: 540, y: 1021 } }, 0.45, PIXEL_3A)).toBe(851);
+    expect(dragMs({ from: { x: 0, y: 0 }, to: { x: 1332, y: 0 } }, 0.45, { width: 2220, height: 1080 })).toBe(1334);
   });
   it(`never under MIN_DRAG_MS (${MIN_DRAG_MS}, Android's own default): a probe or a halved stroke is not sent faster than before`, () => {
     expect(dragMs({ from: { x: 540, y: 1021 }, to: { x: 540, y: 1234 } }, 0.45, PIXEL_3A)).toBe(300);

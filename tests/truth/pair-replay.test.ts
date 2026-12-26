@@ -6,19 +6,14 @@ import { constantOf, GO, informativeOf, judgePair, NOW, PAUSES, restOf, seenOf, 
 vi.mock('../../src/util/sleep.js', () => ({ sleep: vi.fn() }));
 afterEach(() => vi.mocked(sleep).mockReset());
 
-// A253's capture pair, off the device: what averi's wait would have answered over captures recorded through a motion.
-
 const CAPTURE_MS = 80;
-/** A trial of captures back to back, each `every` ms, of a screen that shows `at(ms)`. */
 function trial(at: (ms: number) => string, o: { every?: number; ms?: number; motion?: string; region?: (ms: number) => string; clock?: (ms: number) => string } = {}): PairTrial {
   const every = o.every ?? CAPTURE_MS + 5;
   const frame = (start: number): Frame => ({ start, end: start + CAPTURE_MS, screen: `${o.clock?.(start) ?? ''}${at(start)}`, body: at(start), region: (o.region ?? at)(start) });
   const frames = Array.from({ length: Math.floor((o.ms ?? 3000) / every) }, (_, i) => frame(i * every));
   return { motion: o.motion ?? 'slide', frames, proof: [0, 1, 2].map((i) => frame((o.ms ?? 3000) + 400 + i * every)) };
 }
-/** Moves until `end`, a new picture each `step` ms. */
 const moving = (end: number, step = 1) => (ms: number) => (ms >= end ? 'rest' : `m${Math.floor(ms / step)}`);
-/** Still for `gap` ms, then another picture. */
 const late = (gap: number) => (ms: number) => (ms < gap ? 'before' : 'rest');
 
 describe('what is at rest', () => {
@@ -31,7 +26,6 @@ describe('what is at rest', () => {
 
   it("a caret's two phases are both at rest, what it blinked over is not", () => {
     const caret = (ms: number) => (ms < 500 ? `m${ms}` : ms % 600 >= 300 ? 'on' : 'off');
-    // The last capture and those that prove the rest meet the one phase only.
     expect([trial(caret).frames.at(-1)!, ...trial(caret).proof].map((f) => f.body)).toEqual(['on', 'on', 'on', 'on']);
     expect(restOf(trial(caret), 'screen')).toEqual(new Set(['on', 'off']));
     expect(seenOf(trial(caret))).toBe('moved');
@@ -120,7 +114,6 @@ describe('the verdict', () => {
   it('the constant is the long end of the real gaps, not their middle', () => {
     const t = trial(moving(800), { ms: 4000 });
     let late = 0;
-    // Every fifth capture comes 60 ms late.
     t.frames = t.frames.map((f, i) => ((late += i % 5 === 4 ? 60 : 0), { ...f, start: f.start + late, end: f.end + late }));
     const all = tallies([t]);
     expect(all.find((x) => x.pause === 0)!.gap).toEqual({ median: 5, p90: 65 });
@@ -143,7 +136,6 @@ describe('the verdict', () => {
     expect(judgePair(coarse, [])).toMatchObject({ verdict: 'WARN', why: expect.stringMatching(/^LEAVE it at 300 ms: 150 .*speak for 320/) });
   });
 
-  /** Still for about 700 ms (eight captures), which misleads every pause, then a picture that stays 230 ms. */
   const masked = (ms: number) => (ms < 680 ? 'before' : ms < 910 ? 'plateau' : 'rest');
 
   it('a trial wrong at 300 hides nothing: what a shorter pause calls still in it besides is counted', () => {
@@ -151,16 +143,13 @@ describe('the verdict', () => {
     expect(judgePair(many(GO.trials, late(230)), [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
     expect(judgePair([...clean, ...many(5, masked, 'launch')], [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
     const at = (pause: number) => tallies(many(2, masked)).find((t) => t.pause === pause && t.compared === 'screen')!;
-    // Each still once a trial, however many starts meet it.
     expect([at(0), at(300)].map((t) => [t.wrong, t.wrongTrials])).toEqual([[{ slide: 4 }, { slide: 2 }], [{ slide: 2 }, { slide: 2 }]]);
     expect(at(0).wrongStarts).toBeGreaterThan(4);
   });
 
   it("300's own wrong stills excuse none of a shorter pause: not the same picture later, nor another in its stead", () => {
     const clean = many(GO.trials, moving(800));
-    // The long still's picture comes back for 230 ms after a motion.
     const twice = (ms: number) => (ms < 700 ? 'white' : ms < 1270 ? `m${ms}` : ms < 1500 ? 'white' : ms < 1600 ? `m${ms}` : 'rest');
-    // Five pictures in turn, in step with the capture 300 picks; then four stills of 230 ms, which it sees through.
     const inStep = (ms: number) => (ms < 1400 ? `s${Math.floor((ms % 425) / 85)}` : ms < 1500 ? `m${ms}` : ms < 2420 ? `p${Math.floor((ms - 1500) / 230)}` : 'rest');
     for (const at of [twice, inStep]) {
       const odd = Array.from({ length: 15 }, () => trial(at, { motion: 'odd', ms: 5000 }));
@@ -173,7 +162,6 @@ describe('the verdict', () => {
       expect(judgePair(many(GO.trials, at), [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^0 informative trials of 60 wanted, 60 seen moving; .*telling nothing: slide/) });
       expect(judgePair([...many(GO.trials - 1, moving(800)), ...many(9, at, 'launch')], [])).toMatchObject({ verdict: 'INCONCLUSIVE', why: expect.stringMatching(/^59 informative .* 68 seen moving/) });
     }
-    // By the element's region alone is enough; wrong in all trials but one is not.
     const region = Array.from({ length: 3 }, () => trial(moving(1500), { region: late(1000) }));
     expect(informativeOf(region, tallies(region))).toEqual([]);
     const most = [...many(3, late(2000)), ...many(1, moving(800))];

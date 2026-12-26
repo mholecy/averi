@@ -13,22 +13,15 @@ import { useVirtualTime } from '../helpers/virtual-time.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-/**
- * What a tree read faster than `uiautomator dump` must not take away (ADR 0050): the time a late character, a late
- * delete, a list's next page and a moving element had while every read took 2 s. Each case runs with a read that takes
- * as long as the reader's (2 s after the last action, at once on a quiet screen) and with one as long as a dump.
- */
 const spend = (ms: number): void => void vi.advanceTimersByTime(ms);
 const now = (): number => performance.now();
 beforeEach(() => (useVirtualTime(), resetSleeps()));
 afterEach(() => void vi.useRealTimers());
 
-/** A device whose tree read answers 2 s after its last action, at once when that is past; or as a dump does. */
 abstract class Timed extends FakeAdapter {
   readonly treeReadSettles = true;
   snapshotEndsRead = (): boolean => this.by === 'reader';
   acted = -Infinity;
-  /** When each read's snapshot was taken. */
   readonly snapshots: number[] = [];
   constructor(tree: UiNode, private readonly by: 'reader' | 'dump') {
     super({ s: tree }, 's');
@@ -50,7 +43,6 @@ describe('scrollUntilVisible — a list that loads its next page while it is str
       rect: { x: 0, y: 0, width: 1000, height: 2000 },
       children: [node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: rows.map((label, i) => node({ role: 'button', label, rect: { x: 0, y: 100 + i * 300, width: 1000, height: 200 } })) })],
     });
-  /** The page comes `after` ms from the first stroke's end; the list stands still until then. */
   class Paged extends Timed {
     first: number | undefined;
     constructor(by: 'reader' | 'dump', private readonly after: number) {
@@ -82,7 +74,6 @@ describe('scrollUntilVisible — a list that loads its next page while it is str
 });
 
 describe('typeAndConfirm — keys that may arrive late', () => {
-  /** When each read of a value that never comes started. */
   async function starts(readMs: number, delivery: TypingIntent['delivery']): Promise<number[]> {
     const at: number[] = [];
     const field = node({ role: 'textfield', identifier: 'f', rect: { x: 0, y: 0, width: 100, height: 20 }, value: 'old' });
@@ -136,7 +127,6 @@ describe('fillField — deletes that arrive late', () => {
     const fake = new Late(field('old'), by);
     expect(await fillField(fake, 'id:f', 'new', { eyes: NO_EYES, ambiguous: 'refuse', clear: true })).toMatchObject({ clear: { deletes: 3 } });
     expect(fake.text).toBe('new');
-    // The one more read starts 3 s after the first one after the deletes did, whatever that took (LATE_INPUT_MS).
     expect(sleeps.map(Math.round)).toContain(by === 'dump' ? 900 : 1_000);
     expect(sleeps.map(Math.round)).not.toContain(3_000);
   });

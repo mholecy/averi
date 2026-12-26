@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The one sleep owner as a zero-delay macrotask yield, as in engine.test.ts:
-// every poll cadence collapses to one event-loop turn; deadlines are
-// Date.now-based and still fire.
 vi.mock('../../src/util/sleep.js', () => ({ sleep: () => new Promise((r) => setTimeout(r, 0)) }));
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { IdbTreeSource } from '../../src/adapters/ios-tree-source.js';
@@ -11,18 +8,6 @@ import { FlowEngine, FlowError, type TraceEntry } from '../../src/flow/engine.js
 import { EngineSession } from '../../src/flow/launch.js';
 import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
 import { boundReads } from '../helpers/terminal-read.js';
-
-/**
- * The ladder against the measured stuck idb tree (docs/bugs/2026-10-06-ios-
- * idb-empty-tree-persists-on-pin-screen.md): `idb ui describe-all` returned
- * only a 0×0 Application for minutes on a RENDERED screen. Every read below
- * that is "stuck" goes through the REAL IdbTreeSource with that payload, so
- * what the engine sees is what the adapter throws (IdbEmptyTreeError), not a
- * stand-in error. Parsed as a tree in which nothing matched, the payload
- * would let mp-native's `logged_in.reach: [dismiss_post_login_prompts,
- * login_registered, login]` escalate into its `clearState` login — wiping
- * the app and its device registration on a screen nobody had read.
- */
 
 const STUCK_PAYLOAD = JSON.stringify([
   { type: 'Application', AXLabel: 'dbosbanking', AXFrame: '{{0, 0}, {0, 0}}', frame: { x: 0, y: 0, width: 0, height: 0 } },
@@ -94,26 +79,17 @@ flows:
 
 const FAST = {
   pollMs: 5, tapTimeoutMs: 60, waitTimeoutMs: 60, ensureTimeoutMs: 60, optionalTimeoutMs: 30,
-  assertTimeoutMs: 60, reachRecheckMs: 40, pinKeyDelayMs: 1, env: {},  // A fresh session at every use — a spread or a direct pass — so no test
-  // inherits another's wipe count (EngineOptions.session is required).
+  assertTimeoutMs: 60, reachRecheckMs: 40, pinKeyDelayMs: 1, env: {},
   get session() {
     return new EngineSession();
   },
 };
 
-/** The two readable screens: the PIN screen (rendered, NOT logged in) and the logged-in home. */
 const screens = () => ({
   pin: screen(el({ role: 'text', label: 'Enter your PIN to log in' }), el({ role: 'button', identifier: 'some_modal' })),
   home: screen(el({ role: 'button', identifier: 'nav.tab_transactions' })),
 });
 
-/**
- * An iOS idb fake whose reads are stuck while `stuck(readNo)` says so —
- * served by the real IdbTreeSource over the measured payload — and the
- * fake's current screen otherwise (the PIN screen unless a test moves it).
- * A test changes the rule mid-call by assigning `state.stuck`, typically
- * when a rung launches the app.
- */
 function stuckIdb(stuck: (read: number) => boolean, start: 'pin' | 'home' = 'pin') {
   const fake = new FakeAdapter(screens(), start);
   fake.platform = 'ios';
@@ -124,13 +100,11 @@ function stuckIdb(stuck: (read: number) => boolean, start: 'pin' | 'home' = 'pin
   return { fake, state };
 }
 
-/** What the Android adapter throws for uiautomator's null root on a poller's read (adapters/android.ts, diagnoseDumpFailure). */
 const ANDROID_NULL_ROOT =
   'device emulator-5554 is still settling: uiautomator has no window to dump yet (cold launch or animation; read once). ' +
   'Wait for the screen (`screenshot` waits for stability) and retry. ' +
   '(uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.)';
 
-/** The Android cold-launch shape: the first `unreadable` reads throw the null root, then the screen reads. */
 function settlingAndroid(unreadable: number, start: 'pin' | 'home' = 'pin') {
   const fake = new FakeAdapter(screens(), start);
   const readable = fake.uiTree.bind(fake);
@@ -166,24 +140,19 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'logged_in' }));
 
     expect(clearStateLaunches(fake)).toEqual([]);
-    // The cheap rungs still ran: dismiss (its optional tap skipped) and login_registered's relaunch.
     expect(fake.launches).toEqual([expect.objectContaining({ appId: 'com.example.app', clearState: false })]);
     expect(error.trace).toContainEqual({ action: 'flow dismiss', detail: 'done' });
     expect(actions(error.trace)).toContain('⚠ reach login_registered');
-    // ⛔ replaces the DESTRUCTIVE warning; the refusal is the error, with no salvage or recovery after it.
     const refused = error.trace.find((t) => t.action === '⛔ reach login');
     expect(refused?.detail).toMatch(
       /^refused: the rung is DESTRUCTIVE .* never read a UI tree, a second look included, .* last UI tree read failed: idb returned an empty accessibility tree \(only a 0×0 Application\)\. Compare with screenshot; retry once the tree reads$/,
     );
-    // One spelling: the trace line is the error's reason, word for word.
     expect(error.message.split('\n')[0]).toBe(`Refused to run reach flow "login" for state "logged_in": ${refused?.detail?.slice('refused: '.length)}`);
     expect(error.trace.some((t) => t.detail?.includes('this rung is DESTRUCTIVE —') === true)).toBe(false);
     expect(error.trace.at(-1)?.action).toBe('⛔ reach login');
     expect(error.message).toMatch(
       /^Refused to run reach flow "login" for state "logged_in": the rung is DESTRUCTIVE .* last UI tree read failed: idb returned an empty accessibility tree \(only a 0×0 Application\)\. Compare with screenshot; retry once the tree reads\n/,
     );
-    // Each line quotes the read error's first line only, the cause; idb's paragraph of advice is said once, on the
-    // `↳ read error` line after the first quote, however many probes failed (A165).
     expect(error.trace.filter((t) => t.detail?.includes('idb returned an empty accessibility tree') === true).length).toBeGreaterThan(3);
     const advice = error.trace.filter((t) => t.detail?.includes('The app may still be rendered') === true);
     expect(advice).toEqual([{ action: '↳ read error', detail: expect.stringMatching(/^The app may still be rendered: .* reads the tree through WebDriverAgent instead$/) }]);
@@ -192,28 +161,20 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
   });
 
   it('a nested refusal is terminal: the OUTER ladder neither escalates past it nor salvages it', async () => {
-    // cards: [goto_cards (requires logged_in), reopen_cards]. goto_cards'
-    // requires runs logged_in's ladder, which refuses its login; escalating
-    // the outer ladder to reopen_cards would treat that refusal as a failed
-    // cheap rung.
     const { fake } = stuckIdb(always);
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'cards' }));
 
     expect(error.message).toMatch(/^Refused to run reach flow "login" for state "logged_in"/);
     expect(clearStateLaunches(fake)).toEqual([]);
-    // Only the nested ladder's login_registered relaunched — reopen_cards never ran.
     expect(fake.launches).toHaveLength(1);
     expect(actions(error.trace)).not.toContain('flow reopen_cards');
     expect(error.trace.some((t) => t.detail?.includes('escalating to reopen_cards') === true)).toBe(false);
-    // The refusal is the NESTED ladder's, on the rung that actually wipes —
-    // goto_cards itself wipes nothing, so it was not refused for what its requires might pull in.
     expect(actions(error.trace)).toContain('⛔ reach login');
     expect(actions(error.trace)).not.toContain('⛔ reach goto_cards');
     expect(actions(error.trace).some((a) => a.startsWith('↻ recovery'))).toBe(false);
   });
 
   it('a nested refusal in a MIDDLE rung: no rung after it runs, and no "escalating to" line follows the ⛔', async () => {
-    // cards_three: [relaunch, goto_cards (requires logged_in), reopen_cards].
     const { fake } = stuckIdb(always);
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'cards_three' }));
     expect(error.message).toMatch(/^Refused to run reach flow "login" for state "logged_in"/);
@@ -221,7 +182,6 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
     expect(refusedAt).toBeGreaterThan(-1);
     expect(error.trace.slice(refusedAt + 1).some((t) => t.detail?.includes('escalating to') === true)).toBe(false);
     expect(actions(error.trace)).not.toContain('flow reopen_cards');
-    // relaunch (rung 1) and the nested ladder's login_registered; reopen_cards never launched.
     expect(fake.launches).toHaveLength(2);
     expect(clearStateLaunches(fake)).toEqual([]);
   });
@@ -231,9 +191,7 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'login_only' }));
     expect(error.message).toMatch(/^Refused to run reach flow "login" for state "login_only"/);
     expect(fake.launches).toEqual([]);
-    // The entry probe and its second look both failed to read; the read error's advice is said after the first.
     expect(actions(error.trace)).toEqual(['⚠ detect', '↳ read error', '⚠ detect', '⛔ reach login']);
-    // The two read-failed lines are told apart: the second names its look and window.
     const detects = error.trace.filter((t) => t.action === '⚠ detect').map((t) => t.detail ?? '');
     expect(detects[0]).not.toMatch(/second look/);
     expect(detects[0]).toMatch(/treated as not detected — last UI tree read failed: idb returned an empty accessibility tree/);
@@ -242,7 +200,7 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
 
   it('an explicit run_flow of the destructive flow is never refused — the rule is the ladder\'s', async () => {
     const { fake } = stuckIdb(always);
-    await failure(FlowEngine.run(CFG, fake, FAST, { flow: 'login' })); // its wait still times out on the stuck tree
+    await failure(FlowEngine.run(CFG, fake, FAST, { flow: 'login' }));
     expect(clearStateLaunches(fake)).toHaveLength(1);
   });
 });
@@ -250,7 +208,6 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
 describe('an unknown probe gets ONE second look before a destructive rung is refused', () => {
   it('transient: one failed read, then good reads off the state — the destructive rung runs, with its warning and no ⛔', async () => {
     const { fake } = stuckIdb((read) => read === 0);
-    // The call still fails: login's own wait times out, since the fake does not log in.
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'login_only' }));
     expect(clearStateLaunches(fake)).toHaveLength(1);
     expect(error.trace).toContainEqual(expect.objectContaining({ action: '⚠ reach login', detail: expect.stringMatching(/^this rung is DESTRUCTIVE/) }));
@@ -266,12 +223,6 @@ describe('an unknown probe gets ONE second look before a destructive rung is ref
   });
 
   it('a LATER rung: the post-rung probe is unknown and the second look reads the state — "reached after" the previous rung, nothing destructive runs', async () => {
-    // relaunch_then_login: the entry probe READS the PIN screen ("no"), so
-    // relaunch runs; the relaunch lands on home but the tree is stuck past
-    // the post-rung grace (40 ms), then readable inside the second look.
-    // Timed, not counted, because a grace poll's read count is not fixed:
-    // stuck for 100 ms after the launch, against a 1 s second look (the
-    // window is ensureTimeoutMs).
     const { fake, state } = stuckIdb(() => false);
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
@@ -284,14 +235,14 @@ describe('an unknown probe gets ONE second look before a destructive rung is ref
     expect(clearStateLaunches(fake)).toEqual([]);
     expect(fake.launches).toHaveLength(1);
     expect(trace).toContainEqual({ action: 'state relaunch_then_login', detail: 'reached after relaunch' });
-    expect(actions(trace)).toContain('⚠ detect'); // the post-rung probe really was unknown
+    expect(actions(trace)).toContain('⚠ detect');
   });
 
   it('persistent: every read fails through the second look — refused (the stuck loop and the single-rung case above)', async () => {
     const { fake, state } = stuckIdb(always);
     await failure(FlowEngine.run(CFG, fake, FAST, { state: 'login_only' }));
     expect(fake.launches).toEqual([]);
-    expect(state.reads).toBeGreaterThan(2); // the window polled, it did not give up after one more read
+    expect(state.reads).toBeGreaterThan(2);
   });
 });
 
@@ -345,7 +296,7 @@ describe('only the probe IMMEDIATELY before the destructive rung decides', () =>
     const { fake, state } = stuckIdb(always);
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
-      state.stuck = () => false; // the relaunch wakes idb
+      state.stuck = () => false;
       return launch(appId, opts);
     };
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'relaunch_then_login' }));
@@ -359,7 +310,7 @@ describe('only the probe IMMEDIATELY before the destructive rung decides', () =>
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
       const first = state.reads;
-      state.stuck = (read) => read !== first; // exactly the first read after the relaunch is readable
+      state.stuck = (read) => read !== first;
       return launch(appId, opts);
     };
     await failure(FlowEngine.run(CFG, fake, FAST, { state: 'relaunch_then_login' }));
@@ -370,12 +321,12 @@ describe('only the probe IMMEDIATELY before the destructive rung decides', () =>
     const { fake, state } = stuckIdb(() => false);
     const launch = fake.launch.bind(fake);
     fake.launch = async (appId, opts) => {
-      state.stuck = always; // the relaunch lands on the stuck tree
+      state.stuck = always;
       return launch(appId, opts);
     };
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'relaunch_then_login' }));
     expect(clearStateLaunches(fake)).toEqual([]);
-    expect(fake.launches).toHaveLength(1); // relaunch ran
+    expect(fake.launches).toHaveLength(1);
     expect(actions(error.trace)).toContain('⛔ reach login');
     expect(error.message).toMatch(/^Refused to run reach flow "login" for state "relaunch_then_login"/);
   });
@@ -406,20 +357,11 @@ describe('waits and asserts on the stuck tree fail closed', () => {
   });
 });
 
-// D21 (2026-10-31): idb's wedged accessibility service — every describe-all fails "named no frontmost application"
-// until the simulator reboots (re-front, relaunch, a new companion, 30 s of waiting: 0 of 5 each). Served by the REAL
-// IdbTreeSource over the CLI's failure, so the engine sees what the adapter throws: IdbNoFrontmostError, a
-// PersistentReadError. Nothing the flow engine can run cures it, so it is terminal: no poll waits it out, no
-// `optional:` skips it as an absent element, no ladder escalates past it or re-runs a rung on it.
 describe('a read error no wait cures (idb\'s wedged accessibility service) stops the flow at once', () => {
   const noFrontmostExec: ExecFn = async (cmd, args) => {
     if (cmd === 'idb') throw new ExecError({ command: ['idb', ...args].join(' '), exitCode: 1, stderr: "The simulator's accessibility service named no frontmost application" });
     return { stdout: Buffer.alloc(0), stderr: '' };
   };
-  /**
-   * The PIN screen while `wedged(readNo)` says no, the wedged idb after. The flow must stop on the FIRST wedged read
-   * (bounded: D38, tests/helpers/terminal-read.ts).
-   */
   function wedgedIdb(wedged: (read: number) => boolean) {
     const fake = new FakeAdapter(screens(), 'pin');
     fake.platform = 'ios';
@@ -495,7 +437,6 @@ flows:
   });
 
   it('the ladder does not escalate past a rung it failed: the next rung never runs', async () => {
-    // The entry probe reads the PIN screen (not home); the wedge starts with the rung's wait.
     const { fake } = wedgedIdb((read) => read >= 1);
     const error = await failure(FlowEngine.run(D21, fake, SLOW, { state: 'home' }));
     expect(error.message).toContain('named no frontmost application');
@@ -503,8 +444,6 @@ flows:
     expect(error.trace.some((t) => t.detail?.includes('escalating to') === true)).toBe(false);
   });
 
-  // D21: an `assert:` step is a flow step like a wait — the Verifier the engine builds keeps the
-  // default (persistentRead: 'throw'), so the named error, not a plain "flow asserts failed", reaches isTerminal.
   it('`optional: - assert:` does not skip it: the flow stops there, the step after it never runs', async () => {
     const { fake } = wedgedIdb(always);
     const error = await failure(FlowEngine.run(D21, fake, SLOW, { flow: 'optional_assert_then_relaunch' }));
@@ -521,7 +460,6 @@ flows:
   });
 
   it('a last rung ending in `assert:` gets no salvage and no recovery pass: one launch per rung that ran', async () => {
-    // home_assert_last: [relaunch, relaunch_and_assert]. Every read reads the PIN screen until the last rung's launch.
     let wedgeFrom = Infinity;
     const { fake, reads } = wedgedIdb((read) => read >= wedgeFrom);
     const launch = fake.launch.bind(fake);
@@ -537,8 +475,6 @@ flows:
   });
 
   it('the final wait\'s failure on it re-runs no rung (no recovery pass)', async () => {
-    // home_two: [relaunch, login]. Every probe reads the PIN screen; the wedge starts one read after the last rung's
-    // launch — that read is the probe after it, so the final wait is the first to meet it.
     let wedgeFrom = Infinity;
     const { fake, reads } = wedgedIdb((read) => read >= wedgeFrom);
     const launch = fake.launch.bind(fake);

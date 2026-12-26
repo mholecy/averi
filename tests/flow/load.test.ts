@@ -11,12 +11,6 @@ import {
   loadProjectConfig,
 } from '../../src/flow/load.js';
 
-/**
- * flow/load.ts at its own level: real files in a temp dir, no device. The
- * environment tests pin what the `.env.averi` reading GUARANTEES
- * (precedence, re-read, what is said on stderr) through its returned value.
- */
-
 describe('envBeside — the environment a project runs in', () => {
   let dir: string;
   const project = async (envFile?: string) => {
@@ -47,8 +41,8 @@ describe('envBeside — the environment a project runs in', () => {
     expect(env.AVERI_T_EXPORTED).toBe('world');
     expect(env.AVERI_T_QUOTED).toBe('with spaces');
     expect(env.AVERI_T_SINGLE).toBe('single');
-    expect(env.AVERI_T_EXISTING).toBe('from-shell'); // shell wins
-    expect(env.HOME).toBe('/home/x'); // the rest of the real environment is there too
+    expect(env.AVERI_T_EXISTING).toBe('from-shell');
+    expect(env.HOME).toBe('/home/x');
   });
 
   it('is a value, not a write: the environment handed in is untouched and the result is frozen', async () => {
@@ -68,8 +62,8 @@ describe('envBeside — the environment a project runs in', () => {
     await writeFile(join(dir, '.env.averi'), 'AVERI_T_ROTATED=second\nAVERI_T_SHELL=from-file');
     const { env, contributed } = await envBeside(path, shell);
     expect(env.AVERI_T_ROTATED).toBe('second');
-    expect(contributed).toEqual({ AVERI_T_ROTATED: 'second' }); // the shell's name is not the file's contribution
-    expect(env.AVERI_T_SHELL).toBe('from-shell'); // shell still wins
+    expect(contributed).toEqual({ AVERI_T_ROTATED: 'second' });
+    expect(env.AVERI_T_SHELL).toBe('from-shell');
   });
 
   it('is pure: the same file and environment give the same contribution every time', async () => {
@@ -85,9 +79,6 @@ describe('envBeside — the environment a project runs in', () => {
   });
 
   it('a name removed from the file is gone on the next load — AVERI_ENV included', async () => {
-    // Were the file written into process.env, a removed name would stay there
-    // for the server's life: a removed AVERI_ENV would keep every later run
-    // on the old backend.
     const path = await project('AVERI_ENV=staging\nAVERI_T_KEPT=k\nAVERI_T_GONE=g\n');
     const first = await envBeside(path, {});
     expect(first.env.AVERI_ENV).toBe('staging');
@@ -101,11 +92,9 @@ describe('envBeside — the environment a project runs in', () => {
   });
 
   it('one project\'s file values do not leak into another project loaded by the same server', async () => {
-    // Were A's load to write its values into process.env, project B, with no
-    // file of its own, would see them.
     const a = await project('AVERI_T_FROM_A=a\n');
     const dirA = dir;
-    const b = await project(); // no .env.averi
+    const b = await project();
     try {
       expect((await envBeside(a, {})).env.AVERI_T_FROM_A).toBe('a');
       expect((await envBeside(b, {})).env.AVERI_T_FROM_A).toBeUndefined();
@@ -121,8 +110,6 @@ describe('envBeside — the environment a project runs in', () => {
     expect(env).toEqual({ ONLY: 'real' });
   });
 
-  // A name is the shell's only when the shell holds it as its own: `constructor` is inherited by every object, and
-  // was read as shadowed, so the file's value never reached the run.
   it('a name an object inherits is contributed like any other: constructor=x, __proto__=y', async () => {
     const path = await project('constructor=x\n__proto__=y\ntoString=z\n');
     const { env, contributed } = await envBeside(path, {});
@@ -130,12 +117,9 @@ describe('envBeside — the environment a project runs in', () => {
     expect(Object.hasOwn(env, 'constructor') && env.constructor).toBe('x');
     expect(Object.hasOwn(env, '__proto__') && env['__proto__']).toBe('y');
     expect(Object.hasOwn(env, 'toString') && env.toString).toBe('z');
-    // the shell's own value still wins
     expect(Object.keys((await envBeside(path, { constructor: 'shell' })).contributed)).toEqual(['__proto__', 'toString']);
   });
 
-  // Only a MISSING file contributes nothing. One averi cannot read was swallowed as empty, and every variable in it
-  // was then refused as "not set — set it in .env.averi", the file the user had just set it in.
   it('a .env.averi that cannot be read is refused naming the file and why, not read as empty', async () => {
     const path = await project();
     await mkdir(join(dir, '.env.averi'));
@@ -161,8 +145,8 @@ describe('loadProjectConfig — the config and its environment, together', () =>
       const { cfg, env } = await loadProjectConfig(path);
       expect(cfg.app.android?.package).toBe('md.bank.app');
       expect(env.AVERI_T_PROJECT_VAR).toBe('from-file');
-      expect(env.PATH).toBe(process.env.PATH); // the real environment is in it
-      expect(process.env.AVERI_T_PROJECT_VAR).toBeUndefined(); // and was not written to
+      expect(env.PATH).toBe(process.env.PATH);
+      expect(process.env.AVERI_T_PROJECT_VAR).toBeUndefined();
       expect(stderr).toHaveBeenCalledWith('averi: loaded AVERI_T_PROJECT_VAR from .env.averi');
     } finally {
       stderr.mockRestore();
@@ -179,7 +163,7 @@ describe('loadProjectConfig — the config and its environment, together', () =>
       await loadProjectConfig(path);
       expect(stderr).toHaveBeenCalledTimes(1);
       await loadProjectConfig(path);
-      expect(stderr).toHaveBeenCalledTimes(1); // unchanged: nothing said
+      expect(stderr).toHaveBeenCalledTimes(1);
       await writeFile(join(dir, '.env.averi'), 'AVERI_T_ONCE_A=1\nAVERI_T_ONCE_B=2\n');
       const { env } = await loadProjectConfig(path);
       expect(env.AVERI_T_ONCE_B).toBe('2');
@@ -210,8 +194,6 @@ describe('loadConfigIfPresent', () => {
   });
 });
 
-// Node's error for a folder at the path is `EISDIR: illegal operation on a directory, read` — the open succeeds and
-// the read fails, so it names no file, and the reply did not say which averi.yaml was a folder.
 describe('an averi.yaml that cannot be read is refused naming the file and why', () => {
   let dir: string;
   afterEach(async () => {
@@ -235,12 +217,6 @@ describe('an averi.yaml that cannot be read is refused naming the file and why',
   });
 });
 
-/**
- * The regression these cover: with the server running one directory above the
- * app repo, `apk: android/app/build/...` resolved against THAT directory and
- * install_app failed. Passing configPath found the file and changed nothing
- * about the paths inside it.
- */
 describe('build paths resolve against averi.yaml, not the working directory', () => {
   const withConfig = async (yaml: string, run: (path: string) => Promise<void>) => {
     const dir = await mkdtemp(join(tmpdir(), 'averi-paths-'));

@@ -25,7 +25,7 @@ describe('appInfoNames — the names an app\'s Application may carry, from `simc
     const nested =
       '{\n' +
       '    Extensions =     {\n        "com.app.widget" =         {\n            CFBundleName = WidgetExt;\n            CFBundleDisplayName = "Widget; Ext";\n        };\n    };\n' +
-      '    Path = "/x/{y;z";\n' + // a brace and a `;` inside a string are text
+      '    Path = "/x/{y;z";\n' +
       '    CFBundleName = Skeleton;\n' +
       '}\n';
     expect(appInfoNames(nested)).toEqual(['Skeleton']);

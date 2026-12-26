@@ -7,11 +7,8 @@ import { companionTrouble } from '../../src/adapters/idb-companion.js';
 import { runIdb } from '../../src/adapters/idb.js';
 import { idbInterpreter } from '../../src/adapters/idb-helper.js';
 
-// What A229's recovery rests on (idb.ts#runIdb), asked of the real fb-idb: a registry entry whose socket file is gone
-// fails every call before a client exists, so an input may run again; fb-idb leaves the entry there; and `idb
-// disconnect <udid>` takes that one out and no other. A fb-idb that changes any of it fails here. The registry is a
-// folder of this test's own: fb-idb's is one per host, and naming another is done by its constants, before the CLI's
-// import reads them. No simulator, no companion. Skipped where idb is not installed.
+// Runs the real fb-idb over a registry of its own: fb-idb keeps one per host, named by constants read at the CLI's
+// import.
 
 const found = await idbInterpreter(process.env);
 const UDID = '8AAFA36B-9D69-4E99-B39B-B9330D43A76C';
@@ -19,8 +16,7 @@ const OTHER = 'A9EC33DE-F20F-40D4-91F3-811203BE809C';
 const entry = (udid: string) => ({ udid, is_local: true, pid: 999_999, path: `/averi-no-such-folder/${udid}_companion.sock` });
 
 /**
- * fb-idb's CLI over the registry folder in argv[1]. In mode `probe` every HID command's body prints REACHED: the body
- * is what holds the client and would send the event. `probe-client` also hands out a client without connecting.
+ * probe prints REACHED in place of every HID command's body; probe-client also hands out a client without connecting.
  */
 const CLI = String.raw`
 import sys
@@ -72,7 +68,6 @@ describe.skipIf(found === undefined)('fb-idb on a registry entry whose companion
   beforeEach(() => writeFile(join(root, 'state'), JSON.stringify([entry(UDID), entry(OTHER)])));
   const registered = async () => (JSON.parse(await readFile(join(root, 'state'), 'utf8')) as { udid: string }[]).map((e) => e.udid);
 
-  /** The real CLI in idb's place, over the test's registry. */
   const over = (mode: string, calls: string[] = []): ExecFn => (cmd, args, opts) => {
     if (cmd !== 'idb') return exec(cmd, args, opts);
     calls.push(args.join(' '));
@@ -90,7 +85,7 @@ describe.skipIf(found === undefined)('fb-idb on a registry entry whose companion
     const dead = await outcome('probe', argv);
     expect(dead).toMatchObject({ code: 1, out: '' });
     expect(companionTrouble(dead.stderr)).toBe('unlinked');
-    // The control: the same command given a client does reach its body, so the silence above means something.
+    // The control: given a client, the same command does reach its body.
     expect(await outcome('probe-client', argv)).toMatchObject({ code: 0, out: 'REACHED\n' });
   }, 60_000);
 
@@ -121,7 +116,7 @@ print(json.dumps([sum(open(f, encoding='utf-8').read().count(text) for f in file
 
   it('runIdb through it: the entry is cleared once and the second run no longer meets it', async () => {
     const calls: string[] = [];
-    // A companion path that is no companion: the second run cannot start one, so it fails there, never at the entry.
+    // Not a companion: the second run fails to start one, never at the entry.
     const cli = over('plain', calls);
     const noCompanion: ExecFn = (cmd, args, opts) => cli(cmd, cmd === 'idb' && args[0] !== 'disconnect' ? ['--companion-path', '/usr/bin/false', ...args] : args, opts);
     const e = await runIdb(noCompanion, UDID, ['ui', 'tap', '1', '1']).then(() => undefined, (err: unknown) => err as ExecError);

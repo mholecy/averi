@@ -7,9 +7,6 @@ import { HANDOFF_MAX_AGE_MS, ReadHandOff } from '../../src/ui-tree/read-handoff.
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
-// The asserts' share of the read hand-off (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-
-// verdict.md): every assert produces, only the element assert takes, and only a pass is taken from the handed tree.
-
 beforeEach(() => resetSleeps());
 afterEach(() => vi.useRealTimers());
 
@@ -62,7 +59,7 @@ describe('Verifier — the read hand-off', () => {
     const { fake, reads } = counted();
     const counting = fake.uiTree;
     fake.uiTree = async () => {
-      vi.advanceTimersByTime(900); // a slow read: its own cost is not its age
+      vi.advanceTimersByTime(900);
       return counting();
     };
     const verifier = new Verifier(fake, FAST);
@@ -113,8 +110,6 @@ describe('Verifier — the read hand-off', () => {
     expect(r.detail).toMatch(/content was: "10"/);
   });
 
-  // The asserts that never take: an absence, a measured position, and every pixel locator. Spied on the hand-off
-  // itself, so the test cannot pass by the assert reading fresh after taking.
   const neverTaking: [string, AssertSpec][] = [
     ['absent', { element: { id: 'gone' }, absent: true }],
     ['rect', { element: { id: 'title' }, rect: { x: 0, w: 200, frameWidth: 1000 } }],

@@ -11,11 +11,6 @@ import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import type { CellTruth, LabState, Stroke, TargetTruth } from '../../scripts/truth/schema.js';
 import { at, c, reached, SCREEN, state, stroke } from './live-visibility-fixtures.js';
 
-// T21: the live visibility judges' verdicts pinned whole — outcome, rule, reply kind and the words live.ts prints and a
-// record keeps — with their boundaries, by judge; and the cases the live run asks of the committed static truth
-// (tests/fixtures/truth). The judges' rules are live-visibility.test.ts's; this file holds what each says, and where
-// its edges lie. iOS units as there: the iPhone 17's 402x874 pt, its status band 62 pt; Android px: 1080x2220.
-
 const tap = (tag: string) => ({ kind: 'tap' as const, tag, at });
 const touch = (tag: string) => ({ kind: 'touch' as const, tag, at });
 const STOP = 'Element id:"x" visible after 1 swipe';
@@ -102,7 +97,6 @@ describe('showRegion: where a target of the view shows whole — its edges', () 
   });
   it('a chrome half the region wide counts; one centred on its middle trims its bottom', () => {
     expect(showRegion(state({ chrome: { bar: { x: 0, y: 800, width: 201, height: 74 } } }), 'ios', 'page')).toEqual({ x: 0, y: 62, width: 402, height: 738 });
-    // The region 62..874: its middle 468, the chrome's centre there.
     expect(showRegion(state({ chrome: { bar: { x: 0, y: 418, width: 402, height: 100 } } }), 'ios', 'page')).toEqual({ x: 0, y: 62, width: 402, height: 356 });
   });
   it('a tall header whose centre lies above the middle trims the top, however far it reaches down', () => {
@@ -195,11 +189,9 @@ describe('judgeScroll\'s verdicts, whole', () => {
     const ended = 'ended on a stroke that did not bring it closer (382→900, away)';
     expect(judgeScroll(c, [failed], away, launched)).toEqual({ outcome: 'MISMATCH', cls: 'R-direction', kind: 'not found', why: `R-direction: ${ended}, 582 from showing whole, not turned back — averi: ${failed}`, app: app(away) });
     expect(judgeScroll(c, [failed], { ...away, offsets: undefined }, launched)).toMatchObject({ why: `R-direction: ${ended}, 64 from showing whole, not turned back — averi: ${failed}` });
-    // …and offset 0 where neither reported one (sheet-long-list's UITableView before its first scroll).
     expect(judgeScroll(c, [failed], { ...away, offsets: undefined }, { ...launched, offsets: undefined })).toMatchObject({ why: `R-direction: ${ended}, 64 from showing whole, not turned back — averi: ${failed}` });
     const beside = { ...away, strokes: [stroke(0, 400, 'upper'), stroke(382, 900)] };
     expect(judgeScroll(c, [failed], beside, launched)).toMatchObject({ why: `R-direction: stroked upper 0→400, not its own page; ${ended}, 582 from showing whole, not turned back — averi: ${failed}` });
-    // Not in the tree: the same breaks, reported, not judged.
     expect(judgeScroll({ ...c, unlisted: true }, [failed], beside, launched)).toEqual({ outcome: 'LOUD', cls: 'not-reached', kind: 'not found', why: `not reached (off-screen), and averi said so (not in the tree: its strokes unjudged — stroked upper 0→400, not its own page; ${ended}, 582 from showing whole, not turned back): ${failed}`, app: app(beside) });
     expect(judgeScroll({ ...c, unlisted: true }, [failed], launched, launched)).toMatchObject({ outcome: 'LOUD', why: `not reached (status-band), and averi said so: ${failed}` });
   });
@@ -223,7 +215,6 @@ describe('judgeScroll\'s verdicts, whole', () => {
   });
 });
 
-// The live record's figures (live-visibility.test.ts's judgeAndroidTurn block): A scrolled above the list, 4 swipes down.
 describe('judgeAndroidTurn at its edges', () => {
   const list = { x: 0, y: 220, width: 1080, height: 2000 };
   const android = (over: Partial<LabState>): LabState => state({ screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 0, right: 0 }, scrollViews: { list }, ...over });
@@ -239,7 +230,6 @@ describe('judgeAndroidTurn at its edges', () => {
     expect(judgeAndroidTurn({ ...c, unlisted: true }, [failed(4, 2)], s, launched, s)).toEqual({ outcome: 'ok', kind: 'not found', why: `no turn on uiautomator (ADR 0021): 4 swipes, the last 2 unmoved, failed naming direction: "up" — ${failed(4, 2)}`, app: appText(s, 'android', 'A', 'list', launched) });
   });
   it('a stop never passes as the turn rule\'s honest failure, even one that names the way (src names one only in a failure)', () => {
-    // A synthetic stop: A whole where it stopped, its two strokes away never turned back — R-direction on a stop.
     const s = android({ frames: { A: { x: 127, y: 500, width: 825, height: 176 } }, offsets: { list: 2488 }, strokes: away });
     const stop = 'Element id:"lab.scroll-collapsing.A" visible after 4 swipes — scroll_until it with direction: "up"';
     expect(judgeScroll(c, [stop], s, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'R-direction', kind: 'visible' });
@@ -282,7 +272,6 @@ describe('the presented layer\'s judges, whole', () => {
     const s = state({ events: [{ kind: 'dismissed', tag: 'sheet', at }] });
     expect(asked.judge(s, ['0/1 asserts FAILED'], state(), 'uiautomator', [])).toEqual(judgePresentedAssert(['0/1 asserts FAILED'], s, state()));
   });
-  // Pinned by hand: a new presented-window cell (PRESENTED_WINDOW_CELLS) or a re-capture of these updates this list.
   it('the run asks it of round 7\'s presented windows alone, on Android (live-cases.ts#selectCases)', async () => {
     const asserts = async (platform: 'ios' | 'android') => (await selectCases({ platform, app: 'native', groups: ['visibility'] })).filter((x) => x.id.startsWith('assert:')).map((x) => x.id);
     expect(await asserts('android')).toEqual(['dialog-fullscreen', 'bottom-sheet-dialog', 'dialog-views-fullscreen'].flatMap((cell) => ['A', 'B', 'C', 'D'].map((tag) => `assert:${cell}.${tag}`)));
@@ -323,7 +312,6 @@ describe('the special cases\' judges at their edges', () => {
   const ANDROID = { screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 66, right: 0 } };
 
   describe('judgeBlankStretch: a plain stop, its loud failure the case\'s MISMATCH', () => {
-    // tabbar-floating's list, here ending at 2050 so F can stop cut with its centre in; F at content y 5500.
     const list = { x: 0, y: 550, width: 1080, height: 1500 };
     const at = (offset: number, over: Partial<LabState> = {}): LabState => state({ ...ANDROID, frames: { F: { x: 66, y: 6050 - offset, width: 948, height: 143 } }, scrollViews: { list }, offsets: { list: offset }, ...over });
     const launched = at(0);
@@ -376,7 +364,6 @@ describe('the special cases\' judges at their edges', () => {
     const reply = 'Element id:"lab.sheet-long-list.L" visible after 2 swipes';
     const carried = (offset: number, strokes: Leg[], over: Partial<LabState> = {}) => table({ offsets: { list: offset }, strokes: strokes.map(([from, to]) => stroke(from, to, 'list')), ...over }) as LabState;
     type Leg = [number, number];
-    // A header over all but the table's last 32 pt (the region y 842, 32 tall), L's frame at the launch given.
     const narrowed = (y: number, height: number, over: Partial<LabState> = {}) => table({ chrome: { header: { x: 0, y: 62, width: 402, height: 780 } }, frames: { L: { x: 0, y, width: 402, height } }, ...over }) as LabState;
     it('L cut at the table\'s bottom with its centre in: the plain stop holds', () => {
       expect(judgeCarry(reply, carried(1152, [[0, 1048], [1048, 1152]]), launched)).toMatchObject({ outcome: 'ok' });
@@ -399,10 +386,6 @@ describe('the special cases\' judges at their edges', () => {
       expect(judgeCarry(reply, carried(1920, [[0, 1000], [1000, 1920]]), launched)).toMatchObject({ outcome: 'ok' });
     });
     it('past its window takes a move by more than the slack: L taller than its window and over both its edges is not carried past by a stroke that moved nothing, or the slack', () => {
-      // D83's counterexample: a header over all but the table's last 32 pt (the region y 842, 32 tall) and L 33 pt tall,
-      // resting at 841.5 over both the region's edges, 1 from showing whole (all it can). Launched m above that rest (at
-      // offset 100, so a sum of the offsets is no move), L's bottom is below the region's and its top above it after a
-      // stroke of m — for m = 0 too, where nothing moved.
       const narrow = (y: number, offset: number, strokes: Leg[] = []) => narrowed(y, 33, { offsets: { list: offset }, strokes: strokes.map(([from, to]) => stroke(from, to, 'list')) });
       const carry = (m: number) => judgeCarry(reply, narrow(841.5, 100 + m, [[100, 100 + m]]), narrow(841.5 + m, 100));
       expect(carry(0)).toMatchObject({ outcome: 'ok' });
@@ -416,10 +399,6 @@ describe('the special cases\' judges at their edges', () => {
       });
     });
     it('only the table\'s strokes are judged: another view\'s that moved nothing is no carry past the window', () => {
-      // The review's counterexample: a header over all but the table's last 32 pt (the region y 842, 32 tall), L at 830 at
-      // the launch, no frame of it at the stop; another view's stroke from rest to rest would read as a carry past. The
-      // move test rules it out as well: the view filter is equivalent (another view's stroke that moves more than the
-      // slack is judgeScroll's R-direction first, even on a LOUD stop), and this pins the verdict, not the filter.
       const narrow = narrowed(830, 64);
       const failed = 'ERROR scroll_until id:"lab.sheet-long-list.L" failed after 1 swipe (maxSwipes) — element never appeared in the tree';
       const s = { ...narrow, frames: {}, strokes: [stroke(0, 0, 'other')] };
@@ -439,7 +418,6 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
   const truthOf = (platform: 'ios' | 'android', cell: string): CellTruth => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'fixtures', 'truth', DIRS[platform], `${cell}.truth.json`), 'utf8')) as CellTruth;
   const arg = ([k, v]: [string, unknown]) => `${k} ${typeof v === 'string' ? v : JSON.stringify(v)}`;
   const line = (x: VisibilityCase) => `${x.id} ${x.calls.map((k) => `${k.tool}(${Object.entries(k.args).map(arg).join(', ')})`).join(' ')} | ${x.says}`;
-  // Pinned by hand from the committed truth: a re-capture of these cells, or a change to what they ask, updates this table.
   const ASKED: Record<string, string[]> = {
     'ios scroll-top-edge': [
       `tap:scroll-top-edge.A tap(selector id:"lab.scroll-top-edge.A") | tap A (off-screen): refused, nothing fires — or fires it alone`,
@@ -564,7 +542,6 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
     const [platform, cell] = key.split(' ') as ['ios' | 'android', string];
     const cases = visibilityCases(truthOf(platform, cell), platform);
     expect(cases.map(line)).toEqual(ASKED[key]);
-    // Every one judged on the state read when scroll_until returned (run-case.ts reads it between the calls).
     for (const x of cases) expect(x.reads).toEqual({ betweenCalls: true, late: false });
   });
 
@@ -619,7 +596,6 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
       const page = { x: 0, y: 0, width: 1080, height: 2220 };
       const at = (y: number, offset: number, over: Partial<LabState> = {}) => state({ ...ANDROID, frames: { T: { x: 128, y, width: 825, height: 176 } }, scrollViews: { page }, offsets: { page: offset }, ...over });
       const launched = at(2000, 500);
-      // T cut at the screen's bottom with its centre in: the plain stop holds, the fully one does not.
       const cut = at(2100, 400, { strokes: [stroke(500, 400)], events: [tap('T')] });
       const stop = ['Element id:"lab.scroll-top-edge-end.T" visible after 1 swipe', 'Tapped id:"lab.scroll-top-edge-end.T"'];
       const turn = { tag: 'T', view: 'page', platform: 'android' as const, unlisted: false, axis: 'y' as const, turnTo: 'up' as const };
@@ -629,7 +605,6 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
       expect(plain.judge(cut, stop, launched, 'uiautomator', []).outcome).toBe('ok');
       expect(fully.judge(cut, stop, launched, 'uiautomator', [])).toEqual(judgeAndroidTurn({ ...turn, fully: true }, stop, cut, launched, cut));
       expect(fully.judge(cut, stop, launched, 'uiautomator', [])).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim' });
-      // Two strokes that moved nothing, T not whole: no turn back — judged where T is listed, reported where it is not.
       const stuck = at(2100, 500, { strokes: [stroke(500, 500), stroke(500, 500)] });
       const failed = ['ERROR scroll_until id:"x" failed after 2 swipes (maxSwipes)'];
       expect(plain.judge(stuck, failed, at(2100, 500), 'uiautomator', [])).toMatchObject({ outcome: 'MISMATCH', cls: 'R-direction' });

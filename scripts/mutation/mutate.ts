@@ -10,43 +10,22 @@ import {
   filesOf, GROUP_ENV, GROUP_WORDS, GROUPS, groupScope, isGroup, readScopeFile, scopeErrors, type Group, type Scope,
 } from './group.mjs';
 
-/**
- * `npm run mutate`: Stryker over the modules scope.json names, one group at a time (core, draw-order, interact,
- * adapters, ocr-fold, batch, android, wda, reading, scene, then lab: one Stryker process each, bounded at
- * GROUP_BOUND_MS), then each module's score held to its own floor there. Fails if any group fails. One run at a time on
- * the repository: a second refuses while the first's lock beats (lock.ts). Why, when, the groups and the floor rule:
- * docs/adr/0038-a-mutation-run-guards-the-pure-leaves-tests.md.
- *
- *   node --import tsx scripts/mutation/mutate.ts
- *     [--group core|draw-order|interact|adapters|ocr-fold|batch|android|wda|reading|scene|lab]
- *     [<stryker run argument> …]
- *   (npm run mutate -- --force: every group, cold; npm run mutate -- --group lab --force: lab alone, cold)
- *
- * --force removes each group's incremental file first, and a plain run removes one it cannot read or that names a
- * module outside the group, saying so: Stryker carries that file's modules into the report (ADR 0038, A37).
- */
-
 export type { Scope };
 
-/** What `checkFloors` reads of Stryker's JSON report (mutation-testing-report-schema). */
 export interface MutationReport {
   files: Record<string, { mutants: readonly { status: string }[] }>;
 }
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const STRYKER = join(ROOT, 'node_modules', '.bin', 'stryker');
-/** Each group's Stryker process is stopped past this (ADR 0038, T2b-2: one command's bound, per group). */
 export const GROUP_BOUND_MS = 600_000;
-/** After a bound's SIGTERM, how long the group has before SIGKILL. */
 export const KILL_GRACE_MS = 10_000;
-/** Stryker's detected statuses: a test failed, or the mutant ran past the timeout. */
 const DETECTED = new Set(['Killed', 'Timeout']);
-/** Stryker's valid statuses — the score's denominator: not Ignored, and not a compile or runtime error. */
+/** The score's denominator: not Ignored, nor a compile or runtime error. */
 const VALID = new Set([...DETECTED, 'Survived', 'NoCoverage']);
 
 export const readScope = (): Scope => readScopeFile();
 
-/** Stryker's mutation score, in %: detected over valid mutants (100 when none is valid). */
 export function scoreOf(mutants: readonly { status: string }[]): number {
   const valid = mutants.filter((m) => VALID.has(m.status));
   return valid.length === 0 ? 100 : (100 * valid.filter((m) => DETECTED.has(m.status)).length) / valid.length;
@@ -57,10 +36,6 @@ const floorText = (floor: number | undefined): string => (floor === undefined ? 
 const scoreLine = (file: string, report: MutationReport, scope: Scope): string =>
   `${file}: ${scoreOf(report.files[file].mutants).toFixed(2)} % (${floorText(scope[file]?.floor)})`;
 
-/**
- * The failure lines of a run: a mutated module below its floor, a mutated module without a floor, a floor whose
- * module was not mutated. None when the run passes. Pure.
- */
 export function checkFloors(report: MutationReport, scope: Scope): string[] {
   const failures: string[] = [];
   for (const file of Object.keys(report.files).sort()) {
@@ -77,17 +52,13 @@ export function checkFloors(report: MutationReport, scope: Scope): string[] {
   return failures;
 }
 
-/** One Stryker process: its group, the arguments after `stryker run`, its incremental file and whether it is cold. */
 export interface GroupRun {
   group: Group;
   args: string[];
-  /** The incremental file Stryker will use: `--incrementalFile`'s, per group, or the group's default. */
   incremental: string;
-  /** `--force` (or `--force=true`): the run reads no incremental file. */
   force: boolean;
 }
 
-/** The options planRuns reads (the rest go to Stryker as given): each its slot, and what its missing value is. */
 const OPTIONS = {
   '--group': { slot: 'group', needs: `a group (${GROUP_WORDS})` },
   '--tempDirName': { slot: 'tempDir', needs: 'a name' },
@@ -98,28 +69,16 @@ const OPTIONS = {
 type Option = keyof typeof OPTIONS;
 const isOption = (arg: string): arg is Option => Object.hasOwn(OPTIONS, arg);
 
-/** A glob matcher: node's `path.matchesGlob`, absent before node 20.17 (the package's engines say >=20). */
+/** Absent before node 20.17, which the package's engines still allow. */
 export type GlobMatch = (path: string, glob: string) => boolean;
 const nodeGlob = (nodePath as { matchesGlob?: GlobMatch }).matchesGlob;
-/** What makes a `--mutate` pattern a glob rather than a path. */
 const GLOB_CHARS = /[*?[\]{}!]/;
 
-/** `file` with `text` before its extension: `inc.json`, `-core`: `inc-core.json`. Pure. */
 const beforeExtension = (file: string, text: string): string => {
   const ext = extname(file);
   return `${file.slice(0, file.length - ext.length)}${text}${ext}`;
 };
 
-/**
- * The groups a run starts, in order, each with its Stryker arguments; or a refusal. `--group <name>` picks one group
- * (none: all, in GROUPS' order) and is not passed on. `--tempDirName <name>` becomes `<name>-<group>`, each group its
- * own sandbox; `--incrementalFile <file>` likewise, the group before its extension (`inc.json`: `inc-<group>.json`).
- * Without `--group`, each `--mutate` pattern (a path or a glob, a Stryker range after a path kept) is matched against
- * scope.json's modules, and each group gets the modules it matched there (a glob as their paths); only the groups
- * matched run, and a pattern matching none is a refusal. A path is looked up as a scope.json key first; a pattern with
- * glob characters needs `glob` (node's path.matchesGlob, 20.17 and later), refused without it (null). With `--group`,
- * `--mutate` is passed on as given. Each run also carries its incremental file and whether it is cold (--force). Pure.
- */
 export function planRuns(
   args: readonly string[],
   scope: Scope,
@@ -164,37 +123,29 @@ export function planRuns(
     }
     const matched = Object.entries(scope).filter(([file]) => (isGlob && glob !== null ? glob(file, path) : file === path));
     if (matched.length === 0) return refuse(`--mutate ${pattern}: matches no scripts/mutation/scope.json module (give --group to mutate it)`);
-    // A path keeps its range; a glob becomes the modules it matched, each to its own group (never the glob: in the other
-    // group it would mutate modules whose tests that group does not run).
+    // A glob becomes the modules it matched: in another group it would mutate modules whose tests that group does not
+    // run.
     for (const [file, m] of matched) byGroup.set(m.group, [...(byGroup.get(m.group) ?? []), file === path ? pattern : file]);
   }
   return { runs: GROUPS.filter((g) => byGroup.has(g)).map((g) => runOf(g, byGroup.get(g)?.join(','))) };
 }
 
-/** How one Stryker process ended: its code or signal, and whether its bound or an interrupt of ours stopped it. */
 export interface Spawned {
   status: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   interrupted: boolean;
-  /** It could not be started. */
   error?: string;
 }
 
-/** Starts `args` with `env` added to ours, stopped past `boundMs`. */
 export type Spawner = (args: readonly string[], env: Readonly<Record<string, string>>, boundMs: number) => Promise<Spawned>;
 
-/** Where this process's interrupts come from: `process`, or a test's emitter. */
 export interface SignalSource {
   on(signal: 'SIGINT' | 'SIGTERM', listener: (signal: NodeJS.Signals) => void): unknown;
   off(signal: 'SIGINT' | 'SIGTERM', listener: (signal: NodeJS.Signals) => void): unknown;
 }
 
-/**
- * `command` in a process group of its own, its output ours. Past `boundMs` the group gets SIGTERM, and SIGKILL
- * KILL_GRACE_MS later; an interrupt of this process (SIGINT, SIGTERM, from `signals`) is passed to the group, which no
- * longer gets the terminal's; once the command has ended, its group gets SIGKILL: no Stryker worker outlives its run.
- */
+/** A process group of its own, killed once the command ends: no Stryker worker outlives its run. */
 export function spawnBounded(command: string, cwd: string, signals: SignalSource = process): Spawner {
   return (args, env, boundMs) =>
     new Promise((resolve) => {
@@ -234,17 +185,14 @@ export function spawnBounded(command: string, cwd: string, signals: SignalSource
     });
 }
 
-/** What main does outside itself; paths are relative to the checkout. */
 export interface MutateDeps {
   readScope(): Scope;
   spawn: Spawner;
-  /** A report or incremental file; undefined when there is none. Throws on one it cannot parse. */
   readJson(path: string): MutationReport | undefined;
   removeFile(path: string): void;
   now(): number;
   log(line: string): void;
   error(line: string): void;
-  /** The repository's one mutation lock for a run of `groups` (lock.ts), or why another run holds it. */
   lock(groups: readonly Group[]): { lock: Lock } | { refusal: string };
 }
 
@@ -273,7 +221,7 @@ const realDeps: MutateDeps = {
   error: (line) => console.error(line),
   lock: (groups) => {
     const held = acquireLock(join(lockRoot(resolve(ROOT), textOrNone), LOCK_FILE), { checkout: resolve(ROOT), groups }, {
-      // The heartbeat is a date another process reads: the wall clock, the one two processes share (lock.ts).
+      // The wall clock: the heartbeat is a date another process reads.
       wallNow: () => Date.now(),
       pid: process.pid,
       every: (ms, beat) => {
@@ -294,7 +242,6 @@ const realDeps: MutateDeps = {
   },
 };
 
-/** Why a plain run cannot use its incremental file: unreadable, or naming a module outside the group; none: it can. */
 function staleIncremental(incremental: string, own: Scope, deps: MutateDeps): string | undefined {
   let read: MutationReport | undefined;
   try {
@@ -306,7 +253,6 @@ function staleIncremental(incremental: string, own: Scope, deps: MutateDeps): st
   return outside.length === 0 ? undefined : `names ${outside.join(', ')}, not in the group`;
 }
 
-/** One group's Stryker and its floors: its exit code, and whether an interrupt stopped it. */
 async function runGroup(run: GroupRun, scope: Scope, deps: MutateDeps): Promise<{ code: number; interrupted: boolean }> {
   const { group, incremental } = run;
   const fail = (why: string, code = 1) => {
@@ -317,7 +263,7 @@ async function runGroup(run: GroupRun, scope: Scope, deps: MutateDeps): Promise<
   const own = groupScope(scope, group);
   // A report left by an earlier run must not be read as this one's.
   deps.removeFile(report);
-  // Stryker carries the incremental file's other modules into the report, --force or not (ADR 0038, A37).
+  // Stryker carries the incremental file's other modules into the report, --force or not (docs/adr/0038).
   const stale = run.force ? undefined : staleIncremental(incremental, own, deps);
   if (run.force || stale !== undefined) deps.removeFile(incremental);
   if (stale !== undefined) deps.log(`npm run mutate: ${group}: ${incremental} ${stale}: removed, the run is cold`);
@@ -338,14 +284,6 @@ async function runGroup(run: GroupRun, scope: Scope, deps: MutateDeps): Promise<
   return { code: 1, interrupted };
 }
 
-/**
- * The run: scope.json's groups checked (an error: exit 2, nothing started), the plan (a refusal: exit 2), the lock
- * (held by another run, or not writable: exit 2, nothing started; released when the run ends), then each group in
- * turn — the next one runs whatever the last one's result, unless an interrupt stopped it, or this run's lock was
- * found taken over (`Lock.lost`, at a heartbeat or as the next group starts: exit 3, no further group started) — and
- * one summary line per group. Its exit: 0 when every group passed, 3 when the lock was lost, else the first failure's.
- */
-/** main's exit when this run's lock was taken over or removed while it ran. */
 export const LOCK_LOST = 3;
 
 export async function main(args: readonly string[], deps: MutateDeps = realDeps): Promise<number> {

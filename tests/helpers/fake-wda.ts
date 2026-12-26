@@ -5,15 +5,6 @@ import { onTestFinished } from 'vitest';
 import type { FetchFn, SpawnFn, WdaChild } from '../../src/adapters/wda.js';
 import type { ExecFn, ExecResult } from '../../src/adapters/exec.js';
 
-/**
- * The fakes that drive WdaServer without xcodebuild, a simulator or a socket:
- * an exec that records, a fetch scripted per URL, a spawn whose child never
- * has a pid (so nothing real is ever signalled), and a DerivedData directory
- * with or without an .xctestrun, removed when the test that asked for it
- * finishes. Shared by the server's tests and the adapter's at the
- * tree-source seam that owns one, so the seam's tests exercise the REAL
- * WdaServer through the same fakes.
- */
 export const WDA_STATUS = {
   value: { build: { productBundleIdentifier: 'com.facebook.WebDriverAgentRunner' } },
   sessionId: null,
@@ -34,7 +25,6 @@ export function fakeExec(onCall?: (full: string) => Promise<void> | void) {
   return { fn, calls };
 }
 
-/** One request a fake fetch was sent: its URL, its method (GET when the init named none) and its body, parsed. */
 export interface FakeRequest {
   url: string;
   method: string;
@@ -42,25 +32,15 @@ export interface FakeRequest {
   body?: unknown;
 }
 
-/** Whether `url` is `POST /session`, the one a start opens (wda.ts#WdaServer.openSession) — for a handler to answer it. */
 export const opensSession = (url: string, req: FakeRequest): boolean => req.method === 'POST' && new URL(url).pathname === '/session';
 
-/** WDA's answer to `POST /session`, the id left to fakeFetch to make: `fake-session-1` for the first, and so on. */
 export const SESSION_OPENED = { status: 200, body: { value: { capabilities: {} }, sessionId: null } } as const;
 
-/** The id of a session the fake made: the first `fake-session-1`, then -2, and so on. */
 export const fakeSessionId = (n: number): string => `fake-session-${n}`;
 
 /**
- * handler returns 'refused' (nothing listening), 'reset' (the connection went after it was made: undici's
- * `fetch failed` with an ECONNRESET cause), 'timeout' (the request's budget ran out: a TimeoutError, as
- * AbortSignal.timeout's) or an HTTP response; it is handed the request (method and parsed body) too.
- *
- * It answers as WebDriverAgent does with a session (FBResponsePayload.m: every answer carries the active session's
- * id): a 2xx answer to `POST /session` whose body says `sessionId: null` (SESSION_OPENED) is given a new fakeSessionId,
- * and the id it then names (at its top, else under its value) is the active session; from then on an answer whose body
- * says `sessionId: null` (WDA_STATUS, the recorded `/source` envelopes) is given that id. A body that names a
- * `sessionId`, or has none (IMPOSTER_STATUS), is answered as the handler gave it. `sessions` lists the ids made.
+ * As WebDriverAgent (FBResponsePayload.m), every answer carries the active session's id: a body that says `sessionId:
+ * null` is given it.
  */
 export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown }) {
   const urls: string[] = [];
@@ -114,19 +94,18 @@ export function fakeSpawn(opts: { spawnError?: Error } = {}) {
     children.push(listeners);
     spawns.push({ cmd, args, env: o.env });
     if (opts.spawnError) {
-      // node delivers ENOENT as an async 'error' EVENT, never a spawn throw.
+      // node delivers ENOENT as an async 'error' event, never as a throw from spawn.
       setTimeout(() => listeners.error.forEach((l) => l(opts.spawnError!)), 0);
     }
     const child: WdaChild = {
-      // pid stays undefined so the runner's kill (wda-runner.ts#WdaRunner) never signals a real process group.
+      // Undefined, so a kill never signals a real process group.
       pid: undefined,
       kill: (signal) => {
         kills.push(signal ?? 'SIGTERM');
         return true;
       },
       once: ((event: 'exit' | 'error', listener: (...args: never[]) => void) => {
-        // Only the two events a ChildProcess emits for the runner: a listener under any other name would never hear
-        // node's async ENOENT 'error', which, unheard, throws out of the process.
+        // A listener under any other name would never hear these: fail instead of dropping it.
         if (event === 'exit') listeners.exit.push(listener as () => void);
         else if (event === 'error') listeners.error.push(listener as (err: Error) => void);
         else throw new Error(`fakeSpawn: a listener for '${String(event)}', which this child never emits`);
@@ -139,7 +118,6 @@ export function fakeSpawn(opts: { spawnError?: Error } = {}) {
   return { fn, spawns, kills, children };
 }
 
-/** A DerivedData directory in the temporary folder, removed when the calling test finishes: call it inside a test. */
 export async function tempDerivedData(withXctestrun = false): Promise<{ dd: string; products: string; xctestrun: string }> {
   const dd = await mkdtemp(join(tmpdir(), 'averi-wda-test-'));
   onTestFinished(() => rm(dd, { recursive: true, force: true }));

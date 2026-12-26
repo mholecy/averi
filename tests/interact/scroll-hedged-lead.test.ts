@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { describeScrollResult, stopHedges, type ScrollUntilResult } from '../../src/interact/scroll-text.js';
 import { node } from '../helpers/fake.js';
 
-/**
- * T17 (ADR 0013's T17 amendment): a `fully: true` stop the reply hedges — a flush edge no probe checked (every `why`
- * of interact/flush-check.ts#Flush) or a soft keyboard nothing could place (`unlocated`) — stays a success, but its
- * opening claims nothing the rest takes back: `visible after N swipes, NOT CONFIRMED WHOLE: <the hedge>`, never
- * `fully visible`. A checked flush stop and a clean one keep `fully visible`.
- */
 const box = { x: 0, y: 242, width: 1080, height: 1736 };
 const header = { role: 'container', label: null, identifier: 'header', rect: { x: 0, y: 242, width: 1080, height: 154 } };
 const stop = (r: Partial<ScrollUntilResult>): ScrollUntilResult => ({ swipes: 3, visible: 1, clipped: [], ...r });
@@ -80,7 +74,6 @@ describe('T17 — a hedged fully: true stop opens with a lead that does not clai
     expect(stopHedges(stop({ keyboard: { state: 'unlocated' } }))).toBe('UNCOVERED');
     expect(stopHedges(stop({ flush: budget, keyboard: { state: 'unlocated' } }))).toBe('WHOLE OR UNCOVERED');
     expect(stopHedges(stop({ flush: { edge: 'top', container: box, checked: true }, keyboard: { state: 'unlocated' } }))).toBe('UNCOVERED');
-    // A stop that claims it all, or nothing whole: none.
     expect(stopHedges(stop({}))).toBeUndefined();
     expect(stopHedges(stop({ flush: { edge: 'top', container: box, checked: true } }))).toBeUndefined();
     expect(stopHedges(stop({ flush: budget, clipped: ['bottom'], visible: 0.8 }))).toBeUndefined();

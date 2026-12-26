@@ -2,15 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-/**
- * A side's code root: a path that holds averi's src/, or a git ref checked out detached in a worktree under
- * `worktrees` (named for its role, so OLD and NEW at one commit are two checkouts), node_modules linked in. Only a
- * worktree this run created is removed afterwards (`cleanup`) — one found in place is someone's, and stays. A directory
- * found in place under the checkout's name is used only when it is a checkout of the wanted commit: its own top level,
- * its HEAD that commit, no change of its own (git status but the linked node_modules; calibrate's side cache would keep
- * its run as the commit's) — anything else is refused, not replayed as that commit. A git command that fails throws
- * with git's own stderr (gitReason), so a side that cannot be checked out says why.
- */
+/** A directory found in place is someone's: used only as a clean checkout of the wanted commit, and never removed. */
 export function codeRoot(repo: string, spec: string, role: string, worktrees: string): { root: string; cleanup?: () => void } {
   if (existsSync(join(spec, 'src/mcp/tools.ts'))) return { root: resolve(spec) };
   const git = (...args: string[]) => {

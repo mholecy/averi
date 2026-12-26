@@ -10,72 +10,43 @@ import { LAB_APP, LAB_WDA_DERIVED_DATA, type IosLab } from './lab-device.js';
 import { labId } from './schema.js';
 import { MEASURE_WDA_PORT } from './scratch-sims.js';
 
-/**
- * Backlog A252's two questions about WebDriverAgent's `/source`, as legs of measure-ios.ts on a measurement's own
- * simulator (batch/lab-measure-ios.ts: `ONLY=a252`):
- *
- * - `a252-actions` (about 5 minutes, its bound 8): WebDriverAgent asks `wdCustomActions` of every node, excluded or not.
- *   The package is copied twice into `--work`, one copy patched to leave it out when excluded (patchedSource), both built
- *   as averi builds it, and the same read timed under each, a start a block (BLOCKS), on a small and a big cell. The two
- *   trees must be equal once averi has parsed them. A source the patch does not fit leaves the leg with nothing measured.
- * - `a252-idle` (about 7 minutes, up to 14 when many places seem to wait, its bound 15): whether `waitForIdleTimeout` 10, what averi's session has, makes a read
- *   wait, against 0. The setting is switched live by `POST /session/:id/appium/settings` (FBSettingsHandler.m sets the
- *   same FBConfiguration value the capability does), so one WebDriverAgent serves both. Each trial launches a cell that
- *   moves by itself about 0.3 s after its screen appears (MOMENTS), reads once at an offset from the app's start, and
- *   again once all is still. Two screens at rest are read too: the keyboard up, and spinners that never end, which stand
- *   for a JS animation: the React Native lab app has none. Where a read seems to wait, or its times are too far apart to
- *   say, it is read again in pairs (PAIRS), and those fresh reads alone tell.
- */
-
-// ------------------------------------------------------------------------------------------------ the ground
-
 export type Build = 'lab' | 'unpatched' | 'patched';
-/** A WebDriverAgent that is up, with its session. */
 export interface WdaUp {
-  /** One `GET` of a tree route: its time to the last byte, and the envelope. */
   read(route: string): Promise<{ ms: number; body: unknown }>;
-  /** The session's settings, `set` changed first when given. */
   settings(set?: Record<string, unknown>): Promise<Record<string, unknown>>;
   end(): Promise<void>;
 }
 export interface WdaGround {
   lab: Pick<IosLab, 'launch' | 'state' | 'simctl' | 'udid' | 'close'>;
-  /** The lab app's bundle identifier. */
   bundle: string;
   up(build: Build): Promise<WdaUp>;
-  /** Makes the two copies of WebDriverAgent; why the patch does not fit, or undefined. */
   copies(): string | undefined;
   write(file: string, data: string): void;
   wait(ms: number): Promise<unknown>;
   now(): number;
 }
 
-/** What a leg found (measure-ios.ts#Answer): `said` its answer in a line, `wrong` what makes the change unsafe. */
 export interface WdaAnswer {
   leg: string;
   question: string;
   missing: string[];
   readings: unknown[];
-  /** What broke off and was read again. */
   notes?: string[];
   said?: string;
   wrong?: string;
 }
 
-/** A tree route that asks for no custom actions either. */
 export const ACTIONS_ROUTE = `${SOURCE_ROUTE},customActions`;
 const PATCHED_FILE = 'WebDriverAgentLib/Categories/XCUIApplication+FBHelpers.m';
 const RECT_LINE = '  info[@"rect"] = wrappedSnapshot.wdRect;\n';
 const ACTIONS_LINE = '  info[@"customActions"] = FBValueOrNull(wrappedSnapshot.wdCustomActions);\n';
 
-/** FBHelpers.m with the custom actions left out when excluded; undefined when its text is not the one the patch knows. */
 export function patchedSource(text: string): string | undefined {
   const parts = text.split(RECT_LINE + ACTIONS_LINE);
   if (parts.length !== 2 || text.split('wdCustomActions').length !== 2) return undefined;
   return `${parts[0]}${RECT_LINE}  if (![excludedAttributes containsObject:@"customActions"]) {\n  ${ACTIONS_LINE}  }\n${parts[1]}`;
 }
 
-/** The package copied under `work` as `unpatched` and `patched`; why the patch does not fit, nothing then copied twice. */
 export function copyWda(from: string, work: string): string | undefined {
   const patched = patchedSource(readFileSync(join(from, PATCHED_FILE), 'utf8'));
   if (patched === undefined) return `the patch does not fit this WebDriverAgent (${PATCHED_FILE}): its customActions line is not where, or not as, the patch knows it`;
@@ -84,7 +55,6 @@ export function copyWda(from: string, work: string): string | undefined {
   return undefined;
 }
 
-/** The real ground: WebDriverAgent on the measurement's own port, each build in a derived data of its own. */
 export function wdaGround(o: { lab: IosLab; work: string; write(file: string, data: string): void; wait(ms: number): Promise<unknown> }): WdaGround & { shutdown(): Promise<void> } {
   let running: WdaServer | undefined;
   const base = `http://127.0.0.1:${MEASURE_WDA_PORT}`;
@@ -138,13 +108,10 @@ export function wdaGround(o: { lab: IosLab; work: string; write(file: string, da
   };
 }
 
-// ------------------------------------------------------------------------------------------------ what a read holds
-
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 const why = (e: unknown): string => errorMessage(e).split('\n')[0];
 const shows = (tree: UiNode, cell: string): boolean => [...everyNode(tree)].some((n) => n.identifier?.startsWith(labId(cell, '')) === true);
 
-/** The nodes one tree holds and the other does not, by role, texts and place, counted both ways. */
 export function differing(a: UiNode, b: UiNode): number {
   const count = new Map<string, number>();
   const add = (tree: UiNode, by: number) => {
@@ -158,15 +125,12 @@ export function differing(a: UiNode, b: UiNode): number {
   return [...count.values()].reduce((sum, n) => sum + Math.abs(n), 0);
 }
 
-// ------------------------------------------------------------------------------------------------ a252-actions
-
 export const BLOCKS = ['unpatched', 'patched', 'patched', 'unpatched', 'unpatched', 'patched'] as const;
 export const SCREENS = [{ size: 'small', cell: 'scroll-bounded' }, { size: 'big', cell: 'sheet-long-list' }] as const;
 export const READS = 20;
-/** Read before a block's own, not timed: the first ones after a start or a launch are dearer. */
+/** The first reads after a start or a launch are dearer, so these are not timed. */
 const WARM = 2;
 const STILL_MS = 1000;
-/** The change is worth a patched WebDriverAgent from here: its share of the big screen's read, and in ms. */
 export const ACTIONS_GO = { share: 0.2, ms: 10 } as const;
 
 interface ActionsBlock {
@@ -177,9 +141,7 @@ interface ActionsBlock {
   nodes: number;
   medianMs: number;
   ms: number[];
-  /** Whether a node of the raw tree still has the key. */
   asked: boolean;
-  /** The parsed tree's digest. */
   tree: string;
 }
 
@@ -188,7 +150,7 @@ export async function actions(g: WdaGround, over: () => boolean): Promise<WdaAns
   const misfit = g.copies();
   if (misfit !== undefined) return { ...answer, missing: [misfit] };
   const kept = new Set<string>();
-  // Both built, and one after the other started, before the first block: no block pays a build.
+  // Both built before the first block, so that no block pays for a build.
   for (const build of ['unpatched', 'patched'] as const) await (await g.up(build)).end();
   for (const [block, build] of BLOCKS.entries()) {
     if (over()) {
@@ -226,7 +188,6 @@ export async function actions(g: WdaGround, over: () => boolean): Promise<WdaAns
   return judgeActions(answer);
 }
 
-/** The answer of the blocks read: unequal trees are wrong; a build that is not what it says, or unsteady trees, tell nothing. */
 export function judgeActions(answer: WdaAnswer): WdaAnswer {
   const blocks = answer.readings as ActionsBlock[];
   const missing = [...answer.missing];
@@ -243,7 +204,7 @@ export function judgeActions(answer: WdaAnswer): WdaAnswer {
     else if (with_[0].tree !== without[0].tree) unequal.push(cell);
     const [a, b] = [with_, without].map((bs) => median(bs.map((x) => x.medianMs)));
     const share = (a - b) / a;
-    // Every block of one build above every block of the other: else the blocks' own spread may be the difference.
+    // Else the blocks' own spread may be the difference.
     const apart = Math.min(...with_.map((x) => x.medianMs)) > Math.max(...without.map((x) => x.medianMs));
     if (size === 'big') worth = apart && share >= ACTIONS_GO.share && a - b >= ACTIONS_GO.ms;
     said.push(`${cell} (${with_[0].nodes} nodes) ${tenth(a)} ms with, ${tenth(b)} without: ${Math.round(share * 100)} %${apart ? '' : ', within the blocks\' spread'}`);
@@ -257,55 +218,41 @@ export function judgeActions(answer: WdaAnswer): WdaAnswer {
   };
 }
 
-// ------------------------------------------------------------------------------------------------ a252-idle
-
-/** Each cell, read from its launch on; `moves`: a motion its screen starts by itself, which a trial has to catch. */
 export const MOMENTS = [
   { moment: 'launch', cell: 'form-basic', moves: false },
   { moment: 'push', cell: 'tabbar-hidden-push', moves: true },
   { moment: 'sheet', cell: 'sheet-medium', moves: true },
   { moment: 'keyboard rising', cell: 'form-keyboard', moves: true },
 ] as const;
-/** From the app's first word (Lab.swift#Lab.show): the launch itself, then where the push, the sheet and the keyboard move. */
+/** From when the new process first writes its state. */
 export const OFFSETS_MS = [100, 500, 700, 900] as const;
 export const REST = [{ moment: 'keyboard up', cell: 'form-keyboard' }, { moment: 'endless spinners', cell: 'held-spinners' }] as const;
-/** What averi's session has (FBConfiguration.m's own value), and none. */
+/** 10 is what averi's session has. */
 export const IDLES = [10, 0] as const;
 export const IDLE_REPEAT = 3;
-/**
- * The second pass's reads under each setting, at one place. With no wait, all of one setting's lie above all of the
- * other's once in 924 (12 choose 6): under 2 % for all 18 places together, were every one read again.
- */
+/** With no wait, all of one setting's reads lie above all of the other's once in 924 (12 choose 6). */
 export const PAIRS = 6;
-/** Pairs tried for PAIRS that count. */
 const PAIR_TRIES = 9;
-/** The two reads of a pair began within this of each other, from the app's first word: else they met other screens. */
+/** Further apart, the two reads of a pair met other screens. */
 const TOGETHER_MS = 100;
 const REST_READS = 5;
-/** From the app's first word until a cell is still: past the `ready` of each. */
 const SETTLED_MS = 2800;
 const START_MS = 10_000;
 const START_POLL_MS = 10;
-/** A read waits when it takes this much longer under 10 than under 0. */
 export const WAITS_MS = 100;
 
 interface IdleReading {
   moment: string;
   cell: string;
   idle: number;
-  /** Absent for a screen at rest. */
   offset?: number;
-  /** When the read began, from the app's first word. */
   at?: number;
   ms: number;
-  /** Nodes unlike the later settled read's; the whole tree when another screen was read. */
   differs?: number;
-  /** 1: every place; 2: again, where the first left a doubt, `pair` the two read together. */
   pass: 1 | 2;
   pair?: number;
 }
 
-/** A moment and offset, or a screen at rest: what is compared under the two settings. */
 interface Place {
   moment: string;
   cell: string;
@@ -318,19 +265,13 @@ const movingOf = (reads: readonly IdleReading[], seconds: number): number => rea
 
 interface Told {
   place: Place;
-  /** `unread`: not under both settings; `unclear`: neither a wait nor none is shown. */
   is: 'waits' | 'still' | 'unclear' | 'unread';
-  /** How much longer the median read under 10 took: the second pass's once it is whole. */
   lost: number;
-  /** The first pass alone says that it waits. */
   candidate: boolean;
-  /** The pairs that count. */
   pairs: number;
-  /** More trees still moved under 0 than under 10, of as many reads. */
   unsafe: boolean;
 }
 
-/** What one place's reads tell. A wait is told by the second pass alone: the first one chose the place by its times. */
 function toldAt(place: Place, all: readonly IdleReading[]): Told {
   const mine = all.filter((r) => r.moment === place.moment && r.offset === place.offset);
   const [ten, none] = IDLES.map((s) => mine.filter((r) => r.pass === 1 && r.idle === s));
@@ -353,7 +294,6 @@ function toldAt(place: Place, all: readonly IdleReading[]): Told {
   return { place, is: waits ? 'waits' : still ? 'still' : 'unclear', lost: again, candidate, pairs: pairs.length, unsafe: more(pairs.flat()) };
 }
 
-/** The second pass's whole pairs, under 10 first, whose reads began together. */
 function pairsOf(mine: readonly IdleReading[]): [IdleReading, IdleReading][] {
   const second = mine.filter((r) => r.pass === 2);
   return [...new Set(second.map((r) => r.pair))].flatMap((pair) => {
@@ -374,7 +314,6 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
     const now = (await wda.settings({ waitForIdleTimeout: seconds })).waitForIdleTimeout;
     if (now !== seconds) throw new Error(`WebDriverAgent keeps waitForIdleTimeout ${JSON.stringify(now)}, not ${seconds}`);
   };
-  /** The cell started afresh, and when the new process first said so. */
   const start = async (cell: string): Promise<number> => {
     const { lab } = g;
     await lab.simctl('terminate', lab.udid, g.bundle).catch(() => undefined);
@@ -415,7 +354,6 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
   };
   const read = ({ moment, cell, offset }: Place, seconds: number) => (offset === undefined ? rest(moment, cell, seconds) : trial(moment, cell, seconds, offset));
   const notes: string[] = [];
-  /** The first pass's read, once more when it broke off. */
   const attempt = async (place: Place, seconds: number, r: number) => {
     const what = `${nameOf(place)}, idle ${seconds}, ${r + 1}`;
     let broke: string | undefined;
@@ -431,7 +369,7 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
     }
     answer.missing.push(`${what}: ${broke}`);
   };
-  /** The cell by the lab's own launch: it writes the simulator's accessibility and keyboard defaults, which stay. */
+  /** The lab's own launch: it writes the simulator's accessibility and keyboard defaults, which stay. */
   const shown = async ({ cell, offset }: Place) => {
     await g.lab.launch(cell);
     if (offset === undefined) await g.wait(STILL_MS);
@@ -460,7 +398,7 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
         for (const [i, place] of places.entries()) for (const seconds of (r + i) % 2 === 0 ? IDLES : [...IDLES].reverse()) await attempt(place, seconds, r);
       }
     }
-    // The longest wait first; the merely noisy last. One wait that 0 answers with a moving tree settles the question.
+    // One wait that 0 answers with a moving tree settles the question.
     const doubts = PLACES.map(told).filter((t) => t.is === 'unclear').sort((a, b) => b.lost - a.lost);
     for (const { place } of doubts) {
       if (over()) break;
@@ -478,11 +416,6 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
   return judgeIdle({ ...answer, ...(notes.length > 0 && { notes }) });
 }
 
-/**
- * What the trials tell: where 10 waits, what it costs there, and whether 0 gives there a moving tree that 10 does not.
- * CHANGE wants a wait shown, as many trees at rest without it, and no place left open that could speak against it; no
- * wait anywhere wants every place told.
- */
 export function judgeIdle(answer: WdaAnswer): WdaAnswer {
   const all = answer.readings as IdleReading[];
   const missing = [...answer.missing];
@@ -509,7 +442,7 @@ export function judgeIdle(answer: WdaAnswer): WdaAnswer {
   let verdict: string;
   if (unsafe.length > 0) verdict = `LEAVE it until a settle trial (ADR 0040), 0 gives a moving tree where 10 waited: ${unsafe.map((t) => nameOf(t.place)).join(', ')}`;
   else {
-    // Beside a wait that is shown, a place only too noisy to tell leaves the change as it is, unless 0 moved more there.
+    // Beside a wait that is shown, a place only too noisy to tell does not hold the change back.
     const open = told.filter((t) => t.is === 'unclear' && (waits.length === 0 || t.unsafe || (t.candidate && t.pairs < PAIRS)));
     for (const t of open) missing.push(`${nameOf(t.place)}: ${t.pairs < PAIRS ? `${t.pairs} of ${PAIRS} pairs read again` : 'its times are too far apart'}, so a wait is neither shown nor excluded`);
     if (missing.length > 0) verdict = `CANNOT TELL${waits.length > 0 ? `, though ${moments} waited` : ''}`;
@@ -518,7 +451,6 @@ export function judgeIdle(answer: WdaAnswer): WdaAnswer {
   return { ...answer, missing, ...(said.length > 0 && { said: `${verdict}: ${said.join('; ')}` }) };
 }
 
-/** Each leg and its own bound in seconds: past it what was not read is missing, and the answer is still written. */
 export const WDA_LEGS = { 'a252-actions': { run: actions, secs: 480 }, 'a252-idle': { run: idle, secs: 900 } } as const;
 export type WdaLeg = keyof typeof WDA_LEGS;
 export const isWdaLeg = (leg: string): leg is WdaLeg => leg in WDA_LEGS;

@@ -403,3 +403,38 @@ The exit code is stricter than a device batch's, so a release can gate on it (on
 
 It is not scheduled: it is a release gate (docs/release.md, backlog T24, which replaced the schedule T20c). ADR 0041's
 T20b and T24 amendments have the details.
+
+## The harness's other commands
+
+Each prints its usage when a required option is missing, except where the options are given here. Run a script as `node
+--import tsx <script>`. Golden, the differential run and the captures are described in
+[scripts/differential/README.md](../scripts/differential/README.md). A thrown error (a wrong option too) exits 1 unless
+the row says otherwise.
+
+| Command | Options the usage does not say | Exit code |
+| --- | --- | --- |
+| `scripts/differential/golden.ts` | | 0, or 1 on a new or drifted mismatch, a harness fault or a broken target; `--census` judges nothing |
+| `scripts/differential/run.ts` | `--cap N`, `--tools a,b`, `--only <regex on tree id>`, `--worktrees <dir>`, `--all` (writes `calls.jsonl` too) | 0 with differences too: read `report.md` |
+| `scripts/truth/calibrate.ts` | `[--worktrees <dir>] [--note <n>,<n>] [--out <file>] [--remove] [--cache <dir>] [--no-cache]` | 0, or 1 on a verdict the table does not expect or an unrecorded regression |
+| `scripts/truth/catalog.ts` | none: rewrites `fixtures/apps/cells.json`; `--check` writes nothing | `--check`: 1 when the file is stale |
+| `scripts/truth/capture.ts`, `scripts/truth/capture-android.ts` | | 1 on a broken or failed cell, or a halted run |
+| `scripts/truth/capture-two-display.ts` | | 1 failed or refused; 2 usage |
+| `scripts/truth/live.ts` | `--shots <dir>`, `--app native\|react-native` | 1 on a failure, as its summary lists them |
+| `scripts/truth/measure-ios.ts` | | 1 when a reading is missing or wrong |
+| `scripts/truth/a216-probe.ts` | | 1 not whole, or not put back; 2 refused; 130 interrupted |
+| `scripts/perf/compare.ts` | | 1 on a `slower` or `withheld` scenario; 2 on input it cannot compare |
+| `scripts/perf/a41-probe.ts` | | 3 when the cadence mode took no trial |
+| `npm run mutate --` | `--group <name>`, `--mutate <file or glob>`, `--incrementalFile <file>`, `--tempDirName <name>`, `--force` (cold); others go to Stryker | 1 below a floor, or Stryker failed; 2 refused; 3 the lock was lost; 130 interrupted |
+| `npm run build:android-reader` | none: `ANDROID_HOME` and `JAVA_HOME` name the SDK and a JDK 11 or newer | 1 when a tool is missing or fails |
+| `npm run truth:lab:ios:a41 --` | `--out <dir> --udid <lab simulator> [--groups idb,wda]` | as the standing lab run |
+| `npm run truth:measure:android-reader --` | `[--serial <lab emulator>] [--out <absolute dir>]`; `ONLY=trees,stale` runs those legs; `emulator-5554` is taken only when named | 0 every leg passed; 1 a FAIL; 2 refused; 3 a leg could not tell, or a WARN; 130 interrupted |
+
+The verdicts in docs/truth/calibration.md (`scripts/truth/calibrate.ts#verdictOf`), over the golden rows a note names:
+
+- CALIBRATED: every row is red with the note's defect before the fix, and green after it.
+- CALIBRATED-ON-DEFECT: the same, but a row is still red after it for another reason.
+- DOES-NOT-FAIL: a row was not red with the defect before the fix.
+- STILL-RED-AFTER: a row is red with the defect after it.
+- OPEN-RED, OPEN-NOT-REPRODUCED: an open note, judged on the working tree: every row is red with the defect, or not.
+- NOT-ASKED: a side has no such row, or skipped it (no OCR on this host).
+- SIDE-DOES-NOT-LOAD: golden gave no usable run on a side.

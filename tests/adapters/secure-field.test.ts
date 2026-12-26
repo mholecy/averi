@@ -5,14 +5,7 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-/**
- * `UiNode.secure`: what each parser says of an input's masking, read off the lab's two payment forms as captured
- * (tests/fixtures/truth). Each form has four plain fields and a PIN; the PIN is the one secure field. A `false` lets
- * the fill skip the post-focus re-read (interact/fill-landing.ts#needsHeldCount;
- * docs/adr/0028-a-fill-re-reads-after-focus-only-where-focus-can-change-the-count.md), so a `false` the source did not
- * say is the costly mistake — every case below that is not an input, or whose source printed nothing, must read
- * undefined.
- */
+/** A false the source did not say is the costly mistake: it lets the fill skip the re-read after focus (ADR 0028). */
 const truth = async (dir: string, name: string) => readFile(new URL(`../fixtures/truth/${dir}/${name}`, import.meta.url), 'utf8');
 const android = async (form: string) => parseDump(await truth('android-averi_lab-api33', `${form}.xml`));
 const idb = async (form: string) => parseIdbDescribeAll(await truth('ios-iphone17-ios27', `${form}.idb.json`));

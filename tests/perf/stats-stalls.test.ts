@@ -11,12 +11,7 @@ import {
   type Window,
 } from '../../scripts/perf/stats.js';
 
-// D26's arithmetic in stats.ts: `simctl io screenshot` is bimodal (~400 ms, or ~1 400 ms when it stalls), so the D0
-// report counts the screenshots and the stalls apart, and gives each scenario's wall clock over its stall-free runs.
-// Numbers worked by hand. The rendering is tests/perf/report.test.ts's.
-
 const shot = (startMs: number, ms: number): DeviceCall => ({ kind: 'simctl', label: 'simctl io screenshot', startMs, endMs: startMs + ms, ok: true });
-/** D26b: iOS's capture (ios.ts#screenshotVia), as instrument.ts#classify labels it (the CLI's and the helper's). */
 const idbShot = (startMs: number, ms: number): DeviceCall => ({ kind: 'idb', label: 'idb screenshot', startMs, endMs: startMs + ms, ok: true });
 const other = (ms: number): DeviceCall => ({ kind: 'idb', label: 'idb ui describe-all', startMs: 0, endMs: ms, ok: true });
 const win = (...calls: DeviceCall[]): Window => ({ calls, sleeps: [] });
@@ -40,7 +35,6 @@ describe('isScreenshotStall — a screenshot over the threshold', () => {
   it('is only a screenshot that completed: a failed or pending one is no stall, however long', () => {
     expect(isScreenshotStall({ ...shot(0, 1400), ok: false })).toBe(false);
     expect(isScreenshotStall({ ...shot(0, 1400), ok: false, pending: true })).toBe(false);
-    // Recorder.end marks a pending call not ok; the type does not, and pending alone is enough.
     expect(isScreenshotStall({ ...shot(0, 1400), pending: true })).toBe(false);
   });
   it('is only ever a screenshot: a slow call of any other command is not one', () => {
@@ -54,13 +48,10 @@ describe('scenarioStalls — one scenario\'s screenshots, stalls, and wall clock
   it('counts screenshots and stalls over every run, and the wall clock over the ok runs with no stall', () => {
     const s = scenarioStalls([
       run(1100, win(shot(0, 400), other(200))),
-      // Two stalls in one run are two stalls, not one stalled run.
       run(3500, win(shot(0, 1400), shot(1500, 1380))),
       run(1000, win(shot(0, 380), shot(500, 390))),
       run(1300, win(shot(0, 410))),
-      // A failed run's screenshots are counted (the stall is simctl's, not the scenario's), its wall clock is not.
       run(9000, win(shot(0, 1390)), 'failed'),
-      // …and a failed run that did not stall is still not a stall-free ok run.
       run(30, win(shot(0, 400)), 'failed'),
     ]);
     expect(s).toEqual({ screenshots: 8, stalls: 3, failed: 0, stallFreeRuns: 3, stallFreeWallMs: { median: 1100, min: 1000, max: 1300 } });

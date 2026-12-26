@@ -7,10 +7,6 @@ import { dialectOf, type TreeDialect } from '../../src/ui-tree/dialect.js';
 import { markByWindow } from '../../src/ui-tree/window-mark.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// THE TREE'S DIALECT (ui-tree/dialect.ts, backlog A45): the marks the three parsers and the window manager's word set
-// leave on the root, read in one place. Pinned on one real capture of each source — the lab's `bands` screen, read by
-// idb, by WDA and by uiautomator — and on a tree no source marked (a hand-built tree, a normalized snapshot).
-
 const IOS = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
 const ANDROID = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
 const read = (dir: URL, file: string): string => readFileSync(new URL(file, dir), 'utf8');
@@ -20,7 +16,6 @@ const wda = (): UiNode => parseWdaSourceValue(JSON.parse(read(IOS, 'bands.wda.js
 const uiautomator = (): UiNode => parseDump(read(ANDROID, 'bands.xml'));
 const unmarked: UiNode = { role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [] };
 
-/** A nested tree that marks nothing: every fact off, `cutsAtLater` on (the one derived from absent marks). */
 const NESTED: TreeDialect = {
   ancestry: true,
   framesUnclipped: false,

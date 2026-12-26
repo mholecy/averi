@@ -1,16 +1,4 @@
-/**
- * CIEDE2000 color difference — Sharma, Wu & Dalal (2005), "The CIEDE2000
- * Color-Difference Formula: Implementation Notes, Supplementary Test Data,
- * and Mathematical Observations". Port of the superrepo's
- * `scripts/color-parity.py` color math (the semantic source of truth, itself
- * verified against the Sharma reference pairs). Pure functions, no I/O.
- *
- * Why CIEDE2000 and not RGB distance: emulator vs simulator color pipelines
- * differ slightly and the app background is a gradient, so the metric must
- * match perceptual difference — the 2026-08-13 real bug (#CFCFD3 vs #FDFDFD)
- * measures dE00 10.19, and the default tolerances are set against that
- * number (color-parity.ts: over the primary axis, under the contract axis).
- */
+/** After Sharma, Wu & Dalal (2005), "The CIEDE2000 Color-Difference Formula". */
 
 export type Lab = readonly [l: number, a: number, b: number];
 export type Rgb = readonly [r: number, g: number, b: number];
@@ -28,7 +16,7 @@ export function rgbToHex([r, g, b]: Rgb): string {
   return `#${h(r)}${h(g)}${h(b)}`;
 }
 
-/** sRGB (0-255) -> linear -> XYZ (D65) -> CIELAB. */
+/** From sRGB (0-255), D65. */
 export function srgbToLab(r: number, g: number, b: number): Lab {
   const lin = (c: number): number => {
     c /= 255.0;
@@ -96,7 +84,6 @@ export function ciede2000(lab1: Lab, lab2: Lab): number {
   );
 }
 
-/** dE00 between two '#RRGGBB' strings. */
 export function deltaEHex(hex1: string, hex2: string): number {
   return ciede2000(srgbToLab(...hexToRgb(hex1)), srgbToLab(...hexToRgb(hex2)));
 }

@@ -13,7 +13,6 @@ import type { Device } from '../../src/adapters/types.js';
 import { device, recordingListing } from '../helpers/listing.js';
 import { exec as defaultExec, type ExecFn, type ExecOptions, type ExecResult } from '../../src/adapters/exec.js';
 
-/** Fake exec that records calls and replays canned responses by command prefix. */
 function fakeExec(responses: Record<string, string>) {
   const calls: string[] = [];
   const options: (ExecOptions | undefined)[] = [];
@@ -45,7 +44,6 @@ emulator-5556          offline transport_id:2
       { id: 'emulator-5554', platform: 'android', name: 'sdk_gphone64_arm64', osVersion: '14', state: 'booted' },
       { id: 'emulator-5556', platform: 'android', name: 'emulator-5556', osVersion: 'unknown', state: 'offline' },
     ]);
-    // An offline device cannot answer a getprop: it is not asked.
     expect(calls).toEqual(['adb devices -l', 'adb -s emulator-5554 shell getprop ro.build.version.release']);
   });
 
@@ -56,9 +54,6 @@ emulator-5556          offline transport_id:2
     ]);
   });
 
-  // A100 (2026-12-01 audit, B-19): the getprops ran one after another, uncaught — one device whose transport failed
-  // rejected the whole listing (the registry then caught it as no Android device at all), and a stuck transport held
-  // every device behind it for exec's 30 s.
   it('one device whose getprop REJECTS is listed with version `unknown`, beside the other, not lost with it', async () => {
     const fn: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
@@ -74,7 +69,6 @@ emulator-5556          offline transport_id:2
     ]);
   });
 
-  // A114: the getprop had no bound of its own, so a stuck transport held the whole listing for exec's 30 s.
   it('bounds each getprop at 5 s of its own, well under exec\'s default; `adb devices -l` keeps exec\'s', async () => {
     const { fn, calls, options } = fakeExec({ 'adb devices -l': DEVICES_OUTPUT });
     await listAndroidDevices(fn);
@@ -100,9 +94,6 @@ emulator-5556          offline transport_id:2
     expect((await listing).map((d) => [d.id, d.osVersion])).toEqual([['emulator-5554', '13'], ['emulator-5556', '14']]);
   });
 
-  // D13 (2026-10-31): the registry's per-call probe (mcp/registry.ts#get)
-  // asks only which devices are booted, and pays no getprop for a version
-  // nothing on that path reads (why and what it costs: discovery.ts#ListOpts).
   it('without versions, lists from `adb devices -l` alone — no getprop, every version `unknown`', async () => {
     const { fn, calls } = fakeExec({
       'adb devices -l': DEVICES_OUTPUT,
@@ -115,12 +106,7 @@ emulator-5556          offline transport_id:2
     expect(calls).toEqual(['adb devices -l']);
   });
 
-  // C5 (2026-10-09): an `unauthorized` line did not match the parser, so a
-  // phone waiting on its RSA prompt vanished from the listing and every tool
-  // said "No booted Android emulator/device found". The line shapes are adb's
-  // long listing as its client source writes it (serial, state, then usb:/
-  // transport_id: — no product/model while unauthorized); NOT measured on a
-  // device in this repo.
+  // The line shapes follow adb's client source; not measured on a device.
   it('lists an UNAUTHORIZED device as such, and does not ask it for its OS version', async () => {
     const { fn, calls } = fakeExec({
       'adb devices -l': 'List of devices attached\nR58M123        unauthorized usb:1-1 transport_id:3\nemulator-5556  unauthorized transport_id:4\n',
@@ -179,16 +165,14 @@ describe('listIosDevices', () => {
       { id: 'BBBB-2222', platform: 'ios', name: 'iPhone 15 Pro', osVersion: '17.5', state: 'offline' },
       { id: 'DDDD-4444', platform: 'ios', name: 'iPhone 14', osVersion: '16.4', state: 'offline' },
     ]);
-    // Under the DEVELOPER_DIR probe the adapter and WdaServer share (xcode-env.ts).
     expect(calls).toContain('xcrun --find simctl');
-    // Through xcode-env.ts#simctl (pinned in xcode-env.test.ts): the listing has no timeout of its own.
     expect(options[calls.indexOf('xcrun simctl list devices --json')]).not.toHaveProperty('timeoutMs');
   });
 });
 
 describe('iosBootedFromDevicePlist — the bound simulator\'s own record, before simctl (D22)', () => {
   const UDID = 'D8DACDE6-6352-437C-AA22-86FB06275C3F';
-  /** The lab simulator's device.plist as CoreSimulator wrote it (Xcode 27, iOS 27.0; 701 bytes, 2026-10-31), its state a parameter. */
+  /** As CoreSimulator wrote it (Xcode 27, iOS 27.0). */
   const plist = (state: string, udid = UDID, extra = '') => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -214,7 +198,6 @@ describe('iosBootedFromDevicePlist — the bound simulator\'s own record, before
 </dict>
 </plist>
 `;
-  /** A reader over one file's text; records each path asked for. A thrown value stands for a missing or unreadable file. */
   const reader = (text: string | Error) => {
     const paths: string[] = [];
     const read = async (path: string) => {
@@ -231,13 +214,12 @@ describe('iosBootedFromDevicePlist — the bound simulator\'s own record, before
     expect(paths).toEqual([`/Users/lab/Library/Developer/CoreSimulator/Devices/${UDID}/device.plist`]);
   });
 
-  // false is "ask simctl", never "shut down": each of these leaves the answer to the listing.
+  // false means ask simctl, never shut down.
   it.each([
     ['state 1 (shut down)', plist('1')],
     ['state 2 (booting, unmeasured)', plist('2')],
     ['state 3 recorded for another UDID', plist('3', 'AAAA-1111')],
     ['state 3 on a deleted device', plist('3').replace('<key>isDeleted</key>\n\t<false/>', '<key>isDeleted</key>\n\t<true/>')],
-    // A 3 in some other dict is not the device's own: not the flat shape read, so not believed.
     ['a second state key, 3, before the device\'s own 1', plist('1', UDID, '\n\t<key>state</key>\n\t<integer>3</integer>')],
     ['a second state key, 1, before a 3', plist('3', UDID, '\n\t<key>state</key>\n\t<integer>1</integer>')],
     ['two state keys, both 3', plist('3', UDID, '\n\t<key>state</key>\n\t<integer>3</integer>')],
@@ -262,7 +244,6 @@ describe('iosBootedFromDevicePlist — the bound simulator\'s own record, before
 });
 
 describe('DeviceDiscovery.check — is the bound device still usable? (discoveryOver)', () => {
-  /** A discovery over a fixed device list (`recordingListing`); `proofs` records each udid the proof was asked about. No proof given: none is wired. */
   function over(devices: Device[], proof?: BootedProof) {
     const { listing, platforms, versions } = recordingListing(devices);
     const proofs: string[] = [];
@@ -301,7 +282,6 @@ describe('DeviceDiscovery.check — is the bound device still usable? (discovery
     expect(versions).toEqual([]);
   });
 
-  // Not proven is "ask simctl", never "shut down": the listing decides, with the same options.
   it.each([
     ['not proven', async () => false],
     ['a proof that rejects', async () => Promise.reject(new Error('EACCES'))],

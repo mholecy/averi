@@ -1,4 +1,4 @@
-/** For wipe-timing.test.ts, measured on 75c8fe91: by shape and by a read's cost in ms, `<start of each read> | <the wipe>`. */
+/** Measured on 75c8fe91, by shape and by a read's cost in ms: `<start of each read> | <the wipe>`. */
 export const WIPE_TIMING: Record<string, Record<number, string>> = {
   'asserts, then the wipe rung': {
     50: '0 50 100 600 1100 1600 2100 | 2150',

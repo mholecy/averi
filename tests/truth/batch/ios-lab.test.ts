@@ -33,11 +33,6 @@ import { stateOf } from '../../../scripts/truth/batch/run-dir.js';
 import { verdictLine } from '../../../scripts/truth/batch/words.js';
 import { CATALOG, LAB_UDID, labWorld, runOf, STALE_COMPANION_ERR, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-// scripts/truth/batch/ios-lab.ts over the fake lab (lab-fakes.ts): the `ios` need, the health check and the Open-in
-// alert, the reset, the WDA window on its normal path and as the abort's dirty window, the iOS stretch's end and the
-// run's last step. Real files in a temp dir, through io.ts; waits recorded, never waited. Every call of every test is
-// checked for the VIOLATIONs lab-fakes.ts records (b11-dry's, made exact; afterEach).
-
 let dir: string;
 let world: LabWorld;
 let waits: number[];
@@ -66,13 +61,11 @@ const steps: string[] = [];
 const needCtx = (run: Run = runOf(world), udid: string | null = LAB_UDID): NeedCtx => ({ bounded: run, head: 'a'.repeat(40), labDir: join(dir, 'lab'), config: config(udid === null ? {} : { udid }), fs: nodeFs, step: (w, t) => void steps.push(`${w} ${t}`) });
 beforeEach(() => void (steps.length = 0));
 const words = (from = 0) => world.calls.slice(from);
-/** A build need that was met with `app`, counting how often it is asked. */
 const builtRef = (app: string) => {
   const ref = { asked: 0, ensure: async () => (ref.asked++, { ok: true as const, how: 'built' }), built: () => app };
   return ref;
 };
 
-/** A block's ctx as the runner gives it, recording what the block said and did, in order. */
 function blockCtx(run: Run = runOf(world), id = 'D43') {
   const events: string[] = [];
   const windows = new Map<string, WindowSpec>();
@@ -244,7 +237,6 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
   it('met: its how names the simulator, the reset, the build and the cells; the installed cells kept in the lab folder', async () => {
     const ios = iosLab({ wait });
     const r = await (ios.need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
-    // Exactly met: no warning field at all.
     expect(r).toStrictEqual({ ok: true, how: "averi-lab iPhone 17 simulator, iOS 27.0, reset; not rebuilt; the installed cells.json is main's" });
     expect(readFileSync(join(dir, 'lab', 'ios-installed-cells.json'), 'utf8')).toBe(CATALOG);
     expect(steps).toContain("NOTE com.apple.launchservices.schemeapproval's finportal key at the iOS stretch's start: absent (read only: no batch writes it)");
@@ -303,7 +295,6 @@ describe('the ios need: guard, reset, the finportal key\'s first read, this run\
     const r = await (iosLab({ wait, reset: false, build: ref }).need as { check(c: NeedCtx): Promise<unknown> }).check(needCtx());
     expect(r).toEqual({ ok: true, how: "averi-lab iPhone 17 simulator, iOS 27.0; this run's build installed; the installed cells.json is main's" });
     expect(words()).toContain(`xcrun simctl install ${LAB_UDID} ${app}`);
-    // The need asks its build itself: the build need's order in a block does not matter.
     expect(ref.asked).toBe(1);
   });
 
@@ -416,7 +407,6 @@ describe('the WDA window: the .cases first, the backup, the work, the WDA ended,
     ]);
     expect(windows.size).toBe(0);
     expect(stateOf(nodeFs, state)).toBe('clean');
-    // The check's 2 s, the 4 s after the WDA's end, the end check's 2 s: the restore never before the runner's exit.
     expect(waits).toEqual([CHECK_WAIT_MS, WDA_EXIT_WAIT_MS, CHECK_WAIT_MS]);
   });
 
@@ -463,7 +453,6 @@ describe('the WDA window: the .cases first, the backup, the work, the WDA ended,
 
   it('a listener of 8120 left after the wait: killed, read again after 1.5 s — free (a listener killed); one that stays: no restore, NOT VERIFIED, the state dirty, the window left open for RESTORE, nothing compared', async () => {
     const { ctx, events } = blockCtx();
-    // A listener that comes up during the 4 s wait (another runner's exit): killed at the port check.
     const opened = await IosSim.open(LAB_UDID, runOf(world), { wait: async (ms) => void (ms === WDA_EXIT_WAIT_MS && (world.st.listeners = [4343])) });
     await wdaWindow(ctx, (opened as { value: IosSim }).value, { work: async () => void world.startWda() });
     expect(events.find((e) => e.startsWith('verdict D43 WDA-window restore'))).toMatch(/; port 8120 free \(a listener killed\)$/);
@@ -474,21 +463,17 @@ describe('the WDA window: the .cases first, the backup, the work, the WDA ended,
     expect(two.events).toContain('verdict D43 WDA-window restore: ERROR — NOT VERIFIED — port 8120 still has a listener (pid 4242): the domains not put back (a WebDriverAgent still running undoes a restore at its exit); the state file left dirty');
     expect(two.events).toContain('ERROR the WDA window: the simulator not provably put back — the window stays open, its hand lines go to RESTORE');
     expect(two.windows.has(WDA_WINDOW)).toBe(true);
-    // Nothing written back while the runner may still exit: the domain stays as its exit left it, the state dirty.
     expect(words().some((w) => / defaults (write|import|delete) /.test(w))).toBe(false);
     expect(stateOf(nodeFs, join(two.ctx.dir, 'state.json'))).toBe('dirty');
     expect(two.events.some((e) => e.includes('compare'))).toBe(false);
     expect(two.windows.get(WDA_WINDOW)!.hand[0]).toBe(portHand(LAB_UDID));
-    // Not put back: the block's verdict is never left to a judge's PASS.
     expect(two.events).toContain("verdict D43 live verdict: INCONCLUSIVE — the lab's settings not put back (see RESTORE)");
-    // A restore that is not verified leaves the state dirty: nothing is compared (compare would refuse it anyway).
     fresh({ restoreFails: true });
     const three = blockCtx(runOf(world), 'D43c');
     await wdaWindow(three.ctx, await simOf(), { work: async () => void world.startWda() });
     expect(three.events.find((e) => e.startsWith('verdict D43 WDA-window restore'))).toMatch(/^verdict D43 WDA-window restore: ERROR — NOT VERIFIED — /);
     expect(three.events.some((e) => e.includes('compare'))).toBe(false);
     expect(three.events.some((e) => e.startsWith('asks'))).toBe(false);
-    // The listener stays: each portFree (the window's kill, its check after the 4 s, the end check) kills and waits.
     expect(waits.filter((w) => w === PORT_RECHECK_MS)).toHaveLength(3);
   });
 
@@ -533,7 +518,6 @@ describe('the WDA window: the .cases first, the backup, the work, the WDA ended,
     expect(spec?.stateFile).toBe(join(ctx.dir, 'state.json'));
     expect(spec?.block).toBe('D43');
     expect(spec !== undefined && 'secs' in spec).toBe(false);
-    // The WDA's kill first, then one import per domain, then the compare.
     expect(spec?.hand[0]).toBe(portHand(LAB_UDID));
     expect(spec?.hand[1]).toMatch(/^D43 \(iOS\): xcrun simctl spawn LAB-SIMULATOR-UDID defaults import com\.apple\.keyboard\.preferences /);
     expect(spec?.hand.at(-1)).toBe(compareHand(join(ctx.dir, 'state.json')));
@@ -596,7 +580,6 @@ describe('the run\'s last step: the lab\'s WebDriverAgent and idb_companion ende
     const say = (w: string, t: string) => void steps.push(`${w} ${t}`);
     await endLabProcesses(() => LAB_UDID, wait)({ run, step: say });
     expect(steps).toEqual([`NOTE the lab's WebDriverAgent (port 8120 free (a listener killed)) and idb_companion of ${LAB_UDID} ended`]);
-    // Read again through portFree, after its wait.
     expect(waits).toEqual([PORT_RECHECK_MS]);
     steps.length = 0;
     await endLabProcesses(() => LAB_UDID, wait)({ run: async (cmd) => ({ code: cmd === 'pkill' ? 1 : 0, timedOut: false, signal: null, out: cmd === 'lsof' ? '7\n' : '', err: '' }), step: say });
@@ -630,7 +613,6 @@ describe("batch-13 fixes: idb's companion entry dropped after every companion en
       { words: `idb disconnect ${LAB_UDID}`, secs: HOST_SECS },
     ]);
     expect(world.st.companion).toBe('none');
-    // The next run, reset or not: its first describe-all reaches a companion of its own.
     expect(await (iosLab({ wait, reset: false }).need as { alive(c: NeedCtx): Promise<unknown> }).alive(needCtx())).toEqual({ ok: true, how: 'idb answers' });
   });
 
@@ -643,14 +625,12 @@ describe("batch-13 fixes: idb's companion entry dropped after every companion en
     });
     expect(steps).toContain("WARN ios-reset: idb's companion entry may be stale — idb disconnect: exit 1 DisconnectCommandException: Could not disconnect");
     expect(steps).not.toContain('OK ios-reset');
-    // A failed build's warning kept beside it.
     fresh({ disconnectFails: 'timeout' });
     const failed = { ensure: async () => ({ ok: false as const, why: 'the iOS build failed (exit 65; ios-build.log)' }), built: () => undefined };
     expect(await check({ build: failed })).toMatchObject({
       ok: true,
       warning: "idb's companion entry may be stale — idb disconnect: past its bound (exit 142); the iOS build failed (exit 65; ios-build.log); the app already installed is used",
     });
-    // The stale entry still there: the health check fails, and the need is not met, saying why.
     fresh({ companion: 'stale', disconnectFails: 'exit' });
     expect(await check()).toMatchObject({ ok: false, why: expect.stringContaining('the initial iOS reset failed: the health check after the reset: describe-all: exit 1 Failed to connect to companion') });
   });
@@ -663,16 +643,13 @@ describe("batch-13 fixes: idb's companion entry dropped after every companion en
 
   it("batch-13: in a block's check the reset disconnects too, and its warning is the reset's WARN", async () => {
     fresh({ sick: 'swipe' });
-    // The entry dropped, but the disconnect's exit says it failed: the reset goes on, and says so.
     const run: Run = async (cmd, args, call) => {
       const r = await runOf(world)(cmd, args, call);
       return args[0] === 'disconnect' ? { ...r, code: 1, err: 'DisconnectCommandException: Could not disconnect' } : r;
     };
-    // The reset's warning carried to the check's caller, in the same words.
     expect(await iosCheck(needCtx(), await simOf(run), 'D43 wda 1')).toStrictEqual({ ok: true, warning: "idb's companion entry may be stale — idb disconnect: exit 1 DisconnectCommandException: Could not disconnect" });
     expect(steps.at(-1)).toBe("WARN ios-reset: idb's companion entry may be stale — idb disconnect: exit 1 DisconnectCommandException: Could not disconnect");
     expect(words()).toContain(`idb disconnect ${LAB_UDID}`);
-    // Left stale (the disconnect did nothing): the health check after the reset fails, naming the stale entry.
     steps.length = 0;
     fresh({ sick: 'swipe', disconnectFails: 'exit' });
     expect(await iosCheck(needCtx(), await simOf(), 'D43 wda 1')).toEqual({ ok: false, why: `the iOS reset before D43 wda 1 failed: the health check after the reset: describe-all: exit 1 ${STALE_COMPANION_ERR} — ${STALE_COMPANION_WHY}` });
@@ -683,7 +660,6 @@ describe("batch-13 fixes: idb's companion entry dropped after every companion en
     const stale = `exit 1 ${STALE_COMPANION_ERR} — ${STALE_COMPANION_WHY}`;
     expect(await health(await simOf())).toBe(`describe-all: ${stale}`);
     expect(await (iosLab({ wait }).need as { alive(c: NeedCtx): Promise<unknown> }).alive(needCtx())).toEqual({ ok: false, why: `idb ui describe-all: ${stale}` });
-    // Any other failure: its own words, nothing added.
     fresh({ sick: 'describe-all' });
     expect(await health(await simOf())).toBe('describe-all: exit 1 No translation object returned');
   });
@@ -699,7 +675,6 @@ describe("batch-13: a mid-run reset's companion warning reaches the block, not o
     const { ctx } = blockCtx(run);
     const r = await wdaWindow(ctx, await simOf(run), { work: async () => void world.startWda() });
     expect(r).toEqual({ ran: true, putBack: true, warnings: ["idb's companion entry may be stale — idb disconnect: exit 1 DisconnectCommandException: Could not disconnect"] });
-    // Sick again after the work: the end check resets too, and its warning is kept after the first's.
     fresh({ sick: 'swipe' });
     const again = blockCtx(run, 'D43-again');
     const both = await wdaWindow(again.ctx, await simOf(run), { work: async () => void (world.startWda(), (world.st.sick = 'swipe')) });

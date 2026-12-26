@@ -3,33 +3,19 @@ import { monotonicNow } from '../../../src/util/clock.js';
 import { isEexist, type BatchFs } from './io.js';
 import { oneLine, stepLine, timeOf, type StepWord } from './words.js';
 
-/**
- * A run's own output. The runner writes its `<name>.out` and steps.log itself, never through `| tee`: batch-11's tee
- * died with the Ctrl-C and took the run's output with it. The terminal gets two things only — the .out's path at the
- * start and the SUMMARY at the end — and when it is gone the run goes on writing its files.
- *
- * The terminal is safe only if it writes synchronously: `process.stdout.write` into a pipe whose reader has gone
- * reports EPIPE later, as an `'error'` event that kills the process unless handled — perhaps in the middle of a
- * restore. So the default terminal (`terminalOf`) writes fd 1 with `writeSync` and says `'gone'` on EPIPE, EBADF
- * or EIO at the call itself; StepLog then drops it and notes why.
- */
+/** The runner writes its files itself, never through tee: a tee dies with the Ctrl-C and takes the output with it. */
 
-/** A terminal: write `text`; `'gone'` when the reader has gone. A throw drops it too. */
 export type Terminal = (text: string) => 'gone' | undefined;
 
 const sleepMs = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** The errors that mean the terminal's reader is gone: its end closed (EPIPE), no such fd (EBADF), its tty hung up (EIO). */
+/** The reader's end closed, no such fd, its tty hung up. */
 const GONE = new Set(['EPIPE', 'EBADF', 'EIO']);
 
 /**
- * The default terminal: `text` written whole to `fd` (1, stdout) with a synchronous write, looping over partial
- * writes. EPIPE, EBADF and EIO say `'gone'`. A write that takes nothing — EAGAIN (a non-blocking pipe that is full) or
- * 0 bytes — is tried again `waitMs` later, until `deadlineMs` pass with no byte taken: then `'gone'` too, never a
- * hang (elapsed time, src/util/clock.ts#monotonicNow, unless `now` is given). Any byte taken starts the deadline
- * afresh, so a slow reader is never dropped. Any other failure is thrown.
- * The deadline covers a non-blocking fd only: a tty paused with Ctrl-S, or a blocking pipe whose reader has stopped
- * reading, blocks inside writeSync itself, which no deadline here can end — S2's abort path must allow for that.
+ * Synchronous: process.stdout.write into a closed pipe reports EPIPE later, as an 'error' event that could end a
+ * restore half-way. A full non-blocking pipe (EAGAIN) is retried until `deadlineMs` pass with no byte taken; a paused
+ * tty (Ctrl-S) blocks inside writeSync, past any deadline.
  */
 export function terminalOf(
   fd = 1,
@@ -58,17 +44,11 @@ export function terminalOf(
   };
 }
 
-/** The first words of live.ts's judged summary line (live-cases.ts#summarize): its exit 1 judged a run. */
 export const LIVE_GOLDEN_HEADER = '# Live golden:';
 
-/** Whether `text` holds live.ts's `# Live golden:` line at a line's start: printed only once live.ts has judged. */
 export const holdsGoldenHeader = (text: string): boolean => text.split('\n').some((l) => l.startsWith(LIVE_GOLDEN_HEADER));
 
-/**
- * A step's word by its exit code. 0 is OK. 1 is DONE only for a judged step (a live.ts run: exit 1 means a MISMATCH or
- * a known case off, which the batch's analyzer judges) whose log holds live.ts's `# Live golden:` line at a line's
- * start — without it live.ts died before judging. Anything else is FAIL (142: the bound's alarm).
- */
+/** Exit 1 is DONE only when the log holds the golden header: without it live.ts died before judging. */
 export function stepWordOf(code: number, judged?: { judged: boolean; log: string }): 'OK' | 'DONE' | 'FAIL' {
   if (code === 0) return 'OK';
   if (code !== 1 || judged?.judged !== true) return 'FAIL';
@@ -78,26 +58,16 @@ export function stepWordOf(code: number, judged?: { judged: boolean; log: string
 export interface StepLogOptions {
   name: string;
   runId: string;
-  /** The wanted blocks, for the header. */
   blocks: readonly string[];
-  /** This run's own output (run-dir.ts#layoutOf's outFile): created, never overwritten. */
   outFile: string;
-  /** Every run's steps, appended. */
   stepsFile: string;
-  /** A symlink to point at `outFile` (run-dir.ts#layoutOf's latestOut); none: no link. */
   latestOut?: string;
-  /**
-   * The terminal: the start line and the SUMMARY (`terminalOf()` for stdout). One that says `'gone'` or throws is
-   * dropped for the rest of the run.
-   */
   terminal: Terminal | ((text: string) => void);
-  /** Where the SUMMARY is appended alone (run-dir.ts#layoutOf's summaryFile); none: only the .out and the terminal. */
   summaryFile?: string;
   clock?: () => Date;
 }
 
 
-/** The run's step log: its `.out` (everything), steps.log (the timed notes), and the terminal (the start and the SUMMARY). */
 export class StepLog {
   private readonly errorLines: string[] = [];
   private terminalUp = true;
@@ -107,11 +77,6 @@ export class StepLog {
     private readonly options: StepLogOptions,
   ) {}
 
-  /**
-   * Open the run's output: create its .out (throws when one exists — a run folder is never reused), point the latest
-   * link at it (a plain file there is kept, and said), append the run's header to steps.log and tell the terminal where
-   * to look.
-   */
   static open(fs: BatchFs, options: StepLogOptions): StepLog {
     const log = new StepLog(fs, options);
     const header = `${log.time()} ---- ${options.name} run ${options.runId}, blocks ${options.blocks.join(',')}`;
@@ -150,7 +115,6 @@ export class StepLog {
     this.fs.append(this.options.outFile, `${oneLine(line)}\n`);
   }
 
-  /** A timed line to the .out and steps.log. An ERROR line is kept for the SUMMARY. */
   note(line: string): void {
     const timed = `${this.time()} ${oneLine(line)}`;
     if (line.startsWith('ERROR')) this.errorLines.push(timed);
@@ -158,22 +122,18 @@ export class StepLog {
     this.fs.append(this.options.stepsFile, `${timed}\n`);
   }
 
-  /** A step line, timed (`09:44:26 OK   kf analyze`). */
   step(word: StepWord, text: string): void {
     this.note(stepLine(word, text));
   }
 
-  /** `ERROR <text>`, timed, kept for the SUMMARY. */
   error(text: string): void {
     this.step('ERROR', text);
   }
 
-  /** This run's ERROR lines, as written, in order: the SUMMARY's last section (an earlier run's are not this run's). */
   errors(): readonly string[] {
     return [...this.errorLines];
   }
 
-  /** The SUMMARY (words.ts#summaryLines, its lines checked there): to the .out, to summaryFile, then to the terminal. */
   summary(lines: readonly string[]): void {
     const text = `${lines.join('\n')}\n`;
     this.fs.append(this.options.outFile, text);

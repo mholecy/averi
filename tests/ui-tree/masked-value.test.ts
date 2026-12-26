@@ -61,24 +61,18 @@ describe('masked-value — a secure input read with no bullet (ADR 0043, the A18
     const { tree, withNoBullet } = maskedTree(pw);
     expect([tree.label, tree.value]).toEqual(['•••••••', '••••••••']);
     expect(withNoBullet).toEqual([tree]);
-    // A label that is not the reading, trimmed or not, is the app's own words.
     expect(isSecureReadingWithNoBullet(field('hunter2 ', { label: 'Password' }), 'Password')).toBe(false);
   });
 
   it('isSecureReadingWithNoBullet: secure true, an input, its reading (the value, or a label repeating it), non-empty, no mask, not its own placeholder', () => {
     expect(isSecureReadingWithNoBullet(field('Secret42'), 'Secret42')).toBe(true);
     expect(isSecureReadingWithNoBullet(field('Password'), 'Password')).toBe(true);
-    // `*` and `·` alone: a mask or typed text alike, printed as bullets of its length.
     for (const text of ['pa*ss', '***', '··']) expect(isSecureReadingWithNoBullet(field(text), text)).toBe(true);
-    // Unknown is not secure here; said plain neither; no input neither.
     expect(isSecureReadingWithNoBullet(field('Secret42', { secure: undefined }), 'Secret42')).toBe(false);
     expect(isSecureReadingWithNoBullet(field('Secret42', { secure: false }), 'Secret42')).toBe(false);
     expect(isSecureReadingWithNoBullet(field('Secret42', { role: 'text' }), 'Secret42')).toBe(false);
-    // A mask of bullets, a reading masked in part (isPartlyMaskedReading's), nothing.
     for (const text of ['••••', '●●', '•••t', '']) expect(isSecureReadingWithNoBullet(field(text), text)).toBe(false);
-    // WDA's placeholderValue of an empty field: its own placeholder prints as read.
     expect(isSecureReadingWithNoBullet(field('Password', { placeholder: 'Password' }), 'Password')).toBe(false);
-    // A label that is not the reading (iOS's accessibility label "PIN" over the field's text) is the app's own words.
     expect(isSecureReadingWithNoBullet(field('Secret42', { label: 'PIN' }), 'PIN')).toBe(false);
   });
 

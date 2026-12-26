@@ -4,13 +4,8 @@ import { join } from 'node:path';
 import { configOf } from '../../../scripts/truth/batch/runner-lines.js';
 import { runBatch } from '../../../scripts/truth/batch/runner.js';
 
-// tests/truth/batch/runner-proc.test.ts's child: a tiny batch run by runBatch on the real process seam, the real
-// filesystem and the real terminal. Its folder is argv[2], its scenario argv[3]. It makes a git repo of one commit on
-// main there (repo/: the checkout under test), and runs two blocks into out/: kf, which only says PASS, and E5, which
-// opens a dirty window (its restore a detached proc-child.mjs `slow` writing E5.started and E5.done), starts a probe (a
-// `tree`: a child and a grandchild, pids in probe.pids), writes `ready` and waits for the probe — until the test
-// interrupts it (`int`), or, `quick`, a probe that ends at once; `noexit` as `quick`, kf FAILing, and no process.exit
-// after.
+// Run as a child process: argv[2] is its folder, argv[3] its scenario (`int` waits to be interrupted, `quick` ends by
+// itself, `noexit` is `quick` with a failing block and no process.exit).
 
 const [dir, scenario] = process.argv.slice(2);
 const HELPER = join(import.meta.dirname, 'proc-child.mjs');

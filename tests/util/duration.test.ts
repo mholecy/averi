@@ -15,13 +15,10 @@ describe('parseDuration', () => {
     expect(() => parseDuration('soon')).toThrow('Invalid duration "soon" — use e.g. 500ms, 15s, 2m');
   });
 
-  // A19: a number is ms, and a negative or non-finite one is no duration — refused, not turned into a budget that
-  // expires before the first read or never.
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects the number %s', (n) => {
     expect(() => parseDuration(n)).toThrow(`Invalid duration ${n} — use e.g. 500ms, 15s, 2m`);
   });
 
-  // The bound and why it is one: util/duration.ts#MAX_DURATION_MS.
   it('takes 2³¹−1 ms, written either way', () => {
     expect(parseDuration(MAX_DURATION_MS)).toBe(2_147_483_647);
     expect(parseDuration('2147483647ms')).toBe(2_147_483_647);
@@ -60,7 +57,6 @@ describe('durationSchema — the one duration every timeout field parses with', 
     expect(r.error?.issues.map((i) => i.message)).toEqual([message]);
   });
 
-  // NaN is refused by zod's number type before the duration check sees it (a YAML `.nan`): refused all the same.
   it.each([true, null, Number.NaN])('a value that is no number or string (%s) is refused as a type error', (v) => {
     const r = durationSchema.safeParse(v);
     expect(r.success).toBe(false);

@@ -3,10 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { Trial } from '../../scripts/perf/a41.js';
 import { installReplayClock, replaySettles } from '../../scripts/perf/a41-settle.js';
 
-// a41-settle.ts#installReplayClock — the clock scripts/perf/a41-report.ts replays the device trace on: the real sleep
-// module (no mock), its timers moved to virtual time by the stack. Held to T5's sensitivity pin on the d35 fixture's
-// carousel trials (M2, at 100 ms: one wrong settle, M2#14's C), and put back after.
-
 const FIXTURE = JSON.parse(readFileSync(new URL('../fixtures/d35-b11-settle.json', import.meta.url), 'utf8')) as { trials: Trial[] };
 
 describe('installReplayClock: the production settle on virtual time, in a plain process', () => {

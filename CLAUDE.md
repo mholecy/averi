@@ -4,12 +4,27 @@ An MCP server (stdio, `bin` dist/mcp/server.js) that lets coding agents verify m
 Android emulators. TypeScript, Node 20+; `npm run lint`, `npm test`, `npm run build`. README.md for users,
 ARCHITECTURE.md for the design, docs/adr/ for the decisions behind it.
 
-## Comments
+## Comments: only when unavoidable
 
-A diff that changes code re-reads the comments on and above what it changed and fixes what no longer holds. Comments
-name code as `path.ts#symbol`. tests/docs/comments.test.ts and references.test.ts refuse the mechanical kinds: missing
-paths, line pointers, backticked names no code holds, bare review labels, caller phrases; history told as today needs a
-reader. A comment audit reads only the diff since the commit the last record in docs/audits/ names.
+Write no comment by default. First make the code say it: a better name, a type, a named constant, a test. A comment is
+allowed only when a competent reader would otherwise break the code or wrongly "fix" it, and it is one of:
+
+- a deliberate choice that looks like a mistake, or an ordering or invariant that nothing enforces;
+- a fact about iOS, Android, adb, idb, WDA or another tool that the code works around, or the reason of a magic number;
+- a unit or format the name and type do not tell;
+- a short pointer to the record that explains it (`docs/adr/00NN`, a docs/bugs note).
+
+Never comment what the code does, who calls it, how another module behaves, which cases exist, or its history,
+measurements, backlog ids and residuals: those go to the commit message, the ADR or the bug note.
+
+- One line is the aim, five the limit.
+- A change that touches code re-reads the comments on and above it, and deletes each one that is false, unneeded or
+  cannot be checked. When in doubt, delete.
+- Name code as `path.ts#symbol`, never by line.
+
+tests/docs/comments.test.ts and references.test.ts refuse the mechanical kinds (over five lines, missing paths, line
+pointers, names no code holds, review labels, caller phrases); need and truth are the reviewer's to check. A
+comment audit reads only the diff since the last record in docs/audits/. Reasons: docs/adr/0051.
 
 ## Releasing: binding
 

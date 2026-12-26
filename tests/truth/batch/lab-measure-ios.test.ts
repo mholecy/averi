@@ -8,11 +8,6 @@ import { rnBuildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS, T
 import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { FakeSeam, labWorld, until, type Answer } from './lab-fakes.js';
 
-// The owner's iOS measurement (scripts/truth/batch/lab-measure-ios.ts) under runBatch: a fake process seam that keeps
-// simctl's list of simulators and answers the builds and the leg scripts, so that every run is held to leave no
-// simulator of its own and to end no other's companion. No device; the leg scripts themselves are
-// tests/truth/measure-ios.test.ts's.
-
 const HEAD = 'a'.repeat(40);
 const OTHER = 'THE-OWNERS';
 const NATIVE_CATALOG = '{"cells":[{"id":"open"}]}\n';
@@ -20,15 +15,10 @@ const ok = (out = ''): Answer => ({ code: 0, out, err: '' });
 
 class MeasureSeam extends FakeSeam {
   readonly sims = new Map([[OTHER, 'averi-lab iPhone 17']]);
-  /** Exit 1 for a call whose words include one of these. */
   fails: string[] = [];
-  /** What a fake capture.ts leaves of each cell's trees. */
   tree = (cell: string) => `[{"AXUniqueId":"lab.${cell}.P"}]`;
-  /** What a fake measure-records.ts prints. */
   recorded = 'a188: 3 files\n';
-  /** What a leg of A252, A253 or A259 leaves as its answer.json. */
   answered: Record<string, unknown> = { missing: [], said: 'LEAVE it: x' };
-  /** How many times port 8130 still answers once a leg has failed. */
   held = 0;
   private made = 0;
   protected answer(cmd: string, args: readonly string[], options: StartOptions): Answer {
@@ -70,7 +60,6 @@ let root: string;
 let repo: string;
 let seam: MeasureSeam;
 const printed: string[] = [];
-/** The node the run sees, whichever runs the suite: the React Native build refuses one under 22. */
 const versions = process.versions;
 const runUnder = (node: string) => Object.defineProperty(process, 'versions', { value: { ...versions, node }, configurable: true, enumerable: true });
 const catalog = (text: string) => writeFileSync(join(repo, 'fixtures/apps/cells.json'), text);
@@ -86,7 +75,6 @@ beforeEach(() => {
 afterEach(() => {
   Object.defineProperty(process, 'versions', { value: versions, configurable: true, enumerable: true });
   rmSync(root, { recursive: true, force: true });
-  // Whatever the run was: only the simulator that was there is left, and no call names it or all of idb's.
   expect([...seam.sims.keys()]).toEqual([OTHER]);
   expect(seam.words.filter((w) => w.includes(OTHER) || /^idb (kill|list-targets)/.test(w))).toEqual([]);
 });
@@ -110,7 +98,6 @@ describe('lab-measure-ios.ts', () => {
     expect(summary().find((l) => l.startsWith('a219-ipad-mini'))).toContain('insets only, no drags');
     expect(summary().find((l) => l.startsWith('a219-iphone-17'))).not.toContain('no drags');
     expect(calls('--leg a219').map((w) => w.includes('--no-drags'))).toEqual(MEASURED_DEVICES.map((d) => !d.drags));
-    // Each app built once, whoever needs it.
     expect(seam.words.filter((w) => w.startsWith('xcodebuild'))).toHaveLength(2);
   });
 

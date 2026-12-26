@@ -6,18 +6,11 @@ import { inwardFromSideInset, type KeyboardWitness, type Rect } from '../../src/
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
 
-// A27: ONE `mCurrentFocus` reader for both of its readers — parseFocusedWindow, which wants the focused window's hash
-// (to find its block in `dumpsys window windows`), and the chooser's focus read (defaultDisplayFocus), which wants its
-// component. The hash is read of any `Window{<hash> …`, the component of `Window{<hash> u<user> <pkg>/<class>}` only.
-// These tests pin where they differ (no fixture shows a line the two would read differently: every real line is
-// `Window{<hash> u0 …}`).
-
 const dumpOf = (cell: string): string => readFileSync(new URL(`../fixtures/truth/android-averi_lab-api33/${cell}.windows.txt`, import.meta.url), 'utf8');
 const SCREEN = { width: 1080, height: 2220 };
 const STACKED = { of: 'stacked', frame: { x: 0, y: 66, width: 1080, height: 2087 }, screen: SCREEN };
 const FOCUS_LINE = /mCurrentFocus=Window\{([0-9a-f]+) [^}]*\}/;
 
-/** dialog-fullscreen's dump with its focus line's record after the hash rewritten (the window's block keeps its own). */
 const focusRecordAs = (tail: string): string => {
   const dump = dumpOf('dialog-fullscreen');
   const hash = FOCUS_LINE.exec(dump)?.[1];
@@ -48,8 +41,6 @@ describe('the focus line, read once: the window\'s hash for parseFocusedWindow, 
     const lines = '  mCurrentFocus=Window{1111111 u0 Dialog Title}\n  mCurrentFocus=Window{56b9ca0 u0 android/com.android.internal.app.ResolverActivity}\n';
     expect(defaultDisplayFocus(lines)).toStrictEqual({ window: 'android/com.android.internal.app.ResolverActivity' });
     const dump = focusRecordAs('u0 Dialog Title');
-    // A35: the first line names a window the dump does not list, so it is no display's that can be told; the second's
-    // window is display 0's
     expect(parseFocusedWindow(dump.replace('mCurrentFocus=', 'mCurrentFocus=Window{2222222 u0 dev.averi.lab/dev.averi.lab.Other}\n  mCurrentFocus='))).toEqual(STACKED);
   });
 
@@ -60,18 +51,12 @@ describe('the focus line, read once: the window\'s hash for parseFocusedWindow, 
   });
 });
 
-// A35 — ONE DISPLAY RULE. Every read of the window manager answers for the DEFAULT display (id 0): the display `am start`
-// with no `--display` starts the app on, `input tap` and `screencap` with no `-d` act on. Another display's lines are
-// not read. Where the dump says which display a line is, that decides: a `Display: mDisplayId=<n>` header (`dumpsys
-// window displays`, CHOOSER_FOCUS_COMMAND), or, in FOCUSED_WINDOW_COMMAND's answer (no headers), each window block's
-// `mDisplayId=<n>` — the focus line whose window is display 0's, the size line after it, display 0's windows. A dump
-// that names no display is one display's, whole.
+// am start, input tap and screencap with no display named act on display 0, so every read answers for it.
 
 const fixtures = new URL('../fixtures/', import.meta.url);
 const truth = new URL('../fixtures/truth/', import.meta.url);
-/** A35's captures of two displays (docs/truth/live-records/a35-two-display/), out of the one-display census: pinned below. */
+/** Two displays, so outside the one-display census. */
 const TWO_DISPLAY = '-api33-two-display-';
-/** Every captured `dumpsys window displays` of one display: the keyboard fixtures and each lab cell's (`<cell>.displays.txt`). */
 const DISPLAYS: readonly [string, string][] = [
   ...readdirSync(fixtures).filter((f) => f.startsWith('dumpsys-window-displays-') && !f.includes(TWO_DISPLAY)).map((f) => [f, readFileSync(new URL(f, fixtures), 'utf8')] as [string, string]),
   ...readdirSync(truth).filter((d) => d.startsWith('android-')).flatMap((d) =>
@@ -80,7 +65,6 @@ const DISPLAYS: readonly [string, string][] = [
       .map((f) => [`${d}/${f}`, readFileSync(new URL(`${d}/${f}`, truth), 'utf8')] as [string, string]),
   ),
 ];
-/** Every captured FOCUSED_WINDOW_COMMAND answer (`<cell>.windows.txt`). */
 const WINDOWS: readonly [string, string][] = readdirSync(truth)
   .filter((d) => d.startsWith('android-'))
   .flatMap((d) =>
@@ -89,7 +73,7 @@ const WINDOWS: readonly [string, string][] = readdirSync(truth)
       .map((f) => [`${d}/${f}`, readFileSync(new URL(`${d}/${f}`, truth), 'utf8')] as [string, string]),
   );
 const count = (text: string, re: RegExp): number => text.match(re)?.length ?? 0;
-/** This test's own cut of display 0's block (header to next header) — not the module's, which it checks against. */
+/** This test's own cut, not the module's, which it checks against. */
 const displayZero = (dump: string): string => {
   const at = dump.indexOf('Display: mDisplayId=0 ');
   const next = dump.indexOf('Display: mDisplayId=', at + 1);
@@ -154,19 +138,17 @@ describe('A35: the captured two-display dumps (emulator-5554 + a 720x1280 overla
   });
 
   it("the focused window: display 0's focus (the one whose window block says mDisplayId=0), display 0's size, display 0's windows beside it", () => {
-    // b: Settings' frame is [0,0][1080,2220] on display 0
     expect(parseFocusedWindow(read('focused-window', 'b-settings-d0'))).toEqual({ of: 'screenAlone', frame: { x: 0, y: 0, width: 1080, height: 2220 } });
-    // a: the launcher's GoogleDiscoverWindow is a visible app window beside it on display 0, as on one display
+    // The launcher's GoogleDiscoverWindow is a visible app window beside it.
     expect(parseFocusedWindow(read('focused-window', 'a-launcher-d0'))).toEqual({ of: 'unknown' });
-    // c: display 0 has no window focus (the clock on display 4 holds it): no focus of display 0's to read
+    // Display 0 has no window focus here: the clock on display 4 holds it.
     expect(parseFocusedWindow(read('focused-window', 'c-settings-d0-clock-d4'))).toEqual({ of: 'unknown' });
   });
 
   it("c: the clock's own window, read as display 0's, would be screenAlone — it is not, because its block says display 4", () => {
     const c = read('focused-window', 'c-settings-d0-clock-d4');
-    // the clock's popup gone and its block moved to display 0: the clock alone on the 720x1280 frame, its size line's
     const moved = c.replace(/  Window #0 Window\{5d3da71 [\s\S]*?(?=  Window #1 )/, '').replace(/(Window #1 Window\{1a1f85 [^\n]*\n {4}mDisplayId=)4/, '$10');
-    expect(parseFocusedWindow(moved)).toEqual({ of: 'unknown' }); // Settings, visible on display 0, beside it
+    expect(parseFocusedWindow(moved)).toEqual({ of: 'unknown' });
     expect(parseFocusedWindow(moved.replace(/(Window\{f324dc [^\n]*\n {4}mDisplayId=)0/g, '$14'))).toEqual({ of: 'screenAlone', frame: { x: 0, y: 0, width: 720, height: 1280 } });
   });
 
@@ -191,7 +173,6 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
     expect(parseStatusBand(zero + one)).toBe(66);
     expect(parseImeInsets(one + zero)).toEqual(SHOWN);
     expect(parseStatusBand(one + zero)).toBe(66);
-    // a keyboard on display 1 alone is not display 0's
     expect(parseImeInsets(header(0) + frames + status('[0,0][1080,66]') + ime('[0,0][0,0]', false) + header(1) + ime('[0,1398][1080,2220]', true))).toEqual({ state: 'hidden' });
   });
 
@@ -224,16 +205,13 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
   it("the focus read: display 0's size is the line after display 0's focus line, not the dump's first", () => {
     const dump = dumpOf('dialog-fullscreen');
     const other = '  mCurrentFocus=null\n  DisplayFrames w=720 h=1280 r=0\n';
-    // display 0's focus listed second, after display 4's null focus and 720x1280 size: still 1080x2220
     expect(parseFocusedWindow(dump.replace('  mCurrentFocus=', `${other}  mCurrentFocus=`))).toEqual(STACKED);
-    // display 0's focus with no size line of its own (only another display's, before it): unknown
     expect(parseFocusedWindow(dump.replace(/DisplayFrames w=\d+ h=\d+ r=\d+/, 'x').replace('  mCurrentFocus=', `${other}  mCurrentFocus=`))).toEqual({ of: 'unknown' });
   });
 
   it("the focus read: two focus lines that both name a window of display 0's are no one display's focus — unknown", () => {
     const dump = dumpOf('dialog-fullscreen');
     const focused = FOCUS_LINE.exec(dump)?.[1];
-    // a second focus line, with its own size line, after display 0's: it names the dialog's window too
     expect(parseFocusedWindow(dump.replace(/(DisplayFrames w=[^\n]*\n)/, `$1  mCurrentFocus=Window{${focused} u0 x}\n  DisplayFrames w=720 h=1280 r=0\n`))).toEqual({ of: 'unknown' });
   });
 
@@ -243,7 +221,6 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
     const other = '  Window #99 Window{3333333 u0 other.app/other.app.Main}:\n    mDisplayId=4 rootTaskId=9 mSession=x\n    mAttrs={(0,0)(fillxfill) ty=BASE_APPLICATION\n    Frames: parent=[0,0][720,1280] display=[0,0][720,1280] frame=[0,0][720,1280] last=x\n    isVisible=true\n';
     const at = open.indexOf('  Window #');
     expect(parseFocusedWindow(open.slice(0, at) + other + open.slice(at))).toEqual({ of: 'screenAlone', frame: { x: 0, y: 0, width: 1080, height: 2220 } });
-    // the same window on display 0 is beside it
     expect(parseFocusedWindow(open.slice(0, at) + other.replace('mDisplayId=4', 'mDisplayId=0') + open.slice(at))).toEqual({ of: 'unknown' });
   });
 
@@ -252,20 +229,15 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
     const ALONE = { of: 'screenAlone', frame: { x: 0, y: 0, width: 1080, height: 2220 } };
     const other = '  Window #99 Window{3333333 u0 other.app/other.app.Main}:\n    mDisplayId=12 rootTaskId=9 mSession=x\n    mAttrs={(0,0)(fillxfill) ty=BASE_APPLICATION\n    Frames: parent=[0,0][720,1280] display=[0,0][720,1280] frame=[0,0][720,1280] last=x\n    isVisible=true\n';
     const at = open.indexOf('  Window #');
-    // a visible app window on display 12 is not beside display 0's focus
     expect(parseFocusedWindow(open.slice(0, at) + other + open.slice(at))).toEqual(ALONE);
-    // a focus line naming display 12's window, listed first, is not display 0's: display 0's own still answers
     const withFocus = open.slice(0, at) + other + open.slice(at);
     expect(parseFocusedWindow(withFocus.replace('  mCurrentFocus=', '  mCurrentFocus=Window{3333333 u0 other.app/other.app.Main}\n  DisplayFrames w=720 h=1280 r=0\n  mCurrentFocus='))).toEqual(ALONE);
   });
 });
 
-// A27's mutation run (ADR 0038's A27 amendment): what the moved parsers' own tests left unpinned, through the module's
-// exports. Each case is one rule of the parser's doc comment.
 describe('parseFocusedWindow: the window types of an app, by number, and a window the dump gives no frame', () => {
   const dump = dumpOf('dialog-fullscreen');
   const hash = FOCUS_LINE.exec(dump)?.[1] ?? '';
-  /** The dump with `edit` applied to the focused window's block alone. */
   const inFocused = (edit: (block: string) => string): string => {
     const at = dump.indexOf(`Window{${hash} `, dump.indexOf('WINDOW MANAGER WINDOWS'));
     const end = dump.indexOf('\n  Window #', at);
@@ -289,7 +261,6 @@ describe('parseFocusedWindow: the window types of an app, by number, and a windo
     expect(parseFocusedWindow(shownAs('    isVisible=trueish'))).toMatchObject({ of: 'screenAlone' });
   });
 
-  /** The dump with `line` inserted just before the focused window's header (inside the block before it). */
   const beforeFocused = (line: string): string => {
     const header = dump.lastIndexOf('\n  Window #', dump.indexOf(`Window{${hash} `, dump.indexOf('WINDOW MANAGER WINDOWS')));
     expect(header).toBeGreaterThan(0);
@@ -297,10 +268,9 @@ describe('parseFocusedWindow: the window types of an app, by number, and a windo
   };
 
   it('a window block opens on its own header line alone: two spaces, `Window #`, and the line ending at its `:`', () => {
-    // a deeper line naming the focused window's hash, and a header-like line with more after its `:`, open no block
     expect(parseFocusedWindow(beforeFocused(`    Window #99 Window{${hash} u0 Nested}:`))).toEqual(STACKED);
     expect(parseFocusedWindow(beforeFocused(`  Window #99 Window{${hash} u0 Other}: and more`))).toEqual(STACKED);
-    expect(parseFocusedWindow(beforeFocused(`  Window #99 Window{${hash} u0 Other}:`))).toEqual({ of: 'unknown' }); // a real header: a block with no type
+    expect(parseFocusedWindow(beforeFocused(`  Window #99 Window{${hash} u0 Other}:`))).toEqual({ of: 'unknown' });
   });
 
   it('a window\'s frame is its own `Frames:` line, which starts the line after the indent', () => {
@@ -383,7 +353,6 @@ describe('the InsetsState readers: an entry with a token missing, a frame of no 
 
   it('parseNavigationBand: a DisplayFrames line\'s rotation is all its digits, and blanks may end the line', () => {
     expect(parseNavigationBand('  DisplayFrames w=1080 h=2220 r=0 \t\n' + NAV('[0,2154][1080,2220]'))).toBe(2154);
-    // a second DisplayFrames line at r=10 (no Android rotation; synthetic, no display header): a second size, so no band
     expect(parseNavigationBand(FRAMES + '  DisplayFrames w=1080 h=2220 r=10\n' + NAV('[0,2154][1080,2220]'))).toBeUndefined();
   });
 
@@ -394,8 +363,6 @@ describe('the InsetsState readers: an entry with a token missing, a frame of no 
   });
 });
 
-// The parsers' own cases (A27); the adapter's cases are tests/adapters/android.test.ts's.
-/** A real `dumpsys window displays` (tests/fixtures/dumpsys-window-displays-<name>.txt). */
 const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
 
 describe('parseImeInsets — is a soft keyboard shown, and which rect does it cover (the parser AndroidAdapter.keyboard.state reads with)', () => {
@@ -403,7 +370,6 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
   const STATUS_BAR_36 = '        InsetsSource id=ab460000 type=statusBars frame=[0,0][1080,66] visible=true flags= sideHint=TOP boundingRects=null';
   const IME_SHOWN_33 = '        InsetsSource type=ITYPE_IME frame=[0,1398][1080,2220] visibleFrame=[0,1398][1080,2220] visible=true insetsRoundedCornerFrame=false';
   const IME_HIDDEN_33 = '        InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false insetsRoundedCornerFrame=false';
-  /** DisplayPolicy's lines, as the real dumps print them. */
   const SHOWING = '    mIsImeShowing=true\n    mImeHeight=756\n';
   const HIDING = '    mIsImeShowing=false\n    mImeHeight=0\n';
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
@@ -411,7 +377,7 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
   it('API 33, keyboard shown (real dump): the IME frame, as a rect in screen pixels', async () => {
     expect(parseImeInsets(await dumpsys('api33-keyboard-shown'))).toEqual({
       state: 'shown',
-      frame: { x: 0, y: 1398, width: 1080, height: 822 }, // frame=[0,1398][1080,2220]
+      frame: { x: 0, y: 1398, width: 1080, height: 822 },
     });
   });
 
@@ -448,9 +414,7 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
     expect(parseImeInsets(lines(STATUS_BAR_36, ime('[0,0][0,0]', false)))).toEqual({ state: 'hidden' });
   });
 
-  // FAIL OPEN: everything below is `unknown` — the callers then behave as
-  // they did before the question existed. None of it may read as shown (a
-  // guessed frame) or as hidden (dismissKeyboard would stop pressing back).
+  // Fail open: read as shown, the frame would be a guess; read as hidden, dismissKeyboard would stop pressing back.
   it.each([
     ['an empty dump', ''],
     ['a dump with no InsetsSource list at all', 'WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)\n  Display: mDisplayId=0\n'],
@@ -474,11 +438,6 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
     expect(parseImeInsets(HIDING + lines(STATUS_BAR_36, lookalike))).toEqual({ state: 'hidden' });
   });
 
-  // The second witness: DisplayPolicy's mIsImeShowing
-  // line, present in all three real dumps. A false `shown` presses back on a
-  // screen with no keyboard; a silent `hidden` switches the guard off. Both
-  // become `unknown` wherever the two witnesses disagree or one is missing
-  // where it is needed.
   it('the real dumps carry the witness that agrees with them: true beside shown, false beside hidden and beside no-entry', async () => {
     expect(await dumpsys('api33-keyboard-shown')).toMatch(/^ {4}mIsImeShowing=true$/m);
     expect(await dumpsys('api33-keyboard-hidden')).toMatch(/^ {4}mIsImeShowing=false$/m);
@@ -504,9 +463,9 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
   it('a REAL dump truncated before the IME line (the witness is cut off with it, or says true) is unknown, never hidden', async () => {
     const shown = await dumpsys('api33-keyboard-shown');
     const cut = shown.slice(0, shown.indexOf('        InsetsSource type=ITYPE_IME'));
-    expect(cut).toContain('InsetsSource type=ITYPE_STATUS_BAR'); // the list was being printed
-    expect(parseImeInsets(cut)).toEqual({ state: 'unknown' }); // mIsImeShowing=true, no entry
-    expect(parseImeInsets(cut.replace(/^ *mIsImeShowing=.*\n/m, ''))).toEqual({ state: 'unknown' }); // no witness at all
+    expect(cut).toContain('InsetsSource type=ITYPE_STATUS_BAR');
+    expect(parseImeInsets(cut)).toEqual({ state: 'unknown' });
+    expect(parseImeInsets(cut.replace(/^ *mIsImeShowing=.*\n/m, ''))).toEqual({ state: 'unknown' });
   });
 
   it('when both witnesses are there and agree, or the entry speaks alone (mIsImeShowing absent — API 30–32, unverified), the entry decides', () => {
@@ -515,14 +474,10 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
     expect(parseImeInsets(lines(STATUS_BAR_33, IME_SHOWN_33))).toEqual({ state: 'shown', frame });
     expect(parseImeInsets(HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
     expect(parseImeInsets(lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
-    // `mIsImeShowing=true` MID-LINE, after other text, is not the DisplayPolicy field: it must be ignored,
-    // so it neither contradicts a hidden entry nor disagrees with the real witness line.
     expect(parseImeInsets('    mLastState={foo=1 mIsImeShowing=true}\n' + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
     expect(parseImeInsets('    mLastState={foo=1 mIsImeShowing=true}\n' + HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
-    // Each anchor on its own: text BEFORE the token (nothing after), and text AFTER the value (nothing before).
     expect(parseImeInsets('    mLastState: foo=1 mIsImeShowing=true\n' + HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
     expect(parseImeInsets('    mIsImeShowing=true mImeHeight=756\n' + HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
-    // Two entries and witnesses that agree (no display header) are not a contradiction.
     expect(parseImeInsets(HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33) + HIDING + lines(STATUS_BAR_33, IME_HIDDEN_33))).toEqual({ state: 'hidden' });
   });
 });
@@ -569,7 +524,6 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
     `        InsetsSource id=ab460001 type=navigationBars frame=${frame} visible=${visible} flags= sideHint=BOTTOM boundingRects=null`;
   const STATUS_33 = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
   const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
-  /** One display: its DisplayFrames line (default the measured 1080x2220, unrotated), then its InsetsState entries. */
   const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
   const lines = (...l: string[]) => display(FRAMES(), ...l);
 
@@ -582,7 +536,7 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
     expect(parseNavigationBand(lines(STATUS_33, NAV_36('[0,2154][1080,2220]')))).toBe(2154);
     expect(parseNavigationBand(lines(NAV_36('[0,2094][1080,2220]')))).toBe(2094);
     expect(parseNavigationBand(`${lines(NAV_33('[0,2154][1080,2220]'))}        mSource=InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2000][1080,2220] visible=true\n`)).toBe(2154);
-    expect(parseNavigationBand(display(FRAMES(1080, 2280), NAV_36('[0,2214][1080,2280]')))).toBe(2214); // the display's own height, whatever it is
+    expect(parseNavigationBand(display(FRAMES(1080, 2280), NAV_36('[0,2214][1080,2280]')))).toBe(2214);
   });
 
   it.each([
@@ -599,7 +553,7 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
     ['a frame taller than it is wide (all but the top 10 px)', lines(NAV_33('[0,10][1080,2220]'))],
     ['a frame the whole display (a natural-landscape tablet, r=0)', display(FRAMES(2220, 1080), NAV_33('[0,0][2220,1080]'))],
     ['a turned display (r=1), its bar at the bottom of the turned frame — portrait only', display(FRAMES(2220, 1080, 1), NAV_33('[0,1014][2220,1080]'))],
-    // A display whose natural rotation is landscape: its band, kept by the adapter, would be applied to the turned (portrait) box after a rotation.
+    // Kept by the adapter, this band would be applied to the portrait box after a rotation.
     ['a natural-landscape tablet (w > h at r=0), its bar across the bottom — portrait displays only', display(FRAMES(2560, 1600), NAV_33('[0,1504][2560,1600]'))],
     ['no DisplayFrames line (the display\'s size unsaid)', `    mInsetsState:\n${NAV_33('[0,2154][1080,2220]')}\n`],
     ['no display header, two DisplayFrames sizes, their bars alike', lines(NAV_33('[0,2154][1080,2220]')) + display(FRAMES(1080, 2280), NAV_33('[0,2154][1080,2220]'))],
@@ -632,7 +586,7 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     const none = [...read].filter(([, insets]) => Object.keys(insets).length === 0).map(([name]) => name);
     expect(none.sort()).toEqual(['android-averi_lab-api33/bands-three-button.displays.txt', 'dumpsys-window-displays-api36-no-ime-source.txt']);
     for (const [name, insets] of read) if (!none.includes(name)) expect(insets, name).toStrictEqual(BOTH);
-    expect(read.size).toBe(83); // with the three two-display captures (below): 84 of 86 read 82 and 998
+    expect(read.size).toBe(83);
   });
 
   it('the two-display captures read display 0\'s, 82 and 998', () => {
@@ -656,9 +610,9 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     expect(parseSideGestureInsets(lines(RIGHT))).toStrictEqual({ right: 998 });
     expect(parseSideGestureInsets(lines(LEFT, SIDE('RIGHT', '[998,0][1080,2220]', 'false')))).toStrictEqual({ left: 82 });
     expect(parseSideGestureInsets(`${lines(LEFT, RIGHT)}        mSource=InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][300,2220] visible=true\n`)).toStrictEqual(BOTH);
-    expect(parseSideGestureInsets(lines(LEFT, RIGHT) + lines(LEFT, RIGHT))).toStrictEqual(BOTH); // two that agree, no display header
-    expect(parseSideGestureInsets(lines('        InsetsSource frame=[0,0][300,2220] visible=true', LEFT, RIGHT))).toStrictEqual(BOTH); // an untyped entry is skipped
-    expect(parseSideGestureInsets(display(FRAMES(1080, 2280), SIDE('LEFT', '[0,0][82,2280]')))).toStrictEqual({ left: 82 }); // the display's own height
+    expect(parseSideGestureInsets(lines(LEFT, RIGHT) + lines(LEFT, RIGHT))).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(lines('        InsetsSource frame=[0,0][300,2220] visible=true', LEFT, RIGHT))).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(display(FRAMES(1080, 2280), SIDE('LEFT', '[0,0][82,2280]')))).toStrictEqual({ left: 82 });
   });
 
   it.each([
@@ -688,9 +642,9 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[998,0][1080,2220]')))).toStrictEqual(BOTH);
     expect(parseSideGestureInsets(lines(SYS('[0,2154][1080,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({ left: 90 });
     expect(parseSideGestureInsets(lines(SYS('[990,0][1080,2220]')))).toStrictEqual({ right: 990 });
-    expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({}); // two that disagree
+    expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({});
     const other = (frame: string) => `        InsetsSource id=ab460006 type=tappableElement frame=${frame} visible=true flags= sideHint=NONE boundingRects=null`;
-    expect(parseSideGestureInsets(lines(other('[0,0][82,2220]'), other('[998,0][1080,2220]')))).toStrictEqual({}); // another type of a side's shape
+    expect(parseSideGestureInsets(lines(other('[0,0][82,2220]'), other('[998,0][1080,2220]')))).toStrictEqual({});
   });
 
   it('a side frame half the display wide less a pixel reads; the display\'s width shared with the other side is not checked', () => {
@@ -722,8 +676,8 @@ describe('inwardFromSideInset and mayBeBackGesture — whether a raw swipe may b
     expect(mayBeBackGesture(drag(100, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(1040, 1150, 760, 1150), PORTRAIT, { right: 998 })).toBe(true);
     expect(mayBeBackGesture(drag(40, 1150, 320, 1150), PORTRAIT, { right: 998 })).toBe(false);
-    expect(mayBeBackGesture(drag(100, 1150, 320, 1150), PORTRAIT, { left: 82 })).toBe(false); // one side kept is kept insets
-    expect(mayBeBackGesture(drag(0, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(true); // the box's own edges are inside it
+    expect(mayBeBackGesture(drag(100, 1150, 320, 1150), PORTRAIT, { left: 82 })).toBe(false);
+    expect(mayBeBackGesture(drag(0, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(true);
     expect(mayBeBackGesture(drag(40, 0, 320, 0), PORTRAIT, INSETS)).toBe(true);
   });
 
@@ -733,19 +687,19 @@ describe('inwardFromSideInset and mayBeBackGesture — whether a raw swipe may b
       expect(mayBeBackGesture(drag(135, 1150, 400, 1150), PORTRAIT, kept)).toBe(false);
       expect(mayBeBackGesture(drag(945, 1150, 700, 1150), PORTRAIT, kept)).toBe(true);
       expect(mayBeBackGesture(drag(944, 1150, 700, 1150), PORTRAIT, kept)).toBe(false);
-      expect(mayBeBackGesture(drag(540, 1900, 540, 400), PORTRAIT, kept)).toBe(false); // mid-screen
+      expect(mayBeBackGesture(drag(540, 1900, 540, 400), PORTRAIT, kept)).toBe(false);
     }
   });
 
   it('mayBeBackGesture: any coordinate outside the portrait `wm size` box, or a box wider than tall, is no candidate', () => {
-    expect(mayBeBackGesture(drag(1600, 540, 600, 540), PORTRAIT, INSETS)).toBe(false); // a landscape pager swipe
+    expect(mayBeBackGesture(drag(1600, 540, 600, 540), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 1150, 1080, 1150), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 1150, 1079, 1150), PORTRAIT, INSETS)).toBe(true);
     expect(mayBeBackGesture(drag(-1, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, -1, 320, 0), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 2220, 320, 2219), PORTRAIT, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 2219, 320, 2220), PORTRAIT, INSETS)).toBe(false);
-    expect(mayBeBackGesture(drag(40, 0, 320, 2219), { width: 1080, height: 2220 }, INSETS)).toBe(false); // steep
+    expect(mayBeBackGesture(drag(40, 0, 320, 2219), { width: 1080, height: 2220 }, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 500, 320, 500), { width: 2220, height: 1080 }, INSETS)).toBe(false);
     expect(mayBeBackGesture(drag(40, 500, 320, 500), { width: 1080, height: 1080 }, INSETS)).toBe(false);
   });
@@ -755,8 +709,8 @@ describe('parseInputShown — the input method\'s own word (the parser AndroidAd
   it('reads mInputShown=true as shown and mInputShown=false as hidden (the real line)', () => {
     expect(parseInputShown(INPUT_SHOWN_LINE(true))).toBe('shown');
     expect(parseInputShown(INPUT_SHOWN_LINE(false))).toBe('hidden');
-    expect(parseInputShown('mInputShown=true')).toBe('shown'); // the word alone, no newline
-    expect(parseInputShown('  mInputShown=false mOther=1\n')).toBe('hidden'); // not necessarily last on the line
+    expect(parseInputShown('mInputShown=true')).toBe('shown');
+    expect(parseInputShown('  mInputShown=false mOther=1\n')).toBe('hidden');
   });
 
   it.each([
@@ -796,7 +750,6 @@ describe('parseTouchableRegion — the IME window\'s touchable region (the parse
       { x: 5, y: 20, width: 1, height: 10 },
     ]);
     expect(parseTouchableRegion('  touchable region=SkRegion()\n')).toEqual([]);
-    // Two lines that say the same thing are one region.
     expect(parseTouchableRegion(GBOARD.floating.touchable + GBOARD.floating.touchable)).toEqual([GBOARD_PANEL, GBOARD_STRIP]);
   });
 
@@ -825,14 +778,8 @@ describe('the keyboard reads\' shell lines, as sent', () => {
   });
 });
 
-/**
- * A151: the trust rules over a touchable read (the floating-Gboard device check, 2026-10-08 —
- * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md), pure, beside the parsers that read it. The adapter's
- * `keyboard.panels(band)` applies them and says each refusal once (tests/adapters/android.test.ts).
- */
 describe('panelsBeyond — which rects of the keyboard window\'s region count as covered beside a shown band', () => {
   const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
-  /** What the adapter's touchable read gives for a measured fixture: its own parsers, the input method's word overridable. */
   const readOf = (out: string, witness: KeyboardWitness = parseInputShown(out)): TouchableRead => ({ witness, region: parseTouchableRegion(out) });
 
   it('touchableRead: one output read as the input method\'s word and the region, both of that text', () => {
@@ -883,7 +830,7 @@ describe('panelsBeyond — which rects of the keyboard window\'s region count as
       panels: [GBOARD_PANEL],
       refused: { kind: 'rects-dropped', dropped: 6 },
     });
-    const whole = { x: 0, y: 0, width: 1080, height: 2220 }; // from 0,0 to the band's right and bottom edges, exactly
+    const whole = { x: 0, y: 0, width: 1080, height: 2220 };
     expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: [whole, GBOARD_STRIP] })).toStrictEqual({ panels: [whole] });
   });
 
@@ -935,7 +882,6 @@ describe('regionNotice — the one line a refused region is said in, byte for by
   });
 
   it('an empty region is quoted as (empty)', () => {
-    // panelsBeyond refuses no empty region; the line's own rule still names one.
     expect(regionNotice(GBOARD_STRIP, { witness: 'shown', region: [] }, [], { kind: 'no-band-rect' })).toBe(line('region (empty)', '0,2088 1080x132', 'no rect of it is the band'));
   });
 });

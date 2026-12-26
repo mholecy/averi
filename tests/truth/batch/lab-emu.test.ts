@@ -28,14 +28,6 @@ import {
 } from '../../../scripts/truth/batch/lab-emu.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 
-// scripts/truth/batch/lab-emu.ts over an emulator: a recording fake Run stands in for adb (the lab installed or not, its
-// preferred block, the focus, the chooser's tree; uninstall and install changing them as API 33 does — an uninstall
-// clears the lab's defaults, never a last-chosen entry: batch-11) and for unzip (the pulled APK's cells.json). Real
-// files in a temp dir, through io.ts. Every call of every test is checked (afterEach) for what b11-dry's shims flagged
-// as a VIOLATION, made exact: an adb call that names no serial or another one; an `input tap` inside an "Always" node of
-// the last tree dumped; a `pm`, `settings`, `cmd` or `am` that writes, and an uninstall or install outside a reinstall's
-// own steps. No device is touched.
-
 const SERIAL = 'LAB-SERIAL';
 const BATCH = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
 const T4 = join(import.meta.dirname, '..', '..', 'fixtures');
@@ -47,7 +39,6 @@ const resolverXml = (selected = false): string => readFileSync(join(T4, `uiautom
 const CATALOG_TEXT = '{"cells":[{"id":"open"}]}\n';
 const DEVICE_APK = '/data/app/~~HASH==/dev.averi.lab-HASH==/base.apk';
 
-/** A lab entry in the block's own shape (lab-chooser.test.ts's; batch-12's analysis's words). */
 const labEntry = (flag: 'true' | 'false' | 'none', authority = 'shared'): string =>
   [
     '      averilab:',
@@ -79,12 +70,8 @@ afterEach(() => {
 
 type Rule = (words: readonly string[], cmd: string) => CallResult | undefined;
 
-/** Every "Always" node's rect in a tree. */
 type Box = [number, number, number, number];
-/**
- * Every "Always" node's bounds in a dump, read from the XML itself — not by the module's own isAlways: a node whose
- * resource-id ends in button_always, or whose text or content-desc holds "always", any case.
- */
+/** Reads the XML itself, not through the module's own isAlways, which it checks. */
 function alwaysBoxes(xml: string): Box[] {
   const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
   return [...xml.matchAll(/<node\b[^>]*>/g)]
@@ -93,12 +80,7 @@ function alwaysBoxes(xml: string): Box[] {
     .map((t) => (/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(attr(t, 'bounds')) ?? []).slice(1).map(Number) as Box);
 }
 
-/**
- * A fake lab emulator. `avd`: what `emu avd name` says; `installed`; `entries`: the lab's preferred entries (the
- * block's), `defaults` cleared by an uninstall, last-chosen kept; `chooser`: how many BACKs dismiss the one in front
- * (Infinity: none does; HOME always does); `tree`: what a dump prints; `reachable`: get-state's answer; `cells`: what
- * the APK the install puts there holds; `writes`: an uninstall or install is expected; `rules`: answers tried first.
- */
+/** On API 33 an uninstall clears the lab's default entries but not its last-chosen (mAlways=false) one. */
 function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 'true' | 'false' | 'none'; authority?: string }[]; chooser?: number; tree?: string; reachable?: boolean; cells?: string; writes?: boolean; rules?: Rule[] } = {}) {
   const st = {
     installed: opts.installed ?? true,
@@ -171,19 +153,16 @@ function fakeEmu(opts: { avd?: string; installed?: boolean; entries?: { flag: 't
     if (said === "shell cmd package query-activities --brief -a android.intent.action.VIEW -d averilab://shared/open") return ok(fixture('query-activities-api33-b10-shared.txt'));
     throw new Error(`no answer for adb ${said}`);
   };
-  /** Each adb call's words after `-s <serial>`. */
   const words = () => calls.filter((c) => c.cmd === 'adb').map((c) => c.args.slice(2).join(' '));
   return { run, calls, st, taps, words };
 }
 
-/** The guarded lab emulator over a fake, with no wait after a key. */
 async function emuOf(fake: { run: Run }): Promise<LabEmu> {
   const opened = await LabEmu.open(SERIAL, fake.run, { settle: async () => {} });
   if (!opened.ok) throw new Error(opened.why);
   return opened.emu;
 }
 
-/** The pulled APK (a text file standing in: the fake's unzip reads it whole), main's catalog, a probe state (null: none). */
 function files(state: unknown = { dirty: false, serial: SERIAL, before: { running: false, stateFile: null } }): ReinstallOptions {
   const apk = join(dir, 'installed.apk');
   writeFileSync(apk, CATALOG_TEXT);
@@ -193,7 +172,6 @@ function files(state: unknown = { dirty: false, serial: SERIAL, before: { runnin
   if (state !== null) writeFileSync(stateFile, typeof state === 'string' ? state : JSON.stringify(state));
   return { apk, catalog, stateFile, dir, accepted: [SHARED_TWIN], progress: reinstallProgress() };
 }
-/** The probe's state restore as the batch hands it in: its call, and its command for a RESTORE line. */
 const RESTORE_CMD = 'node --import tsx d55-probe.ts --restore --serial LAB-SERIAL --state state.json';
 const STATE_CMD = 'node --import tsx d55-probe.ts --state state.json';
 const restoreOf = (restore: StateRestore['restore']): StateRestore => ({ restore, command: RESTORE_CMD, stateCommand: STATE_CMD });
@@ -221,7 +199,6 @@ describe("LabEmu.open — lab-device.ts's Android guard before any other call", 
       expect(await LabEmu.open(SERIAL, down.run)).toEqual({ ok: false, why: `the lab guard refused ${SERIAL} (nothing was done to it): ${SERIAL} is no emulator adb can name (adb: ${said}), not the lab's averi_lab: refused` });
       expect(down.words()).toEqual(['emu avd name']);
     }
-    // Nothing said (exit 0, nothing printed): no adb part.
     const silent = fakeEmu({ rules: [(w) => (w.join(' ') === 'emu avd name' ? exit(0) : undefined)] });
     expect(await LabEmu.open(SERIAL, silent.run)).toEqual({ ok: false, why: `the lab guard refused ${SERIAL} (nothing was done to it): ${SERIAL} is no emulator adb can name, not the lab's averi_lab: refused` });
   });
@@ -354,7 +331,6 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
     expect(o.progress.step).toBe('proven');
     const order = fake.words().filter((w) => /KEYCODE_|^uninstall|^install|pm path|^pull/.test(w));
     expect(order).toEqual(['shell input keyevent KEYCODE_BACK', 'shell input keyevent KEYCODE_HOME', 'uninstall dev.averi.lab', `install ${o.apk}`, 'shell pm path dev.averi.lab', `pull ${DEVICE_APK} ${join(dir, 'reinstalled.apk')}`]);
-    // The lab's data is wiped: the state stays dirty until the probe's own restore has put it back.
     expect(readState(o).dirty).toBe(true);
   });
 
@@ -379,7 +355,6 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
     expect(seen).toEqual(['proven true']);
     expect(r).toMatchObject({ ok: true, how: expect.stringMatching(/; D55 restore: OK — the state file put back$/) });
     const o3 = files();
-    // Its failure with no hand line of its own: the RESTORE line names its command.
     o3.putBack = restoreOf(async () => ({ ok: false, why: 'D55 restore: NOT VERIFIED — no hand given' }));
     expect(await clearLabEntry(await emuOf(fakeEmu({ entries: [{ flag: 'true' }], writes: true })), o3)).toEqual({ ok: false, why: "reinstalled and proven, but the lab's state not put back: D55 restore: NOT VERIFIED — no hand given", hand: [`D55 (Android): the lab's state not put back: ${RESTORE_CMD}`] });
     const o2 = files();
@@ -455,7 +430,6 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
     expect(await clearLabEntry(await emuOf(fakeEmu({ entries: [{ flag: 'true' }], writes: true, cells: '{"cells":[]}\n' })), other)).toMatchObject({
       ok: false,
       why: `the reinstall not proven: the reinstalled APK's ${CELLS_ENTRY} is not the catalog's ${other.catalog}; the lab is installed`,
-      // The hand line names the step that failed.
       hand: [
         `D55 (Android): the installed lab not proven the pulled APK (the reinstalled APK's assets/cells.json is not the catalog's ${other.catalog}): adb -s ${SERIAL} shell pm path dev.averi.lab, adb -s ${SERIAL} pull <that path> <a file>, unzip -p <that file> assets/cells.json must equal ${other.catalog}; if not, adb -s ${SERIAL} uninstall dev.averi.lab && adb -s ${SERIAL} install ${other.apk}; then: adb -s ${SERIAL} shell dumpsys package preferred`,
       ],
@@ -466,7 +440,6 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
       why: 'the reinstall not proven: the reinstalled APK not pulled (exit 1 adb: error: failed to stat); the lab is installed',
       hand: [expect.stringMatching(/^D55 \(Android\): the installed lab not proven the pulled APK \(the reinstalled APK not pulled \(exit 1/)],
     });
-    // A pull that fails is no pull, whatever it left behind.
     const partial = files();
     const partly = fakeEmu({ entries: [{ flag: 'true' }], writes: true, rules: [(w) => (w[0] === 'pull' ? (writeFileSync(w[2], '{"cel'), exit(1, 'adb: error: connection reset')) : undefined)] });
     expect(await clearLabEntry(await emuOf(partly), partial)).toMatchObject({ ok: false, why: 'the reinstall not proven: the reinstalled APK not pulled (exit 1 adb: error: connection reset); the lab is installed' });
@@ -549,7 +522,6 @@ describe('clearLabEntry — the abort-safe reinstall that clears a lab default (
       hand: [expect.stringContaining(`adb -s ${SERIAL} uninstall dev.averi.lab && adb -s ${SERIAL} install ${o.apk}`)],
     });
     expect(fake.words()).not.toContain(`install ${o.apk}`);
-    // The uninstall failing with adb gone after it: unknown, its hand line `pm path` first.
     const gone = fakeEmu({ entries: [{ flag: 'true' }], writes: true, rules: [(w) => (w[0] === 'uninstall' ? exit(1, 'error: closed') : w[0] === 'get-state' ? exit(1, 'error: closed') : undefined)] });
     expect(await clearLabEntry(await emuOf(gone), files())).toMatchObject({ ok: false, hand: [expect.stringMatching(/^D55 \(Android\): whether the lab is installed is unknown/)] });
   });
@@ -604,7 +576,6 @@ describe("cleanUp — the block's cleanup by --check's exit", () => {
   it('4: BACK and HOME, --check once more — a chooser gone is OK; one that stays is ERROR with its hand line', async () => {
     const gone = fakeEmu({ chooser: 1 });
     expect((await cleanUp(await emuOf(gone), files())).verdict).toBe('OK');
-    // --check, the dismissal's two reads (chooser, then gone), --check again.
     expect(gone.words().filter((w) => w.includes(CHOOSER_FOCUS_COMMAND))).toHaveLength(4);
     const stays = fakeEmu({ chooser: Infinity, rules: [(w) => (w.join(' ').endsWith('KEYCODE_HOME') ? ok() : undefined)] });
     const c = await cleanUp(await emuOf(stays), files());
@@ -638,7 +609,6 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
     const w = await windowOf(fake);
     const detached = fakeEmu({ chooser: 1 });
     expect(await w.restore(detached.run)).toEqual({ ok: true, how: 'chooser no; preferred read (1 user); lab entries 0 (defaults 0, last-chosen 0)' });
-    // `adb get-state` first, then the dismissal.
     expect(detached.words().slice(0, 3)).toEqual(['get-state', `shell ${CHOOSER_FOCUS_COMMAND}`, 'shell input keyevent KEYCODE_BACK']);
     expect(fake.words()).toEqual(['emu avd name']);
   });
@@ -678,7 +648,6 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
     fake.st.reachable = false;
     const p = await w.restore(fake.run);
     expect(p).toEqual({ ok: false, why: 'interrupted during the reinstall: whether the lab is installed is unknown (adb get-state: exit 1 error: no devices/emulators found)', hand: [expect.stringMatching(/^D55 \(Android\): whether the lab is installed is unknown/)] });
-    // Unknown at once: no key, no pm path, no install after the failed get-state.
     expect(fake.words()).toEqual(['emu avd name', 'get-state']);
   });
 
@@ -712,15 +681,12 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
     });
     expect(await w.restore(fake.run)).toEqual({ ok: false, why: 'D55 restore: NOT VERIFIED — the state file not read back equal', hand: ['D55 (Android): the probe --restore'] });
     expect(seen).toEqual([true]);
-    // With no hand line of its own, the RESTORE line names its command.
     const bare = fakeEmu();
     const w3 = await windowOf(bare, { progress: { step: 'started' }, putBack: restoreOf(async () => ({ ok: false, why: 'NOT VERIFIED' })) });
     expect(await w3.restore(bare.run)).toEqual({ ok: false, why: 'NOT VERIFIED', hand: [`D55 (Android): the lab's state not put back: ${RESTORE_CMD}`] });
-    // A restore giving an empty hand: its command too.
     const empty = fakeEmu();
     const w5 = await windowOf(empty, { progress: { step: 'proven' }, putBack: restoreOf(async () => ({ ok: false, why: 'NOT VERIFIED', hand: [] })) });
     expect(await w5.restore(empty.run)).toEqual({ ok: false, why: 'NOT VERIFIED', hand: [`D55 (Android): the lab's state not put back: ${RESTORE_CMD}`] });
-    // Inside the reinstall, `pm path` itself not answering: unknown, nothing installed.
     const slow = fakeEmu({ writes: true, rules: [(w) => (w[1] === 'pm' ? timedOut : undefined)] });
     expect(await (await windowOf(slow, { progress: { step: 'started' } })).restore(slow.run)).toEqual({
       ok: false,
@@ -728,11 +694,9 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
       hand: [expect.stringMatching(/^D55 \(Android\): whether the lab is installed is unknown/)],
     });
     expect(slow.words().some((x) => x.startsWith('install'))).toBe(false);
-    // The catalog unreadable inside the reinstall: not proven, said.
     const noCat = fakeEmu();
     const w4 = await windowOf(noCat, { progress: { step: 'started' }, catalog: join(dir, 'none.json') });
     expect(await w4.restore(noCat.run)).toMatchObject({ ok: false, why: `interrupted during the reinstall: the installed lab not proven the pulled APK: the catalog ${join(dir, 'none.json')} cannot be read` });
-    // Inside the reinstall, a state restore that verifies: the check's words, nothing more.
     const fine = fakeEmu();
     const w6 = await windowOf(fine, { progress: { step: 'started' }, putBack: restoreOf(async () => ({ ok: true, how: 'put back' })) });
     expect(await w6.restore(fine.run)).toEqual({ ok: true, how: 'chooser no; preferred read (1 user); lab entries 0 (defaults 0, last-chosen 0)' });
@@ -756,7 +720,6 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
     expect(await w.restore(fake.run)).toEqual({ ok: true, how: "chooser no; preferred read (1 user); lab entries 0 (defaults 0, last-chosen 0); nothing was wiped; the probe's state put back" });
     expect(asked).toBe(1);
     expect(readState(o).dirty).toBe(false);
-    // The restore failing: its own why, no "put back" claimed.
     const failed = await windowOf(fakeEmu(), { stateFile: o.stateFile.replace('state.json', 'none.json'), putBack: restoreOf(async () => ({ ok: false, why: 'NOT VERIFIED', hand: ['h'] })) });
     expect(await failed.restore(fakeEmu().run)).toEqual({ ok: false, why: 'NOT VERIFIED', hand: ['h'] });
   });
@@ -767,7 +730,6 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
     const w = await windowOf(fakeEmu(), { stateFile: o.stateFile, progress: { step: 'started' }, putBack: restoreOf(async () => (asked++, { ok: true, how: 'x' })) });
     expect(await w.restore(fakeEmu().run)).toEqual({ ok: true, how: "chooser no; preferred read (1 user); lab entries 0 (defaults 0, last-chosen 0); the probe's state file is clean: nothing to put back" });
     expect(asked).toBe(0);
-    // An unreadable one is not clean: the restore runs.
     const bad = files('{not json');
     const w2 = await windowOf(fakeEmu(), { stateFile: bad.stateFile, putBack: restoreOf(async () => (asked++, { ok: true, how: 'x' })) });
     expect(await w2.restore(fakeEmu().run)).toMatchObject({ ok: true });
@@ -790,7 +752,6 @@ describe('chooserWindow — the chooser\'s dirty window for the abort', () => {
 
   it('after the restore: a last-chosen entry not accepted is put back with its WARN; a default FAIL; unproven or a chooser that stays, not put back', async () => {
     const other = fakeEmu({ entries: [{ flag: 'false', authority: 'pair' }] });
-    // A WARN, the cleanup's own words (the abort and cleanUp agree).
     const p = await (await windowOf(other)).restore(other.run);
     const c = await cleanUp(await emuOf(fakeEmu({ entries: [{ flag: 'false', authority: 'pair' }] })), files());
     expect(p).toEqual({ ok: true, verdict: 'WARN', how: c.line.replace(/^D55 cleanup: WARN — /, '') });

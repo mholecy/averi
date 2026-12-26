@@ -5,17 +5,11 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { isBareTree } from '../../src/ui-tree/bare-tree.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
-// The held cells' bare phase (Held.swift, Held.kt: a white screen-sized root with nothing in it) must read BARE through
-// every tree source — else the entry probe reads content, no second look is earned, and the ensure group's h1–h3 are
-// MISMATCH entry-not-bare on every run. No iOS capture of a held cell exists, and this test reads none of Android's
-// (held-no, held-no-spinner); each source's dump is a committed capture of a lab cell built on the same root, its
-// cell's own content (every `lab.<cell>.*` node and what it holds) taken out: what the same app draws with nothing on
-// its screen, through the real parsers.
+// No capture of a held cell's bare phase exists, so each dump is another cell's capture with its own content taken out.
 
 const TRUTH = new URL('../fixtures/truth/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, TRUTH), 'utf8');
 
-/** A uiautomator dump without every `<node>` whose resource-id is `lab.…`, and without what it holds. */
 function withoutLabNodes(xml: string): string {
   let out = '';
   let skipping = 0;
@@ -39,7 +33,6 @@ function withoutLabNodes(xml: string): string {
   return out + xml.slice(at);
 }
 
-/** A WDA `/source` body without every element identified `lab.…`, and without what it holds. */
 function wdaWithoutLab(node: { rawIdentifier?: string | null; children?: unknown[] }): unknown {
   return { ...node, children: (node.children ?? []).filter((c) => !String((c as { rawIdentifier?: string }).rawIdentifier ?? '').startsWith('lab.')).map((c) => wdaWithoutLab(c as typeof node)) };
 }

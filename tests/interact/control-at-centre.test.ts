@@ -13,11 +13,6 @@ import { byId } from '../helpers/covers.js';
 import { node } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
-/**
- * A tap on a target whose centre a control inside it holds goes to the centre, as before, and the reply names that
- * control (backlog A236, ADR 0015's amendment). The first dumps are SYNTHETIC: T `[100,400][900,800]`, its centre
- * (500,600). What each verb says of it: control-at-centre-said.test.ts.
- */
 const CLICKABLE = 'class="android.view.ViewGroup" clickable="true"';
 const BUTTON = 'class="android.widget.Button" clickable="true" text="Go"';
 const ON_CENTRE = '[400,550][700,650]';
@@ -28,9 +23,7 @@ const view = ([bounds, attributes]: Inner, children = ''): string => `<node ${at
 const dump = (run: string): UiNode =>
   parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" resource-id="run" bounds="[0,200][1080,1200]">${run}</node></node></hierarchy>`);
 const T: Inner = ['[100,400][900,800]', `${CLICKABLE} resource-id="T"`];
-/** `inner` as T's children. */
 const child = (...inner: Inner[]): UiNode => dump(view(T, inner.map((i) => view(i)).join('')));
-/** `inner` as T's siblings, listed after it in a run marked in reading order. */
 const beside = (...inner: Inner[]): UiNode => {
   const tree = dump([T, ...inner].map((i) => view(i)).join(''));
   expect(byId(tree, 'run').readingOrder).toBe(true);
@@ -42,9 +35,7 @@ const aimAt = async (tree: UiNode, target = byId(tree, 'T')): Promise<Aim> => {
   return (await judgeTap({ viewport: async () => BOX }, { id: 'T' }, { node: target, look }, undefined)).aim();
 };
 const CENTRE = { x: 500, y: 600 };
-/** What the tap says where T takes a tap itself: the control on top took it, or — `untold` — which of the two did is not told. */
 const on = (named: string, untold = false): Aim => ({ point: CENTRE, landsOn: { said: `its centre (500,600) is on ${named} inside it${untold ? ', and either may have taken the tap' : ': the tap went to that'}`, targetTakesTap: true } });
-/** T made a plain View, which takes no tap. */
 const plain = (tree: UiNode): UiNode => {
   delete byId(tree, 'T').clickable;
   return tree;
@@ -59,7 +50,6 @@ describe('a control inside the target over its centre: tapped at the centre, the
     ['of two nested ones, the inner', dump(view(T, view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, BUTTON])))), 'button "Go" (400,550 300x100)'],
     ['a frame two px less than the target\'s', child(['[100,400][900,798]', `${CLICKABLE} resource-id="B"`]), 'other id:B (100,400 800x398)'],
   ])('%s', async (_, tree, named) => {
-    // In a run marked in reading order which of two siblings is on top is not told.
     expect(await aimAt(tree)).toEqual(on(named, byId(tree, 'run').readingOrder === true));
   });
 
@@ -67,15 +57,12 @@ describe('a control inside the target over its centre: tapped at the centre, the
     const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
     delete byId(tree, 'run').readingOrder;
     expect(await aimAt(tree)).toEqual(on('other id:B (400,550 300x100)', true));
-    // T takes no tap: whichever is on top, B alone does.
     expect((await aimAt(plain(tree))).landsOn?.said).toBe('its centre (500,600) is on other id:B (400,550 300x100) inside it: the tap went to that');
   });
 
-  // What fired there was measured on API 33 and 37 (docs/truth/live-records/android-measure/): the one on top, in all eight.
   it.each([
-    // API 33: a run marked in reading order does not tell which of the two is on top.
     ['averi_lab-api33', { 'view.beside': ', and either may have taken the tap', 'view.beneath': ', and either may have taken the tap' }],
-    // API 37: the dump names the drawing order (backlog A244).
+    // API 37: the dump names the drawing order.
     ['averi_lab37-api37', { 'view.beside': ': the tap went to that', 'view.beneath': undefined }],
   ])('the lab\'s nested cell, as captured on %s: the tap went to the control only where it did', async (device, views) => {
     const [, tree] = (await androidTrees()).find(([name]) => name === `android-${device}/views-nested.xml`)!;
@@ -281,7 +268,6 @@ describe('silent, the tap at the centre as before', () => {
 describe('over the committed captures', () => {
   const fixtures = new URL('../fixtures/', import.meta.url);
   const read = (file: string): string => readFileSync(new URL(file, fixtures), 'utf8');
-  /** Every tree in averi's own snapshots, whatever holds it. */
   const snapshots = (): [string, UiNode][] => {
     const treesIn = (v: unknown): UiNode[] =>
       typeof v !== 'object' || v === null ? [] : 'role' in v && 'rect' in v && 'children' in v ? [v as UiNode] : Object.values(v).flatMap(treesIn);
@@ -304,7 +290,7 @@ describe('over the committed captures', () => {
     expect(landsOn).toEqual({ said: expect.stringMatching(/ is on textfield id:TextFieldWithComponentStyle \(42,364 280x21\) inside it$/) as string });
   });
 
-  // Frozen, so a widened rule shows here. Those not beneath their target are its siblings, all of them views-nested's.
+  // Frozen, so a widened rule shows here.
   it('of every target with an id or a label, how many taps name a control', async () => {
     const trees = [...(await androidTrees()), ...(await iosTrees()), ...dumps(), ...snapshots()];
     let [named, beneath, targetTakesTap] = [0, 0, 0];

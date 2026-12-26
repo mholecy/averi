@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
-/** What the engine tells its eyes: whether two questions may share a screenshot now. */
 let eyesShare: (() => boolean) | undefined;
 vi.mock('../../src/verify/eyes.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/verify/eyes.js')>();
@@ -13,17 +12,11 @@ import { FlowEngine } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
-// No read saved brings a wipe nearer (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-
-// verdict.md, amendment A247). A cheap rung that only looks — waits and asserts the loading screen already satisfies —
-// takes its time from its reads, and the state may arrive in that time; shared, those reads would hand the ladder to
-// its `clearState` rung seconds sooner. So a rung with a wipe after it keeps the reads it had.
-
 beforeEach(() => useVirtualTime());
 afterEach(() => {
   vi.useRealTimers();
 });
 
-/** `home` appears by itself at `homeAt` ms beside `go` and `other`, on a device whose every read costs `readMs`. */
 function loading(readMs: number, homeAt: number) {
   const part = (id: string, y: number) => node({ identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
   const start = performance.now();
@@ -59,7 +52,6 @@ flows:
 const ensureHome = (fake: FakeAdapter, cfg: ReturnType<typeof ladder>) =>
   FlowEngine.run(cfg, fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 100 }, { state: 'home' }).catch(() => undefined);
 
-/** Rungs that act on nothing: each passes on the loading screen, whose reads are all the time it takes. */
 const LOOKING_RUNGS: [string, string][] = [
   ['a wait after a wait', '{ steps: [ { wait: { element: { id: go } } }, { wait: { element: { id: other } } } ] }'],
   ['a `requires:` state already active, then a wait', '{ requires: loading, steps: [ { wait: { element: { id: other } } } ] }'],
@@ -91,7 +83,7 @@ describe('FlowEngine — a rung with a wipe after it saves no read', () => {
 
   for (const [what, look] of LOOKING_RUNGS) {
     it(`${what}: the state that arrives while the rung looks is found, and nothing is wiped`, async () => {
-      const { fake } = loading(2300, 8000); // the entry, the rung's two reads (to 6.9 s), then the re-detect's
+      const { fake } = loading(2300, 8000);
       await ensureHome(fake, ladder(look, 'wipe'));
       expect(fake.launches).toEqual([]);
     });
@@ -124,14 +116,12 @@ flows:
 `);
     const plain = fake.uiTree;
     let reads = 0;
-    // `late` shows from the 4th read: outer entry, inner entry, inner re-detect, then the inner ladder's final wait.
     fake.uiTree = async () => {
       const tree = await plain();
       if (++reads >= 4) tree.children.push(node({ identifier: 'late', rect: { x: 0, y: 400, width: 200, height: 40 } }));
       return tree;
     };
     await FlowEngine.run(cfg, fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 100 }, { state: 'home' }).catch(() => undefined);
-    // The assert reads for itself (5th, to 11.5 s), so the outer re-detect's read ends at 13.8 s, with home on it.
     expect(fake.launches).toEqual([]);
   });
 

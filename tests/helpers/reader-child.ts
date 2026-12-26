@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { ReaderChild } from '../../src/adapters/android-reader-protocol.js';
 
-/** A child that answers what it is told to: `on` maps a request's op to its answer, none leaving it unanswered. */
 export class FakeReaderChild extends EventEmitter implements ReaderChild {
   readonly stdout = new EventEmitter();
   readonly stderr = new EventEmitter();

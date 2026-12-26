@@ -15,19 +15,6 @@ import {
 import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 
-/**
- * The single-platform tool compositions at their own level: a FakeAdapter, a
- * real averi.yaml in a temp dir, no MCP server. tests/mcp/tools.test.ts pins
- * the same behaviour through the protocol; what is pinned here is what the
- * protocol cannot show cleanly — the ORDER (the pre-flight of names and environment before
- * the adapter is resolved), and what each function returns as a value. These
- * functions take the config the handler read (once, under the tool's policy
- * — flow/tool-config.ts), not a path: what a missing or broken averi.yaml
- * does to each tool is pinned through the protocol, in
- * tests/mcp/tools.test.ts, where the read happens.
- */
-
-// The one sleep owner is recorded, not waited on (as in tests/verify/capture.test.ts).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 let dir: string;
@@ -66,7 +53,6 @@ async function file(name: string, content: string): Promise<string> {
 }
 const validConfig = () => file('averi.yaml', VALID_CONFIG);
 const missing = () => join(dir, 'no-such-averi.yaml');
-/** The project an ensure_state / run_flow handler hands down: the valid config and its environment, read as the tool's policy reads them. */
 const validProject = async () => loadForCall(REQUIRED_CONFIG_AND_ENV, await validConfig());
 
 const home = () =>
@@ -77,7 +63,6 @@ const home = () =>
 
 const frame = (tag: string): Buffer => Buffer.from(`frame:${tag}`);
 
-/** A resolver that records the config it was handed — and that it was called at all. */
 function resolver(adapter: FakeAdapter) {
   const resolvedWith: AveriConfig[] = [];
   return {
@@ -104,7 +89,6 @@ describe('runEnsureState', () => {
     expect(out.text).toMatch(/home[\s\S]*\nappAlive: true$/);
     expect(out.shot).toEqual(frame('c'));
     expect(fake.screenshots).toEqual(frames);
-    // The adapter is resolved FROM the loaded config (it names the iOS tree source).
     expect(resolvedWith.map((cfg) => cfg.app.android?.package)).toEqual(['md.bank.app']);
   });
 
@@ -134,12 +118,6 @@ describe('runEnsureState', () => {
   });
 
 
-  // D13: neither is an action and neither reads the other's
-  // result, so the health line's `isAppRunning` (a pidof; its cost on
-  // run/commands.ts#runOnEngine) and the final frame (its settle sleep and
-  // screencaps) are out at once. The answer is held until the capture starts — or, run one
-  // after the other, until a timeout gives up waiting for it — so the
-  // events say whether the two overlapped.
   it('the health check and the final capture are out at once — the app is asked beside the frame', async () => {
     const fake = home();
     const events: string[] = [];
@@ -158,18 +136,13 @@ describe('runEnsureState', () => {
       return frame('s');
     };
     const { text, shot } = await runEnsureState({ session: new EngineSession(), state: 'home', project: await validProject() }, resolver(fake).resolve);
-    // Out at once: asked before the frame's last capture, answered after its first.
     expect(events.indexOf('asked')).toBeGreaterThanOrEqual(0);
     expect(events.indexOf('asked')).toBeLessThan(events.lastIndexOf('capture'));
     expect(events.indexOf('capture')).toBeLessThan(events.indexOf('answered'));
-    // The reply is the one the sequence gave: trace, then the health line.
     expect(text).toMatch(/home[\s\S]*\nappAlive: true$/);
     expect(shot).toEqual(frame('s'));
   });
 
-  // Beside the frame, the health check still decides the call as it did after it: one that throws fails ensure_state,
-  // as it fails every caller (run/app-health.ts, its one policy). appHealth words every device failure into the line,
-  // so the throw is a broken adapter's — a log read that answers with something it cannot scan.
   it('a health check that throws still fails the call, frame or no frame', async () => {
     const fake = home();
     fake.appRunning = false;
@@ -196,7 +169,7 @@ describe('runNamedFlow', () => {
     expect(fake.taps).toEqual(['menu_button']);
     expect(text).toMatch(/menu_button[\s\S]*\nappAlive: true$/);
     expect(resolvedWith).toHaveLength(1);
-    expect(fake.screenshots).toEqual([]); // run_flow returns no frame
+    expect(fake.screenshots).toEqual([]);
   });
 
   it('runs in the environment the call names; without one the trace names none', async () => {
@@ -208,8 +181,6 @@ describe('runNamedFlow', () => {
     expect(plain).not.toContain('environment');
   });
 
-  // run_flow and ensure_state share runOnEngine, so the pre-flight below is
-  // theirs alike; run/preflight.ts#preflight has the why.
   it('an environment averi.yaml does not declare is refused, naming the known ones — before the adapter is resolved', async () => {
     const r = resolver(home());
     await expect(
@@ -226,7 +197,6 @@ describe('runNamedFlow', () => {
     expect(r.resolvedWith).toEqual([]);
   });
 
-  // run/preflight.ts#preflight: a name averi.yaml does not define costs no device.
   it('a flow averi.yaml does not define is refused, naming the known ones — before the adapter is resolved', async () => {
     const r = resolver(home());
     await expect(
@@ -243,7 +213,6 @@ describe('runNamedFlow', () => {
     expect(r.resolvedWith).toEqual([]);
   });
 
-  // runRequestOf reads "" as "none"; a call that names "" names a state or flow that cannot exist.
   it.each([
     ['ensure_state', 'state', (project: Awaited<ReturnType<typeof validProject>>, r: ReturnType<typeof resolver>) =>
       runEnsureState({ session: new EngineSession(), state: '', project }, r.resolve)],
@@ -256,7 +225,6 @@ describe('runNamedFlow', () => {
     expect(r.resolvedWith).toEqual([]);
   });
 
-  // Object.hasOwn, not `in` (flow/config.ts#defines): an inherited key is no state.
   it('a state named `constructor` is unknown, not inherited — refused before the adapter is resolved', async () => {
     const r = resolver(home());
     await expect(
@@ -298,8 +266,6 @@ describe('runNamedFlow', () => {
     expect(r.resolvedWith).toEqual([]);
   });
 
-  // The one failure policy (run/app-health.ts): a broken adapter's throw from the health check fails run_flow, as it
-  // fails ensure_state, assert and a verify leg.
   it('a health check that throws fails the call', async () => {
     const fake = home();
     fake.appRunning = false;
@@ -349,8 +315,6 @@ describe('runAsserts', () => {
     );
   });
 
-  // The tool's schema takes an empty list (tools.ts#assertsInput sets no minimum). Its reply keeps the line the
-  // missing assert lines leave, before the health line.
   it('no asserts → the vacuous verdict, an empty line, then the health line', async () => {
     const text = await runAsserts({
       adapter: home(),
@@ -361,10 +325,6 @@ describe('runAsserts', () => {
     expect(text).toBe('All 0 asserts passed\n\nappAlive: true');
   });
 
-  // One failure policy for the health line (run/app-health.ts, A29): appHealth words every device failure into the
-  // line itself, and anything else it throws is a broken adapter, which fails the call — here as in ensure_state,
-  // run_flow and a verify leg. The throw is made where the other two callers' tests make it: a log read that answers
-  // with something it cannot scan.
   it('a health check that throws fails the call, as it fails the other three callers', async () => {
     const fake = home();
     fake.appRunning = false;
@@ -372,7 +332,6 @@ describe('runAsserts', () => {
     await expect(run((await validProject()).cfg, fake)).rejects.toThrow(TypeError);
   });
 
-  // A throw from the asserts themselves is the call's failure, not a verdict to pass over.
   it('a throw from the asserts themselves fails the call', async () => {
     const assertAll = vi.spyOn(Verifier.prototype, 'assertAll').mockRejectedValue(new Error('verifier broke'));
     try {
@@ -393,11 +352,6 @@ describe('baselineDirFor', () => {
   });
 });
 
-/**
- * ensure_state whose final capture throws (run/run-reply.ts#finalFrame):
- * the state WAS ensured — the trace and health line stand, one `⚠ screenshot:`
- * line says why there is no image, and no shot is returned.
- */
 describe('runEnsureState — a refused final screenshot', () => {
   it('keeps the trace and the health line, adds the ⚠ line, and returns no shot', async () => {
     const fake = home();

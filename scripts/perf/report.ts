@@ -1,24 +1,15 @@
 import { SCREENSHOT_LABELS, type OverallStalls, type ScenarioStalls, type Spread, type StallCounts, type Summary } from './stats.js';
 
-/**
- * The text of the performance baseline's report (baseline.ts, and scripts/perf/stalls.ts): the table, D26's stall
- * columns and line, and the two number formats every line uses. The arithmetic is stats.ts's; this only renders it,
- * and is tested in tests/perf/report.test.ts.
- */
-
-/** A length in whole ms. */
 export function fmtMs(x: number): string {
   return Math.round(x).toString();
 }
 
-/** A spread as `median [min–max]`, in whole ms; a dash for none. */
 export function fmtSpread(s: Spread | undefined): string {
   return s === undefined ? '—' : `${fmtMs(s.median)} [${fmtMs(s.min)}–${fmtMs(s.max)}]`;
 }
 
 const med = (s: Spread | undefined) => (s === undefined ? '—' : fmtMs(s.median));
 
-/** One capture's stall line of the text report (`label`): the share is of the screenshots that completed. */
 export function stallLine(o: StallCounts, thresholdMs: number, label: string): string {
   return [
     `${label}: ${o.stalls} stalls (> ${thresholdMs} ms) in ${o.screenshots} calls` +
@@ -29,10 +20,6 @@ export function stallLine(o: StallCounts, thresholdMs: number, label: string): s
   ].join(' · ');
 }
 
-/**
- * The run's stall lines: one per capture it took (D26b: `simctl io screenshot` first, then `idb screenshot`); one that
- * took none says so.
- */
 export function stallLines(o: OverallStalls): string[] {
   const lines = SCREENSHOT_LABELS.flatMap((label) => {
     const counts = o.byLabel[label];
@@ -41,16 +28,10 @@ export function stallLines(o: OverallStalls): string[] {
   return lines.length > 0 ? lines : [`${SCREENSHOT_LABELS.join(' / ')}: none taken`];
 }
 
-/** A scenario's two stall columns of the text table: `screenshots/stalls`, and the stall-free wall median `(runs)`. */
 export function stallCells(s: ScenarioStalls): [string, string] {
   return [`${s.screenshots}/${s.stalls}`, s.stallFreeWallMs === undefined ? '—' : `${fmtMs(s.stallFreeWallMs.median)} (${s.stallFreeRuns})`];
 }
 
-/**
- * The text table under the run's header line: a row per scenario, the median and range of the wall clock and the
- * medians of the rest. When the run took any screenshot (D26, D26b), two more columns — screenshots/stalls and the
- * stall-free wall median — and the stall lines under the table.
- */
 export function reportTable(reports: readonly { id: string; summary: Summary; stalls: ScenarioStalls }[], stalls: OverallStalls): string[] {
   const shots = stalls.screenshots > 0;
   const head = ['scenario', 'ok/runs', 'wall ms med [min–max]', 'dev calls', 'dev ms', 'dev busy', 'slept ms', 'sleeps', 'host ms', 'cpu ms', 'unacc ms', ...(shots ? ['shots/stalls', 'stall-free wall med (runs)'] : [])];

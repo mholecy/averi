@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installVirtualClock, resetClock, elapsedNow } from '../../scripts/differential/clock.js';
 import { sleep } from '../../src/util/sleep.js';
 
-// Virtual time: averi's one sleep owner moves the clock and returns at once; any other timer stays real.
-
 describe('installVirtualClock', () => {
   it('a 30 s sleep of util/sleep.ts returns at once and moves Date.now and performance.now by 30 s; resetClock starts it over', async () => {
     installVirtualClock();
@@ -34,7 +32,7 @@ describe('elapsedNow: the run\'s own timing, on the real elapsed clock', () => {
   });
 
   it('a wall clock stepped an hour under the run does not move it; real time does', async () => {
-    // Loaded under faked clocks, so the clocks it captures before any virtual clock are the fakes the test moves.
+    // Loaded under faked clocks, so the clocks it captures are the fakes the test moves.
     vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     vi.resetModules();
     const { elapsedNow: fresh } = await import('../../scripts/differential/clock.js');

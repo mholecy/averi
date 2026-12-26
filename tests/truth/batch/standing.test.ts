@@ -13,13 +13,6 @@ import { failuresJson } from '../../../scripts/truth/rejudge-failures.js';
 import type { Result as LiveResult } from '../../../scripts/truth/live-cases.js';
 import { hedgedLegs, liveResult, liveSummary } from './standing-fakes.js';
 
-// scripts/truth/batch/standing.ts: the standing lab batches' kit (A21), its device-free parts on their own — a live
-// block's verdict from its run, its summary and the failure reasons its rejudge wrote, its judge from the block's
-// folder alone, and what that judge says over summarize's own output (live-cases.ts#summarize through
-// standing-fakes.ts#liveSummary: the hedged ceiling, a LOUD that fails nothing, a stale premise), the words both
-// batches' hand lines share. The selection and the run are pinned through each batch (lab-run.test.ts,
-// lab-run-ios.test.ts), which import no live-cases.ts.
-
 const ok = { word: 'OK' as const, why: 'exit 0' };
 const judged = { word: 'DONE' as const, why: 'judged' };
 const header = '# Live golden: 2 cases, 2 ok';
@@ -103,7 +96,6 @@ describe('liveJudge over summarize\'s own output: the reasons the rejudge writes
   });
   afterEach(() => rmSync(join(dir, '..'), { recursive: true, force: true }));
 
-  /** The block's folder as a run and its rejudge (live.ts --failures) leave it over these results; its judge's line. */
   async function judged(results: LiveResult[], premise?: ChooserPremise): Promise<{ line: string; header: string; failures: string[] }> {
     const s = liveSummary('android', results, { rejudgedFrom: join(dir, 'r.json'), premise });
     writeFileSync(join(dir, 'r.outcome.json'), JSON.stringify({ live: ok, rejudge: s.exitCode === 0 ? ok : { word: 'DONE', why: 'judged' } }));
@@ -206,7 +198,6 @@ describe('the words both batches\' hand lines and refusals share', () => {
   });
 });
 
-/** A SUMMARY whose every line passes (words.ts#Summary), as words.test.ts's. */
 const base: Summary = {
   name: 'batch-n',
   runId: '20261104-094426-2763',

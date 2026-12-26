@@ -6,62 +6,26 @@ import type { WindowWidth } from './scale.js';
 import { headerWithRule, row, type Column } from './table.js';
 
 /**
- * Deterministic rect parity: device geometry vs a layout contract, and vs the
- * other platform. Port of the superrepo's `scripts/rect-parity.py` (the
- * semantic source of truth; the script stays for CI/offline use on saved
- * snapshots). averi already holds the normalized UI tree per platform, so
- * this port drops the script's rect/id autodetection entirely and consumes
- * `UiNode` directly.
- *
- * Why it exists: the screenshot judge cannot see a 46-vs-24pt margin or a
- * 1.81-vs-1.60 aspect ratio. Geometry is arithmetic, so it belongs in code
- * that prints numbers — numbers over impressions.
- *
- * Semantics preserved from the script:
- * - Every comparison is in PERCENT OF SCREEN WIDTH. Per-platform width = the
- *   WINDOW's width, read from the WHOLE tree (the root/window node, which
- *   carries no id — inferring from id-bearing children only would scale
- *   every delta by the content inset and report a phantom +5.7% on correct
- *   geometry). Neither the table nor the `rect` assert measures it: both are
- *   handed `verify/scale.ts#windowWidth`'s answer — the table on the leg's
- *   frame, the assert from its caller — and a width that answer refuses (0
- *   wide, a CONTENT width, wider than the device screen) reaches no verdict.
- *   Were geometry.ts's "unreliable" flag kept as a remark, a content width
- *   would print a warning and then WITHIN TOLERANCE under it.
- * - Contract values are Figma-frame units, normalized by `figma_frame_width`
- *   (fallback: the widest anchor `w`). Omitted anchor fields are compared
- *   platform-to-platform only, never against the contract.
- * - Absolute `y` is NEVER a finding source: it is normalized by width, so two
- *   devices with different aspect ratios (1080x2400 = 2.22 vs 393x852 = 2.17)
- *   drift ~2% apart near the bottom of the screen from geometry alone.
- *   Vertical position is judged by the gap-to-previous-anchor rows, which are
- *   local and aspect-independent.
- * - A MISSING anchor resets the gap chain and fails the run, but is reported
- *   separately — it is not a parity delta.
- * - First occurrence of an id wins when a tree duplicates it.
+ * Every delta is a % of the window's width, except aspect, a relative % of a ratio. Absolute y is shown and never
+ * judged: it drifts with the device's aspect ratio.
  */
 
-/**
- * Max |delta| in % of screen width before a comparison is a finding. Shared by
- * the whole-screen comparator and the single-element `rect` assert so the
- * number a description PRINTS is always the number the check ENFORCES.
- */
 export const DEFAULT_TOLERANCE_PCT = 2.0;
 
 export type RectField = 'x' | 'y' | 'w' | 'h' | 'gap' | 'aspect';
 export type RectComparison = 'android-vs-contract' | 'ios-vs-contract' | 'android-vs-ios';
 
 export interface RectFinding {
-  /** Anchor id; for gap findings "prevId -> id". */
+  /** For a gap, both ids: "prevId -> id". */
   anchor: string;
   field: RectField;
   comparison: RectComparison;
-  /** % of screen width (aspect: relative spread in %). Always over tolerance. */
+  /** % of window width; for aspect the relative spread in %. */
   delta: number;
-  /** Measured values: raw device units for x/w/h, % for gap, ratio for aspect. */
+  /** Device units for x/w/h, % for gap, ratio for aspect. */
   android?: number;
   ios?: number;
-  /** Contract value in Figma units (gap: contract gap in %). */
+  /** Figma units, % for gap. */
   contract?: number;
 }
 
@@ -70,17 +34,16 @@ export type RectEntry =
       kind: 'field';
       anchor: string;
       field: RectField;
-      /** Figma units for x/y/w/h; % for gap; absent for aspect. */
+      /** Figma units, % for gap. */
       contract?: number;
-      /** Raw device units for x/y/w/h; % for gap; ratio for aspect. */
+      /** Device units, % for gap, ratio for aspect. */
       android?: number;
       ios?: number;
       dAc?: number;
       dIc?: number;
-      /** For aspect this is the spread in % (always >= 0); absent on opt-out. */
+      /** For aspect the spread in %, never negative. */
       dAi?: number;
       aspectOver?: boolean;
-      /** aspect: false — ratios measured and printed, but never compared. */
       aspectOptOut?: boolean;
     }
   | { kind: 'missing'; anchor: string; absentOn: Platform[] }
@@ -89,34 +52,19 @@ export type RectEntry =
 export interface RectParityResult {
   screen: string;
   tolerancePct: number;
-  /**
-   * The threshold the `aspect` row is actually judged at. Carried separately
-   * because this file's header rule — the number a description PRINTS is
-   * always the number the check ENFORCES — cannot be kept otherwise once the
-   * two can differ.
-   */
   aspectTolerancePct: number;
   frameWidth: number;
-  /** false when frameWidth was inferred from the widest anchor `w` — then it is not a frame. */
   frameWidthDeclared: boolean;
   platforms: Platform[];
   anchorCount: number;
-  /** The window width each platform was measured against, and what its witness said about it. */
   widths: { platform: Platform; width: number; note?: string }[];
   entries: RectEntry[];
   missing: { id: string; absentOn: Platform[] }[];
-  /** Single-platform runs only: anchors with no contract fields — nothing to compare. */
   skipped: string[];
   findings: RectFinding[];
   pass: boolean;
 }
 
-/**
- * What one platform hands the table: its tree, and the window width judged
- * for that tree (verify/scale.ts#windowWidth). Both tree-bearing arms of a
- * leg's frame — decoded or not — carry exactly these two, so run/verify.ts
- * passes the frame's measured half as it is.
- */
 export interface RectLeg {
   tree: UiNode;
   window: WindowWidth;
@@ -135,13 +83,10 @@ interface CompareContext {
   platforms: readonly Platform[];
   widthOf: Partial<Record<Platform, number>>;
   frameWidth: number;
-  /** Deltas in % of screen width. */
   tolerancePct: number;
-  /** Spread of a RATIO in %, a different quantity — see tolerance_aspect_pct. */
   aspectTolerancePct: number;
 }
 
-/** One anchor's contribution to the report: rows to print, findings to act on. */
 interface Comparison {
   entries: RectEntry[];
   findings: RectFinding[];
@@ -159,10 +104,6 @@ const findingIfOver = (
     ? [{ anchor, field, comparison, delta, ...values }]
     : [];
 
-/**
- * x/y/w/h for one anchor, each normalized to % of its own platform's screen
- * width so two devices of different densities are comparable.
- */
 function compareFields(
   anchor: LayoutAnchor,
   found: Partial<Record<Platform, Rect>>,
@@ -193,7 +134,6 @@ function compareFields(
       dIc,
       dAi,
     });
-    // Absolute y is measured and shown but never a finding — see header.
     if (field === 'y') continue;
     const values = { android: aRaw, ios: iRaw, contract: want };
     findings.push(
@@ -205,10 +145,6 @@ function compareFields(
   return { entries, findings };
 }
 
-/**
- * Gap from the previous anchor's bottom to this anchor's top — what the layout
- * contract actually specifies, and aspect-independent (unlike absolute y).
- */
 function compareGap(
   anchor: LayoutAnchor,
   found: Partial<Record<Platform, Rect>>,
@@ -262,26 +198,10 @@ function compareGap(
 }
 
 /**
- * Shape, android-vs-ios only: a same-margin, same-width element can still be
- * the wrong shape.
- *
- * Two things this deliberately does NOT do, both measured 2026-08-27:
- *
- * It does not skip when the contract omits `w`/`h`. That was the obvious fix
- * for the false positives below and it is wrong — the row's whole value is
- * catching a shape bug on an anchor whose height nobody pinned (the
- * 1.81-vs-1.60 card in the tests). Omission means "not pinned", never "not
- * comparable". `aspect: false` is how an author says the second one.
- *
- * It does not normalize the rects by platform width first. That reads like it
- * would divide the device-width difference out, and it cannot: scaling both
- * sides by the same W leaves (w/W)/(h/W) = w/h unchanged. The 393-vs-402
- * sensitivity is real and the only honest answers are the opt-out and a
- * tolerance the author sets with a measurement behind it.
+ * Compared even when the contract omits w/h: an unpinned height is what it catches. Normalizing by width first would
+ * change nothing: (w/W)/(h/W) = w/h.
  */
 function compareAspect(anchor: LayoutAnchor, a: Rect, i: Rect, ctx: CompareContext): Comparison {
-  // Skip degenerate ratios (zero width OR height -> 0/NaN/Infinity), like the
-  // Python script's falsy-ratio skip: a zero-sized side is noise, not a shape.
   const ratioOf = (r: Rect): number | undefined => {
     const v = r.width / r.height;
     return Number.isFinite(v) && v !== 0 ? v : undefined;
@@ -289,10 +209,6 @@ function compareAspect(anchor: LayoutAnchor, a: Rect, i: Rect, ctx: CompareConte
   const aAspect = ratioOf(a);
   const iAspect = ratioOf(i);
   if (aAspect === undefined || iAspect === undefined) return { entries: [], findings: [] };
-  // The author has diagnosed this element's height as derived differently per
-  // platform. The ratios are still measured and printed — a drift in them is
-  // worth a reader's eye — but no spread: two incomparable ratios have no
-  // meaningful distance, and printing one would invite treating it as a delta.
   if (anchor.aspect === false) {
     return {
       entries: [
@@ -313,22 +229,6 @@ function compareAspect(anchor: LayoutAnchor, a: Rect, i: Rect, ctx: CompareConte
   };
 }
 
-/**
- * The two thresholds in force, derived ONCE for the comparator and for
- * `validateRectContract`, from the contract alone.
- *
- * `tolerancePct`: the contract's `tolerance_pct` (typed, so already a
- * positive number), else the default. `aspectTolerancePct`: the contract's
- * `tolerance_aspect_pct` when it declares one — never a non-number — else
- * that same width tolerance.
- *
- * The tolerances live in the contract and nowhere else: a test-facing
- * `tolerancePct` option that production never
- * passed would leak — with the overridden width as the aspect fallback, it
- * would widen the shape check whenever the contract left
- * `tolerance_aspect_pct` unset. So there is one width to fall back to, and
- * tests set `tolerance_pct` in the contract — the interface production uses.
- */
 function tolerancesOf(contract: LayoutContract): { tolerancePct: number; aspectTolerancePct: number } {
   const tolerancePct = contract.tolerance_pct ?? DEFAULT_TOLERANCE_PCT;
   const aspectTolerancePct =
@@ -338,27 +238,6 @@ function tolerancesOf(contract: LayoutContract): { tolerancePct: number; aspectT
   return { tolerancePct, aspectTolerancePct };
 }
 
-/**
- * Every problem `compareRectParity` would raise about the contract's fields
- * ALONE — no tree, no device — so run/verify.ts can refuse a run before its
- * legs instead of reporting `FAILED:` after them.
- *
- * That is one field: `tolerance_aspect_pct`, the only geometry value the
- * schema leaves `unknown` (x/y/w/h, `tolerance_pct`, `figma_frame_width` and
- * `aspect` are typed, so `parseLayoutContract` already rejected them). It is
- * parsed by the comparator's own `tolerancesOf`, so the message is the
- * read-time one byte for byte and stays so if `tolerancesOf` ever grows a
- * rule. It takes no options because the comparator takes none: everything
- * it reads is in the contract (see `tolerancesOf`).
- *
- * Deliberately NOT lifted here: the "single-platform run with neither
- * figma_frame_width nor any anchor w" refusal. It depends on how many legs
- * produced a tree — a two-platform request becomes single when one leg fails —
- * which is a fact about the run, not the contract; and a contract without a
- * frame width is not invalid, it is merely unusable for THIS table on one
- * platform, where the colour and text tables can still stand. That one stays
- * contained in the rect section.
- */
 export function validateRectContract(contract: LayoutContract): string[] {
   return problemsThrownBy('rect parity: ', [() => void tolerancesOf(contract)]);
 }
@@ -373,10 +252,6 @@ export function compareRectParity(
   const { tolerancePct, aspectTolerancePct } = tolerancesOf(contract);
   const frameWidth =
     contract.figma_frame_width ?? Math.max(0, ...contract.anchors.map((a) => a.w ?? 0));
-  // Single-platform + no frame width: contract values cannot be normalized
-  // and there is no other platform, so NOTHING would actually be compared —
-  // a "WITHIN TOLERANCE" verdict would be a lie. Fail closed instead.
-  // (Two-platform runs proceed: android-vs-ios comparisons need no frame.)
   if (single && frameWidth <= 0) {
     throw new Error(
       'rect parity: single-platform run with neither figma_frame_width nor any anchor w — ' +
@@ -385,10 +260,8 @@ export function compareRectParity(
     );
   }
 
-  // A refused width fails the WHOLE table, as a failed scale fails the colour
-  // one: dropping the platform and printing a verdict over the other would
-  // read as a completed comparison, and a table that printed the deltas with
-  // a warning above them would be a false WITHIN TOLERANCE.
+  // A refused width fails the whole table: a verdict over the other platform alone would read as a completed
+  // comparison.
   const present = platforms.map((p) => ({ platform: p, leg: legs[p] as RectLeg }));
   const widths: RectParityResult['widths'] = [];
   const widthOf: Partial<Record<Platform, number>> = {};
@@ -399,10 +272,7 @@ export function compareRectParity(
     widths.push({ platform: p, width: window.width, note: window.note });
     widthOf[p] = window.width;
   }
-  // Rects are in SCREEN coordinates; a window that starts inset (an Android
-  // window beside a left-hand nav bar or cutout, scale.ts#besideSystemBars)
-  // carries its left edge, and every x is measured from it — as the Figma
-  // frame's x is from the canvas's own edge.
+  // Rects are in screen coordinates, the contract's x is from the canvas's own edge.
   for (const { platform: p, leg } of present) rectsOf[p] = fromWindowLeft(collectRects(leg.tree), leg.window.left);
 
   const entries: RectEntry[] = [];
@@ -415,8 +285,6 @@ export function compareRectParity(
     findings.push(...c.findings);
   };
 
-  // Gap chain: previous anchor for gap-to-previous rows. MISSING resets it —
-  // a gap measured across an unresolved anchor would be meaningless.
   let prev: { anchor: LayoutAnchor; rects: Partial<Record<Platform, Rect>> } | null = null;
 
   for (const anchor of contract.anchors) {
@@ -434,9 +302,7 @@ export function compareRectParity(
       continue;
     }
 
-    // Single-platform: an anchor with no contract fields has nothing to
-    // compare against (no other platform, no contract) — skip with a note.
-    // It behaves as if not listed: the gap chain continues over it.
+    // The gap chain continues over a skipped anchor.
     const hasContractFields = FIELDS.some(({ field }) => anchor[field] !== undefined);
     if (single && !hasContractFields) {
       skipped.push(anchor.id);
@@ -470,14 +336,6 @@ export function compareRectParity(
   };
 }
 
-/**
- * The threshold(s) in force, named so that what is PRINTED is what was
- * ENFORCED (file header). While `tolerance_aspect_pct` is unset the two are
- * equal and one number covers both — which keeps every pre-existing report
- * byte-identical. Once they differ, a single number would be a lie about one
- * of the two, so both are named, and `fields` lets a caller quote just the
- * threshold its own findings were judged at.
- */
 function thresholdLabel(r: RectParityResult, fields: RectField[]): string {
   const width = `${r.tolerancePct.toFixed(2)}%`;
   const aspect = `${r.aspectTolerancePct.toFixed(2)}%`;
@@ -485,31 +343,15 @@ function thresholdLabel(r: RectParityResult, fields: RectField[]): string {
   const hasAspect = fields.includes('aspect');
   const hasWidth = fields.some((f) => f !== 'aspect');
   if (hasAspect && !hasWidth) return `${aspect} ratio spread`;
-  // Two thresholds are genuinely live, so a bare number is ambiguous even when
-  // only one of them judged the findings being summarised: it names its own
-  // quantity.
   if (!hasAspect) return `${width} of width`;
   return `${width} of width / ${aspect} ratio spread`;
 }
 
-/**
- * Is there a SECOND threshold to talk about at all? False when the two
- * tolerances agree, and false when no aspect row was judged in this run — a
- * single-platform leg, or a contract whose every anchor opted out. Shared by
- * the labels and the table header so the two can never disagree about how many
- * numbers this report is quoting.
- */
 function aspectThresholdLive(r: RectParityResult): boolean {
   return r.aspectTolerancePct !== r.tolerancePct && judgedFields(r).includes('aspect');
 }
 
-/**
- * The fields an actual comparison was performed on — i.e. whose thresholds are
- * genuinely in force. A threshold that judged NOTHING must not be announced:
- * a single-platform leg runs no aspect comparison at all, and an `aspect:
- * false` row is measured and printed but never judged, so quoting the aspect
- * tolerance in either case describes a check that did not happen.
- */
+/** A threshold that judged nothing must not be announced. */
 function judgedFields(r: RectParityResult): RectField[] {
   const out = new Set<RectField>();
   for (const e of r.entries) {
@@ -535,21 +377,13 @@ export function rectParityVerdict(r: RectParityResult): string {
   return `rect parity: ${bits.join(' + ')}`;
 }
 
-/** Python-%g-ish number: no trailing zeros, 6 significant digits. */
 const g = (v: number): string => String(Number(v.toPrecision(6)));
 
-/** |iOS window width / declared figma frame width − 1| above this prints the width-bias note. */
 const WIDTH_BIAS_NOTE_PCT = 5;
 
 const fmtDelta = (v: number | undefined): string =>
   v === undefined ? '  —' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 
-/**
- * Fixed-width table close to the Python script's output:
- * anchor | field | figma | android | ios | a-vs-c | i-vs-c | a-vs-i,
- * with gap^ and aspect rows, then MISSING / findings sections and a verdict.
- * Single-platform runs render only that platform's columns.
- */
 export function formatRectParity(r: RectParityResult): string {
   const lines: string[] = [];
   lines.push(
@@ -560,17 +394,9 @@ export function formatRectParity(r: RectParityResult): string {
     `widths: ${r.widths.map((w) => `${w.platform} ${g(w.width)}`).join('   ')}   figma frame ${g(r.frameWidth)}` +
       (r.frameWidthDeclared ? '' : ' (inferred from the widest anchor w — declare figma_frame_width)'),
   );
-  // What the device screen said about each width (verify/scale.ts words it).
-  // A width it refused never gets here — the comparator threw.
   for (const w of r.widths) if (w.note !== undefined) lines.push(`  ! ${w.platform}: ${w.note}`);
-  // iOS reports points, the same unit as the Figma frame, so the two widths
-  // compare directly (Android reports pixels — density, not bias — so it gets
-  // no such line). Measured 2026-09-17 (finportal, iPhone 17 at 402 pt against a
-  // 375 pt frame): every aspect row +2.5–2.8 %, a type size 10.45 % — fixed
-  // heights over fluid widths change SHAPE, and equal pt read as a different %
-  // of width. Those rows are device geometry, not drift; say so once, up here.
-  // Only a DECLARED figma_frame_width is a frame; the inferred fallback is the
-  // widest anchor and would make this line assert a bias that is not there.
+  // iOS reports points, the frame's own unit; Android reports pixels of a density unknown here. An inferred frame width
+  // is no frame.
   const ios = r.widths.find((w) => w.platform === 'ios');
   if (r.frameWidthDeclared && r.frameWidth > 0 && ios !== undefined && ios.width > 0) {
     const biasPct = (ios.width / r.frameWidth - 1) * 100;
@@ -687,15 +513,12 @@ export function formatRectParity(r: RectParityResult): string {
   return lines.join('\n');
 }
 
-/** Expected geometry for a single element — the `rect` assert spec's payload. */
 export interface RectExpectation {
   x?: number;
   y?: number;
   w?: number;
   h?: number;
-  /** Width of the Figma frame the expected values were measured in. */
   frameWidth: number;
-  /** Max |delta| in % of screen width (default DEFAULT_TOLERANCE_PCT). */
   tolerancePct?: number;
 }
 
@@ -704,24 +527,6 @@ function fromWindowLeft(rects: Map<string, Rect>, left: number | undefined): Map
   return new Map([...rects].map(([id, r]) => [id, { ...r, x: r.x - left }]));
 }
 
-/**
- * Single-element rect check, same normalization rules as the whole-screen
- * comparator. Unlike the table it gets no frame: the `rect` assert polls
- * bare trees (Verifier.planRect, through the tree poll — no capture), so
- * its caller judges each round's tree with
- * `verify/capture.ts#ScreenWitness.judge`: `windowWidth` against the device
- * screen, read once and re-read fresh at most once before a
- * wider-than-screen refusal. Same trust module, no second rule. `y` is
- * measured and reported but NEVER fails the assert — absolute y drifts with
- * device aspect ratio alone; whole-screen gap rows are the vertical-position
- * check.
- *
- * `window` is `verify/scale.ts#windowWidth` for the tree the rect came from.
- * A refused one fails the assert closed — the 0-wide tree (dividing by 0
- * makes every delta NaN, and NaN > tol is false: a vacuous PASS) and a
- * CONTENT width too, which would otherwise PASS with "(UNRELIABLE …)" in the
- * detail.
- */
 export function evaluateRectAssert(
   rect: Rect,
   expected: RectExpectation,
@@ -733,7 +538,6 @@ export function evaluateRectAssert(
   const parts: string[] = [];
   let pass = true;
   const checks: { field: 'x' | 'y' | 'w' | 'h'; raw: number; want?: number }[] = [
-    // From the window's left edge, as the table measures it (fromWindowLeft).
     { field: 'x', raw: rect.x - (window.left ?? 0), want: expected.x },
     { field: 'y', raw: rect.y, want: expected.y },
     { field: 'w', raw: rect.width, want: expected.w },

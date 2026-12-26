@@ -6,12 +6,8 @@ import { falseCovers } from '../differential/golden/false-covers.known.js';
 import { IOS } from '../differential/golden/known.js';
 import { FLAT, IOS_TRUTH, idbListing, predictedIdb, predictedWda, wdaListing, type RawIdb, type RawWda } from '../helpers/flat-catcher.js';
 
-// A43 (ADR 0018, the A43 amendment): the listing tap-catcher-beneath-flat's capture brings, against the one predicted.
-// Keyed on false-covers.known.ts: while it holds no count for a source's capture, the capture must be absent (the cell
-// awaits its first capture); once it holds one, the capture must be there and list as predicted — WDA as the ungrouped
-// blur-menu less its card's rows, idb as tap-catcher-beneath. Red after the capture means WDA (or idb) lists the cell
-// otherwise: that difference is the evidence the amendment's "Listed otherwise" files, and this expectation is replaced
-// with the listing measured.
+// Red once a capture is committed means the source lists the cell otherwise: replace the prediction with the listing
+// measured (docs/adr/0018, the A43 amendment).
 
 const SOURCES = [
   { source: 'wda', listing: async (text: string) => wdaListing((JSON.parse(text) as { value: RawWda }).value), predicted: async () => wdaListing((await predictedWda()).value) },
@@ -34,7 +30,6 @@ describe('A43: tap-catcher-beneath-flat\'s capture, against its predicted listin
     const four = ['A', 'B', 'C', 'D'].map((t) => `lab.${FLAT}.${t}`);
     expect(ids(wdaListing((await predictedWda()).value))).toEqual(four);
     expect(ids(idbListing(await predictedIdb()))).toEqual(four);
-    // WDA's: the hidden catcher, childless, listed first of the targets' siblings.
     expect(wdaListing((await predictedWda()).value).slice(6, 8)).toEqual(['6 Other {{0, 0}, {402, 874}} vis=0 id=null', `6 Button {{51, 110}, {300, 64}} vis=1 id=lab.${FLAT}.A`]);
   });
 });

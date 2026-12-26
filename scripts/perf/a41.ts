@@ -1,36 +1,5 @@
 import { median, type Spread } from './stats.js';
 
-/**
- * The A41b/A41c probe's device-free arithmetic (docs/plans/2026-10-30-performance-backlog.md, rows A41b and A41c): what
- * scripts/perf/a41-probe.ts measures on the lab simulator is judged and summed here, so every rule is a unit test
- * (tests/perf/a41.test.ts) and the device run only records.
- *
- * - A41c's targets (hitTargetsOf): from the golden's `--json` (scripts/differential/golden.ts), every idb tap that says
- *   Tapped where the truth refuses — the false success claims — at the point averi struck (its `idb ui tap X Y`), and as
- *   controls the truly open taps that say Tapped in the same cells and in CONTROL_CELLS. A recording's file is
- *   `<run>/<cell>.idb.json`; an `ios-rn-…` run is the React Native lab app's.
- * - idb's hit test (parseDescribePoint, namedBy, hitVerdict): `idb ui describe-point X Y --json` names one element; it
- *   names the target by its id, or as an unidentified element inside the target's frame (a label within a button).
- *   A false-Tapped target is `sound` when no probe names it, a control `open` when every probe does; an error, or no
- *   probe, is `unproven`, never a verdict.
- * - The medians (spreadOf, baselineCell): a baseline scenario's first repeat carries a fresh server's one-time costs
- *   (scripts/perf/baseline.ts), so it is kept apart and the warm spread is over the ok repeats after it.
- * - The settle trace (encodeRects, classesOf, movedTrial, wrongSettle): tests/fixtures/d35-b11-settle.json's encoding —
- *   per id a token per read: `-` absent, `.` the class of the read before, `+` a rect not seen before, `(k)` its k-th
- *   rect again — and ADR 0040's wrong settle: a later read in the window has the id at another rect.
- * - The cadence judgement (cadenceJudgement): ADR 0040's rule for a value — measured, 0 wrong settles at the shorter
- *   cadence over at least JUDGED_MIN settles of ids that moved with CENSOR_MS of reads after them, every motion seen
- *   moving at least MOVING_PER_MOTION times (D35's ≥ 15 a motion).
- * - The cover (coverIdsOf, coverUp): a hit-test cell is probed only with its cover up — the lab's `ready` (the layer
- *   presented, its animation done) and every cover id its recorded idb capture lists (the blur menus list none: idb
- *   lists no presented layer, which is A41c's question).
- * - The children (A41_CHILDREN): each device run's file, mode and repeats — one table for the probe, the batch and the
- *   report.
- * - The summary (summaryLines): the A41b table and acceptance numbers, the cadence, the A41c counts; a part not measured
- *   is said MISSING, never a number; a required part read but not proven (unprovenOf: the cadence, legs (a) and (b)
- *   of the first tap, the foreground leg) is said UNPROVEN (A44, A41d).
- */
-
 export interface Rect {
   x: number;
   y: number;
@@ -42,21 +11,18 @@ export interface Point {
   y: number;
 }
 
-// ------------------------------------------------------------------------------------------------- the medians
-
 export type CountedSpread = Spread & { n: number };
 
 export const spreadOf = (xs: readonly number[]): CountedSpread | undefined =>
   xs.length === 0 ? undefined : { n: xs.length, median: median(xs), min: Math.min(...xs), max: Math.max(...xs) };
 
-/** A baseline run as scripts/perf/baseline.ts writes it (the fields read here). */
 export interface BaselineRunLike {
   repeat: number;
   status: string;
   wallMs: number;
 }
 
-/** A scenario under one source: its first repeat's wall clock (ok only), the warm spread after it, how many failed. */
+/** A fresh server's first repeat carries one-time costs, so it is kept out of the warm spread. */
 export interface TableCell {
   first?: number;
   warm?: CountedSpread;
@@ -70,26 +36,19 @@ export function baselineCell(runs: readonly BaselineRunLike[]): TableCell {
   return { ...(first !== undefined && { first }), ...(warm !== undefined && { warm }), failed: runs.length - ok.length };
 }
 
-// ---------------------------------------------------------------------------------------------- A41c: targets
-
 export type LabAppKind = 'native' | 'react-native';
 
-/** A target of the hit test: a false-Tapped idb tap (A41c's 15), or a truly open one as its control. */
 export interface HitTarget {
   kind: 'false-tapped' | 'control';
   app: LabAppKind;
-  /** The capture's run folder under tests/fixtures/truth (`ios-iphone17-ios27`): its idb capture names the cover. */
   run: string;
   cell: string;
   target: string;
   id: string;
-  /** Where averi struck: the golden check's `idb ui tap X Y`. */
   point: Point;
-  /** What the truth implies there (the golden's `says`). */
   says: string;
 }
 
-/** The golden's `--json` as read here (golden.ts#GoldenJson's results). */
 export interface GoldenCheckLike {
   target: string;
   verb: string;
@@ -103,7 +62,6 @@ export interface GoldenResultLike {
   checks: readonly GoldenCheckLike[];
 }
 
-/** The cells probed as controls beside the false targets' own: blur-menu-unhidden's K and W, open under the menu. */
 export const CONTROL_CELLS: readonly string[] = ['blur-menu-unhidden'];
 
 const IDB_RECORDING = /^(ios(-rn)?-[^/]+)\/([a-z0-9-]+)\.idb\.json$/;
@@ -131,24 +89,17 @@ export function hitTargetsOf(results: readonly GoldenResultLike[], controlCells:
   ];
 }
 
-// --------------------------------------------------------------------------------------------- A41c: the cover
-
-/** An element of an idb capture or describe-all, as read here. */
 export interface IdbElementLike {
   AXUniqueId?: string | null;
   frame?: Rect;
 }
 
-/**
- * The cover ids a cell's recorded idb capture lists: its `lab.<cell>.*` ids that are no target (a target is one
- * capital letter) — rn-banner's `T.cover`, scroll-bounded-footer's `continue`. The blur menus list none.
- */
+/** A cell's targets have ids of one capital letter; its other `lab.*` ids are its cover's. */
 export const coverIdsOf = (capture: readonly IdbElementLike[], cell: string): string[] =>
   capture
     .map((e) => e.AXUniqueId)
     .filter((id): id is string => typeof id === 'string' && id.startsWith(`lab.${cell}.`) && !/^[A-Z]$/.test(id.slice(`lab.${cell}.`.length)));
 
-/** The cover up: the lab said `ready` (its layer presented, the animation done) and describe-all lists every cover id. */
 export function coverUp(o: { ready: boolean; listed: readonly IdbElementLike[]; coverIds: readonly string[] }): { up: boolean; how: string } {
   const listed = new Set(o.listed.map((e) => e.AXUniqueId));
   const missing = o.coverIds.filter((id) => !listed.has(id));
@@ -157,12 +108,8 @@ export function coverUp(o: { ready: boolean; listed: readonly IdbElementLike[]; 
   return { up: true, how: o.coverIds.length === 0 ? 'ready (idb lists no cover here)' : `ready; ${o.coverIds.join(', ')} listed` };
 }
 
-/** How a cell whose cover is not up is said: its targets unproven, never sound or unsound. */
 export const COVER_NOT_UP = 'unproven (cover not up)';
 
-// ------------------------------------------------------------------------------------------ A41c: the hit test
-
-/** The element describe-point names: its type, label, id and frame (an empty string is none). */
 export interface HitElement {
   type: string | null;
   label: string | null;
@@ -176,7 +123,6 @@ const rectOf = (v: unknown): Rect | null => {
   return r != null && [r.x, r.y, r.width, r.height].every((n) => typeof n === 'number') ? (r as Rect) : null;
 };
 
-/** `idb ui describe-point X Y --json`'s stdout: one element, as an object or a one-element list. */
 export function parseDescribePoint(stdout: string): HitElement {
   let v: unknown;
   try {
@@ -189,10 +135,6 @@ export function parseDescribePoint(stdout: string): HitElement {
   return { type: text(el.type), label: text(el.AXLabel), id: text(el.AXUniqueId), frame: rectOf(el.frame) };
 }
 
-/**
- * What a hit names: the target (its id), an unidentified element inside its frame, another element, or nothing (none,
- * or the app).
- */
 export type Named = 'target' | 'inside-target' | 'other' | 'nothing';
 export const namesTarget = (n: Named): boolean => n === 'target' || n === 'inside-target';
 
@@ -206,7 +148,6 @@ export function namedBy(hit: HitElement | undefined, target: { id: string; frame
   return 'other';
 }
 
-/** One describe-point: its latency, and what it named — or its error. */
 export interface HitProbe {
   ms: number;
   named?: Named;
@@ -214,10 +155,8 @@ export interface HitProbe {
   error?: string;
 }
 
-/** A target's probes: through the idb CLI and through averi's persistent idb helper (ADR 0032); or why not probed. */
 export interface HitResult {
   target: HitTarget;
-  /** The target's frame in a describe-all read just before (absent: not listed). */
   frame?: Rect;
   cli: HitProbe[];
   helper: HitProbe[];
@@ -234,12 +173,8 @@ export function hitVerdict(r: HitResult): HitVerdict {
   return named.every((n) => n) ? 'open' : 'false-refusal';
 }
 
-// -------------------------------------------------------------------------------------- A41b: the settle trace
-
-/** A rect's key: equal keys iff equal rects. */
 export const rectKey = (r: Rect): string => `${r.x},${r.y},${r.width},${r.height}`;
 
-/** A tree node as a trace reads it (src/adapters/types.ts#UiNode's fields used here). */
 export interface TraceNode {
   label: string | null;
   identifier: string | null;
@@ -247,11 +182,7 @@ export interface TraceNode {
   children: readonly TraceNode[];
 }
 
-/**
- * What a trace keeps of one read: each `lab.*` identifier's rect, and — for a motion whose rows its source lists with
- * no identifier (sheet-long-list's) — `label:<text>` for an unidentified node whose label matches. The last node wins
- * on a duplicate (the d35 probe's rule).
- */
+/** `labels`: for a motion whose rows are listed with no identifier (sheet-long-list's). */
 export function traceIds(tree: TraceNode, labels?: RegExp): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (n: TraceNode): void => {
@@ -263,22 +194,22 @@ export function traceIds(tree: TraceNode, labels?: RegExp): Record<string, strin
   return out;
 }
 
-/** A time at 0.1 ms, as the d35 fixture keeps it. */
 export const tenths = (ms: number): number => Math.round(ms * 10) / 10;
 
-/** A trial of the settle trace (tests/fixtures/d35-b11-settle.json's shape): times in ms from the trigger's start. */
 export interface Trial {
   motion: string;
   cell: string;
   trial: number;
   trigger: [number, number];
-  /** Whether the app's own log saw the motion: null, this probe does not read it. */
   appMoved: boolean | null;
   reads: [number, number][];
   rects: Record<string, string>;
 }
 
-/** Per read, id → rect key (absent: not in that read), as the encoding's tokens per id. */
+/**
+ * A token per read: `-` absent, `.` the rect of the read before, `+` a rect not seen before, `(k)` the k-th rect seen
+ * (from 0) again.
+ */
 export function encodeRects(perRead: readonly Readonly<Record<string, string>>[]): Record<string, string> {
   const ids = [...new Set(perRead.flatMap((r) => Object.keys(r)))].sort();
   return Object.fromEntries(
@@ -300,7 +231,6 @@ export function encodeRects(perRead: readonly Readonly<Record<string, string>>[]
   );
 }
 
-/** Per read, per id: its rect's equality class (absent: not in that read). */
 export function classesOf(t: Pick<Trial, 'reads' | 'rects'>): Record<string, number>[] {
   const out = t.reads.map((): Record<string, number> => ({}));
   for (const [id, s] of Object.entries(t.rects)) {
@@ -318,54 +248,35 @@ export function classesOf(t: Pick<Trial, 'reads' | 'rects'>): Record<string, num
   return out;
 }
 
-/** A trial moved: some id held two rects in its window. */
 export const movedTrial = (t: Pick<Trial, 'reads' | 'rects'>): boolean => {
   const classes = classesOf(t);
   return Object.keys(t.rects).some((id) => movedId(classes, id));
 };
 
-/** ADR 0040's wrong settle: id settled at read k, and a later read has it present at another rect. */
 export const wrongSettle = (classes: readonly Record<string, number>[], id: string, k: number): boolean =>
   classes.slice(k + 1).some((c) => c[id] !== undefined && c[id] !== classes[k][id]);
 
-// --------------------------------------------------------------------------------- A41b: the cadence judgement
-
-/** D35's rule: a motion counts only when seen moving at least this many times. */
 export const MOVING_PER_MOTION = 15;
-/** The shorter cadence A41b asks about, then WDA's 500 before A41b (ADR 0040): the trace is replayed at each. */
 export const CADENCES = [300, 500] as const;
-/** A settle followed by less recorded time than this is censored: its wrongness is not observable. */
+/** A settle with less recorded time than this after it proves nothing: a later move could not have been seen. */
 export const CENSOR_MS = 500;
-/** A41b's "0 wrong in 60": the judged settles (of ids that moved, uncensored) a shorter cadence needs. */
 export const JUDGED_MIN = 60;
 
-/**
- * A replay of the trace at one cadence: settles per motion and the wrong ones (`<motion>#<trial> <id> @<read>`); of
- * them, the judged ones — an id that moved in its trial (a static id settles trivially and proves nothing) with
- * CENSOR_MS of reads after it (a later move could be seen) — and the wrong among those; the censored count.
- */
 export interface CadencePass {
   pollMs: number;
   settles: Record<string, number>;
   wrong: string[];
-  /** Of the settles: those of an id that moved in its trial. */
   moving: number;
-  /** Of the settles: those with under CENSOR_MS of reads after the settled read. */
   censored: number;
-  /** Of the settles: moving and not censored — what A41b's "N wrong in M" counts. */
   judged: number;
-  /** Of the wrong ones: those judged. */
   wrongJudged: number;
 }
 
-/** An id that held two rects in its trial's window. */
 export const movedId = (classes: readonly Record<string, number>[], id: string): boolean =>
   new Set(classes.map((c) => c[id]).filter((c) => c !== undefined)).size > 1;
 
-/** Censored: the trial's last read ends under CENSOR_MS after read k ends. */
 export const censoredAt = (reads: readonly [number, number][], k: number): boolean => reads[reads.length - 1][1] - reads[k][1] < CENSOR_MS;
 
-/** Per motion, how many trials moved — counted once (movedTrial), for the judgement and the summary alike. */
 export function movingTally(trials: readonly Pick<Trial, 'motion' | 'reads' | 'rects'>[]): Record<string, number> {
   const moving: Record<string, number> = {};
   for (const t of trials) moving[t.motion] = (moving[t.motion] ?? 0) + (movedTrial(t) ? 1 : 0);
@@ -383,14 +294,9 @@ const perMotionText = (r: Record<string, number>): string =>
     .map(([m, n]) => `${m} ${n}`)
     .join(', ');
 
-/** A41b's line: the wrong judged settles over the judged ones, over the trials. */
 export const judgedText = (p: CadencePass, trials: number): string =>
   `${p.wrongJudged} wrong in ${p.judged} moving, uncensored settles over ${trials} trials`;
 
-/**
- * Shorten to the short cadence only on 0 wrong settles there over at least JUDGED_MIN judged ones, every motion seen
- * moving MOVING_PER_MOTION times; any wrong settle there keeps 500 (a wrong one is seen, censored or not).
- */
 export function cadenceJudgement(o: { trials: number; moving: Record<string, number>; short: CadencePass }): CadenceJudgement {
   const said = perMotionText(o.moving);
   const p = o.short;
@@ -403,29 +309,20 @@ export function cadenceJudgement(o: { trials: number; moving: Record<string, num
   return { verdict: 'shorten', why: `${judgedText(p, o.trials)} at ${p.pollMs} ms; moving trials ${said}` };
 }
 
-// --------------------------------------------------------------------------------------------- the children
-
-/** A probe child: which block runs it, its file, its a41-probe.ts mode (none: baseline.ts), its repeats, its part. */
 export interface ChildSpec {
   block: 'idb' | 'wda';
   file: string;
   mode?: ProbeMode;
-  /** baseline.ts's `--repeat`; a probe mode's default `--repeat` (hit-test: describe-points per path). */
   repeat: number;
-  /** Its key in A41Parts. */
   part: keyof A41Parts;
-  /** Its last repeat launches with `clearState` (clearsStateOn): no child may run after it (tests/perf/a41.test.ts). */
   wipes?: true;
 }
 export const PROBE_MODES = ['hit-test', 'wda-cold', 'auto-tap', 'cadence'] as const;
 export type ProbeMode = (typeof PROBE_MODES)[number];
 
 /**
- * The device children, in their run order: the idb block's (baseline.ts with its first repeat kept apart, so 8 for a
- * warm n of 7; the hit test, 3 describe-points a path), then the WDA block's (baseline.ts first, so a WebDriverAgent
- * build is its cost alone; 5 fresh servers for the cold start; 20 trials a motion, D35's; 5 fresh servers for the auto
- * taps). auto-tap is last (A44): its `clearState` launch (clearsStateOn) wipes the lab app's data, and no later leg
- * may run on a wiped app — probe-2's cadence, after it, recorded no trial.
+ * baseline-wda is the first of the wda block, so that it alone pays a WebDriverAgent build; auto-tap is the last, for
+ * its `clearState` launch wipes the lab app.
  */
 export const A41_CHILDREN = {
   'baseline-idb': { block: 'idb', file: 'baseline-idb.json', repeat: 8, part: 'baselineIdb' },
@@ -438,27 +335,19 @@ export const A41_CHILDREN = {
 export type A41ChildName = keyof typeof A41_CHILDREN;
 export const A41_CHILD_NAMES = Object.keys(A41_CHILDREN) as A41ChildName[];
 
-/** auto-tap's foreground leg wipes (`clearState`) on its last repeat only, so no session after it runs on a wiped app. */
 export const clearsStateOn = (r: number, repeat: number): boolean => r === repeat;
 
 /**
- * A probe run whose measurement is unproven exits so: scripts/truth/batch/standing.ts#STANDING_EXIT's `unproven`, the
- * same 3 (a test holds them equal). Not imported: standing.ts brings the batch runner and its processes into this
- * device-free leaf, whose only import is stats.ts.
+ * scripts/truth/batch/standing.ts#STANDING_EXIT's `unproven`, not imported: that would bring the batch runner into this
+ * device-free module.
  */
 export const PROBE_UNPROVEN_EXIT = 3;
-/** The cadence run's exit: unproven with no trial recorded (its file is still written, with its errors), else 0. */
 export const cadenceExit = (trials: number): number => (trials === 0 ? PROBE_UNPROVEN_EXIT : 0);
 
-/** A child's log beside its file (the batch writes `<name>.log`). */
 export const childLog = (name: A41ChildName): string => `${name}.log`;
 
-/** The WebDriverAgent build's line on averi's stderr (src/adapters/wda.ts): the run paid a build. */
 export const WDA_BUILD_LINE = /first WDA build for this Xcode version/;
 
-// ----------------------------------------------------------------------------------- the probe's records
-
-/** One timed tool call and whether its reply claims what was asked; `fellBack`: an `auto` reply read through idb. */
 export interface Step {
   ms: number;
   ok: boolean;
@@ -473,29 +362,13 @@ export interface ColdRun {
   error?: string;
 }
 
-/**
- * How long after launch_app's reply the waited leg's first tap starts — WDA's cold start (3.1–3.6 s on the lab) and a
- * margin. From the reply, not the call. Sized for A41b's pre-warm (WDA started once `simctl launch` returned); under
- * the A41d amendment WDA is up at the reply, and the gap is kept so the leg stays comparable with probes 2 and 3.
- */
+/** WebDriverAgent's cold start (3.1–3.6 s on the lab) and a margin. */
 export const WAITED_GAP_MS = 4000;
-/** The least gap after launch_app's reply leg (b) is judged on: a tap that started earlier is unproven. */
 export const WAITED_GAP_MIN_MS = 3500;
 
-/**
- * Leg (a)'s total before A41d, for information: launch_app 1 993 + the first tap 5 180 ms, probe-2 on 6f80d529, an idle
- * machine (docs/truth/live-records/a41-probe-2/). Not the bar: probe-3 measured the same total at 10 298 ms under load
- * (docs/truth/live-records/a41-probe-3/), so a fixed figure judges the machine. The bar is the same run's (legAAnswer).
- */
+/** For information only, never the bar: load moves a fixed figure. */
 export const LEG_A_BEFORE_A41D_MS = 7173;
 
-/**
- * A fresh `auto` session (A41b): launch_app (WDA stopped; a `clearState` one on the last repeat), then the first tree
- * read at once (ui_snapshot) — which app it read: its root's label, and the bundle WDA's activeAppInfo names after it.
- * `expected`: the lab app's. Whether the app is in front after the launch: the leg was set because WDA's start beside
- * the launch's foreground wait could leave the app behind (ADR 0046); under the A41d amendment WDA's bring-up is done
- * before `simctl launch`.
- */
 export interface ForegroundRun {
   clearState: boolean;
   expected: { label: string; bundle: string };
@@ -506,14 +379,10 @@ export interface ForegroundRun {
   error?: string;
 }
 
-/** The app in front after the launch: the read's root label and WDA's active bundle are the lab's. */
 export const foregroundOk = (f: ForegroundRun): boolean =>
   f.error === undefined && f.label === f.expected.label && f.bundle === f.expected.bundle;
 
-/**
- * The root's label of a ui_snapshot reply — its JSON first (mcp/tools.ts#snapshotJson, 2-space indent: the root's
- * closing brace is the first at column 0), then any note; undefined for an error, an unreadable reply or no label.
- */
+/** The reply is 2-space indented JSON, then any note: the first `}` at column 0 closes the root. */
 export function snapshotRootLabel(reply: string): string | undefined {
   const end = reply.indexOf('\n}');
   if (reply.startsWith('ERROR') || end < 0) return undefined;
@@ -525,14 +394,6 @@ export function snapshotRootLabel(reply: string): string | undefined {
   }
 }
 
-/**
- * An `auto` session: launch_app (WDA stopped), the first tap (the catalog's `open`), the open cell waited for
- * (`openSettled`: listed in time — else the warm taps paid the push), two warm taps on its A; launch_app again and the
- * same first tap with WDA up; launch_app a third time, the catalog waited for (`catalogSettled`), and the same tap
- * warm. Then two more fresh sessions (A41b): the waited leg — launch_app, an untimed wait of WAITED_GAP_MS after it
- * replied (no tree read), the same first tap (`firstWaited`; `waitedGapMs`, the time from launch_app's reply to the
- * tap's) — and `foreground` (ForegroundRun).
- */
 export interface AutoRun {
   repeat: number;
   launch?: Step;
@@ -551,17 +412,12 @@ export interface AutoRun {
   foreground?: ForegroundRun;
 }
 
-// ----------------------------------------------------------------------------------------------- the report
-
-/** A hit-test row as the report keeps it. */
 export interface HitRow {
   kind: HitTarget['kind'];
   id: string;
   point: Point;
   verdict: HitVerdict;
-  /** What each probe named (CLI then helper): the element's id, or its type and label. */
   named: string[];
-  /** Which rule decided each probe, in the same order (namedBy's word; `error` for a probe that failed). */
   rules: (Named | 'error')[];
   cliMs?: number;
   helperMs?: number;
@@ -570,14 +426,8 @@ export interface HitRow {
 
 export interface A41Report {
   meta: { commit?: string; device?: string; generated: string };
-  /** The parts not found or not readable (their files), each said in the summary. */
   missing: string[];
-  /**
-   * The required parts read but not proven (unprovenOf, A44): the cadence judgement, legs (a) and (b) of the first tap
-   * and the foreground leg. Any of them unproven is INCONCLUSIVE to whoever judges the report, as a missing file is.
-   */
   unproven: string[];
-  /** Whether a WebDriverAgent build ran (WDA_BUILD_LINE in a WDA child's log); undefined: no log read. */
   wdaBuilt?: boolean;
   table: { scenario: string; idb: TableCell; wda: TableCell }[];
   wdaCold?: { coldRead?: CountedSpread; warmRead?: CountedSpread; failed: number };
@@ -588,23 +438,16 @@ export interface A41Report {
     firstWdaUp?: CountedSpread;
     warmCatalog?: CountedSpread;
     warm?: CountedSpread;
-    /** The waited leg's first tap (WDA's own), and the gap it had from launch_app's reply. */
     firstWaited?: CountedSpread;
     waitedGap?: CountedSpread;
-    /** Leg (a), per session: launch_app (WDA stopped) + the first tap after it, both ok and WDA's (A41d). */
     firstTotal?: CountedSpread;
-    /** The waited leg's launch_app (WDA stopped; WDA's bring-up is inside it): its spread, and per repeat. */
     waitedLaunch?: CountedSpread;
     waitedLaunches: { repeat: number; ms: number }[];
-    /** The first taps that claimed the catalog's `open` (the app in front), of those made: each leg. */
     firstTaps: { ok: number; n: number };
     waitedTaps: { ok: number; n: number };
-    /** The first read after a launch named the lab app (foregroundOk), of the launches made; how many wiped. */
     foreground: { ok: number; n: number; clearState: number; seen: string[] };
     fellBack: number;
-    /** Warm taps left out: their open cell was not seen settled (they paid the push). */
     paidPush: number;
-    /** Warm catalog taps left out: the catalog was not seen settled. */
     catalogUnsettled: number;
     failed: number;
   };
@@ -628,7 +471,6 @@ function cellText(c: TableCell): string {
 }
 
 const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${Math.round(Math.abs(n))} ms`;
-/** x's median − y's, signed; a dash when either is not measured. */
 const diffOr = (x: CountedSpread | undefined, y: CountedSpread | undefined): string => (x === undefined || y === undefined ? '—' : signed(x.median - y.median));
 const deltaOf = (row: A41Report['table'][number]): number | undefined =>
   row.idb.warm === undefined || row.wda.warm === undefined ? undefined : row.wda.warm.median - row.idb.warm.median;
@@ -654,12 +496,6 @@ function autoLines(a: NonNullable<A41Report['autoTap']>): string[] {
 
 const okOf = (c: { ok: number; n: number }): string => `${c.ok}/${c.n}`;
 
-/**
- * The first tap after launch_app in two legs, each with how many first taps found the app in front: (a) as a session
- * runs — launch_app, then the tap at once — judged on the total and on the tap (legAAnswer); (b) the tap WAITED_GAP_MS after
- * launch_app replied: `first ≤ warm + 500`, unproven when a gap was under WAITED_GAP_MIN_MS or a step fell back to idb
- * (not WDA's taps). Then whether every first read after a launch was the lab app.
- */
 function firstTapLines(r: A41Report): string[] {
   const a = r.autoTap;
   if (a === undefined) return ['first tap after launch_app: not measured'];
@@ -674,18 +510,7 @@ function firstTapLines(r: A41Report): string[] {
   ];
 }
 
-/**
- * Leg (a) (ADR 0046's A41d amendment), two bars, both from the same run:
- * - the total: the median of launch_app + the first tap, per session, ≤ launch_app with WDA up (`relaunch`) + WDA's
- *   cold start (wda-cold's first read) + the first tap with WDA up + 500 ms. launch_app awaits WDA's bring-up, so the
- *   total should be those serial parts and no more; the 500 is leg (b)'s allowance (noise, and the cold read's own
- *   ~100 ms read). Same-run parts, not a fixed figure: load moves them together (the total before A41d was 7 173 ms
- *   on probe-2 and 10 298 on probe-3). A pass means the bring-up costs no more than its serial parts + 500; before
- *   A41d both recorded runs exceeded that bar (probe-2 6 752, probe-3 9 141).
- * - the tap: the first tap at once after launch_app ≤ the first tap with WDA up + 500 ms — WDA is up when launch_app
- *   replies.
- * `yes` when both pass, `no` when either fails; `unproven` when a step fell back to idb, `not-measured` without a part.
- */
+/** The bar is made of the same run's medians, not of a fixed figure: load moves them together (docs/adr/0046). */
 function legAAnswer(a: NonNullable<A41Report['autoTap']>, cold: A41Report['wdaCold']): LegAnswer {
   const [total, relaunch, coldRead, wdaUp, first] = [a.firstTotal, a.relaunch, cold?.coldRead, a.firstWdaUp, a.firstCold];
   if (a.fellBack > 0) return fellBackAnswer(a.fellBack);
@@ -701,17 +526,11 @@ function legAAnswer(a: NonNullable<A41Report['autoTap']>, cold: A41Report['wdaCo
 
 const fellBackAnswer = (n: number): LegAnswer => ({ state: 'unproven', words: `unproven (${n} auto steps fell back to idb: not WDA's taps)` });
 
-/** A leg's answer: yes or no measured; unproven or not measured, neither a measurement. */
 interface LegAnswer {
   state: 'yes' | 'no' | 'unproven' | 'not-measured';
-  /** The acceptance line's words after its colon (firstTapLines). */
   words: string;
 }
 
-/**
- * Leg (b), the waited first tap against the same tap warm + 500 ms: `unproven` when a step fell back to idb or a gap
- * was under WAITED_GAP_MIN_MS, `not-measured` without the waited tap, its warm tap or its gap; else yes or no.
- */
 function waitedTapAnswer(a: NonNullable<A41Report['autoTap']>): LegAnswer {
   const [waited, warm, gap] = [a.firstWaited, a.warmCatalog, a.waitedGap];
   if (a.fellBack > 0) return fellBackAnswer(a.fellBack);
@@ -723,15 +542,9 @@ function waitedTapAnswer(a: NonNullable<A41Report['autoTap']>): LegAnswer {
   return { state, words: `${state} (${Math.round(waited.median)} vs ${Math.round(warm.median)} + 500)` };
 }
 
-/** The foreground leg is judged on at least 5 launches, one of them `clearState` (ADR 0046's acceptance). */
 const foregroundJudged = (f: NonNullable<A41Report['autoTap']>['foreground']): boolean => f.n >= 5 && f.clearState >= 1;
 
-/**
- * The required parts read but not proven (A44): the cadence's judgement `unproven`; leg (a) (A41d) or leg (b) of the
- * first tap unproven or not measured; the foreground leg on under 5 launches or none with `clearState` — each with its
- * why. A measured no (`keep`, a leg's `no`, a launch not in front) is proven. A part whose file is absent is
- * `missing`'s, not this — but leg (a) without wda-cold's cold start is not measured, and said here too.
- */
+/** A measured `no` counts as proven. */
 export function unprovenOf(r: Pick<A41Report, 'cadence' | 'autoTap' | 'wdaCold'>): string[] {
   const out: string[] = [];
   if (r.cadence?.judgement.verdict === 'unproven') out.push(`cadence (${r.cadence.judgement.why})`);
@@ -800,12 +613,8 @@ export function summaryLines(r: A41Report): string[] {
   return lines;
 }
 
-// ------------------------------------------------------------------------------------------- the files summed
-
-/** The A41b table's scenarios: scripts/perf/scenarios.ts's ids, in the row's order. */
 export const A41B_SCENARIOS = ['tree', 'tap', 'fill', 'scroll', 'ensure-cold', 'ensure-warm'] as const;
 
-/** A probe file's meta, as a41-probe.ts and baseline.ts write it (the fields read here). */
 interface MetaLike {
   described?: string;
   commit?: { head?: string };
@@ -815,20 +624,18 @@ interface BaselineLike {
   scenarios: { id: string; runs: BaselineRunLike[] }[];
 }
 
-/** The probe's files, as read (absent: missing — said in `missing`), in a41-probe.ts's own record types. */
 export interface A41Parts {
   baselineIdb?: BaselineLike;
   baselineWda?: BaselineLike;
   wdaCold?: { meta?: MetaLike; runs: ColdRun[] };
   autoTap?: { meta?: MetaLike; runs: AutoRun[] };
   hitTest?: { meta?: MetaLike; helperReady: boolean; results: HitResult[] };
-  /** The trace and its replays (a41-settle.ts#replaySettles at each of CADENCES). */
   cadence?: { meta?: MetaLike; trials: Trial[]; passes: CadencePass[] };
 }
 
 const okMs = (steps: readonly (Step | undefined)[]): CountedSpread | undefined =>
   spreadOf(steps.filter((s): s is Step => s?.ok === true).map((s) => s.ms));
-/** WDA's own step: ok, and not read through idb (an `auto` step that fell back is idb's, never WDA's). */
+/** An `auto` step that fell back is idb's time, never WebDriverAgent's. */
 const wdaOk = (s: Step | undefined): s is Step => s?.ok === true && s.fellBack !== true;
 const wdaMs = (steps: readonly (Step | undefined)[]): CountedSpread | undefined => spreadOf(steps.filter(wdaOk).map((s) => s.ms));
 
@@ -844,7 +651,6 @@ function hitRow(r: HitResult): HitRow {
     point: r.target.point,
     verdict: hitVerdict(r),
     named: [...r.cli.map((p) => probeName('cli', p)), ...r.helper.map((p) => probeName('helper', p))],
-    // probeOnce gives a probe `named` or `error`, never both.
     rules: [...r.cli, ...r.helper].map((p) => p.named ?? 'error'),
     ...(cliMs !== undefined && { cliMs }),
     ...(helperMs !== undefined && { helperMs }),
@@ -917,7 +723,6 @@ function hitOf(h: NonNullable<A41Parts['hitTest']>): NonNullable<A41Report['hitT
 
 const NO_PASS = (pollMs: number): CadencePass => ({ pollMs, settles: {}, wrong: [], moving: 0, censored: 0, judged: 0, wrongJudged: 0 });
 
-/** The parts summed; `wdaBuilt` as read from the WDA children's logs (undefined: none read). */
 export function reportOf(p: A41Parts, missing: readonly string[], generated: string, wdaBuilt?: boolean): A41Report {
   const metas = [p.baselineWda?.meta, p.baselineIdb?.meta, p.wdaCold?.meta, p.autoTap?.meta, p.hitTest?.meta, p.cadence?.meta];
   const commit = metas.find((m) => m?.commit?.head !== undefined)?.commit?.head;
@@ -950,6 +755,5 @@ export function reportOf(p: A41Parts, missing: readonly string[], generated: str
   return report;
 }
 
-/** `{ [name]: spread }`, or nothing when there is none (no key holding undefined). */
 const spreadField = <K extends string>(name: K, s: CountedSpread | undefined): Partial<Record<K, CountedSpread>> =>
   s === undefined ? {} : ({ [name]: s } as Record<K, CountedSpread>);

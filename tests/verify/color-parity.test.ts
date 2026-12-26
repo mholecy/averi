@@ -19,16 +19,8 @@ import {
 import { parseLayoutContract, type LayoutContract } from '../../src/verify/layout-contract.js';
 import { treeScreen } from '../../src/ui-tree/usable-screen.js';
 
-/**
- * Synthetic in-memory captures modeled on the live-validated 2026-08-14 run:
- * flat-color "cards" painted into pngjs buffers (the same approach as the
- * superrepo's fixture generator — nothing binary is committed). The
- * validation target is the real 2026-08-13 bug: android #CFCFD3 where iOS
- * had #FDFDFD must FAIL with dE00 = 10.19 on the a-vs-i axis.
- */
-
-const GREY = '#CFCFD3'; // base.color4 — the bug
-const WHITE = '#FDFDFD'; // base.color1 — correct
+const GREY = '#CFCFD3';
+const WHITE = '#FDFDFD';
 const BG = '#F1F3F5';
 
 const n = (partial: Partial<UiNode>): UiNode => ({
@@ -74,12 +66,9 @@ function img(width: number, height: number, bg = BG): PNG {
 
 const contract = (json: unknown): LayoutContract => parseLayoutContract(JSON.stringify(json));
 
-/** What verify/capture.ts hands the comparator — built through capture's own derivation, not a re-spelling of it. */
 const measured = (tree: UiNode, png: RgbaImage, screen?: DeviceScreen): MeasuredFrame => measuredFrameFor(tree, png, screen);
 
-/** One card per platform, same tree geometry, per-platform fill. */
 function capturePair(androidFill: string, iosFill: string): Record<'android' | 'ios', MeasuredFrame> {
-  // android: 1:1 (root 200 px, png 200 px); ios: 2x (root 100 pt, png 200 px)
   const androidTree = root(200, 400, [leaf('card', 20, 20, 100, 60)]);
   const androidPng = img(200, 400);
   paint(androidPng, 20, 20, 100, 60, androidFill);
@@ -105,13 +94,12 @@ describe('compareColorParity — the live-validated semantics', () => {
     expect(row.verdict).toBe('FAIL');
     expect(row.deAi).toBeDefined();
     expect(Math.abs((row.deAi as number) - 10.19)).toBeLessThanOrEqual(0.05);
-    // ONE finding only: 10.19 is over the primary axis (8) but UNDER the
-    // 1.5x contract axis (12) — android-vs-contract must NOT fire.
+    // 10.19 is over the primary axis (8) and under the contract axis (12).
     expect(r.findings).toHaveLength(1);
     expect(r.findings[0]).toMatchObject({ anchor: 'card', comparison: 'android-vs-ios', limit: 8 });
     const out = formatColorParity(r);
     expect(out).toContain('android-vs-ios dE 10.19 > 8.00 (android #CFCFD3, ios #FDFDFD)');
-    expect(out).toContain('re-sampled color after the token edit'); // dispatch-then-re-measure close
+    expect(out).toContain('re-sampled color after the token edit');
     expect(colorParityVerdict(r)).toBe('color parity: 1 COLOR DELTA(S) OVER TOLERANCE');
   });
 
@@ -125,8 +113,6 @@ describe('compareColorParity — the live-validated semantics', () => {
   });
 
   it('derives scale per platform from png width / tree root width (live: android 1.000, ios 3.000)', () => {
-    // The measured 2026-08-14 payment-form values: android 1080 px root with
-    // a 1080 px png; ios 402 pt root with a 1206 px png.
     const captures: Record<'android' | 'ios', MeasuredFrame> = {
       android: (() => {
         const png = img(1080, 60);
@@ -150,7 +136,6 @@ describe('compareColorParity — the live-validated semantics', () => {
 
   it('dominant (mode) sampling is immune to glyph noise — a mean would be dragged dark', () => {
     const captures = capturePair(WHITE, WHITE);
-    // Scatter dark "glyph" rows over ~13% of the android card.
     const png = captures.android.image as PNG;
     for (let y = 30; y < 70; y += 8) paint(png, 30, y, 80, 2, '#1A1A1A');
     const r = compareColorParity(cardContract(), captures);
@@ -160,11 +145,9 @@ describe('compareColorParity — the live-validated semantics', () => {
 
   it('sample: "patches" samples 4 corners + center and survives a busy center', () => {
     const captures = capturePair(WHITE, WHITE);
-    // A center blob large enough to win a whole-region mode on android...
     paint(captures.android.image as PNG, 45, 35, 55, 32, '#3F3F50');
     const dominant = compareColorParity(cardContract(), captures);
-    expect(dominant.rows[0].verdict).toBe('FAIL'); // proves the blob dominates
-    // ...but the corner patches still see the card fill.
+    expect(dominant.rows[0].verdict).toBe('FAIL');
     const patches = compareColorParity(cardContract({ sample: 'patches' }), captures);
     expect(patches.rows[0].android?.hex).toBe(WHITE);
     expect(patches.rows[0].verdict).toBe('OK');
@@ -183,7 +166,7 @@ describe('compareColorParity — the live-validated semantics', () => {
     const c = contract({ screen: 's', anchors: [{ id: 'card', bg: 'base.color1' }] });
     const r = compareColorParity(c, capturePair(WHITE, WHITE));
     expect(r.rows[0].deAc).toBeUndefined();
-    expect(r.rows[0].deAi).toBe(0); // a-vs-i still runs
+    expect(r.rows[0].deAi).toBe(0);
     expect(r.notes.some((note) => note.includes('token names resolve in the superrepo layer'))).toBe(true);
     expect(formatColorParity(r)).toContain("contract 'base.color1' is a token name");
   });
@@ -203,7 +186,6 @@ describe('compareColorParity — the live-validated semantics', () => {
   });
 
   it('a contract naming one anchor twice never reaches a table — its rows are keyed by id (A103)', () => {
-    // The second `card` row read the first one's finding as its own FAIL, its own fill passing: refused at the schema.
     expect(() =>
       contract({ screen: 's', anchors: [{ id: 'card', bg: GREY }, { id: 'card', bg: WHITE }] }),
     ).toThrow('layout contract: anchors.1.id: duplicate anchor id "card" (anchors.0 has it)');
@@ -246,11 +228,11 @@ describe('compareColorParity — missing anchors and off-png rects', () => {
     const captures = capturePair(WHITE, WHITE);
     (captures.ios.tree.children[0] as UiNode).identifier = 'something_else';
     const r = compareColorParity(cardContract(), captures);
-    expect(r.pass).toBe(false); // missing fails the run...
-    expect(r.findings).toEqual([]); // ...but is not a color finding
+    expect(r.pass).toBe(false);
+    expect(r.findings).toEqual([]);
     expect(r.missing).toEqual([{ id: 'card', absent: { ios: 'no id in tree' } }]);
     expect(r.rows[0].android?.hex).toBe(WHITE);
-    expect(r.rows[0].deAc).toBe(0); // vs-contract still ran for android
+    expect(r.rows[0].deAc).toBe(0);
     const out = formatColorParity(r);
     expect(out).toContain('MISSING ANCHORS — these are not color findings yet');
     expect(out).toContain('that IS a finding: the element needs its id on both platforms');
@@ -276,8 +258,6 @@ describe('compareColorParity — missing anchors and off-png rects', () => {
 
   it('a rect clipped >40% off-png is clamped, sampled, and flagged — never silently dropped', () => {
     const captures = capturePair(WHITE, WHITE);
-    // Push most of the android card below the png bottom edge: 100x60 rect with
-    // only 100x24 remaining on-png → 60% clipped.
     (captures.android.tree.children[0] as UiNode).rect = { x: 20, y: 376, width: 100, height: 60 };
     paint(captures.android.image as PNG, 20, 376, 100, 24, WHITE);
     const r = compareColorParity(cardContract(), captures);
@@ -293,7 +273,7 @@ describe('compareColorParity — single-platform runs', () => {
     expect(r.platforms).toEqual(['android']);
     expect(r.rows[0].deAc).toBeDefined();
     expect(Math.abs((r.rows[0].deAc as number) - 10.19)).toBeLessThanOrEqual(0.05);
-    expect(r.pass).toBe(true); // 10.19 < 12: the documented single-platform blind spot
+    expect(r.pass).toBe(true);
     const out = formatColorParity(r);
     expect(out).toContain('ios: (not provided');
     expect(out).toContain('consider tolerance_de: 6');
@@ -307,13 +287,9 @@ describe('compareColorParity — single-platform runs', () => {
     expect(r.contractToleranceDe).toBe(9);
     expect(r.pass).toBe(false);
     expect(r.findings[0]).toMatchObject({ comparison: 'android-vs-contract' });
-    expect(formatColorParity(r)).not.toContain('consider tolerance_de: 6'); // hint only when tol > 6
+    expect(formatColorParity(r)).not.toContain('consider tolerance_de: 6');
   });
 
-  // The message names the comparator AND the field the author typed — the
-  // reason layout-contract leaves these fields `unknown` instead of typing
-  // them at load time. A shared validator must not flatten that to a generic
-  // one; these strings are the contract with the person editing the JSON.
   it.each([['8'], [0], [-1]])('a contract tolerance_de of %j is rejected by name', (tolerance_de) => {
     const c = contract({ screen: 's', tolerance_de, anchors: [{ id: 'card', bg: WHITE }] });
     expect(() => compareColorParity(c, { android: capturePair(WHITE, WHITE).android })).toThrow(
@@ -321,10 +297,6 @@ describe('compareColorParity — single-platform runs', () => {
     );
   });
 
-  // NaN cannot reach here through a contract FILE — that is JSON, `NaN`
-  // serializes to `null`, and `null ?? DEFAULT` takes the default. It IS
-  // reachable from a contract built in code (the field is `unknown`), which
-  // is where the finite check earns its keep. The contract is the one way in.
   it('a NaN tolerance_de in a contract built in code is rejected, and a null in the JSON just defaults', () => {
     const c: LayoutContract = { ...contract({ screen: 's', anchors: [{ id: 'card', bg: WHITE }] }), tolerance_de: Number.NaN };
     const captures = { android: capturePair(WHITE, WHITE).android };
@@ -344,11 +316,9 @@ describe('compareColorParity — single-platform runs', () => {
 });
 
 describe('compareColorParity — failing closed', () => {
-  // The scale is the FRAME's (derived once at capture), so a capture is built
-  // with the tree it is to be measured against — not patched after the fact.
   it('throws on a tree with no usable width (never a vacuous pass)', () => {
     const captures = capturePair(WHITE, WHITE);
-    captures.android = measured(n({ children: [n({ identifier: 'card' })] }), captures.android.image); // all rects 0-sized
+    captures.android = measured(n({ children: [n({ identifier: 'card' })] }), captures.android.image);
     expect(() => compareColorParity(cardContract(), captures)).toThrow(/width could not be inferred/);
   });
 
@@ -363,15 +333,12 @@ describe('compareColorParity — failing closed', () => {
 
   it('flags an insane scale in the stats line — the scale\'s own note, worded by verify/scale.ts', () => {
     const captures = capturePair(WHITE, WHITE);
-    // png 200 wide but root claims 25 → scale 8, outside [0.5, 4].
     captures.android = measured(root(25, 400, [leaf('card', 2, 2, 12, 8)]), captures.android.image);
     const r = compareColorParity(cardContract(), captures);
     expect(formatColorParity(r)).toContain('scale 8.000 outside [0.5, 4] — wrong png/tree pairing?');
   });
 
   it('throws on a filtered tree rather than scaling by a content width', () => {
-    // Root inset at x=5 → not a window, and the widest rect is inset too, so
-    // the width is the CONTENT width.
     const captures = capturePair(WHITE, WHITE);
     captures.android = measured(root(25, 400, [leaf('card', 2, 2, 12, 8)], 5), captures.android.image);
     expect(() => compareColorParity(cardContract(), captures)).toThrow(/CONTENT width/);
@@ -388,7 +355,6 @@ describe('compareColorParity — failing closed', () => {
   it('warns when the dominant bucket covers under 40% of the region (busy content)', () => {
     const captures = capturePair(WHITE, WHITE);
     const png = captures.android.image as PNG;
-    // Four equal vertical stripes → winning bucket share 25%.
     paint(png, 20, 20, 25, 60, '#FF0000');
     paint(png, 45, 20, 25, 60, '#00FF00');
     paint(png, 70, 20, 25, 60, '#0000FF');
@@ -408,8 +374,6 @@ describe('contractHasColorAnchors', () => {
 });
 
 describe('sampling primitives', () => {
-  // The rect → png mapping (with its 12% inset) is the frame's: tests/verify/capture.test.ts.
-
   it('patchRegions yields 5 patches inside the region', () => {
     const patches = patchRegions({ x0: 0, y0: 0, x1: 100, y1: 100 });
     expect(patches).toHaveLength(5);
@@ -422,13 +386,12 @@ describe('sampling primitives', () => {
   });
 
   it('sampleDominant returns the MEAN of the winning bucket, not the bucket corner', () => {
-    // Two colors in the SAME 4-bit bucket (0xF_): #F0F0F0 and #FEFEFE — the
-    // mean is their average, which no bucket-corner scheme would produce.
+    // Both colours fall in one 4-bit bucket (0xF_).
     const png = img(10, 10, '#F0F0F0');
     paint(png, 0, 0, 10, 5, '#FEFEFE');
     const s = sampleDominant(png, [{ x0: 0, y0: 0, x1: 10, y1: 10 }]);
     expect(s?.share).toBe(1);
-    expect(s?.rgb).toEqual([247, 247, 247]); // round((240+254)/2)
+    expect(s?.rgb).toEqual([247, 247, 247]);
   });
 
   it('sampleDominant returns undefined for an empty region set', () => {
@@ -478,9 +441,6 @@ describe('evaluateColorAssert (the `color` assert primitive)', () => {
       measured(tree, shot(WHITE)),
     );
     expect(pass).toBe(false);
-    // The fact the sampler found, and no remedy: where the element lies and what to do is the pixel standing's
-    // decision (ui-tree/standing.ts, its `offScreen` kind, presented first), asked before any capture. The sampler
-    // still meets it when the png's rows round a sliver to nothing, or the element moved between read and capture.
     expect(detail).toBe('element rect is outside the screenshot (off-screen in this capture; scale 1.000); failing closed, color unchecked');
   });
 
@@ -499,23 +459,18 @@ describe('evaluateColorAssert (the `color` assert primitive)', () => {
   });
 
   it('flags heavy clipping in the detail but still samples', () => {
-    const clippedRect = { x: 20, y: 376, width: 100, height: 60 }; // 60% below the png
+    const clippedRect = { x: 20, y: 376, width: 100, height: 60 };
     const png = img(200, 400);
     paint(png, 20, 376, 100, 24, WHITE);
     const { pass, detail } = evaluateColorAssert(clippedRect, { expected: WHITE }, measured(tree, png));
     expect(pass).toBe(true);
     expect(detail).toContain("may be a neighbor's fill");
-    // One wording for the table row and the assert — the recovery step is part of it.
     expect(detail).toContain('scroll it fully on-screen and re-run');
   });
 });
 
 describe('PNG decode conformance (the pipeline decoder = pngjs)', () => {
-  // Hardcoded filtered bytes, expected pixels computed BY HAND from the PNG
-  // spec (2x5 RGB, one row per filter type 0-4). Independent of any encoder —
-  // a shared filter-arithmetic bug cannot cancel out. This pins the decode
-  // path both asserts and verify sample through, plus our RGBA-normalization
-  // assumption (pngjs expands RGB to RGBA with alpha 255).
+  // Expected pixels computed by hand from the PNG spec: an encoder could share a filter bug with the decoder.
   it('decodes the hand-computed filtered bytes to the spec-derived pixels', async () => {
     const { deflateSync } = await import('node:zlib');
     const crc32 = (buf: Buffer): number => {
@@ -535,8 +490,8 @@ describe('PNG decode conformance (the pipeline decoder = pngjs)', () => {
       return Buffer.concat([len, body, crc]);
     };
     const ihdr = Buffer.alloc(13);
-    ihdr.writeUInt32BE(2, 0); // width
-    ihdr.writeUInt32BE(5, 4); // height
+    ihdr.writeUInt32BE(2, 0);
+    ihdr.writeUInt32BE(5, 4);
     ihdr.set([8, 2, 0, 0, 0], 8); // 8-bit, RGB, no interlace
     const filtered = Buffer.from([
       0, 10, 20, 30, 40, 50, 60, // None
@@ -563,7 +518,7 @@ describe('PNG decode conformance (the pipeline decoder = pngjs)', () => {
     const got: number[] = [];
     for (let px = 0; px < 10; px++) {
       got.push(decoded.data[px * 4], decoded.data[px * 4 + 1], decoded.data[px * 4 + 2]);
-      expect(decoded.data[px * 4 + 3]).toBe(255); // RGB expanded to opaque RGBA
+      expect(decoded.data[px * 4 + 3]).toBe(255);
     }
     expect(got).toEqual(expectedRgb);
   });
@@ -576,7 +531,6 @@ describe('normalizeHex', () => {
   });
 });
 
-/** The message a call throws — the read-time half of a "one owner" comparison. */
 const thrownBy = (run: () => unknown): string => {
   try {
     run();
@@ -586,12 +540,6 @@ const thrownBy = (run: () => unknown): string => {
   throw new Error('expected a throw');
 };
 
-/**
- * The validator run/verify.ts asks BEFORE the legs. What is pinned: the
- * exact message per invalid field, nothing for a valid contract, and — the
- * one-owner tests — that each message is the very string the comparator
- * throws for the same field at read time.
- */
 describe('validateColorContract — the read-time diagnosis, without a capture', () => {
   it('a valid contract (hex, hex+alpha, token, both sample modes, a tolerance) has no problems', () => {
     const c = contract({
@@ -627,14 +575,10 @@ describe('validateColorContract — the read-time diagnosis, without a capture',
     expect(validateColorContract(c, { theme: 'dark' })).toEqual([message]);
   });
 
-  // The validator answers for the run it is asked about. `verify` only runs
-  // the light axis, where the comparator never parses bg_dark — so refusing
-  // over it would refuse a run whose table is entirely fine.
   it('a bad bg_dark is NOT a problem under the light theme, exactly as the comparator does not raise it', () => {
     const c = contract({ screen: 's', anchors: [{ id: 'card', bg: WHITE, bg_dark: '#white' }] });
     expect(validateColorContract(c)).toEqual([]);
     expect(() => compareColorParity(c, capturePair(WHITE, WHITE))).not.toThrow();
-    // …and symmetrically, a bad bg is not one under dark.
     const d = contract({ screen: 's', anchors: [{ id: 'card', bg: '#white', bg_dark: '#363644' }] });
     expect(validateColorContract(d, { theme: 'dark' })).toEqual([]);
     expect(validateColorContract(d)).toHaveLength(1);
@@ -677,8 +621,6 @@ describe('validateColorContract — the read-time diagnosis, without a capture',
     ]);
   });
 
-  // One owner: for each bad field alone, the validator's single message IS
-  // what the comparator throws for that contract once it has captures.
   it.each([
     ['bg', { anchors: [{ id: 'card', bg: '#white' }] }, {}],
     ['bg (non-string)', { anchors: [{ id: 'card', bg: 12 }] }, {}],
@@ -692,16 +634,8 @@ describe('validateColorContract — the read-time diagnosis, without a capture',
   });
 });
 
-/**
- * The colour assert's judge and its sampler read ONE region (verify/capture.ts#clipThenInset): the rect clipped to
- * the screen, then inset 12 % a side of what is left. Measured: `payee_street_input 24,869 354x52` beneath the Fees
- * sheet on a 402x874 screen — the sampler read the 5-pt sliver above the bottom edge (the sheet), the judge the inset
- * of the unclipped rect (y 875–915, below the screen), so nothing was over it and the sheet's grey passed.
- * docs/bugs/2026-10-14-ios-color-assert-on-a-sliver-beneath-a-presented-sheet-measures-the-sheet-and-passes.md
- */
 describe('colorSampleRect — the region the sampler reads, in tree units', () => {
   const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
-  /** The sampler's region at the iPhone's 3x, back in tree units. */
   const sampled = (rect: { x: number; y: number; width: number; height: number }) => {
     const r = pngRegion(rect, 3, { width: 1206, height: 2622 }, 0.12)!;
     return { x: r.x0 / 3, y: r.y0 / 3, width: (r.x1 - r.x0) / 3, height: (r.y1 - r.y0) / 3 };

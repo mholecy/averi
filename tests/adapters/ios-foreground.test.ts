@@ -19,18 +19,8 @@ import { FakeAdapter, screen } from '../helpers/fake.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine } from '../../src/flow/engine.js';
 
-// The one sleep owner, recorded and not waited on; under virtual time
-// (tests/helpers/virtual-time.ts) each recorded sleep moves both clocks by
-// its length, so the wait's deadline plays out in virtual time.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-// docs/bugs/2026-10-09-ios-launch-app-reads-previous-apps-tree.md, measured
-// on iOS 27.0 with idb: `launch_app com.apple.MobileAddressBook` from the
-// bank app returned in 0.8 s, and the next two describe-all reads were still
-// the bank app's whole tree — headed by an Application labelled "Skeleton
-// Internal" — with Contacts' from the third. An `absent:` assert right after
-// passed on the bank's tree, 3 of 3. The payloads below are shaped like
-// those reads (and like the triage repro that pinned the bug at c11d179).
 const f = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const BANK = JSON.stringify([
   { type: 'Application', AXLabel: 'Skeleton Internal', frame: f(0, 0, 402, 874) },
@@ -43,29 +33,20 @@ const CONTACTS = JSON.stringify([
   { type: 'Other', AXLabel: 'New Contact', AXUniqueId: 'New Contact', frame: f(0, 78, 402, 54) },
   { type: 'Button', AXLabel: 'Cancel', frame: f(16, 90, 60, 30) },
 ]);
-/** SpringBoard during a cold launch (2026-10-08): its Application is labelled ' '. */
+/** During a cold launch SpringBoard's Application is labelled with a single space. */
 const SPRINGBOARD = JSON.stringify([
   { type: 'Application', AXLabel: ' ', frame: f(0, 0, 402, 874) },
   { type: 'StaticText', AXLabel: '18:29', frame: f(50, 22, 48, 22) },
   { type: 'Button', AXLabel: 'Contacts', AXUniqueId: 'Contacts', frame: f(-2, 234, 406, 406) },
 ]);
-/** idb's launch transient: a lone 0×0 Application — IdbEmptyTreeError. */
+/** idb's launch transient: a lone 0x0 Application. */
 const EMPTY = JSON.stringify([{ type: 'Application', AXLabel: 'Contacts', frame: f(0, 0, 0, 0) }]);
 
 const CONTACTS_INFO = appinfo('Contacts', 'Contacts');
-/** The bank app's names, as `simctl appinfo com.finshape.dbosbanking` would list them (the measured label). */
 const BANK_INFO = appinfo('"Skeleton Internal"', 'Runner');
-/** appinfo per bundle: the bank app's for its id, Contacts' for every other. */
 const perBundle = (bundle: string) => (bundle === 'com.finshape.dbosbanking' ? BANK_INFO : CONTACTS_INFO);
 
-/**
- * An exec whose describe-all answers in turn from `reads` (the last repeats),
- * and whose `simctl appinfo` answers `info` (an Error rejects; a function
- * answers per bundle id). Every command line is recorded. `took` is how long
- * a read or an appinfo takes, in virtual time; `stepWall` sets the wall
- * clock alone by its ms (a wall clock set under the process) inside the
- * n-th describe-all (from 0) or the appinfo.
- */
+/** stepWall moves the wall clock alone, inside the n-th describe-all or the appinfo. */
 function device(
   reads: string[],
   info: string | Error | ((bundle: string) => string) = CONTACTS_INFO,
@@ -73,7 +54,6 @@ function device(
   stepWall: { read?: number; appinfo?: true; ms: number } | undefined = undefined,
 ) {
   const calls: string[] = [];
-  /** The virtual time each describe-all STARTED at, on the elapsed clock. */
   const readStarts: number[] = [];
   let read = 0;
   const fn: ExecFn = async (cmd, args): Promise<ExecResult> => {
@@ -105,12 +85,6 @@ function device(
   };
 }
 
-/**
- * An IosAdapter over a WDA-kind source whose applicationLabel answers in turn
- * from `answers` (the last repeats; an Error rejects) — WdaTreeSource's
- * answers, WdaServer's fakes being wda-tree-source.test.ts's. Every exec
- * command line is recorded.
- */
 function wdaDevice(answers: Array<ApplicationLabel | Error>) {
   const calls: string[] = [];
   let asked = 0;
@@ -139,7 +113,7 @@ const SPRINGBOARD_APP: ApplicationLabel = { kind: 'bundle', bundleId: 'com.apple
 beforeEach(() => {
   resetSleeps();
   useVirtualTime();
-  vi.spyOn(console, 'error').mockImplementation(() => undefined); // the accessibility-write announcement
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -158,7 +132,6 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     expect(d.describeAlls()).toBe(1);
     expect(d.appinfos()).toEqual(['xcrun simctl appinfo AAAA-1111 com.apple.MobileAddressBook']);
     expect(sleeps).toEqual([]);
-    // after the launch itself, never before it
     const launchedAt = d.calls.indexOf('xcrun simctl launch AAAA-1111 com.apple.MobileAddressBook');
     expect(launchedAt).toBeGreaterThanOrEqual(0);
     expect(launchedAt).toBeLessThan(d.calls.findIndex((c) => c.startsWith('idb ui describe-all')));
@@ -169,7 +142,7 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
     expect(d.describeAlls()).toBe(3);
     expect(sleeps).toEqual([FOREGROUND_POLL_MS, FOREGROUND_POLL_MS]);
-    expect(d.appinfos()).toHaveLength(1); // looked up once per wait, not per read
+    expect(d.appinfos()).toHaveLength(1);
   });
 
   it('SpringBoard (a cold launch, its Application labelled " ") is waited out the same way', async () => {
@@ -190,19 +163,10 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     expect(d.describeAlls()).toBe(2);
   });
 
-  /**
-   * docs/bugs/2026-10-09-ios-launch-give-up-note-says-ignore-when-tree-is-stale.md (11:25:29, at 347e70d) — THE MEASURED
-   * CASE: the session's first launch, the bank app in front since before the server started (never launched by it, so its
-   * names are unknown here); the screenshot showed Contacts while idb served "Skeleton Internal" >= 4.5 s after the launch and
-   * Contacts' only by ~15 s. The old note said "If the screenshot shows com.apple.MobileAddressBook … this can be ignored":
-   * the screenshot did, and ignoring it was the wrong-app read. The note: the previous app's until proven otherwise,
-   * and the localized reading only past a 20 s re-read — never on the screenshot alone.
-   */
   it('never in front, the label no app averi launched (the measured case): reads until the bound and no longer, then a note: the previous app\'s tree until a read says otherwise, a localized name only past 20 s', async () => {
     const d = device([BANK]);
     const started = performance.now();
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
-    // Instant reads: one every pause, the last one STARTED a pause before the deadline — no pause is taken that would end on it.
     const rounds = FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS - 1;
     expect(sleeps).toEqual(Array(rounds).fill(FOREGROUND_POLL_MS));
     expect(d.describeAlls()).toBe(rounds + 1);
@@ -218,13 +182,9 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     );
   });
 
-  /**
-   * The same switch when averi itself launched the app being left (a flow or session that opened the bank app first):
-   * its names are cached, so the label is known to be ANOTHER app's — the note says whose tree it is and nothing else.
-   */
   it('never in front, the label the name of an app averi launched earlier: the note says the tree is still that app\'s — no localized-name reading, no screenshot test', async () => {
     const d = device([BANK], perBundle);
-    expect(await d.adapter.launch('com.finshape.dbosbanking')).toEqual({ holder: 'none' }); // its names now known to the adapter
+    expect(await d.adapter.launch('com.finshape.dbosbanking')).toEqual({ holder: 'none' });
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
     expect(launchTextOf(outcome)).toBe(
       '3 s after launching com.apple.MobileAddressBook ("Contacts"), the UI tree was still the app labelled "Skeleton Internal" — ' +
@@ -239,7 +199,7 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
 
   it('a known name is matched by any of that app\'s names — its CFBundleName too', async () => {
     const d = device([BANK.replace('Skeleton Internal', 'Runner')], perBundle);
-    await d.adapter.launch('com.finshape.dbosbanking'); // "Runner" is its CFBundleName: a match, names cached
+    await d.adapter.launch('com.finshape.dbosbanking');
     expect(launchTextOf(await d.adapter.launch('com.apple.MobileAddressBook'))).toContain(
       '"Runner" is the name of com.finshape.dbosbanking, which averi launched, opened a link to or checked the liveness ' +
         'of earlier',
@@ -252,7 +212,6 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     await d.adapter.launch('com.apple.MobileAddressBook');
     expect(d.readStarts.length).toBeGreaterThan(1);
     for (const at of d.readStarts) expect(at - started).toBeLessThan(FOREGROUND_WAIT_MS);
-    // and the window was used: the last read started within one read-and-pause of its end
     expect(d.readStarts.at(-1)! - started).toBeGreaterThanOrEqual(FOREGROUND_WAIT_MS - 150 - FOREGROUND_POLL_MS);
   });
 
@@ -262,8 +221,6 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     expect(d.describeAlls()).toBe(3);
   });
 
-  // The wait's window is on the elapsed clock (util/clock.ts#monotonicNow): a wall clock set under the process — NTP,
-  // a user, a VM resumed — neither cuts it nor stretches it, and a slow appinfo is added on the same clock.
   it('a wall clock set forward a day during the first read cuts nothing: the stale window is still waited out', async () => {
     const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, {}, { read: 0, ms: 86_400_000 });
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
@@ -271,15 +228,14 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
   });
 
   it('a wall clock set back an hour during the first read stretches nothing: reads until the bound and no longer', async () => {
-    // Contacts from the 41st read on: a wait an hour long would end matched, not on its 3 s bound.
+    // In front from the 41st read on: a stretched wait would end matched.
     const d = device([...Array<string>(40).fill(BANK), CONTACTS], CONTACTS_INFO, {}, { read: 0, ms: -3_600_000 });
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
     expect(d.describeAlls()).toBe(FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS);
     expect(launchTextOf(outcome)).toMatch(/^3 s after launching com\.apple\.MobileAddressBook \("Contacts"\), the UI tree was still the app labelled "Skeleton Internal"/);
   });
 
-  // The two appinfo cases pin that the appinfo's extension is measured on the deadline's own clock: a wait all on the
-  // wall clock passes them too (its `+= now − asked` moved with a step as its deadline check did), one that mixes fails.
+  // A wait all on the wall clock would pass these two as well; one that mixes the clocks fails.
   it('a wall clock set back an hour during the appinfo takes nothing from the window: the stale window is still waited out', async () => {
     const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, {}, { appinfo: true, ms: -3_600_000 });
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
@@ -296,7 +252,6 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
   it("never past SpringBoard: the note calls it SpringBoard's, not \" \"", async () => {
     const outcome = await device([SPRINGBOARD]).adapter.launch('com.apple.MobileAddressBook');
     expect(launchTextOf(outcome)).toMatch(/the UI tree was still SpringBoard's \(the home screen or the launch animation\) — /);
-    // never "a localized display name": SpringBoard is not the app under another name
     expect(launchTextOf(outcome)).toMatch(
       /\(an absent check passes on it\)\. Read again before trusting a read \(the screenshot switches before the tree\)\. A screenshot does tell one thing here: whether a system alert is in front \(answer it\) or the home screen still is$/,
     );
@@ -346,8 +301,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(sleeps).toEqual([]);
   });
 
-  // A203: the note quotes a read error's first line; its later lines ride on the answer as data, and the launch's
-  // reply says them once on A165's `↳ read error` line beneath the note.
   const failingRead = (message: string) =>
     new IosAdapter({
       udid: 'AAAA-1111',
@@ -382,7 +335,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     const d = device([BANK], new Error('Command failed: xcrun simctl appinfo\nmore'));
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
     expect(launchTextOf(outcome)).toMatch(/^could not check that com\.apple\.MobileAddressBook is in front \(.*Command failed: xcrun simctl appinfo\) — /);
-    // No tree read failed: appinfo's later lines are no read error's advice (A203).
     expect(outcome).not.toHaveProperty('readAdvice');
     expect(d.describeAlls()).toBe(1);
     expect(sleeps).toEqual([]);
@@ -390,8 +342,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(d.appinfos()).toHaveLength(2);
   });
 
-  // A208: an appinfo that exec failed is quoted by what failed first (ExecError.causeFirst), never by its argv — under
-  // simctl's header, the line after it; its later lines go on no line of their own: the advice is the note's, read again.
   const APPINFO_ARGV = 'xcrun simctl appinfo AAAA-1111 com.apple.MobileAddressBook';
   const appinfoNote = (why: string) =>
     `could not check that com.apple.MobileAddressBook is in front (${why}) — for a moment after an app switch iOS can ` +
@@ -446,9 +396,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(d.appinfos()).toHaveLength(1);
   });
 
-  // A read that cannot say whose tree it is (no Application,
-  // or an unlabelled one — unmeasured, and possibly idb's full-frame launch
-  // transient) is a poll miss, not a stop, so a cold launch keeps its wait.
   const BUTTON = { type: 'Button', AXLabel: 'Cancel', frame: f(16, 90, 60, 30) };
   const UNSAYABLE = [
     JSON.stringify([BUTTON]),
@@ -462,7 +409,7 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
       const d = device([payload, CONTACTS]);
       expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
       expect(d.describeAlls()).toBe(2);
-      expect(d.appinfos()).toHaveLength(1); // asked only once a label could be compared
+      expect(d.appinfos()).toHaveLength(1);
     }
   });
 
@@ -499,7 +446,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(sleeps).toEqual([]);
   });
 
-  // D49a: only a link to the project's own scheme waits (tests/adapters/ios-deep-link.test.ts); one opened with no project app reads nothing.
   it('a deep link with no project app does not wait — it may legitimately bring another app forward', async () => {
     const d = device([BANK]);
     await d.adapter.openDeepLink('contacts://new');
@@ -508,11 +454,6 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
   });
 });
 
-// D48 (batch-2 D, 2026-11-02, main 39c1fcda): on the WDA source `launch_app`
-// waited for nothing, and in 2 of 5 runs the `ui_snapshot` right after it read
-// Contacts' whole tree. WebDriverAgent's sessionless /source reads the app AX
-// lists as active, which lags the switch like idb's; the launch asks WDA
-// which app that is (/wda/activeAppInfo, by bundle id) once WDA is up.
 describe('IosAdapter.launch on the WDA source waits until WebDriverAgent names the launched bundle (D48)', () => {
   it("the launched bundle on the first ask: one ask, no pause, no note — and simctl appinfo never asked", async () => {
     const d = wdaDevice([LAB]);
@@ -530,11 +471,7 @@ describe('IosAdapter.launch on the WDA source waits until WebDriverAgent names t
     expect(d.calls.filter((c) => c.includes('appinfo'))).toEqual([]);
   });
 
-  // T4: batch-4's D48 Q2 runs (tests/fixtures/ios-launch-d48-stale-reads-b4.json; its `source` says what was kept). The
-  // PRE-FIX record: before D48 (9d8b57dc) the launch asked nothing and replied "Launched dev.averi.lab on ios" while the
-  // snapshot right after it was rooted at Contacts, 4 of 10 — the reply was wrong. D48's fix (code done, ADR 0032's D48
-  // amendment) changed what follows the reply, not its words: after it (7e6d2d47) every launch asked WDA and the
-  // snapshot was the lab's, 10 of 10, under the same reply — the reply today, pinned below on the asks such a switch gives.
+  // A record from before averi waited for the app: it pins the fixture, not the code.
   it('the pre-fix record (batch-4 D48 Q2): the same "Launched" reply over Contacts\' tree 4/10 before; asked, and the lab\'s tree 10/10, after', () => {
     type Run = { reply: string; root: string; labTree: boolean; warned: boolean; asks: number; treeHead: string };
     const record = JSON.parse(readFileSync(new URL('../fixtures/ios-launch-d48-stale-reads-b4.json', import.meta.url), 'utf8')) as {
@@ -612,10 +549,6 @@ describe('IosAdapter.launch on the WDA source waits until WebDriverAgent names t
   });
 });
 
-// The triage repro (scratchpad triage-launch, at c11d179), as a regression
-// test through the real adapter and the real verifier: before the fix the
-// absent assert PASSED on the bank app's tree, and so did a presence assert
-// on the bank's own field.
 describe('regression: an assert right after launch_app judges the launched app, not the one it covered', () => {
   it("absent: on an element the launched app shows does not pass on the previous app's tree", async () => {
     const d = device([BANK, BANK, CONTACTS]);
@@ -648,11 +581,8 @@ describe('the launch and the liveness check share one appinfo per bundle (D33)',
   });
 });
 
-// D54: the WDA alert read (ForegroundCheck.alert) is asked only at the bound with SpringBoard last named; for a launch
-// too, whose note then names the alert (ADR 0032's D56 amendment).
 describe('awaitForeground — the one alert read, at the bound with SpringBoard last named (D54, D56)', () => {
   const ALERT = { title: 'Open in “AveriLab”?', buttons: [{ label: 'Open', centre: { x: 275, y: 474 } }] };
-  /** D48's note for a launch that read SpringBoard to the bound — what a launch says when no alert is found. */
   const D48_SPRINGBOARD =
     '3 s after launching dev.averi.lab, WebDriverAgent still read SpringBoard (the home screen, the launch animation or ' +
     "a system alert) as the active app — a ui_snapshot now reads that app's tree, on which an absent check passes. " +

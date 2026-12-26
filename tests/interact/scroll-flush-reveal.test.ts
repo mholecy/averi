@@ -6,24 +6,12 @@ import { describeScrollResult, scrollFailure } from '../../src/interact/scroll-t
 import { parseDump } from '../helpers/android-dumps.js';
 import { decided, failureOf, play, resultOf, type Row } from '../helpers/rounds.js';
 
-/**
- * THE REVEAL over the lab's real capture (scroll-bounded-flush, uiautomator, emulator-5554): S, 176 px tall, lies at
- * rest with 22 px of it showing at the bottom of the lower list (`[0,1046][1080,1541]`), dumped `[128,1519][953,1541]` —
- * cut to the list's edge, 154 px of it below. Each read below is that dump with S (and its child) moved up by the
- * list's offset as the app logged it, S's bounds cut at 1541 as uiautomator cuts them.
- * docs/bugs/2026-10-16-lab-android-fully-flush-probe-moves-a-deeply-cut-row-a-fraction-of-its-cut-and-stops.md
- */
 const XML = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded-flush.xml', import.meta.url), 'utf8');
 const LOWER: Rect = { x: 0, y: 1046, width: 1080, height: 495 };
 const S_TOP = 1519;
 const S_HEIGHT = 176;
 const S_ID = 'lab.scroll-bounded-flush.S';
 
-/**
- * The read with the lower list scrolled `offset` px: S's top at 1519 − offset, its bounds cut at the list's bottom.
- * `across`: the lower list dumped as a HorizontalScrollView — a tree changed since the probe, no list around S
- * scrolling along its bottom edge's axis.
- */
 function sAt(offset: number, extra: Row = {}, across = false): Row {
   const top = S_TOP - offset;
   const bottom = Math.min(LOWER.y + LOWER.height, top + S_HEIGHT);
@@ -41,7 +29,6 @@ const strokes = (played: ReturnType<typeof play>) => played.steps.filter((s) => 
 
 describe('a probe that revealed more of a match still flush on the same edge proved the cut: the next stroke reveals the rest', () => {
   it.each([
-    // [what, the probe's move, the reveal's travel: half of 1519 − move − 1046]
     ['the nominal run (the probe moved S 60 px)', 60, 206],
     ['a lossy first probe (21 px for the same stroke)', 21, 226],
     ['calibration #12\'s run (38 px)', 38, 217],
@@ -50,7 +37,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'confirm', 'stop']);
     expect(strokes(played)).toEqual([
       { do: 'stroke', kind: 'full', toward: 'down', reach: 0.25, box: LOWER, probe: true, maxTravel: 177 },
-      // The whole stroke over the list, its travel half the room above S — past the probe's cap: a bottom edge.
       { do: 'stroke', kind: 'full', toward: 'down', reach: 1, box: LOWER, probe: true, maxTravel: travel },
     ]);
     const result = resultOf(played);
@@ -64,8 +50,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(strokes(played).map((s) => s.do === 'stroke' && s.maxTravel)).toEqual([177, 206, 176]);
   });
 
-  // D62: a reveal that moved nothing may not have been taken by the app (batch-9). Doubted once: sent again, and hedged
-  // (T11) if that one holds.
   it('D62: a reveal that held right after the probe is sent again — the hedge when that one holds too, the cut when no swipe is left', () => {
     const played = play(RULES, [sAt(0), sAt(60), sAt(60), sAt(60)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stroke', 'stop']);
@@ -83,8 +67,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     );
   });
 
-  // ADR 0013 LV2 point 3's row cut by 40 px, revealed whole by the 74-px probe: the legitimate case the doubt costs one
-  // retry — a stroke and a read, the swipe count one higher.
   it('D62: a probe that moved S 40 px and a reveal that then held: one retry, hedged after 3 swipes (was checked after 2)', () => {
     const played = play(RULES, [sAt(0), sAt(40), sAt(40), sAt(40)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stroke', 'stop']);
@@ -105,10 +87,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(failureOf(spent, `id:"${S_ID}"`).message).toContain('failed after 1 swipe (maxSwipes) — element reached the viewport but its bottom edge still lies on');
   });
 
-  // The read that proved the cut tells only a list across the axis: no reveal can be drawn, and the course's stroke
-  // `down` would go across that list (interact/stroke-plan.ts#StrokeRefusal's `across`) — none is sent, so these reads
-  // reach neither a reveal after such a stroke nor the stuck stop on strokes that moved nothing (pinned below as
-  // worded).
   it('no reveal can be drawn on the read that proved the cut (a tree changed: only a list across the axis), nor a stroke across that list: the across stop, short of the cut — no "fully visible", no stroke after the probe', () => {
     const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
@@ -121,7 +99,7 @@ describe('a probe that revealed more of a match still flush on the same edge pro
   });
 
   it('a reveal drawn too short to tell from a tap that moved nothing: no "fully visible" — the read is short of the cut', () => {
-    const tap = { from: { x: 540, y: 1443 }, to: { x: 540, y: 1425 } }; // 18 px, under twice the slop
+    const tap = { from: { x: 540, y: 1443 }, to: { x: 540, y: 1425 } };
     const played = play(RULES, [sAt(0), sAt(60), { ...sAt(60), drawn: tap, elapsedMs: 15_000 }]);
     expect(played.outcome).toMatchObject({ kind: 'bound', short: { of: 'flushCut', revealed: 60, why: 'tap' } });
     expect(failureOf(played, `id:"${S_ID}"`).message).toContain(
@@ -129,9 +107,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     );
   });
 
-  // The stuck stop keeps a cut a probe proved as its short (scroll-rounds.ts#round, `unlisted ?? flushCut ?? …`); no
-  // read of this capture reaches it now that the stroke across the list is not sent, so its words are pinned on the
-  // stop as built from the across stop's short.
   it('the stuck stop on a proven cut it cannot reveal names the cut, never "fully visible": its words', () => {
     const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
     if (played.outcome?.kind !== 'across') throw new Error(`ended ${played.outcome?.kind}`);
@@ -145,13 +120,11 @@ describe('a probe that revealed more of a match still flush on the same edge pro
 
   it('a probe after which it lies flush on the same edge with LESS of it showing proved nothing: confirmed and probed again, no reveal', () => {
     const played = play(RULES, [sAt(60), sAt(30), sAt(30), sAt(30), sAt(30)]);
-    // The new candidate's own probe held: the same probe again (T12), then the stop.
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stroke', 'stroke', 'stop']);
     expect(strokes(played).map((s) => s.do === 'stroke' && s.reach)).toEqual([0.25, 0.25, 0.25]);
   });
 
   it('a match that grew flush on the same edge with its uncut edge where it was (its container grew, the content did not carry it) proved no cut: confirmed, no reveal', () => {
-    // The list grows 40 px at its bottom and S's cut bounds with it; S's top stays at 1519 — nothing scrolled.
     const grown = (): Row => {
       const xml = XML.replace('bounds="[0,1046][1080,1541]"', 'bounds="[0,1046][1080,1581]"').replace('bounds="[128,1519][953,1541]"', 'bounds="[128,1519][953,1581]"');
       const tree = parseDump(xml);
@@ -165,8 +138,6 @@ describe('a probe that revealed more of a match still flush on the same edge pro
   });
 
   it('a read that judges no stop answers the probe in flight: the match back where the probe was sent from on a later read is a new candidate, probed again — not held', () => {
-    // S flush at the bottom (142 of it showing), probed; the probe's read lost it; it comes back where it was, after a
-    // stroke and a confirming read: no stop held through a probe — a probe of its own.
     const played = play(RULES, [sAt(120), { found: [] }, sAt(120), sAt(120)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'confirm', 'stroke']);
     const [probe, course, again] = strokes(played);
@@ -187,21 +158,11 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     );
     const played = play(RULES, [sAt(0), { tree: decor }, sAt(60), sAt(280), sAt(280)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stroke', 'confirm', 'stop']);
-    // The read after the bare one answers the probe (S moved 60, still flush): the reveal, its travel the nominal
-    // run's.
     expect(strokes(played).map((s) => s.do === 'stroke' && s.maxTravel)).toEqual([177, 206]);
     expect(resultOf(played)).toEqual({ swipes: 2, visible: 1, clipped: [] });
   });
 });
 
-/**
- * T11, real bytes: lv-d62-drop on emulator-5554 2026-11-06 (docs/truth/live-records/t11-carousel-visible/group/head-1.json), the three
- * dumps the call read, whole. The carousel `[66,380][1014,614]`; C dumped `[638,…]`, the 142-px probe carried it 91 px
- * (`[547,…]`), the reveal after it never reached the device, and the read after that was byte-identical: the app put C at
- * 547, 948 wide, 481 px past the clip. 91 of 142 is under D62's old carry line (94): the old rule read it as the content
- * ended and replied "fully visible after 2 swipes". The same AVD's raw `input swipe`s carried 47–132 of 142 with nothing
- * of averi in the path, so a short stroke says nothing of the content's end.
- */
 describe('T11: a reveal that held is doubted once, however far the stroke that proved the cut carried the match', () => {
   const dump = (i: number): Row => {
     const tree = parseDump(readFileSync(new URL(`../fixtures/t11-lv-d62-drop-${i}.xml`, import.meta.url), 'utf8'));
@@ -209,9 +170,7 @@ describe('T11: a reveal that held is doubted once, however far the stroke that p
   };
   const LEFT: RoundRules & { screen: { width: number; height: number } } = { ...RULES, direction: 'left' };
 
-  // The one byte pin of the hedge's sentence for a scroll container's edge; the truth tests build theirs through flushText.
-  // Dumps 0–2 are the call as captured (its reveal dropped); the fourth read reuses dump 2 and is NOT captured: it stands
-  // for a retry that also moved nothing (live, fix-drop-more/fixmore-20.json logged such a retry as 482 → 482).
+  // Dumps 0-2 are captured; the fourth read reuses dump 2.
   it('the captured call: no plain "fully visible" while the cut is proven — the same reveal goes again, and two that held end in the hedge', () => {
     const played = play(LEFT, [dump(0), dump(1), dump(2), dump(2)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stroke', 'stop']);

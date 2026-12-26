@@ -9,24 +9,16 @@ import { backupPathOf, COMPARE_VALUE_CHARS, D43_LABELS, domainLabels, DOMAINS, P
 import { backup, compare, domainsWindow, freshPathOf, LabSim, PLIST_SECS, readProtected, restore } from '../../../scripts/truth/batch/ios-domains.js';
 import { stateOf } from '../../../scripts/truth/batch/run-dir.js';
 
-// scripts/truth/batch/ios-domains.ts over a simulator: a recording fake Run stands in for xcrun simctl (its domains in
-// memory, `defaults export` writing the typed map to the host file) and for python3's plistlib (the file's map, or a
-// failure for one it cannot read). Real files in a temp dir, through io.ts. Every call of every test is checked for
-// what b11-dry's shims flagged as a VIOLATION: device-check's simulator or WDA ports named, or any `defaults` verb but
-// `read` on the schemeapproval domain (afterEach). No device is touched.
-
 const LAB = 'LAB-SIMULATOR-UDID';
 const A11Y = 'com.apple.Accessibility';
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
 const exported = (domain: string, phase: string): Record<string, KeyVal> => JSON.parse(readFileSync(join(FIXTURES, 'd43-b10', `${domain}.${phase}.json`), 'utf8')) as Record<string, KeyVal>;
-/** batch-10's backups: the simulator's three domains before the window. */
 const before = (): Record<string, Record<string, KeyVal>> => Object.fromEntries(DOMAINS.map((d) => [d, exported(d, 'backup')]));
 
 const ok = (out = ''): CallResult => ({ code: 0, timedOut: false, signal: null, out, err: '' });
 const exit = (code: number, err = ''): CallResult => ({ code, timedOut: false, signal: null, out: '', err });
 const timedOut: CallResult = { code: TIMED_OUT, timedOut: true, signal: 'SIGKILL', out: '', err: '' };
 
-/** What `defaults write -<type> <v>` stores: the typed value the export reads back. */
 const typedOf = (flag: string, v: string): KeyVal => {
   if (flag === '-bool') return { t: 'bool', c: v, v };
   if (flag === '-int') return { t: 'int', c: String(Number(v)), v };
@@ -47,19 +39,12 @@ afterEach(() => {
 
 type Rule = (cmd: string, args: readonly string[]) => CallResult | undefined;
 
-/** batch-8's stderr for a key not there (it named `-->averilab`), naming `key` instead. */
 const B8_KEY = 'com.apple.CoreSimulator.CoreSimulatorBridge-->averilab';
 const keyNotFound = (key: string): string => readFileSync(join(FIXTURES, 'schemeapproval-absent-b8-read.txt'), 'utf8').replace(B8_KEY, key);
-/** The fixture derived from batch-8's for the protected key itself (schemeapproval-absent-protected-key.txt). */
 const protectedNotFound = (): string => readFileSync(join(FIXTURES, 'schemeapproval-absent-protected-key.txt'), 'utf8');
 
-/** The host's `defaults read` of a domain that is not there (defaults-host-domain-not-found.txt), naming `domain`. */
 const notFound = (domain: string): string => readFileSync(join(FIXTURES, 'defaults-host-domain-not-found.txt'), 'utf8').replace('com.apple.Preferences', domain);
 
-/**
- * A fake lab simulator. `domains`: its settings (absent: not there); `name`: what simctl lists it as; `rules`: answers
- * tried first, in order (a refused write, a hung export); `unreadable`: host files plistlib cannot read.
- */
 function fakeSim(opts: { domains?: Record<string, Record<string, KeyVal>>; name?: string; rules?: Rule[]; unreadable?: Set<string> } = {}) {
   const domains = new Map(Object.entries(structuredClone(opts.domains ?? before())));
   const calls: { cmd: string; args: readonly string[]; call: Call | undefined }[] = [];
@@ -86,8 +71,7 @@ function fakeSim(opts: { domains?: Record<string, Record<string, KeyVal>>; name?
     const [domain, key] = [args[5], args[6]];
     const map = domains.get(domain);
     if (verb === 'export') {
-      // A domain not there exports an empty dictionary, exit 0: the host's as XML, the simulator's as a binary plist
-      // (defaults-host-/defaults-sim-export-missing-domain.plist, batch-13); this fake writes the typed map instead.
+      // `defaults export` of a missing domain exits 0 with an empty dictionary.
       writeFileSync(args[6], JSON.stringify(map ?? {}));
       return ok();
     }
@@ -110,18 +94,16 @@ function fakeSim(opts: { domains?: Record<string, Record<string, KeyVal>>; name?
       return kv === undefined ? exit(1, keyNotFound(key)) : ok(`${kv.v ?? kv.c}\n`);
     }
     if (verb === 'import') {
-      // `defaults import` merges: the backup's keys set, any other key kept (hence the proven-merge fallback).
+      // `defaults import` merges: keys the file does not hold stay.
       domains.set(domain, { ...map, ...(JSON.parse(readFileSync(args[6], 'utf8')) as Record<string, KeyVal>) });
       return ok();
     }
     throw new Error(`no answer for ${cmd} ${said}`);
   };
-  /** Each defaults call's words after `defaults`. */
   const defaults = () => calls.filter((c) => c.args[3] === 'defaults').map((c) => c.args.slice(4).join(' '));
   return { run, calls, domains, defaults };
 }
 
-/** The guarded lab simulator over a fake. */
 async function labOf(fake: { run: Run }): Promise<LabSim> {
   const opened = await LabSim.open(LAB, fake.run);
   if (!opened.ok) throw new Error(opened.why);
@@ -129,11 +111,9 @@ async function labOf(fake: { run: Run }): Promise<LabSim> {
 }
 
 const stateFile = () => join(dir, 'state.json');
-/** The three domains as a state file names them, each with its backup path beside the state file. */
 const threeDomains = () => DOMAINS.map((name) => ({ name, backup: backupPathOf(stateFile(), name) }));
 const readState = () => JSON.parse(readFileSync(stateFile(), 'utf8')) as { dirty: boolean; udid: string; port: number; domains: { name: string; backup: string | null }[] };
 
-/** The window as batch-10 ran it: the backup, then the runner's exit flipping Accessibility (its `after` export). */
 async function windowRun(fake: ReturnType<typeof fakeSim>, labels = D43_LABELS): Promise<LabSim> {
   const sim = await labOf(fake);
   expect((await backup(sim, stateFile(), labels)).ok).toBe(true);
@@ -388,7 +368,6 @@ describe("restore — key by key, verified, the state cleared only then (batch-1
     const sim = await labOf(fake);
     await backup(sim, stateFile());
     fake.domains.set('com.apple.Preferences', { gone: { t: 'int', c: '2', v: '2' }, late: { t: 'int', c: '1', v: '1' } });
-    // `gone` goes on its own just before its delete, which then says batch-9's "Could not find key … not been changed."
     const r = await restore(
       sim.using(async (cmd, args, call) => {
         if (args[4] === 'delete' && args[6] === 'gone') fake.domains.set('com.apple.Preferences', { late: { t: 'int', c: '1', v: '1' } });
@@ -397,7 +376,7 @@ describe("restore — key by key, verified, the state cleared only then (batch-1
       stateFile(),
     );
     expect(r.line).toBe('D43 WDA-window restore: OK — com.apple.keyboard.preferences equal, com.apple.Preferences put back (deleted late in com.apple.Preferences; refused in com.apple.Preferences: delete gone (exit 1)), com.apple.Accessibility equal');
-    expect(fake.defaults().filter((d) => !d.startsWith('export'))).toEqual(['read com.apple.Preferences', 'delete com.apple.Preferences gone', 'delete com.apple.Preferences late']); // the backup's absent probe first
+    expect(fake.defaults().filter((d) => !d.startsWith('export'))).toEqual(['read com.apple.Preferences', 'delete com.apple.Preferences gone', 'delete com.apple.Preferences late']);
     expect(fake.domains.get('com.apple.Preferences')).toEqual({});
     expect(readState().dirty).toBe(false);
   });
@@ -423,7 +402,7 @@ describe("restore — key by key, verified, the state cleared only then (batch-1
     const r = await restore(sim, stateFile());
     expect(r.line).toContain('com.apple.Preferences NOT equal to its backup after refused in com.apple.Preferences: delete late (exit 1) — keys differ: late extra (absent before the run: its keys deleted one by one, the domain itself never deleted, and it still holds keys)');
     expect(!r.ok && r.hand).toEqual([`D43 (iOS): xcrun simctl spawn ${LAB} defaults delete com.apple.Preferences late`]);
-    expect(fake.defaults().filter((d) => !d.startsWith('export'))).toEqual(['read com.apple.Preferences', 'delete com.apple.Preferences late']); // the backup's absent probe first
+    expect(fake.defaults().filter((d) => !d.startsWith('export'))).toEqual(['read com.apple.Preferences', 'delete com.apple.Preferences late']);
   });
 
   it('a state file naming the schemeapproval domain cannot sneak a call in: refused whole, nothing run, the state kept dirty', async () => {
@@ -466,7 +445,6 @@ describe("restore — key by key, verified, the state cleared only then (batch-1
 describe("compare — a late writer after the restore", () => {
   const LATE = 'D43 (iOS, changed after the restore — a late writer): ';
   const marked = ' — the state file marked dirty again; the hand lines are in RESTORE';
-  /** backup, the runner's flip, the restore (verified: the state clean) — where batch-11 compared. */
   async function restored(fake: ReturnType<typeof fakeSim>): Promise<LabSim> {
     const sim = await windowRun(fake);
     expect((await restore(sim, stateFile())).ok).toBe(true);
@@ -509,8 +487,7 @@ describe("compare — a late writer after the restore", () => {
     expect(c.domains[2]).toMatchObject({ changes: ['AXSDidResetD22Preferences bool true → absent', `"a\\nb" absent → ${shownLong}`] });
     expect(c.line).not.toMatch(/[\n\r]/);
     expect(COMPARE_VALUE_CHARS).toBe(60);
-    writeFileSync(stateFile(), JSON.stringify({ ...readState(), dirty: false })); // the first compare marked it dirty
-    // Cut by code points: an emoji across the cut stays whole, never half a surrogate pair.
+    writeFileSync(stateFile(), JSON.stringify({ ...readState(), dirty: false }));
     const emoji = `"${'z'.repeat(COMPARE_VALUE_CHARS - 2)}😀😀"`;
     fake.domains.set(A11Y, { ...exported(A11Y, 'backup'), u: { t: 'string', c: emoji } });
     expect((await compare(sim, stateFile())).domains[2]).toMatchObject({ changes: [`u absent → string "${'z'.repeat(COMPARE_VALUE_CHARS - 2)}😀…`] });
@@ -731,7 +708,6 @@ describe("domainsWindow — the WDA window as abort.ts's dirty window (the abort
 
 describe('a domains window of another block: its own labels on every line, none says D43', () => {
   const L = domainLabels('D65');
-  // D43 as a label (a word of its own), never inside a word: a line naming a temp folder such as `…/hCD435…` says no D43.
   const noD43 = (lines: readonly string[]) => expect(lines.filter((l) => /(?<![A-Za-z0-9])D43(?![A-Za-z0-9])/.test(l))).toEqual([]);
   const LATE = 'D65 (iOS, changed after the restore — a late writer): ';
 

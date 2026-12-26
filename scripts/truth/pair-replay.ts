@@ -2,38 +2,20 @@ import { median } from '../perf/stats.js';
 import type { Judged } from './measure-reader.js';
 
 /**
- * Backlog A253, the capture pair: averi's stability wait (two equal captures, src/verify/capture.ts#STABILITY_DELAY_MS
- * apart) replayed offline over captures taken back to back through a motion (measure-pair.ts), at each pause of PAUSES.
- * Pure; ADR 0040 measured the settle's cadence the same way.
- *
- * - The pick: the first recorded capture that starts at or after the earlier one's end plus the pause. It comes up to
- *   one capture's time late, so each replayed pause stands for longer real gaps, which are told beside it, and the
- *   constant an answer supports is the long end of those (`constantOf`), never the nominal pause. 300 is replayed late
- *   too, which favours 300.
- * - The start: the wait is begun at every capture of the trial until it is at rest, not at the first alone: an assert
- *   may come at any moment of a motion.
- * - Wrong: a pair called equal whose later capture is not the screen at rest. At rest are the last capture, the ones
- *   taken measure-pair.ts#PROOF_MS later, and what comes back at the end with something else between (a caret's two
- *   phases). The whole screen is judged without its status bar, so a clock's minute is no motion; it is compared with
- *   it, as averi does.
- * - Counted by still: the unbroken captures of one picture, once a trial, however many of its starts call it still. One
- *   that outlasts every pause misleads them all alike. A shorter pause is worse by each still that NOW does not call one
- *   in the same trial (`more`), whatever else NOW is wrong about there.
- * - Informative: a trial seen moving, of a motion that is not wrong at NOW in its every trial, by screen or by region.
- *   Such a motion is still compared, and only its trials are not among those that GO asks for.
+ * averi's stability wait (src/verify/capture.ts) replayed over recorded captures. The capture picked comes up to one
+ * capture late, so an answer speaks for the real gaps (`constantOf`), not the nominal pause.
  */
 
 export const PAUSES = [0, 50, 100, 150, 200, 250, 300] as const;
-/** The pause averi has, which the others are held against. */
+/** The pause averi has. */
 export const NOW = 300;
 /** src/verify/capture.ts#STABILITY_ATTEMPTS; tests/truth/pair-replay.test.ts holds the replay to the real wait. */
 const RECAPTURES = 5;
-/** The end of a recording that has to be at rest: over a caret's whole blink, about 1 s. */
+/** In ms: over a caret's whole blink, about 1 s. */
 export const REST_MS = 1100;
-/** Informative trials the verdict needs, and the trials seen moving under which a motion is named as not met enough. */
 export const GO = { trials: 60, each: 5 } as const;
 
-/** One capture: its times from the trial's start in ms, and digests of its bytes, its pixels under the status bar and the element's region. */
+/** `body` is the screen without its status bar, so that a clock's minute is no motion. */
 export interface Frame {
   start: number;
   end: number;
@@ -44,22 +26,19 @@ export interface Frame {
 export interface PairTrial {
   motion: string;
   frames: Frame[];
-  /** Captures taken measure-pair.ts#PROOF_MS after the last frame. */
   proof: Pick<Frame, 'body' | 'region'>[];
 }
-/** What the wait compares: whole captures, or the element's region (equal captures have equal regions). */
 export type Compared = 'screen' | 'region';
 const COMPARED: readonly Compared[] = ['screen', 'region'];
 const truthOf = (f: Pick<Frame, 'body' | 'region'>, compared: Compared): string => (compared === 'screen' ? f.body : f.region);
 
-/** What the screen shows at rest; undefined when it was still moving at the recording's end. */
 export function restOf(t: PairTrial, compared: Compared): ReadonlySet<string> | undefined {
   const all = t.frames.map((f) => truthOf(f, compared));
   const from = t.frames.findIndex((f) => f.start >= (t.frames.at(-1)?.end ?? 0) - REST_MS);
   const tail = all.slice(from);
   const proof = t.proof.map((f) => truthOf(f, compared));
   if (all.length === 0 || !proof.some((p) => tail.includes(p))) return undefined;
-  /** Seen before with another between: it comes back. */
+  /** Seen before with another between, as a caret's two phases are. */
   const back = (h: string, i: number) => {
     const first = all.indexOf(h);
     return first < i && all.slice(first, i).some((x) => x !== h);
@@ -67,7 +46,6 @@ export function restOf(t: PairTrial, compared: Compared): ReadonlySet<string> | 
   return new Set([...proof, all.at(-1)!, ...tail.filter((h, i) => back(h, from + i))]);
 }
 
-/** Whether the captures met the motion; `unrested`: it outlasted them, so nothing can be judged. */
 export function seenOf(t: PairTrial): 'moved' | 'still' | 'unrested' {
   const rest = restOf(t, 'screen');
   if (rest === undefined) return 'unrested';
@@ -78,13 +56,11 @@ export interface Wait {
   /** `cut`: the recording ended first. */
   end: 'still' | 'moving' | 'cut';
   captures: number;
-  /** The capture where the picture called still began, when it is not the one at rest. */
+  /** The capture where the picture wrongly called still began. */
   wrong?: number;
-  /** From each capture's end to the next one's start. */
   gaps: number[];
 }
 
-/** averi's stability wait begun at capture `from`. */
 export function waitFrom(t: PairTrial, from: number, pause: number, compared: Compared, rest: ReadonlySet<string>): Wait {
   const gaps: number[] = [];
   let at = from;
@@ -107,23 +83,18 @@ export function waitFrom(t: PairTrial, from: number, pause: number, compared: Co
 export interface Tally {
   pause: number;
   compared: Compared;
-  /** Waits begun before the screen was at rest, and those that called it still too early. */
   starts: number;
   wrongStarts: number;
-  /** Waits that gave up: averi's "the screen did not settle". */
   gaveUp: number;
   cut: number;
-  /** By motion: the wrong stills, those of them that NOW does not have in the same trial, and the trials with one. */
   wrong: Record<string, number>;
   more: Record<string, number>;
   wrongTrials: Record<string, number>;
-  /** The real gaps picked: their median and the one 90 % lie under. */
   gap: { median: number; p90: number };
 }
 
 const sum = (ns: Iterable<number>): number => [...ns].reduce((a, b) => a + b, 0);
 
-/** Every pause over the trials seen moving. */
 export function tallies(trials: readonly PairTrial[]): Tally[] {
   const moved = trials.filter((t) => seenOf(t) === 'moved');
   return COMPARED.flatMap((compared) =>
@@ -156,10 +127,7 @@ export function tallies(trials: readonly PairTrial[]): Tally[] {
   );
 }
 
-/**
- * The shortest pause with no wrong still that NOW does not have, of any motion, by screen and by region, nor has any
- * pause between: one lucky pause is no answer.
- */
+/** No longer pause may fail either: one lucky pause is no answer. */
 export function shortestOf(all: readonly Tally[]): number {
   const fine = (pause: number) => all.filter((t) => t.pause === pause).every((t) => sum(Object.values(t.more)) === 0);
   let shortest = NOW as number;
@@ -170,23 +138,19 @@ export function shortestOf(all: readonly Tally[]): number {
   return shortest;
 }
 
-/** The pause that answer speaks for: 90 % of the real gaps behind it were no longer. */
 export const constantOf = (all: readonly Tally[], pause: number): number => Math.ceil(Math.max(...all.filter((t) => t.pause === pause).map((t) => t.gap.p90)) / 10) * 10;
 
 const movedOf = (trials: readonly PairTrial[]) => trials.filter((t) => seenOf(t) === 'moved');
 
-/** The motions wrong at NOW in every trial, by screen or by region. */
 const dumbOf = (moved: readonly PairTrial[], all: readonly Tally[]): string[] =>
   [...new Set(moved.map((t) => t.motion))].filter((m) => all.some((t) => t.pause === NOW && t.wrongTrials[m] === moved.filter((x) => x.motion === m).length));
 
-/** The trials that can tell a shorter pause from NOW (this file's header). */
 export function informativeOf(trials: readonly PairTrial[], all: readonly Tally[]): PairTrial[] {
   const moved = movedOf(trials);
   const dumb = dumbOf(moved, all);
   return moved.filter((t) => !dumb.includes(t.motion));
 }
 
-/** The verdict, and in `why` each pause's numbers; `thin` names the motions not met enough, whose few trials are judged too. */
 export function judgePair(trials: readonly PairTrial[], thin: readonly string[]): Judged & { tallies: Tally[] } {
   const moved = movedOf(trials);
   const all = tallies(trials);

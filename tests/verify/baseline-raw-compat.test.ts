@@ -13,11 +13,7 @@ import { resetSleeps } from '../helpers/sleep-recorder.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-/**
- * D19: a baseline stored before D19 is the DEVICE's PNG (`screencap -p`); after it, Android's frame is
- * the raw capture. The screenshot assert must compare the two equal — by pixels, threshold 0 — and a baseline it
- * creates from a raw capture (averi's own PNG) must hold the same pixels. One real pair from the lab AVD.
- */
+/** One real pair from the lab AVD: the device's own PNG and the raw capture of the same screen. */
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/screencap/', import.meta.url));
 const DEVICE_PNG = readFileSync(`${FIXTURES}android-lab-bands-api33.png`);
@@ -34,7 +30,6 @@ describe('a device-PNG baseline against a raw capture (D19)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  /** A fake whose captures are the raw frame; `captures` counts them, `fake.screenshots` the PNG path's. */
   function rawDevice(): { fake: FakeAdapter; captures: () => number } {
     const fake = new FakeAdapter({ s: node({ role: 'container' }) }, 's');
     let n = 0;

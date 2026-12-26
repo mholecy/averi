@@ -53,34 +53,20 @@ import {
   type PreferredRead,
 } from '../../../scripts/truth/chooser-readers.js';
 
-// scripts/truth/batch/lab-chooser.ts, the pure module: the preferred-activities read over API 33's real dumps (batch-9's
-// whole `dumpsys package`, batch-10's `preferred` block), --check's exit, safeTap over T4's committed resolver trees
-// (tests/fixtures/uiautomator-lab-resolver*.xml, batch-10's, batch-11's and batch-13's captures) parsed by src's own parser, the
-// tri-state reads (batch-9's role holder and clipboard), the handler count and the install read. The calls around them,
-// through a recording fake emulator, are tests/truth/batch/lab-emu.test.ts.
-
 const BATCH = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
 const T4 = join(import.meta.dirname, '..', '..', 'fixtures');
 const fixture = (name: string): string => readFileSync(join(BATCH, name), 'utf8');
 const resolverXml = (selected = false): string => readFileSync(join(T4, `uiautomator-lab-resolver${selected ? '-selected' : ''}.xml`), 'utf8');
-/** batch-13 rerun 1's real resolver_list_with_default trees (D55d), one per link. */
 const withDefaultXml = (link: 'shared' | 'pair'): string => readFileSync(join(T4, `uiautomator-lab-resolver-with-default-${link}.xml`), 'utf8');
 
 const ok = (out = '', err = ''): CallResult => ({ code: 0, timedOut: false, signal: null, out, err });
 const exit = (code: number, out = '', err = ''): CallResult => ({ code, timedOut: false, signal: null, out, err });
 const timedOut: CallResult = { code: TIMED_OUT, timedOut: true, signal: 'SIGKILL', out: '', err: '' };
 
-/** batch-9's whole `dumpsys package` (printed for `preferred-activities` on API 33), trimmed. */
 const WHOLE = fixture('dumpsys-package-api33-b9-whole-trimmed.txt');
-/** batch-10's `dumpsys package preferred`: the block alone, Gmail's mailto defaults in it, no lab entry. */
 const BLOCK = fixture('dumpsys-package-preferred-api33-b10.txt');
 
-/**
- * A lab entry in the block, in the dump's own shape (Gmail's entries above it): no dump with one was kept in the
- * sources (batch-11's and batch-12's records are not among them), so its words are batch-12's analysis's,
- * `dev.averi.lab/.Twin mMatch=0x300000 mAlways=false` for `shared`, laid out as the block lays out every entry.
- * `flag`: the mMatch line's mAlways, or none at all.
- */
+/** Laid out by hand in the dump's shape: no captured dump holds a lab entry. */
 const labEntry = (flag: 'true' | 'false' | 'none', component = 'dev.averi.lab/.Twin', authority = 'shared', scheme = 'averilab'): string =>
   [
     `      ${scheme}:`,
@@ -95,7 +81,6 @@ const labEntry = (flag: 'true' | 'false' | 'none', component = 'dev.averi.lab/.T
     `          Scheme: "${scheme}"`,
     `          Authority: "${authority}": -1`,
   ].join('\n');
-/** The block with `entries` first under its `Schemes:`. */
 const withEntries = (...entries: string[]): string => BLOCK.replace('  Schemes:\n', `  Schemes:\n${entries.join('\n')}\n`);
 const readOf = (dump: string): PreferredRead => preferredOf(ok(dump));
 
@@ -114,7 +99,6 @@ describe("preferredOf — only the `Preferred Activities User N:` block", () => 
     const head = WHOLE.slice(0, WHOLE.indexOf('Preferred Activities User 0:'));
     expect(readOf(head)).toEqual({ state: 'unread', why: 'no `Preferred Activities User N:` block in the dump' });
     expect(readOf('')).toEqual({ state: 'unread', why: 'no `Preferred Activities User N:` block in the dump' });
-    // The header indented, or with words after it, is no block header.
     expect(readOf(BLOCK.replace('Preferred Activities User 0:', ' Preferred Activities User 0:')).state).toBe('unread');
     expect(readOf(BLOCK.replace('Preferred Activities User 0:', 'Preferred Activities User 0: x')).state).toBe('unread');
   });
@@ -160,14 +144,12 @@ describe("preferredOf — only the `Preferred Activities User N:` block", () => 
     expect(unflaggedOf(p)).toHaveLength(1);
     expect(checkExit(launcher, p, [])).toBe(3);
     expect(checkLine(launcher, p, [])).toMatch(/^D55 check: ERROR — chooser no; preferred read \(1 user\); lab entries 1 \(defaults 0, last-chosen 0, no mAlways 1\); first: /);
-    // A default beside it is still a default.
     expect(checkExit(launcher, readOf(withEntries(labEntry('none'), labEntry('true'))), [])).toBe(1);
   });
 
   it("a lab entry by its component (another scheme) or by its scheme (another app's activity); mAlways read from the entry's first line after it only", () => {
     const https = labEntry('true', 'dev.averi.lab/.MainActivity', 'example.com', 'https');
     const other = labEntry('false', 'com.other.app/.Open');
-    // The flag on a later line (a Selected-from component's text) is no mAlways of this entry.
     const late = labEntry('none').replace('            dev.averi.lab/.Twin', '            mAlways=false');
     const p = readOf(withEntries(https, other, late));
     if (p.state !== 'read') throw new Error('unread');
@@ -218,7 +200,6 @@ describe('focusOf — the chooser in front by the harness\'s own reader of the f
     const resolverWindow = '  mCurrentFocus=Window{db0395f u0 android/com.android.internal.app.ResolverActivity}\n';
     expect(focusOf(ok(resolverWindow))).toEqual({ state: 'unread', why: 'the focus read holds no mFocusedApp= line' });
     expect(focusOf(ok('  mCurrentFocus=null\n')).state).toBe('unread');
-    // Fail closed: an mFocusedApp= line the reader cannot parse is unread with its own reason; only `null` reads none.
     const garbled = { state: 'unread', why: 'the focus read\'s mFocusedApp= line names no activity the reader can parse' };
     expect(focusOf(ok('  mFocusedApp=ActivityRecord{zz u0 NotAComponent}\n'))).toEqual(garbled);
     expect(focusOf(ok('  mFocusedApp=Token{1 something new}\n'))).toEqual(garbled);
@@ -228,12 +209,9 @@ describe('focusOf — the chooser in front by the harness\'s own reader of the f
     const twoDisplays = '  mFocusedApp=ActivityRecord{1 u0 dev.averi.lab/.MainActivity} t1}\n  mFocusedApp=ActivityRecord{2 u0 android/com.android.internal.app.ResolverActivity} t2}\n';
     expect(focusOf(ok(twoDisplays)).state).toBe('unread');
     expect(checkExit(focusOf(ok(twoDisplays)), readOf(BLOCK), [])).toBe(CHECK_EXIT.unproven);
-    // The chooser's activity under a window still null (batch-10: the window follows once drawn): the chooser.
     expect(focusOf(ok(fixture('../dumpsys-window-focus-api33-b10-chooser-window-null.txt')))).toEqual({ state: 'read', chooser: 'android/com.android.internal.app.ResolverActivity' });
-    // An app's activity under the chooser's window (a chooser on its way out): no chooser.
     const outgoing = '  mCurrentFocus=Window{db0395f u0 android/com.android.internal.app.ResolverActivity}\n  mFocusedApp=ActivityRecord{c72a554 u0 dev.averi.lab/.MainActivity} t1620}\n';
     expect(focusOf(ok(outgoing))).toEqual({ state: 'read', chooser: undefined });
-    // API 36's record, ended by the space before its task; the IntentResolver module's chooser; an app's own ResolverActivity is none.
     const api36 = (c: string) => ok(`  mFocusedApp=ActivityRecord{1a2b u0 ${c} t7}\n`);
     expect(focusOf(api36('com.android.intentresolver/.ChooserActivity'))).toEqual({ state: 'read', chooser: 'com.android.intentresolver/.ChooserActivity' });
     expect(focusOf(api36('com.example/.ResolverActivity'))).toEqual({ state: 'read', chooser: undefined });
@@ -258,11 +236,9 @@ describe('the harness\'s focus reader (chooser-readers.ts: live-chooser.ts\'s an
     expect(focusedChooserOf('  mFocusedApp=null\n')).toEqual({ state: 'read', chooser: undefined });
     expect(focusedChooserOf('  mFocusedApp=null \r\n')).toEqual({ state: 'read', chooser: undefined });
     expect(focusedChooserOf('  mCurrentFocus=null\n')).toEqual({ state: 'unread', why: 'the focus read holds no mFocusedApp= line' });
-    // Two displays' lines (or one line twice): which display the link went to is not this reader's to guess.
     const two = { state: 'unread', why: 'the focus read holds 2 mFocusedApp= lines, not one (one display\'s expected)' };
     expect(focusedChooserOf(`  Display: mDisplayId=0\n${launcher}\n  Display: mDisplayId=2\n${resolver}\n`)).toEqual(two);
     expect(focusedChooserOf(`${resolver}\n${resolver}\n`)).toEqual(two);
-    // An unparsable line beside a null one: two lines, unread — never read as the null's "no chooser".
     expect(focusedChooserOf('  mFocusedApp=Token{1 something new}\n  mFocusedApp=null\n')).toEqual(two);
     const garbled = { state: 'unread', why: "the focus read's mFocusedApp= line names no activity the reader can parse" };
     expect(focusedChooserOf('  mFocusedApp=Token{1 something new}\n')).toEqual(garbled);
@@ -317,7 +293,6 @@ describe('checkExit — --check\'s exits', () => {
 
   it("checkLine: OK for 0 and 5, WARN for 6, FAIL for a default, ERROR for 3 and 4; the reads and the first lab entry said", () => {
     expect(checkLine(launcher, clean, [])).toBe('D55 check: OK — chooser no; preferred read (1 user); lab entries 0 (defaults 0, last-chosen 0)');
-    // The first entry's text, cut at 200 characters with `…`.
     const text = lastChosen.state === 'read' ? lastChosen.lab[0].text : '';
     expect(text.length).toBeGreaterThan(200);
     expect(checkLine(launcher, lastChosen, [SHARED_TWIN])).toBe(
@@ -334,7 +309,6 @@ describe('checkExit — --check\'s exits', () => {
 });
 
 describe('safeTap — the one point to tap, never "Always", over T4\'s resolver trees', () => {
-  /** safeTap's refusal off the chooser's fresh sheet: a synthetic with_default header and batch-13's real trees alike. */
   const notFresh = { ok: false, refusal: 'no-sheet', why: "the tree is not the chooser's fresh sheet (android-chooser.ts#chooserSheet reads none)" };
   const tree = (xml = resolverXml()): Dump => {
     const t = treeOf(xml);
@@ -379,13 +353,10 @@ describe('safeTap — the one point to tap, never "Always", over T4\'s resolver 
   });
 
   it('a point inside an "Always" node, or a target overlapping one, is refused — by its id (a localized label) or its text alone', () => {
-    // button_always grown over "Just once"'s centre, its label localized: refused by the id.
     const grown = resolverXml(true).replace('text="Always"', 'text="Immer"').replace('bounds="[842,1983][1030,2132]"', 'bounds="[700,1983][1030,2132]"');
     expect(safeTap(tree(grown), 'once')).toEqual({ ok: false, refusal: 'always', why: 'the point (723, 2058) is inside "Always" (button_always "Immer")' });
-    // grown only to overlap "Just once"'s right part, not its centre.
     const overlap = resolverXml(true).replace('bounds="[842,1983][1030,2132]"', 'bounds="[800,1983][1030,2132]"');
     expect(safeTap(tree(overlap), 'once')).toEqual({ ok: false, refusal: 'always', why: 'button_once ("Just once") overlaps "Always" (button_always "Always")' });
-    // a node with no such id whose text says "always" (any case), laid over row 2.
     const byText = resolverXml().replace(
       '<node index="3" text="" resource-id="android:id/button_bar_container"',
       '<node index="9" text="Always open" resource-id="android:id/other" class="android.widget.Button" package="android" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1850][1080,1900]" /><node index="3" text="" resource-id="android:id/button_bar_container"',
@@ -399,7 +370,6 @@ describe('safeTap — the one point to tap, never "Always", over T4\'s resolver 
     expect(isAlways(a('button_always'))).toBe(true);
     expect(isAlways(a('', ' ALWAYS '))).toBe(true);
     expect(isAlways(a('', 'Open always'))).toBe(true);
-    // src's label is content-desc before text: a text "Always" behind a content-desc is still "Always".
     expect(isAlways(a('', 'Always', 'Open'))).toBe(true);
     expect(isAlways(a('', 'Open', 'always'))).toBe(true);
     expect(isAlways(a('android:id/button_once', 'Just once'))).toBe(false);
@@ -412,7 +382,6 @@ describe('safeTap — the one point to tap, never "Always", over T4\'s resolver 
 
   it("a point given outside the target, or more than 2 px off its centre, is refused", () => {
     expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1700 })).toEqual({ ok: false, refusal: 'outside', why: 'the point (540, 1700) is outside row 2 ("AveriLab", "AveriLab twin") [0,1804 1080x154]' });
-    // The rect's far edge is the next node's: outside (half-open).
     expect(safeTap(tree(), { row: 2 }, { x: 540, y: 1958 })).toMatchObject({ ok: false, refusal: 'outside' });
     expect(safeTap(tree(), { row: 2 }, { x: 1080, y: 1881 })).toMatchObject({ ok: false, refusal: 'outside' });
     expect(safeTap(tree(), { row: 2 }, { x: -1, y: 1881 })).toMatchObject({ ok: false, refusal: 'outside' });
@@ -429,15 +398,12 @@ describe('safeTap — the one point to tap, never "Always", over T4\'s resolver 
       '<node index="9" text="" resource-id="android:id/scrim" class="android.view.View" package="android" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,1700][1080,1900]" /><node index="3" text="" resource-id="android:id/button_bar_container"',
     );
     expect(safeTap(tree(scrim), { row: 2 })).toEqual({ ok: false, refusal: 'other-node', why: 'the point (540, 1881) lands on scrim, not row 2 ("AveriLab", "AveriLab twin")' });
-    // A node inside the target there is the target's (its labels' box widened under the point), and the list above it
-    // takes the click: both fine.
     const inside = resolverXml().replace('bounds="[132,1825][431,1937]"', 'bounds="[132,1825][1000,1937]"');
     expect(safeTap(tree(inside), { row: 2 }, { x: 540, y: 1881 })).toMatchObject({ ok: true });
     expect(safeTap(tree(), { row: 'AveriLab twin' }, { x: 541, y: 1882 })).toMatchObject({ ok: true });
   });
 
   it("no tap off the chooser's fresh sheet as src reads it (chooserSheet): AOSP's with_default header, or no chooser at all", () => {
-    // resolver_list_with_default's header: the last-chosen app's icon above the list (android-chooser.ts#chooserSheet).
     const withDefault = resolverXml(true).replace(
       '<node index="0" text="Open with" resource-id="android:id/title"',
       '<node index="9" text="" resource-id="android:id/icon" class="android.widget.ImageView" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[22,1480][110,1568]" /><node index="0" text="Open with" resource-id="android:id/title"',
@@ -446,8 +412,6 @@ describe('safeTap — the one point to tap, never "Always", over T4\'s resolver 
     expect(safeTap(tree(withDefault), { row: 2 })).toEqual(notFresh);
   });
 
-  // D55d: batch-13 rerun 1's live verdicts, 8/8 — on each real with_default tree, row 1 and "Just once" are refused as
-  // no sheet, no tap sent (a target the tree lacks is no-target first: only the targets it holds are pinned here).
   it.each(['shared', 'pair'] as const)("D55d: the real with_default tree of averilab://%s/open (batch-13 rerun 1): row 1 and \"Just once\" refused, no-sheet", (link) => {
     expect(safeTap(tree(withDefaultXml(link)), { row: 1 })).toEqual(notFresh);
     expect(safeTap(tree(withDefaultXml(link)), 'once')).toEqual(notFresh);
@@ -485,7 +449,6 @@ describe('shellReadOf / compareReads — a read that "succeeds" but cannot be co
     expect(shellReadOf(timedOut)).toEqual({ state: 'unread', why: `past its bound (exit ${TIMED_OUT})` });
     expect(shellReadOf(ok('com.android.chrome\r\n'))).toEqual({ state: 'read', text: 'com.android.chrome' });
     expect(shellReadOf(ok(''))).toEqual({ state: 'read', text: '' });
-    // The words inside a line, not at its start, are an answer like any other.
     expect(shellReadOf(ok('x Unknown command: y'))).toEqual({ state: 'read', text: 'x Unknown command: y' });
   });
 
@@ -565,7 +528,7 @@ describe('sanitizeFixture — no device path or serial in a fixture', () => {
     expect(sanitizeFixture('x /sdcard/a /sdcard/b emulator-5556 /data/app', 'emulator-5556')).toEqual({ ok: false, hits: ['/data/', '/sdcard', 'emulator-', 'emulator-5556'] });
     expect(sanitizeFixture('LAB-1 here', 'LAB-1')).toEqual({ ok: false, hits: ['LAB-1'] });
     expect(sanitizeFixture('plain', '')).toEqual({ ok: true, hits: [] });
-    // Built from parts, as the hygiene test builds its own: no committed file here may hold a host path whole.
+    // Built from parts: path hygiene refuses a whole host path in a committed file.
     const slash = '/';
     for (const p of ['/storage/', `${slash}Users${slash}`, '/private/', `${slash}tmp${slash}`]) expect(sanitizeFixture(`a ${p}b`, 'SERIAL-X').hits).toEqual([p]);
   });
@@ -597,7 +560,6 @@ describe('the hand lines — each names the exact step and its commands, every w
     expect(stateFileHand(B, 's.json', 'unreadable', 'node probe.ts --state s.json')).toBe(
       "D55 (Android): no reinstall was done: the probe's state file s.json was not marked dirty (unreadable); run node probe.ts --state s.json first, then clear the default by hand: adb -s LAB-1 uninstall dev.averi.lab && adb -s LAB-1 install 'lab dir/installed.apk'",
     );
-    // A21: a host path is quoted by shell.ts, the batches' one host-shell quoter — `=` plain (adb-shell.ts quotes it).
     expect(stateFileHand(B, 'k=v/s.json', 'missing')).toContain("the probe's state file k=v/s.json was not marked dirty");
     expect(cellsHand(B, 'a=b/cells.json', 'x')).toContain('assets/cells.json must equal a=b/cells.json; if not');
     expect(checkHand("it's")).toBe(
@@ -791,13 +753,11 @@ describe('safeTap fails closed', () => {
 
   it("\"Always\" by src's identifier too, and a dump whose tag ids disagree with src's tree is no tree", () => {
     const t = tree(resolverXml(true));
-    // A tag read wrong (its id lost) is still "Always" by src's own identifier.
     const lost: Dump = { root: t.root, attrs: (n) => ({ ...t.attrs(n), resourceId: n.identifier === 'button_always' ? undefined : t.attrs(n).resourceId }) };
     const grown = tree(resolverXml(true).replace('text="Always"', 'text="Immer"').replace('bounds="[842,1983][1030,2132]"', 'bounds="[700,1983][1030,2132]"'));
     const lostGrown: Dump = { root: grown.root, attrs: (n) => ({ ...grown.attrs(n), resourceId: n.identifier === 'button_always' ? '' : grown.attrs(n).resourceId }) };
     expect(safeTap(lostGrown, 'once')).toMatchObject({ ok: false, refusal: 'always' });
     expect(safeTap(lost, 'once')).toMatchObject({ ok: true });
-    // A tag read wrong (a single-quoted value holding the words `resource-id="…"`): its id is not src's, refused.
     const shifted = resolverXml().replace('<node index="0" text="" resource-id="" class="android.widget.FrameLayout"', '<node index="0" hint=\' resource-id="x:id/ghost"\' text="" resource-id="" class="android.widget.FrameLayout"');
     expect(treeOf(shifted)).toMatchObject({ why: expect.stringMatching(/^the dump's tags and src's tree disagree at node \d+: tag resource-id "x:id\/ghost", tree identifier null$/) });
   });
@@ -826,7 +786,7 @@ describe("T20a: what moved to ../chooser-readers.ts is still lab-chooser.ts's to
       expect(batch, name).toHaveProperty(name);
       expect((batch as Record<string, unknown>)[name], name).toBe(leaf[name]);
     }
-    // The types too, re-exported: this file does not compile without them.
+    // Compile-time check of the re-exported types.
     const typed: { entry?: MovedLabEntry; read?: MovedPreferredRead; base?: MovedHandBase } = {};
     expect(typed).toEqual({});
   });

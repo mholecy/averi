@@ -4,29 +4,14 @@ import { REPOSITORY_URL } from '../../src/mcp/tools.js';
 import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js';
 
 /**
- * What every agent session pays before its first call: the server's `instructions` (initialize) plus the whole
- * `tools/list` result, as JSON. Bytes are UTF-8 (an em dash is three); tokens are roughly bytes / 4.
- *
- * The rule (ADR 0049): this number is not raised. A description, or a schema's words, grows only by trimming another
- * clause or by moving detail to skill/references/tools.md — what an agent needs only once a reply has told it something
- * went wrong, edge-case wording, per-platform mechanics — while each description keeps what an agent needs to choose
- * the tool and call it right the first time, and the rules tests/mcp/tool-descriptions.test.ts pins. The room left
- * under this number, about 3 % when it was set, is for a change in flight, not a target to fill. A trim that leaves
- * more than HEADROOM_MAX of it fails until this number comes down with it, so room freed is not room to spend later.
- *
- * The arguments no schema describes — launch_app.clearState, terminate_app.appId, open_deep_link.url, swipe's
- * coordinates, type_text.text, press_key.key — stay undescribed and unlisted: their tools' descriptions and names say
- * them.
+ * UTF-8 bytes. This number is not raised: a description grows only by trimming another clause or moving detail to
+ * skill/references/tools.md (ADR 0049).
  */
 const BUDGET_BYTES = 30_045;
 
-/** The most room a trim may leave under BUDGET_BYTES before the number must come down: 5 %. */
 const HEADROOM_MAX = 0.05;
 
-/**
- * Claude Code cuts an MCP server's instructions and each tool description past CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH
- * characters, 4096 by default: the tail of a longer one — where a rule may sit — never reaches the agent.
- */
+/** Claude Code cuts an MCP server's instructions and each tool description at 4096 characters by default. */
 const CLIENT_CUT_CHARS = 4096;
 
 let listed: { instructions: string; tools: ListToolsResult };

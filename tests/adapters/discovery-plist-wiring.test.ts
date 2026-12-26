@@ -1,13 +1,7 @@
 import { homedir } from 'node:os';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * The production wiring of D22's proof, which discovery.test.ts's injected
- * reader cannot see: the real reader's path under the real home directory,
- * and which discovery reads it. node:fs/promises is mocked, so no host file
- * is read; and the real exec is one that throws, so a proof that fails to
- * short-circuit cannot spawn simctl on the host.
- */
+/** The real exec throws here, so a proof that fails to short-circuit cannot spawn simctl on the host. */
 const readFile = vi.hoisted(() => vi.fn());
 vi.mock('node:fs/promises', () => ({ readFile }));
 vi.mock('../../src/adapters/exec.js', () => ({
@@ -33,7 +27,7 @@ const BOOTED = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 describe('the server\'s proof reads the default device set under the home directory', () => {
-  // A block body: a hook that returns a function has it called as its teardown, and mockReset returns the mock.
+  // A block body: a returned function would run as the hook's teardown, and mockReset returns the mock.
   beforeEach(() => {
     readFile.mockReset();
   });

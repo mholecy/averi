@@ -6,14 +6,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endChildren } from './proc-cleanup.js';
 
-// Each test carries its own timeout too; the hooks get theirs here (teardownTimeout is vitest's global default).
 vi.setConfig({ testTimeout: 15_000, hookTimeout: 10_000 });
 
-// scripts/truth/batch/abort.ts on the real process seam, with real signals: the interrupt scenarios (a process
-// group sent SIGINT, a second SIGINT, a fatal error inside a window) as vitest tests. The child is
-// tests/fixtures/batch/abort-child.ts, started in a process group of its own as a terminal's foreground job is; a
-// Ctrl-C is SIGINT to that whole group. Pids and markers go through files in a temp dir (the sandbox blocks ps and
-// pgrep). Every wait is bounded, and every child's group is killed in afterEach, whatever the test did.
+// Starts real processes, which the mutation run (scripts/mutation/scope.json) must not: keep it out of abort.test.ts.
+// Pids go through files because the sandbox blocks ps and pgrep.
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'batch', 'abort-child.ts');
@@ -53,7 +49,6 @@ interface Run {
   stderr: () => string;
 }
 
-/** Start the fixture in a process group of its own (a terminal's foreground job). */
 function start(scenario: string): Run {
   const c = spawn(process.execPath, ['--import', 'tsx', FIXTURE, dir, scenario], { cwd: ROOT, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   child = c;
@@ -65,7 +60,6 @@ function start(scenario: string): Run {
   return { child: c, exit, stdout: () => out, stderr: () => err };
 }
 
-/** The exit, or a throw after `ms`: a hung child fails the test, never the suite (afterEach kills it). */
 async function exited(run: Run, ms = 8000) {
   const late = sleep(ms).then(() => 'late' as const);
   const r = await Promise.race([run.exit, late]);
@@ -73,7 +67,6 @@ async function exited(run: Run, ms = 8000) {
   return r;
 }
 
-/** A Ctrl-C at the terminal: the signal to the child's whole group. */
 const ctrlC = (run: Run, signal: NodeJS.Signals = 'SIGINT') => process.kill(-(run.child.pid ?? 0), signal);
 
 async function ready(run: Run): Promise<number[]> {
@@ -191,7 +184,6 @@ describe('the terminal gone or paused does not stop a restore (batch-11: the tee
     const out = text('batch-t.out');
     expect(out).toMatch(/NOTE the terminal is gone \(closed\)/);
     expect(out).toContain('======== SUMMARY end (run 1, INTERRUPTED)');
-    // The EPIPE is no error of the run: not an uncaught error (which would abort a run still going), not an ERROR line.
     expect(out).not.toMatch(/uncaught error|EPIPE/);
   }, 15_000);
 
@@ -202,7 +194,6 @@ describe('the terminal gone or paused does not stop a restore (batch-11: the tee
     expect(await until(() => existsSync(at('summary.txt')) && text('summary.txt').includes('SUMMARY end'))).toBe(true);
     expect(existsSync(at('E5.done'))).toBe(true);
     expect(text('batch-t.out')).toContain('E5 cleanup: OK');
-    // Still blocked in the terminal write: it has not exited; the afterEach kills its group.
     expect(await Promise.race([run.exit.then(() => 'exited'), sleep(300).then(() => 'blocked')])).toBe('blocked');
   }, 15_000);
 });

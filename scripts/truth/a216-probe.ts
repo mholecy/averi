@@ -20,41 +20,17 @@ import { LSOF_ARGV, portOf, wdaKillPatterns } from './batch/lab-lines.js';
 import { nodeProcess } from './batch/proc.js';
 import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT, pause, simulatorsOf } from './lab-device.js';
 
-/**
- * The device batch for backlog rows A216, A218 and A214 on the lab simulator (scripts/truth/lab-device.ts's guard: an
- * `averi-lab …` simulator only), run by the owner outside the agent's sandbox. Every phase writes JSON under `--out`
- * and a line to its summary.txt:
- *
- * - A214: a throwaway simulator created and never booted, `simctl appinfo` on it (stderr and exit code verbatim, and
- *   the line src/adapters/exec.ts#ExecError.causeFirst makes of it), then deleted and proven gone; appinfo of a bundle
- *   the lab simulator does not hold, for comparison. The lab simulator is never shut down.
- * - A216: starts of src/adapters/wda.ts#WdaServer (each opens its session) interleaved with starts of
- *   src/adapters/wda-runner.ts#WdaRunner alone (no `POST /session`, as before A191): their times, `/source`,
- *   `/wda/activeAppInfo` and `/status` read on each, every answer's session id, refusals and session-open failures
- *   counted; the live answers recorded; the keyboard band on a fresh start with nothing typed (form-keyboard focuses
- *   its field itself); non-ASCII typing after a read that restarted WebDriverAgent; live.ts's k1/k2 and dismissal
- *   cases on WDA.
- * - A218: drags with their touch-down at several heights near the home indicator, by idb (`idb ui swipe`, averi's
- *   stroke) and by WebDriverAgent (W3C actions), each from a fresh launch of the lab's `open` cell; after each, the
- *   app in front (`/wda/activeAppInfo`) and whether the app saw the touch begin (the lab's `touch` events).
- *
- * The simulator's three keyboard and accessibility domains are backed up before the first change and put back after
- * (scripts/truth/batch/ios-domains.ts), the lab's WebDriverAgent ended and port 8120 proven free; `--putback` does only
- * that, from the state file a killed run left. Exit 0 when every phase ran and everything was put back, else 1.
- *
- *   node --import tsx scripts/truth/a216-probe.ts --udid <lab simulator> --out <dir> [--putback]
- */
+/** A killed run leaves the simulator's settings changed: `--putback` restores them from its state file. */
 
 const { values } = parseArgs({ options: { udid: { type: 'string' }, out: { type: 'string' }, putback: { type: 'boolean' } } });
 const LAB = LAB_APP.native.bundle;
-/** Past this the phases left are skipped and the run goes to the put-back (the owner's bound is about 20 minutes). */
 const DEADLINE_MS = 17 * 60_000;
 const STARTS_EACH = 3;
 const SOURCE_READS = 5;
 const ACTIVE_READS = 3;
-/** The heights a drag touches down at (402x874: the home indicator's zone starts at 840, ADR 0010's A201 amendment). */
+/** On a 402x874 screen, where the home indicator's zone starts at 840 (docs/adr/0010). */
 const ZONE_YS = [820, 830, 836, 840, 845, 860] as const;
-/** After a drag, before the app in front is read: SpringBoard's home animation. */
+/** SpringBoard's home animation. */
 const SETTLE_MS = 1500;
 const LIVE_SECS = 300;
 
@@ -73,11 +49,9 @@ const t0 = monotonicNow();
 const since = (): number => monotonicNow() - t0;
 let phase = 'setup';
 const fetchLog: Logged[] = [];
-/** The raw text of the last answer per route, for the fixtures. */
 const lastText = new Map<string, string>();
 let spawns = 0;
 
-/** fetch with each request logged: its route, time, status and the session id its body carries. */
 const loggedFetch: FetchFn = async (url, init) => {
   const route = new URL(url).pathname + new URL(url).search;
   const entry: Logged = { phase, at: since(), method: init?.method ?? 'GET', route, ms: 0 };
@@ -111,7 +85,6 @@ const countedSpawn: SpawnFn = (cmd, args, opts) => {
   return nodeSpawn(cmd, args, opts);
 };
 
-/** What the WdaServer calls of this run threw, classified (A216's counts). */
 const thrown: { phase: string; what: string; kind: 'refusal' | 'session-open' | 'other' }[] = [];
 function classify(e: unknown): void {
   const what = errorMessage(e);
@@ -119,7 +92,6 @@ function classify(e: unknown): void {
   thrown.push({ phase, what: what.slice(0, 600), kind });
 }
 
-/** console.error lines while the run lasts (WdaServer's restart line among them). */
 const stderrLines: { phase: string; at: number; line: string }[] = [];
 const origError = console.error.bind(console);
 console.error = (...a: unknown[]) => {
@@ -154,7 +126,6 @@ const stats = (xs: number[]): { n: number; min: number; median: number; max: num
 const newServer = (udid: string): WdaServer =>
   new WdaServer({ udid, port: LAB_WDA_PORT, derivedDataPath: LAB_WDA_DERIVED_DATA, fetchFn: loggedFetch, spawnFn: countedSpawn });
 
-/** The lab WebDriverAgent's newest xctestrun, as WdaServer finds it; undefined when it was never built. */
 function labXctestrun(): string | undefined {
   const products = join(LAB_WDA_DERIVED_DATA, 'Build', 'Products');
   if (!existsSync(products)) return undefined;
@@ -165,14 +136,11 @@ function labXctestrun(): string | undefined {
 
 const portRead = async (run: Run) => portOf(await run('lsof', LSOF_ARGV, { secs: 10 }));
 
-/** The lab's WebDriverAgent ended and port 8120 read free, or why not. */
 async function endWda(run: Run, udid: string): Promise<string | undefined> {
   const k = await killLabWda({ run, udid, wait: pause });
   if (k.port.state !== 'free') return `port ${LAB_WDA_PORT} not free: ${JSON.stringify(k.port)} ${k.whys.join('; ')}`;
   return undefined;
 }
-
-// ------------------------------------------------------------------------------------------------ A214
 
 async function a214(run: Run, udid: string, out: string): Promise<boolean> {
   phase = 'a214';
@@ -202,14 +170,12 @@ async function a214(run: Run, udid: string, out: string): Promise<boolean> {
       }
     }
     result.raw = raw;
-    // What averi's own call (src/adapters/ios.ts#IosAdapter's appinfo: xcode-env.ts#simctl, 10 s) throws and says.
     try {
       await averiSimctl(averiExec, ['appinfo', thr, LAB], 10_000);
       result.averi = { threw: false };
     } catch (e) {
       result.averi = e instanceof ExecError ? { threw: true, message: e.message, causeFirst: e.causeFirst(), timedOut: e.timedOut } : { threw: true, message: errorMessage(e) };
     }
-    // A bundle the booted lab simulator does not hold: read only.
     const s = performance.now();
     const missing = await run('xcrun', ['simctl', 'appinfo', udid, 'dev.averi.not-installed'], { secs: 30 });
     result.bootedMissingBundle = { code: missing.code, ms: Math.round(performance.now() - s), stdout: missing.out, stderr: missing.err };
@@ -224,8 +190,6 @@ async function a214(run: Run, udid: string, out: string): Promise<boolean> {
   return (result.deleted as { gone: boolean }).gone;
 }
 
-// ------------------------------------------------------------------------------------------------ A216
-
 interface StartRecord {
   kind: 'a191' | 'pre-a191';
   startMs: number;
@@ -239,7 +203,6 @@ interface StartRecord {
   error?: string;
 }
 
-/** One A191 start (WdaServer: up, then `POST /session`), the lab on `open`, its reads timed. */
 async function a191Start(udid: string, lab: IosLab, out: string, record: boolean): Promise<StartRecord> {
   const server = newServer(udid);
   const from = fetchLog.length;
@@ -278,7 +241,7 @@ async function a191Start(udid: string, lab: IosLab, out: string, record: boolean
   return rec;
 }
 
-/** One start as before A191: the runner alone (claim, spawn, ready), no session; the server's own ready poll and `/source` route, the reads raw. */
+/** A start with no `POST /session`, to compare with a191Start. */
 async function preStart(udid: string, lab: IosLab): Promise<StartRecord> {
   const rec: StartRecord = { kind: 'pre-a191', startMs: 0, sourceMs: [], activeMs: [], statusMs: [], carried: [] };
   const xctestrun = labXctestrun();
@@ -330,7 +293,6 @@ async function preStart(udid: string, lab: IosLab): Promise<StartRecord> {
   return rec;
 }
 
-/** The keyboard band on a fresh start with nothing typed: form-keyboard focuses its field on launch. */
 async function keyboardFresh(udid: string, lab: IosLab): Promise<Record<string, unknown>> {
   const server = newServer(udid);
   try {
@@ -352,7 +314,6 @@ async function keyboardFresh(udid: string, lab: IosLab): Promise<Record<string, 
   }
 }
 
-/** Non-ASCII typing after a read that met a dead runner: the runner killed in the simulator, then source(), then keys(). */
 async function typingAfterRestart(run: Run, udid: string, lab: IosLab): Promise<Record<string, unknown>> {
   const server = newServer(udid);
   const text = 'Šťastný ľ';
@@ -398,15 +359,12 @@ async function typingAfterRestart(run: Run, udid: string, lab: IosLab): Promise<
   }
 }
 
-/** live.ts on WDA, bounded: its exit and the tail of its output. */
 async function live(run: Run, udid: string, out: string, name: string, args: string[]): Promise<Record<string, unknown>> {
   const log = join(out, `a216/${name}.log`);
   const record = join(out, `a216/${name}.record.json`);
   const r = await run(process.execPath, ['--import', 'tsx', 'scripts/truth/live.ts', '--udid', udid, '--wda-port', String(LAB_WDA_PORT), '--sources', 'wda', ...args, '--record', record], { secs: LIVE_SECS, cwd: process.cwd(), log });
   return { args, code: r.code, timedOut: r.timedOut, log, record };
 }
-
-// ------------------------------------------------------------------------------------------------ A218
 
 interface DragCase {
   name: string;
@@ -424,7 +382,6 @@ const dragCases = (): DragCase[] => [
   { name: 'liftoff-diag-830-860', from: [80, 830], to: [322, 860], ms: 300 },
 ];
 
-/** A W3C touch drag on the session WebDriverAgent holds (WdaServer opened it; its id is the fetch log's). */
 async function wdaDrag(sessionId: string, c: DragCase): Promise<{ status: number; error?: string }> {
   const body = {
     actions: [
@@ -526,9 +483,6 @@ async function a218(run: Run, udid: string, lab: IosLab, out: string, left: () =
   return { results, whole };
 }
 
-// ------------------------------------------------------------------------------------------------ the run
-
-/** The put-back: WebDriverAgent ended, the wait, port 8120 free, the domains restored and compared, the key read. */
 async function putBack(run: Run, sim: IosSim, stateFile: string, keyBefore: ProtectedRead | undefined): Promise<boolean> {
   phase = 'putback';
   const labels = domainLabels('a216');
@@ -587,7 +541,6 @@ async function main(): Promise<number> {
   let backedUp = false;
   let putOk = false;
   try {
-    // Preflight: nothing changed yet.
     const free = await endWda(run, udid);
     if (free !== undefined) {
       say(`preflight: FAIL — ${free}`);

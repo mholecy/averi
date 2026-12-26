@@ -29,60 +29,18 @@ import {
 import { verdictLine, type Verdict } from './words.js';
 
 /**
- * The standing lab batch (backlog T20b; docs/verification.md's "standing lab run", ADR 0041's T20b amendment): the
- * chooser group (D73's net among it: lc1–lc4'', live-chooser.ts) and live.ts's other Android groups (forms,
- * visibility, ensure, carousel: A22, so Gate B is this one command), run on the lab emulator through runBatch, in the
- * repo rather than in a numbered batch kept outside it. Composed of the lab plumbing's blocks only, nothing new done to
- * a device:
- *
- * - the `lab` block (lab-build.ts#labBlock over the android need and, with the chooser block wanted, the handler
- *   counts): the guard first, then this checkout's lab APK built, installed and proven main's catalog — with the
- *   `react-native` block alone wanted, over that block's need instead;
- * - the `chooser` block, its needs the android need and the handler counts it rests on (android-lab.ts#handlersNeed,
- *   HANDLER_URLS: shared 2, cell 1): --check before (lab-emu.ts#readCheck, read only), the group's live run inside the
- *   chooser's dirty window (lab-emu.ts#chooserWindow), and the window's cleanup, --check after (lab-emu.ts#cleanUp: a
- *   lab default left is cleared by a reinstall of the pulled APK);
- * - then one block per other group, `forms`, `visibility`, `ensure` and `carousel`, each its live run, outside the
- *   window: no case of theirs opens a link (each launch names the lab's activity: lab-device.ts#launch);
- * - last, the `react-native` block: one live run of the React Native lab app over the same groups. Its need alone
- *   (android-rn.ts#androidRn) builds and installs that app, after every native block has run, so a build that fails
- *   makes this block INCONCLUSIVE and costs the others nothing.
- *
- *     npm run truth:lab -- --out <dir outside the checkout> --serial emulator-5554 [--groups chooser|forms|…]
- *
- * `--groups` is a selection, as ONLY= is (both together: the blocks both name): every block stays the batch's, so every
- * block's state file is checked before a run starts. A release gate (docs/release.md's Gate B, backlog T24): run before
- * every release, by the agent on emulator-5554 or by the owner — the cleanup may uninstall and reinstall the lab app
- * (lab-emu.ts#clearLabEntry), a lab APK install the release allows. Everything it writes is under `--out`, apart from
- * the git-ignored build products and the React Native app's node_modules in the checkout. A run with no serial is
- * refused before anything is done, and so is one of the `react-native` block under a Node its app does not build under
- * (android-rn.ts#oldNode); a serial that is not the lab AVD is refused by the lab guard (lab-device.ts, through
- * each app's need, before anything is built: every block INCONCLUSIVE, nothing done to the device).
- *
- * The --check before speaks in its own words (it presses nothing). A lab default it finds is a FAIL with its hand
- * lines in RESTORE; a chooser in front or a read that failed is an ERROR with none (the run touched nothing); either
- * way the chooser group is not run. A default the --check after finds when the one before found none is the run's
- * own: the after line says so, and LEFT_LABEL's FAIL names the chooser group. Each live block's verdict is main's
- * rejudge's exit code (live-cases.ts#summarize), its FAIL naming the failure reasons the rejudge wrote beside its
- * summary (the stale chooser premise, each unknown MISMATCH, the tallies and the hedged ceiling that fail a run),
- * judged from the block's folder once its run is complete (runner.ts's assess; standing.ts#liveJudge).
- *
- * The selection, the knobs, the live runs and their judge, and the run come from standing.ts. The exit code
- * (standing.ts#STANDING_EXIT) is the standing net's, stricter than a numbered batch's, read from the SUMMARY runBatch
- * returns: 0 only when every wanted block's verdict is PASS, no line is INCONCLUSIVE or ERROR and the ERROR section is
- * empty; 1 a FAIL or a RESTORE; 2 refused or nothing ran; 3 unproven; 130 interrupted.
+ * The standing lab run on the lab emulator (Gate B of docs/release.md): npm run truth:lab -- --out <dir outside the
+ * checkout> --serial emulator-5554 [--groups chooser,forms]. The React Native block comes last, and its need alone
+ * builds that app: a build that fails costs the native blocks nothing.
  */
 
-/** live.ts's Android groups outside the chooser's window (dismissal is iOS only: lab-run-ios.ts runs it). */
+/** The dismissal group is iOS only. */
 const OUTSIDE_GROUPS = ['forms', 'visibility', 'ensure', 'carousel'] as const;
-/** The React Native app's block: no group of live.ts's, but OUTSIDE_GROUPS' cases on that app's cells. */
 const REACT_NATIVE = 'react-native';
-/** What `--groups` names, a block each, in the batch's order: the native app's live groups, then React Native. */
 export const LAB_RUN_GROUPS = ['chooser', ...OUTSIDE_GROUPS, REACT_NATIVE] as const;
 export type LabRunGroup = (typeof LAB_RUN_GROUPS)[number];
 const BLOCK_IDS = ['lab', ...LAB_RUN_GROUPS] as const;
 
-/** lab-run's: one block per group, named by it. */
 export const LAB_RUN_STANDING: Standing<LabRunGroup> = {
   batch: 'lab-run',
   device: 'serial',
@@ -92,35 +50,18 @@ export const LAB_RUN_STANDING: Standing<LabRunGroup> = {
   blocksOf: (g) => [g],
 };
 
-/**
- * A live group's own bound, in seconds, where B_LIVE's default (1800 s) does not fit its run (A34): the visibility
- * group ran past 1800 s in A22's first Gate B on main (181 cases over 32 cells then, 173 logged), and its 197 cases
- * over 44 cells (A136's, A139's and A145's six changed cases, A141's and A145's three scrolled ones, D37's three on
- * dialog-carousel-cut, D89's tap of card-tall and, since D91, three on dialog-carousel-lazy) take about 2050 s at that run's pace (about
- * 10.4 s a case; ADR 0041's A34 amendment) — its bound about 1.5 times that. D89's branch timed 194 of them at 1781 s
- * (2026-12-11, emulator-5554, exit 0). Every other group keeps B_LIVE's default, so a hung forms, ensure or carousel
- * run is still cut at 1800 s. Each is above B_LIVE's default: B_LIVE given can only raise it
- * (standing.ts#liveSecsOf).
- */
+/** Seconds, about 1.5 times the group's run on the lab. Each must be above B_LIVE's default. */
 export const LIVE_SECS: Readonly<Partial<Record<LabRunGroup, number>>> = { visibility: 3000 };
 
-/** The need on the handler counts the chooser group rests on (D55: shared 2, cell 1). */
 export const HANDLERS_NEED = 'handlers';
-/** The counts it expects, by URL (android-lab.ts#HANDLER_URLS, in its order). */
 export const EXPECTED_HANDLERS: Readonly<Record<string, number>> = { [HANDLER_URLS[0]]: 2, [HANDLER_URLS[1]]: 1 };
-/** --check before the chooser group's window, and the window's cleanup (--check after): their verdict labels. */
 export const BEFORE_LABEL = 'chooser check before';
 export const AFTER_LABEL = 'chooser check after';
-/** A default the --check after found where the one before found none: the chooser group left it. */
 export const LEFT_LABEL = 'chooser left a default';
 
-/** No last-chosen entry is accepted: one is a WARN (lab-chooser.ts#CHECK_OUTCOME's 6), never a reinstall. */
 const ACCEPTED: readonly AcceptedEntry[] = [];
 
-/**
- * A live block's run, asked: every case of its group on the lab emulator's lab app, under uiautomator. React Native's
- * names every group outside the chooser's window, so a case joins it by its cell's app, with no list to keep here.
- */
+/** React Native's run names every group: a case joins it by its cell's app. */
 export const askedOf = (group: LabRunGroup): Asked => ({
   platform: 'android',
   app: group === REACT_NATIVE ? 'react-native' : 'native',
@@ -129,7 +70,6 @@ export const askedOf = (group: LabRunGroup): Asked => ({
   groups: group === REACT_NATIVE ? OUTSIDE_GROUPS : [group],
 });
 
-/** A live block's run, by its group: its `.cases`, record, log, rejudge summary and outcome are named so. */
 const runName = (group: LabRunGroup): string => `android-${group}`;
 
 const liveBlock = (group: LabRunGroup): Pick<Block<StandingKnobs>, 'id' | 'label' | 'judge'> => {
@@ -137,11 +77,7 @@ const liveBlock = (group: LabRunGroup): Pick<Block<StandingKnobs>, 'id' | 'label
   return { id: group, label, judge: liveJudge(label, runName(group)) };
 };
 
-/**
- * The batch's state file, written clean: no probe keeps lab data here, so putting the state back is writing the file.
- * The chooser window's restore writes it before its own --check: a check that fails there still leaves its RESTORE
- * line, which refuses the next run.
- */
+/** No probe keeps lab data here, so putting the state back is writing the file. */
 export function cleanState(fs: BatchFs, file: string): StateRestore {
   return {
     async restore() {
@@ -152,10 +88,6 @@ export function cleanState(fs: BatchFs, file: string): StateRestore {
   };
 }
 
-/**
- * The hand line for a chooser state file left dirty: read the defaults; a default left, the reinstall of that run's
- * pulled APK (`lab/run-<id>/installed.apk`); a chooser in front, BACK; the lab installed; then the file written clean.
- */
 export function stateHand(serial: string | undefined, file: string): string {
   const s = deviceInHand('serial', serial);
   const run = dirname(file);
@@ -168,11 +100,6 @@ export function stateHand(serial: string | undefined, file: string): string {
   );
 }
 
-/**
- * The --check before's line in its own words (readCheck presses nothing, unlike the cleanup's check): 0 and 5 OK, 6
- * a WARN, both letting the chooser group run; 1 a FAIL with its hand lines; 3 and 4 an ERROR with none — the run
- * touched nothing, so there is nothing to put back.
- */
 export function beforeLine(
   c: Pick<Check, 'exit' | 'focus' | 'preferred'>,
   base: HandBase,
@@ -200,11 +127,7 @@ export function beforeLine(
   return { line: verdictLine(BEFORE_LABEL, 'OK', why), hand: [], run: true };
 }
 
-/**
- * The cleanup's line when the run left the default: that alone, with what the cleanup did — cleanUp's
- * `; cleared: …` or `; NOT cleared: …` on, found by search. A line holding neither (cleanUp worded otherwise) is kept whole: it is
- * the after check's line still, its FAIL beside LEFT_LABEL's.
- */
+/** Cuts lab-emu.ts#cleanUp's line at its words for what the reinstall did; a line without them is kept whole. */
 export function leftLine(c: { line: string; check: Pick<Check, 'focus' | 'preferred'> }): string {
   const at = c.line.search(/; (?:NOT )?cleared: /);
   if (at < 0) return c.line;
@@ -213,12 +136,10 @@ export function leftLine(c: { line: string; check: Pick<Check, 'focus' | 'prefer
   return verdictLine(AFTER_LABEL, 'FAIL', `${said}${c.line.slice(at)}`);
 }
 
-/** The run, start to end: its exit code (standing.ts#STANDING_EXIT), for the CLI entry to exit with. */
 export async function labRun(o: StandingOptions): Promise<StandingExit> {
   const { wanted, config } = standingSelection(o, LAB_RUN_STANDING);
   const serial = config.ok ? config.config.serial : undefined;
-  // The build's bound is given before runBatch reads the knobs (the blocks read theirs from ctx.knobs); a bad knob
-  // refuses there, with nothing built.
+  // A bad knob is refused by runBatch, before anything is built.
   const pre = readKnobs(KNOBS, o.env);
   const build = labBuild({ ...(pre.ok ? { secs: pre.values.B_BUILD } : {}), jvms: o.jvms });
   const android = androidLab({ build: build.android, settle: o.wait });
@@ -260,21 +181,19 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
         const why = `the chooser group's run left a lab default (mAlways=true): ${BEFORE_LABEL} found none, ${AFTER_LABEL} found one`;
         ctx.verdict('FAIL', why, LEFT_LABEL);
       }
-      // Proven: the state written clean while the window is still open, so no await lies between them and its close.
+      // While the window is still open, so no await lies between the clean state and the close.
       if (after.hand.length === 0) await putBack.restore(ctx.bounded);
       ctx.close(CHOOSER_WINDOW);
     },
   };
 
-  /** A block outside the chooser's window: its live run alone. */
   const outside = (group: Exclude<LabRunGroup, 'chooser'>, need: string): Block<StandingKnobs> => ({ ...liveBlock(group), needs: [need], run: (ctx) => liveRun(ctx, group) });
 
-  // The guard first: the android need asks the build itself, after the lab guard (lab-build.ts#checkDevice). React
-  // Native's need is the lab block's only when nothing native is wanted: beside native blocks it waits for them.
+  // Beside native blocks React Native's need waits for them; alone, the lab block takes it.
   const native = LAB_RUN_GROUPS.some((g) => g !== REACT_NATIVE && wanted.includes(g));
   const lab = labBlock(native ? ['android', ...(wanted.includes('chooser') ? [HANDLERS_NEED] : [])] : [ANDROID_RN_NEED], { build });
   const blocks = [lab, chooser, ...OUTSIDE_GROUPS.map((g) => outside(g, 'android')), outside(REACT_NATIVE, ANDROID_RN_NEED)];
-  // Before anything is done: a Node too old would else be met only after every native block.
+  // Asked before anything is done: its need would meet an old Node only after every native block.
   const old = wanted.includes(REACT_NATIVE) ? oldNode(o.node ?? process.versions.node) : undefined;
   return standingRun(o, LAB_RUN_STANDING, {
     blocks,
@@ -286,5 +205,4 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
   });
 }
 
-// The exit at once, as runBatch leaves it to its caller (runner.ts#runBatch).
 if (isMain(import.meta.url)) process.exit(await labRun({ argv: process.argv.slice(2), env: process.env }));

@@ -3,9 +3,6 @@ import { node } from '../helpers/fake.js';
 import { noScrollHelps, type Remedy } from '../../src/ui-tree/standing.js';
 import { noScrollRemedyText, orderRemedyText, presentedLayerName, presentedRemedy, presentedStop } from '../../src/ui-tree/remedy-text.js';
 
-// The presented clause, per kind of marked layer (ui-tree/remedy-text.ts#presentedRemedy, #presentedStop): a layer the
-// source types is named by its kind and label; a `screen` layer, or none marked, gets the presented screen's words.
-
 describe('presentedRemedy / presentedStop / presentedLayerName — the words per kind of presented layer', () => {
   it('an alert, an action sheet and a popover are named by kind and label, and a swipe would land on it', () => {
     expect(presentedRemedy('touch', { kind: 'alert', label: 'Exit confirmation' })).toBe('an alert is presented over it ("Exit confirmation") — close it first');
@@ -24,8 +21,6 @@ describe('presentedRemedy / presentedStop / presentedLayerName — the words per
   it('a `backdrop` (an in-window backdrop, one empty element WDA lists over the screen) names that evidence and the way out when a screenshot shows no menu', () => {
     const evidence = "a menu's backdrop is presented over it (an empty element the tree lists over the whole screen, after the screen's content) — close it first";
     const noMenu = 'if a screenshot shows no menu up, the backdrop is an overlay that lets touches through:';
-    // The way out in a parenthesis right after "close it first", so what a caller appends ("; nothing was tapped",
-    // ", so none was sent") follows the refusal's own clause, never the way out.
     expect(presentedRemedy('touch', { kind: 'backdrop' })).toBe(`${evidence} (${noMenu} tap the target by its coordinates (its centre from ui_snapshot)); no scroll moves it out from under that backdrop`);
     expect(presentedRemedy('pixel', { kind: 'backdrop' })).toBe(
       "a menu's backdrop is presented over the element (an empty element the tree lists over the whole screen, after the screen's content) — close it first " +

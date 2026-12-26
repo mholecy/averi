@@ -5,20 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { rebootSimulatorAdvice } from '../../src/adapters/simulator-reboot.js';
 
-/**
- * simulator-reboot.ts owns the simulator reboot command; this file pins
- * the wording and that no other module
- * under src/ spells the command in its CODE — a new message that needs the
- * reboot calls the builder, or this fails. The call sites themselves are
- * proven by their full-string pins (ios.test.ts, ios-tree-source.test.ts,
- * wda.test.ts), not here.
- *
- * Comments are stripped before matching: a comment that mentions
- * `xcrun simctl boot` advises no one. The match is the TEXT form
- * (`simctl shutdown`, `simctl boot`), so the argv form —
- * `simctl(['shutdown', udid])` — is deliberately not matched: running a
- * command is not advising it.
- */
+/** Comments are stripped and only the text form is matched: running the command is not advising it. */
 const SRC = fileURLToPath(new URL('../../src', import.meta.url));
 
 function sourceFiles(dir: string): string[] {
@@ -29,20 +16,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/**
- * The file without its comments, as TypeScript's own printer writes it back
- * with `removeComments` — so a string is a string and a comment is a
- * comment, whatever characters sit around them. Two regexes (block comments,
- * then `//` to the line's end where it started a line or followed
- * whitespace) would keep a comment that follows code with no space
- * (`foo();// …`), which the scan would then match as code, and would cut a
- * line at a ` // ` inside a string (`'a // b'`), so any code after it on
- * that line — a second string spelling the command — would never be
- * scanned. The printer re-quotes strings (`'…'` comes back as `"…"`) and,
- * with no parent nodes to read the source text from, escapes non-ASCII
- * (`—` comes back as `\u2014`); the match below never looks at quotes and
- * is ASCII, so a future non-ASCII phrase in it would need the source text.
- */
+/** TypeScript's printer, not a regex: // inside a string is no comment. It escapes non-ASCII characters. */
 const withoutComments = (text: string): string =>
   ts.createPrinter({ removeComments: true }).printFile(ts.createSourceFile('scan.ts', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS));
 
@@ -55,11 +29,9 @@ describe('rebootSimulatorAdvice — the one owner of the simulator reboot hint',
 
   it('the comment stripper keeps code and strings, whatever surrounds a `//`, and drops only comments', () => {
     const scanned = (code: string): boolean => /simctl (shutdown|boot)\b/.test(withoutComments(code));
-    // Comments, however they touch the code before them, advise no one.
     expect(scanned("foo();// xcrun simctl boot X\n")).toBe(false);
     expect(scanned('/** xcrun simctl shutdown X */\nexport const a = 1;\n')).toBe(false);
     expect(scanned("const a = 1; /* xcrun simctl boot X */\n")).toBe(false);
-    // A `//` or `/*` inside a string is the string's: the code after it is still scanned.
     expect(scanned("const u = 'http://x'; const m = 'xcrun simctl boot X';\n")).toBe(true);
     expect(scanned("const u = 'a // b'; const m = 'xcrun simctl boot X';\n")).toBe(true);
     expect(scanned("const g = 'src/**/*.ts'; const m = 'xcrun simctl boot X'; // */\n")).toBe(true);
