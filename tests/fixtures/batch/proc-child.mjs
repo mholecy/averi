@@ -37,6 +37,17 @@ switch (mode) {
     process.stderr.write(rest[1] ?? '');
     process.exitCode = Number(rest[2] ?? 0);
     break;
+  case 'split': {
+    // <text>: its UTF-8 bytes one write each, 30 ms apart, on stdout and then on stderr.
+    const bytes = Buffer.from(rest[0]);
+    for (const stream of [process.stdout, process.stderr]) {
+      for (const b of bytes) {
+        stream.write(Buffer.from([b]));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    }
+    break;
+  }
   case 'stdin': {
     // How many bytes stdin held before it ended: 0 for /dev/null.
     let n = 0;

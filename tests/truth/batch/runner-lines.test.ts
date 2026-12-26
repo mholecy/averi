@@ -10,7 +10,6 @@ import {
   detailsLines,
   deviceArgs,
   ERROR_LINES_SHOWN,
-  errorLinesIn,
   logErrors,
   hasVerdictOf,
   judgedNothingLine,
@@ -184,17 +183,6 @@ describe('hasVerdictOf — the backstop\'s test: a line of the block\'s own labe
   it('another label, or the label run on, does not: a cleanup or compare line is no verdict of the block', () => {
     expect(hasVerdictOf(['D43 WDA-window compare: OK — …', 'D43 live verdictX: PASS', 'x D43 live verdict: PASS'], 'D43 live verdict')).toBe(false);
     expect(hasVerdictOf([], 'D43 live verdict')).toBe(false);
-  });
-});
-
-describe('errorLinesIn — the ERROR lines a block\'s log or analyze.txt holds', () => {
-  it('every line starting with ERROR, in order, CR dropped; an ERROR inside a line is not one (S1: a step line\'s word)', () => {
-    expect(errorLinesIn('ok\nERROR a\r\n  ERROR not at the start\nE5 cleanup: ERROR — x\nERROR b\nERRORS c\n')).toEqual(['ERROR a', 'ERROR b', 'ERRORS c']);
-    expect(errorLinesIn('')).toEqual([]);
-  });
-
-  it('a lone CR ends a line too (a progress line a terminal overwrites): no ERROR line holds a break, so the SUMMARY never refuses it', () => {
-    expect(errorLinesIn('50%\rERROR a\r60%\rERROR b\r\nERROR c\rok')).toEqual(['ERROR a', 'ERROR b', 'ERROR c']);
   });
 });
 

@@ -130,8 +130,6 @@ export const linesOf = (text: string): string[] => text.split(/\r\n|\n|\r/);
 
 export const linesIn = (texts: readonly string[]): string[] => texts.flatMap(linesOf).filter((l) => l !== '');
 
-export const errorLinesIn = (text: string): string[] => linesOf(text).filter((l) => l.startsWith('ERROR'));
-
 export const ERROR_LINES_SHOWN = 20;
 
 export const WHERE_SHOWN = 3;

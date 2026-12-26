@@ -343,6 +343,13 @@ describe('calibrate.ts — the wiring of runs to notes (results)', () => {
     expect(calibrationReport(results([entry()], new Map([['aaaaaaa', side({ [K1]: 'Tapped' })], ['bbbbbbb', side({ [K1]: undefined })]])))).toContain(`  - ok ${K1} — reply of ${K1}`);
   });
 
+  it('a row skipped on this host is shown as not asked, with why, never as ok', () => {
+    const skipped: SideRun = { checks: new Map([[K1, check(K1, undefined, { reply: 'SKIPPED — no OCR on this host: no swiftc', skipped: 'no swiftc' })]]) };
+    const report = calibrationReport(results([entry()], new Map([['aaaaaaa', side({ [K1]: 'Tapped' })], ['bbbbbbb', skipped]])));
+    expect(report).toContain(`  - ${K1}: not asked (no swiftc)`);
+    expect(report).not.toContain(`ok ${K1}`);
+  });
+
   it('an after side that is not the note\'s fix (afterNotFix) is said so in the table and the section', () => {
     const cured = results([entry({ fix: ['ccccccc'], afterNotFix: 'ccccccc fixed the device tree only' })], new Map([['aaaaaaa', side({ [K1]: 'Tapped' })], ['bbbbbbb', side({ [K1]: undefined })]]))[0];
     const report = calibrationReport([cured]);
