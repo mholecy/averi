@@ -8,6 +8,8 @@ const CFG = parseConfig(
   ['app:', '  android: { package: com.example.app }', '  ios: { bundleId: com.example.app }'].join('\n'),
 );
 
+const UNNAMED = 'Crash lines from the device log (none says it is com.example.app\'s, may be another process):\n';
+
 function fake(platform: Platform): FakeAdapter {
   const adapter = new FakeAdapter({ s: node({ identifier: 'root' }) }, 's');
   adapter.platform = platform;
@@ -80,7 +82,7 @@ describe('crash scanning is platform-specific', () => {
     const dead = fake('ios');
     dead.appRunning = false;
     dead.logLines = ['Terminating app due to uncaught exception NSRangeException'];
-    expect((await appHealth(dead, CFG)).line).toContain('Crash excerpt:');
+    expect((await appHealth(dead, CFG)).line).toContain(`${UNNAMED}Terminating app`);
 
     const other = fake('ios');
     other.appRunning = false;
@@ -100,7 +102,7 @@ describe('the crash excerpt', () => {
       '07-08 11:00:01.002  5678  5678 E AndroidRuntime:   at md.bank.app.MainActivity.onCreate',
     ];
     expect((await appHealth(dead, CFG)).line).toBe(
-      'appAlive: false — com.example.app is not running!\nCrash excerpt:\n' + dead.logLines.slice(1).join('\n'),
+      'appAlive: false — com.example.app is not running!\n' + UNNAMED + dead.logLines.slice(1).join('\n'),
     );
   });
 
@@ -108,7 +110,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 40 }, (_, i) => (i % 10 === 0 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).line.split('Crash excerpt:\n')[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG)).line.split(UNNAMED)[1].split('\n');
     expect(excerpt).toHaveLength(24);
     expect(excerpt.slice(0, 9)).toEqual([...dead.logLines.slice(0, 8), 'FATAL EXCEPTION 10']);
   });
@@ -117,7 +119,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 16 }, (_, i) => (i === 0 || i === 7 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).line.split('Crash excerpt:\n')[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG)).line.split(UNNAMED)[1].split('\n');
     expect(excerpt).toEqual(dead.logLines.slice(0, 8));
   });
 
@@ -126,9 +128,58 @@ describe('the crash excerpt', () => {
     dead.appRunning = false;
     dead.logLines = ['all quiet', 'Terminating app due to uncaught exception NSRangeException'];
     expect((await appHealth(dead, CFG)).line).toBe(
-      'appAlive: false — com.example.app is not running!\nCrash excerpt:\n' +
+      'appAlive: false — com.example.app is not running!\n' + UNNAMED +
         'Terminating app due to uncaught exception NSRangeException',
     );
+  });
+});
+
+describe('whose crash the excerpt shows', () => {
+  const crashOf = (process: string, line = 1) => [
+    `E AndroidRuntime: FATAL EXCEPTION: main #${line}`,
+    `E AndroidRuntime: Process: ${process}, PID: ${line}`,
+    ...Array.from({ length: 6 }, (_, i) => `E AndroidRuntime: \tat frame.${line}.${i}`),
+  ];
+  const excerptOf = async (logLines: string[]): Promise<string> => {
+    const dead = fake('android');
+    dead.appRunning = false;
+    dead.logLines = logLines;
+    return (await appHealth(dead, CFG)).line.replace('appAlive: false — com.example.app is not running!\n', '');
+  };
+
+  it("the app's own crash alone, though three other processes' would fill the 24 lines before it", async () => {
+    const own = crashOf('com.example.app', 4);
+    const log = [...crashOf('com.google.android.gms', 1), ...crashOf('com.a', 2), ...crashOf('com.b', 3), ...own];
+    expect(await excerptOf(log)).toBe(`Crash excerpt:\n${own.join('\n')}`);
+  });
+
+  it("another process's ANR is not said to be the app's", async () => {
+    const anr = ['E ActivityManager: ANR in com.google.android.gms', 'E ActivityManager: PID: 812'];
+    expect(await excerptOf(anr)).toBe(UNNAMED + anr.join('\n'));
+  });
+
+  it.each([
+    ['a second process of the app', ['FATAL EXCEPTION: main', 'Process: com.example.app:remote, PID: 1']],
+    ['an ANR of the app', ['ANR in com.example.app (com.example.app/.Main)']],
+    ['a native crash', ['native crash', 'pid: 1, tid: 2, name: main  >>> com.example.app <<<']],
+    ['a mention of the app', ['native crash of com.example.app']],
+    ['an activity record of the app', ['Force finishing activity ActivityRecord{1f2 u0 com.example.app/.Main t7}']],
+    ['an activity of the app', ['Force finishing activity com.example.app/.Main']],
+    ["a crash in the lines of another process's", [...crashOf('com.a').slice(0, 2), 'FATAL EXCEPTION: main', 'Process: com.example.app, PID: 2']],
+  ])('%s is the app\'s', async (_, log) => {
+    expect(await excerptOf(log)).toBe(`Crash excerpt:\n${log.join('\n')}`);
+  });
+
+  it.each([
+    ["the app's debug variant, whose stack holds the app's classes", ['FATAL EXCEPTION: main', 'Process: com.example.app.dev, PID: 1', 'at com.example.app.Main.onCreate(Main.kt:42)']],
+    ['an ANR of the variant', ['ANR in com.example.app.dev (com.example.app.dev/com.example.app.Main)']],
+    ['a stopped activity of the variant', ['Force finishing activity com.example.app.dev/com.example.app.Main']],
+    ['a longer id', ['Force finishing activity com.example.apple/.Main']],
+    ['an id that ends in the app\'s', ['Force finishing activity org.com.example.app/.Main']],
+    ['a mention of a longer id', ['native crash of com.example.apple']],
+    ['a mention of an id that ends in it', ['native crash of org.com.example.app']],
+  ])('%s is not', async (_, log) => {
+    expect(await excerptOf(log)).toBe(UNNAMED + log.join('\n'));
   });
 });
 

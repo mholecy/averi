@@ -1,6 +1,7 @@
 import type { DeviceAdapter, Platform } from '../adapters/types.js';
 import { appIdOf, type AveriConfig } from '../flow/config.js';
 import { errorHeadline } from '../util/error-message.js';
+import { escapeRegExp } from '../util/regex.js';
 
 const CRASH_PATTERNS: Record<Platform, RegExp[]> = {
   android: [/FATAL EXCEPTION/, /ANR in /, /Force finishing activity/, /native crash/i, /SIGSEGV|SIGABRT/],
@@ -13,16 +14,36 @@ const CRASH_PATTERNS: Record<Platform, RegExp[]> = {
   ],
 };
 
-function scanForCrashes(lines: string[], platform: Platform): string[] {
+function crashBlocks(lines: string[], platform: Platform): string[][] {
   const patterns = CRASH_PATTERNS[platform];
-  const excerpt: string[] = [];
+  const blocks: string[][] = [];
   for (let i = 0; i < lines.length; i++) {
     if (patterns.some((p) => p.test(lines[i]))) {
-      excerpt.push(...lines.slice(i, i + 8));
+      blocks.push(lines.slice(i, i + 8));
       i += 7;
     }
   }
-  return excerpt;
+  return blocks;
+}
+
+const CRASHED_PROCESS = /(?:\bProcess: |\bANR in |>>> |\bForce finishing activity (?:\d+ )?)([\w-]+(?:\.[\w-]+)+)/;
+
+/** The process a block names decides: the stack of a variant (`….dev`) holds the same classes. */
+function isCrashOf(appId: string, block: string[]): boolean {
+  const processes = block.flatMap((line) => CRASHED_PROCESS.exec(line)?.[1] ?? []);
+  if (processes.length > 0) return processes.includes(appId);
+  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-])`);
+  return block.some((line) => mention.test(line));
+}
+
+const EXCERPT_LINES = 24;
+
+function crashExcerpt(lines: string[], platform: Platform, appId: string): string {
+  const blocks = crashBlocks(lines, platform);
+  if (blocks.length === 0) return '(no crash signature in the last 60s of logs)';
+  const own = blocks.filter((block) => isCrashOf(appId, block));
+  const head = own.length > 0 ? 'Crash excerpt:' : `Crash lines from the device log (none says it is ${appId}'s, may be another process):`;
+  return [head, ...(own.length > 0 ? own : blocks).flat().slice(0, EXCERPT_LINES)].join('\n');
 }
 
 export interface AppHealth {
@@ -66,11 +87,5 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
       line: `${gone}\n(could not read the last 60s of logs: ${errorHeadline(e)}; whether it crashed is unknown)`,
     };
   }
-  const crashes = scanForCrashes(lines, adapter.platform).slice(0, 24);
-  return {
-    state: 'gone',
-    line:
-      gone +
-      (crashes.length > 0 ? `\nCrash excerpt:\n${crashes.join('\n')}` : '\n(no crash signature in the last 60s of logs)'),
-  };
+  return { state: 'gone', line: `${gone}\n${crashExcerpt(lines, adapter.platform, appId)}` };
 }
