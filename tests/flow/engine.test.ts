@@ -203,6 +203,31 @@ flows:
     expect(trace).toContainEqual({ action: 'type_pin', detail: '9 digits' });
   });
 
+  it('type_pin with a formatted secret: the digits as typed are redacted too, those of a literal are not', async () => {
+    const failing = async (value: string) => {
+      const cfg = parseConfig(`
+app: { android: { package: md.bank.app } }
+credentials: { sms: "\${TEST_SMS}" }
+flows:
+  f:
+    steps:
+      - type_pin: { value: ${value} }
+      - tap: { id: next }
+`);
+      const fake = new FakeAdapter({ otp: screen(el({ identifier: 'otp_screen' })) }, 'otp');
+      fake.uiTree = async () => {
+        throw new Error('the code 482913 (482-913) was refused');
+      };
+      const error = await FlowEngine.run(cfg, fake, { ...FAST, env: { TEST_SMS: '482-913' } }, { flow: 'f' }).catch((e: unknown) => e);
+      expect(fake.typed.join('')).toBe('482913');
+      return error as FlowError;
+    };
+    const secret = await failing('$sms');
+    expect(secret.message).toContain('the code *** (***) was refused');
+    expect(JSON.stringify([secret.message, secret.trace])).not.toMatch(/482-?913/);
+    expect((await failing('"482-913"')).message).toContain('the code 482913 (482-913) was refused');
+  });
+
   it('type_pin types only ASCII digits: a non-ASCII digit is stripped, a value of only those is refused', async () => {
     const cfg = (value: string) => parseConfig(`
 app: { android: { package: md.bank.app } }
