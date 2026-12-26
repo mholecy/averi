@@ -44,7 +44,7 @@ Three ideas make that reliable:
 
 - **One tree, one selector language.** Both platforms' accessibility trees are normalized into one model, so the same selectors (`id:`, `text:"…"`, `role:`) — and usually **one yaml** — drive both OSes, with per-platform overrides only where they differ.
 - **States over tap sequences.** `averi.yaml` declares *where the app can be* and *how to get there*. The agent says `ensure_state("logged_in")` and averi does the rest, deterministically.
-- **Credentials never in yaml.** `${ENV_VAR}` references resolve from a gitignored `.env.averi` (real env vars win, so CI works normally), and values are redacted (`***`) from every trace and error.
+- **Credentials never in yaml.** `${ENV_VAR}` references resolve from a gitignored `.env.averi` (real env vars win, so CI works normally), and values are redacted (`***`) from every trace and error, and from the device logs averi prints (as written there; not a URL-encoded or split form).
 
 ## How it works
 

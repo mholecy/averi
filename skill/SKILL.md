@@ -24,7 +24,7 @@ The averi MCP tools drive booted iOS Simulators and Android Emulators. The repo'
 ## Rules
 
 - **Use `ensure_state`, never a manual login.** It is idempotent, so call it freely.
-- **Never ask for credential values.** If a `${VAR}` is missing or empty, the error names it. Tell the user to export it or add `VAR=value` to the gitignored `.env.averi` next to `averi.yaml`. Traces show values as `***`.
+- **Never ask for credential values.** If a `${VAR}` is missing or empty, the error names it. Tell the user to export it or add `VAR=value` to the gitignored `.env.averi` next to `averi.yaml`. Traces and device logs show values as `***`.
 - **"User does not exist" right after a correct-looking username usually means the wrong backend.** The trace names the active environment. Pick another with the `environment` argument (or `$AVERI_ENV`).
 - **Numbers, not impressions.** Check margins with a `rect` assert in Figma-frame units, e.g. `{"element":{"id":"card"},"rect":{"x":24,"w":345,"h":129,"frameWidth":393}}`, and fills with a `color` assert. Never eyeball them from a screenshot.
 - **`text:` is exact, and iOS merges labels.** `.accessibilityElement(children: .combine)` turns a tile into one node, e.g. `"Select transaction type, 1 of 13 selected"`. An assert that must hold on both platforms uses `match` (an unanchored regex). The tree carries what accessibility is told, character for character (`’` is not `'`); `ocr` checks what is rendered, and forgives only what the recognizer cannot tell apart (typographic punctuation read as ASCII, dropped diacritics), with a note.

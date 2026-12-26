@@ -283,6 +283,8 @@ Arguments:
 
 - Device logs (logcat / os_log) since N seconds ago — scan for crashes and exceptions. grep filters to lines matching a case-insensitive regex (e.g. "tpm|validation") — prefer it, unfiltered pulls run to thousands of lines.
 - Only the LAST maxLines matching lines come back (the tail is where the failure is); the header reports how many the grep matched against how many are shown, so raise it deliberately rather than by default.
+- Every value averi.yaml's flows could type as a secret is shown as `***`, in the crash excerpt under `appAlive: false` too: each credential of `credentials:` and of every environment, and each `${VAR}` a step types. The grep reads the redacted lines, so it finds `***` and never the value. A credential whose variable is unset is not redacted, nor is a value the log prints in another form (URL-encoded, split over lines).
+- A first line `[not redacted: the configured credentials could not be read (…), so these lines may show them]` means averi.yaml or .env.averi could not be read, or no file is at the configPath given. On Android an invalid averi.yaml fails no `get_logs`; on iOS it fails the call, as for every tool there. Without an averi.yaml no credential is configured and nothing is redacted.
 - A grep that is not a valid JavaScript regex is refused with the arguments, and a negative sinceSeconds likewise (`sinceSeconds must be 0 or more, not -5`), before any device is touched.
 
 Arguments:

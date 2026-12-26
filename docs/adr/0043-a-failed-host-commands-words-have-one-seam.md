@@ -16,7 +16,8 @@ bullets too, and every selector and assert matches a masked reading as printed. 
 read that failed says what failed first. Amended 2026-12-12 (A214): appinfo's failing stderr recorded on a device, the
 shape A208 assumed. Amended 2026-12-22 (A229): a failure whose cause averi knows starts with a headline. Amended
 2026-12-23 (A192, iOS): a secure field reads empty where its source names the placeholder; idb's stays masked. Amended
-2026-12-25 (A192, Android): from API 34 on the dump names the hint, measured; what is said of it stands.
+2026-12-25 (A192, Android): from API 34 on the dump names the hint, measured; what is said of it stands. Amended
+2026-12-26: the device logs averi prints hide the configured credentials.
 
 ## Context
 
@@ -625,3 +626,20 @@ measured dumps:
   empty, or holding that very text)`. It stays that and not `empty`: Material's hidden field reads its plain text, so a
   password that is the hint's own words reads the same. A hint of bullets stays a mask of unknown content.
 - **API 33 and older**: the dump names no hint, an empty field's stays masked, and the reply says the tree cannot tell.
+
+## Amendment: the device logs averi prints hide the configured credentials (2026-12-26)
+
+A flow's trace shows a credential as `***`, while `get_logs` and the crash excerpt under `appAlive: false` printed the
+device's lines as they were, and an app may log what was typed into it. The owner decided that they are redacted.
+
+- **What is secret is what the trace holds secret** (`src/flow/credentials.ts#configuredSecrets`): every credential, a
+  literal in averi.yaml included, and every `${VAR}` a step types, a PIN also by its digits alone. A log does not say
+  which environment was typed, so it is every environment's. A variable of `.env.averi` that nothing refers to is not
+  known to be a secret; a credential whose variable is unset has no value to hide.
+- **`get_logs` redacts before the grep**, as `ui_snapshot` masks before its filter: neither a match nor the match count
+  can probe what the stars hide.
+- **The crash excerpt redacts after it is judged whose crash it is**: a credential may be a word of the app's id.
+- **Redaction fails no log read.** Where averi.yaml or `.env.averi` cannot be read, or no file is at the configPath given,
+  the reply says that its lines are not redacted, and why. An invalid averi.yaml still fails an iOS `get_logs`, which takes
+  the tree source from it, and still fails no Android one.
+- **Residual:** a secret the log prints in another form (URL-encoded, split over lines) is shown.

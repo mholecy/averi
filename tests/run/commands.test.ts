@@ -285,12 +285,14 @@ describe('runNamedFlow', () => {
 });
 
 describe('runAsserts', () => {
+  const readSecrets = async () => ({ values: new Set<string>() });
   const run = (cfg: AveriConfig | undefined, adapter = home()) =>
     runAsserts({
       adapter,
       specs: [{ element: { id: 'home_root' } }, { element: { id: 'nope' }, timeout: '0ms' }],
       baselineDir: baselineDirFor(missing()),
       cfg,
+      readSecrets,
     });
 
   it('no config → the verdict and one line per assert, and no health line', async () => {
@@ -321,6 +323,7 @@ describe('runAsserts', () => {
       specs: [],
       baselineDir: baselineDirFor(missing()),
       cfg: (await validProject()).cfg,
+      readSecrets,
     });
     expect(text).toBe('All 0 asserts passed\n\nappAlive: true');
   });

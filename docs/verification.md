@@ -22,7 +22,7 @@ A successful `ensure_state` or `run_flow`, every `assert`, and every `verify` le
 flow completed end with an `appAlive` line (when averi.yaml names the app for the platform) —
 `false` with a crash-log excerpt if the app died, `unknown` if the device could not be asked. A
 FAILED flow or leg carries no `appAlive` line: after a failure, check with `get_logs` (grep for
-the crash) or a `screenshot`.
+the crash) or a `screenshot`. Both print the log with every configured credential as `***`.
 
 ## Forms & validation
 

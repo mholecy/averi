@@ -7,6 +7,7 @@ import { preflight } from './preflight.js';
 import { formatTrace, FlowEngine, runRequestOf, type EngineContext, type TraceEntry } from '../flow/engine.js';
 import { Verifier, type AssertResult, type AssertSpec } from '../verify/assert.js';
 import { appHealth } from './app-health.js';
+import { secretsOf } from './log-secrets.js';
 import { finalFrame, legText, type FinalFrame } from './run-reply.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { errorMessage } from '../util/error-message.js';
@@ -230,7 +231,7 @@ export async function runVerification(
     // contract's tables need a tree, so only a run without one may reuse the frame the last assert left. docs/adr/0030
     const left = contract === undefined ? verifier.lastFrame() : undefined;
     let final = await finalFrame(adapter, { readTree: contract !== undefined, left });
-    const health = await appHealth(adapter, cfg);
+    const health = await appHealth(adapter, cfg, () => secretsOf({ cfg, env }));
     // The app may have gone after the frame the assert left: show what the screen shows now.
     if (left !== undefined && (health.state === 'gone' || health.state === 'unknown')) final = await finalFrame(adapter);
     return { trace, results, health: health.line, final };

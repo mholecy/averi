@@ -73,6 +73,13 @@ export async function loadProjectConfig(configPath?: string): Promise<ProjectCon
   return { cfg: await loadConfig(path), env };
 }
 
+/** `cfg`: the call's own, when it has read averi.yaml already. */
+export async function loadProjectIfPresent(configPath?: string, cfg?: AveriConfig): Promise<ProjectConfig | undefined> {
+  const path = projectConfigPath(configPath);
+  const present = cfg ?? (await loadConfigIfPresent(path));
+  return present && { cfg: present, env: (await envBeside(path, process.env)).env };
+}
+
 /** The names whose value changed since the last announcement for this config. */
 function announce(configPath: string, contributed: Readonly<Record<string, string>>): string[] {
   const last = announced.get(configPath) ?? {};

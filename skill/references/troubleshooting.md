@@ -199,4 +199,5 @@ idb's tree cannot say whether the keyboard is up, so averi never hides it there 
 - **iOS `No app on this simulator handles <scheme>: links, so nothing opened (…code 115)…`** (the whole `open_deep_link` reply, an error): simctl found no app for the scheme. The simulators measured so far have no `tel:` handler. For a link to your own scheme, check that the app is installed.
 - **Launch opened LeakCanary (or another launcher)**: set `app.android.activity`.
 - **`Android started no activity in <package> for this intent`**: no exported activity matches the intent, or the matching one refused it. The quoted `am start said:` line tells which.
-- **`get_logs`**: always pass `grep`, a case-insensitive regex. Only the last `maxLines` (400) come back, and the header says how many matched. Narrow the regex before you widen the tail.
+- **`get_logs`**: always pass `grep`, a case-insensitive regex. Only the last `maxLines` (400) come back, and the header says how many matched. Narrow the regex before you widen the tail. Configured credentials show as `***`, and `grep` reads the lines so: do not grep for a credential's value.
+- **`[not redacted: the configured credentials could not be read (…) …]`** (`get_logs`, or under `appAlive: false`): the lines may show passwords. Do not quote them on; fix the file the reason names, or the `configPath`, and call again.

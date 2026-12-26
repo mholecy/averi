@@ -28,7 +28,8 @@ import { captureFrame, unsettledNote } from '../verify/capture.js';
 import { CONTRACT_TOL_FACTOR, DEFAULT_TOLERANCE_DE } from '../verify/color-parity.js';
 import { DEFAULT_SIZE_TOLERANCE_PCT } from '../verify/text-parity.js';
 import { baselineDirFor, runAsserts, runEnsureState, runNamedFlow } from '../run/commands.js';
-import { formatLogExcerpt, LOG_GREP_FLAGS, LOG_MAX_LINES } from '../run/log-excerpt.js';
+import { LOG_GREP_FLAGS, LOG_MAX_LINES, redactedLogExcerpt } from '../run/log-excerpt.js';
+import { readLogSecrets } from '../run/log-secrets.js';
 import { runVerification } from '../run/verify.js';
 import { claimed } from '../run/claims.js';
 import { normalizePlatforms } from './platforms.js';
@@ -574,7 +575,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     async ({ platform: p, asserts, configPath: cp }) => {
       const specs = parseAsserts(asserts);
       const { cfg, adapter } = await serve(p, TOOL_CONFIG.assert(), cp);
-      return text(await runAsserts({ adapter, specs, baselineDir: baselineDirFor(cp), cfg }));
+      return text(await runAsserts({ adapter, specs, baselineDir: baselineDirFor(cp), cfg, readSecrets: () => readLogSecrets(cp, cfg) }));
     },
   );
 
@@ -637,7 +638,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     {
       description:
         'Device logs (logcat / os_log) since N seconds ago — scan for crashes and exceptions. Prefer grep (a case-insensitive JavaScript regex, e.g. "tpm|validation"): unfiltered pulls run to thousands of lines. ' +
-        'Only the LAST maxLines matching lines come back; the header reports how many matched against how many are shown. An invalid grep is refused before any device is touched.',
+        'Only the LAST maxLines matching lines come back; the header reports how many matched against how many are shown. Configured credentials show as ***, for grep too; a "[not redacted: …]" header says they could not be read. An invalid grep is refused before any device is touched.',
       inputSchema: {
         platform,
         sinceSeconds: z.number().default(60).describe('How far back to read'),
@@ -656,9 +657,9 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, sinceSeconds, grep, maxLines, configPath: cp }) => {
       refuseNegative('sinceSeconds', sinceSeconds);
-      const { adapter } = await serve(p, TOOL_CONFIG.get_logs(p), cp);
-      const all = await adapter.logs(sinceSeconds);
-      return text(formatLogExcerpt(all, grep, maxLines));
+      const { cfg, adapter } = await serve(p, TOOL_CONFIG.get_logs(p), cp);
+      const [all, secrets] = await Promise.all([adapter.logs(sinceSeconds), readLogSecrets(cp, cfg)]);
+      return text(redactedLogExcerpt(all, secrets, grep, maxLines));
     },
   );
 

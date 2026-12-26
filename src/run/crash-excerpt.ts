@@ -85,9 +85,14 @@ function fittedInLogOrder(blocks: string[][], preferred: string[][]): string[] {
   return blocks.flatMap((block) => taken.get(block) ?? []);
 }
 
-export function crashExcerpt(lines: string[], platform: Platform, appId: string): string {
+export interface CrashExcerpt {
+  heading: string;
+  lines: string[];
+}
+
+export function crashExcerpt(lines: string[], platform: Platform, appId: string): CrashExcerpt {
   const blocks = crashBlocks(lines, platform);
-  if (blocks.length === 0) return '(no crash signature in the last 60s of logs)';
+  if (blocks.length === 0) return { heading: '(no crash signature in the last 60s of logs)', lines: [] };
   const byPid = reportedProcesses(lines);
   const whose = new Map(blocks.map((block) => [block, whoseCrash(block, appId, platform, byPid)]));
   const of = (wanted: Whose): string[][] => blocks.filter((block) => whose.get(block) === wanted);
@@ -95,11 +100,11 @@ export function crashExcerpt(lines: string[], platform: Platform, appId: string)
   // An unnamed block may be the app's too: iOS names the executable alone.
   const unnamed = own.flat().length < EXCERPT_LINES ? of('unnamed') : [];
   if (own.length === 0) {
-    return [
-      `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
-      ...fittedInLogOrder(blocks, [...unnamed, ...of('another')]),
-    ].join('\n');
+    return {
+      heading: `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
+      lines: fittedInLogOrder(blocks, [...unnamed, ...of('another')]),
+    };
   }
   const heading = unnamed.length > 0 ? "Crash excerpt (part of it does not name the app, so may be another's):" : 'Crash excerpt:';
-  return [heading, ...fittedInLogOrder(blocks, [...own, ...unnamed])].join('\n');
+  return { heading, lines: fittedInLogOrder(blocks, [...own, ...unnamed]) };
 }

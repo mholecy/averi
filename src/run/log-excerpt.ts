@@ -1,4 +1,5 @@
 import { userRegex } from '../util/user-regex.js';
+import { redactedLog, type LogSecrets } from './log-secrets.js';
 
 /** Never `g` or `y`: their `lastIndex` would carry from one line into the next and drop matches. */
 export const LOG_GREP_FLAGS = 'i';
@@ -17,4 +18,11 @@ export function formatLogExcerpt(all: string[], grep: string | undefined, maxLin
     header.push(`[truncated: showing last ${maxLines} of ${lines.length} lines]`);
   }
   return [...header, ...tail].join('\n');
+}
+
+/** Redacted before the grep reads a line, so no pattern can probe what the stars hide. docs/adr/0043 */
+export function redactedLogExcerpt(all: string[], secrets: LogSecrets, grep: string | undefined, maxLines?: number): string {
+  const { lines, notRedacted } = redactedLog(all, secrets);
+  const excerpt = formatLogExcerpt(lines, grep, maxLines);
+  return notRedacted === undefined ? excerpt : `${notRedacted}\n${excerpt}`;
 }
