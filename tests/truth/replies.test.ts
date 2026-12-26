@@ -26,6 +26,7 @@ import { failureOf, play, resultOf, type Row } from '../helpers/rounds.js';
 import type { AppHolder } from '../../src/adapters/types.js';
 import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { deepLinkText, launchText } from '../../src/mcp/tool-text.js';
+import { ScreenSizeUnread } from '../../src/ui-tree/miss.js';
 import { FOCUS_TEXT_NOT_READ } from '../../src/interact/fill-text.js';
 import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 
@@ -379,7 +380,7 @@ describe('LIVE_REPLY_WORDS: the words the live forms and turn judges key on, eac
   });
 
   it('refusalSaid: no failed command, thrown reply, internal error or claim is one', () => {
-    for (const reply of ['ERROR', 'ERROR Command failed (exit 1): idb ui tap 201 700', 'ERROR (thrown) MCP error -32001: Request timed out', "ERROR Cannot read properties of undefined (reading 'rect')", 'Tapped id:"nothing was tapped"', 'ERROR id:"a" was not tapped: x\n  (last UI tree read failed: y)', '0/1 asserts FAILED\nFAIL  … (last UI tree read failed: y)', '1/1 asserts PASSED']) {
+    for (const reply of ['ERROR', 'ERROR Command failed (exit 1): idb ui tap 201 700', 'ERROR (thrown) MCP error -32001: Request timed out', "ERROR Cannot read properties of undefined (reading 'rect')", 'Tapped id:"nothing was tapped"', 'ERROR id:"a" was not tapped: x\n  (last UI tree read failed: y)', '0/1 asserts FAILED\nFAIL  … (last UI tree read failed: y)', `ERROR Timed out after 3000ms waiting for element id:x absent\n  (${new ScreenSizeUnread(new Error('y'), true).message})`, '1/1 asserts PASSED']) {
       expect(refusalSaid(reply), reply).toBe(false);
     }
   });

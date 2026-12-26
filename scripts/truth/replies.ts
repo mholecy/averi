@@ -1,7 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { FOCUS_TEXT_NOT_READ } from '../../src/interact/fill-text.js';
 import { boundText, HEDGE_WHATS, HEDGED_LEAD, type HedgeWhat, UNTRIED_END, UNTRIED_LEAD } from '../../src/interact/scroll-text.js';
-import { ACTIVE_WINDOW_HINT, COVERED_FIRST, IDB_UNLISTS, KEYBOARD_UNLISTED, NO_ID_LISTED, READ_FAILED } from '../../src/ui-tree/miss.js';
+import { ACTIVE_WINDOW_HINT, COVERED_FIRST, IDB_UNLISTS, KEYBOARD_UNLISTED, NO_ID_LISTED, READ_FAILED, SIZE_UNREAD } from '../../src/ui-tree/miss.js';
 import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
@@ -295,7 +295,6 @@ export const directionNamed = (reply: string, direction: Direction) => reply.inc
 
 export const scrollVerdictSaid = (reply: string): boolean => /^ERROR scroll_until [^\s:]/.test(reply) && !reply.includes(READ_FAILED);
 
-/** The refusals of a tap, a wait and a fill as src words them; scrollVerdictSaid reads scroll_until's. */
 const REFUSED = [
   /\bnothing was tapped\b/i,
   /\bwas not tapped\b/,
@@ -305,9 +304,9 @@ const REFUSED = [
   /^ERROR fill: typed .* but the field shows /,
 ] as const;
 
-/** False where averi could not read the tree: such a wait or assert would fail whatever lies on the screen. */
+/** False where averi could not read the tree or the screen size: such a wait or assert would fail whatever lies on the screen. */
 export const refusalSaid = (reply: string): boolean =>
-  !reply.includes(READ_FAILED) &&
+  ![READ_FAILED, SIZE_UNREAD].some((unread) => reply.includes(unread)) &&
   (ASSERTS_FAILED.test(reply) || scrollVerdictSaid(reply) || (isError(reply) && (refusedUnsentSaid(reply) || REFUSED.some((words) => words.test(reply)))));
 
 const UNTRIED_SIDES = EDGES.map(untriedSideText);

@@ -219,6 +219,10 @@ commit's message.
 
 The owner hands back the SUMMARY (`<out>/meta/run-<id>/summary.txt`) for the record, cleaned with clean-log.ts.
 
+No block looks at the address WebDriverAgent listens on. When adapters/wda.ts or wda-runner.ts changed since the last
+release, the owner also runs the three commands at the end of ADR 0046 with WebDriverAgent up, and the record says what
+they printed.
+
 ## Gate D: the release (agent prepares, owner publishes)
 
 Only after A, B and C passed, on the commit they tested:

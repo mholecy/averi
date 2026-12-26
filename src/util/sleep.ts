@@ -1,6 +1,6 @@
 import { CallCancelledError, waitSignal } from './cancellation.js';
 
-/** Rejects as soon as the call it runs in is cancelled. */
+/** Inside a unit it runs to its end, cancelled or not (docs/adr/0052). */
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve, reject) => {
     const signal = waitSignal();

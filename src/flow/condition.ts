@@ -37,7 +37,7 @@ export async function evaluateCondition(cond: Condition, tree: UiNode, ctx: Cond
 
 interface Judged {
   verdict: Verdict;
-  /** A `yes` that holds only because nodes found lie off the screen. */
+  /** Where the verdict is `yes`: nodes were found, and it holds because they lie off the screen. */
   offScreen?: boolean;
   unsized?: ScreenSizeUnread;
 }

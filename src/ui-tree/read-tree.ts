@@ -29,7 +29,6 @@ export async function readTreeOrThrow(adapter: Pick<DeviceAdapter, 'uiTree'>, wr
   return read.tree;
 }
 
-/** For an absence, which only a known size decides: `pollTree` takes the `ScreenSizeUnread` for a failed round. */
 export async function screenSizeFor(viewport: DeviceAdapter['viewport'], opts?: { fresh: true }): Promise<DeviceScreen> {
   try {
     return await viewport(opts);

@@ -150,7 +150,6 @@ export const unreadWords = (error: Error): string =>
 
 export const SIZE_UNREAD = 'the screen size could not be read';
 
-/** Costs a poll the round, as a failed tree read does: the tree was read, but an absence on it cannot be judged. */
 export class ScreenSizeUnread extends Error {
   constructor(cause: unknown, again: boolean) {
     super(`${SIZE_UNREAD}${again ? ' again' : ''}, so the absence is not verified: ${errorMessage(cause)}`, { cause });
