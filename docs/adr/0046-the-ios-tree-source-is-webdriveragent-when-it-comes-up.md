@@ -1037,7 +1037,8 @@ WebDriverAgent's HTTP server has no authentication, and without `USE_IP` it list
 host on the same network could read the screen's tree and send taps and keys. Every start now passes
 `TEST_RUNNER_USE_IP=127.0.0.1` (`wda-runner.ts#WDA_HOST`, the address averi itself asks). Read in 16.1.7: `USE_IP` is
 `FBConfiguration.bindingIPAddress`, which `FBWebServer.startHTTPServer` hands to the socket, and the built xctestrun
-holds the same empty placeholder for it as for `USE_PORT`. Not yet seen on a simulator.
+holds the same empty placeholder for it as for `USE_PORT`. Seen on an iOS 27.0 simulator on 2026-12-26: the listener is
+`127.0.0.1:8100` alone, `/status` answers, and a frame of the stream below has 979 bytes.
 
 What stays open:
 
