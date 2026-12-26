@@ -148,6 +148,7 @@ describe('the margin memo — once per text where it lies (ADR 0026 rule 6)', ()
     const again = seeMargin(seenAt({}, UNDER), r.question, [{ peer: r.title, ...CLEAR }, { peer: r.hint, ...CLEAR }], r.facts);
     if ('ask' in again) throw new Error('answered, yet asked');
     expect(on(again.memo, { dy: -300, peerDy: 0 })).toEqual({ told: { 'Variable symbol': 'clear', Optional: 'clear' } });
+    expect(on(again.memo, { dy: -600 }), 'the answer it replaced would hold here').toEqual({ ask: ['Variable symbol', 'Optional'] });
   });
 });
 
