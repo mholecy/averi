@@ -1,16 +1,22 @@
 import { existsSync } from 'node:fs';
-import { exec as defaultExec, type ExecFn } from './exec.js';
+import { exec as defaultExec, ExecError, type ExecFn } from './exec.js';
 
 /** xcode-select often points at CommandLineTools, which has no simctl; `DEVELOPER_DIR` avoids asking for sudo. */
-const memo = new WeakMap<ExecFn, Promise<Record<string, string> | undefined>>();
+type XcodeEnv = Record<string, string> | undefined;
 
-export function detectXcodeEnv(exec: ExecFn = defaultExec): Promise<Record<string, string> | undefined> {
-  let promise = memo.get(exec);
-  if (!promise) {
-    promise = probe(exec);
-    memo.set(exec, promise);
-  }
-  return promise;
+const memo = new WeakMap<ExecFn, Promise<XcodeEnv>>();
+
+export function detectXcodeEnv(exec: ExecFn = defaultExec): Promise<XcodeEnv> {
+  const known = memo.get(exec);
+  if (known !== undefined) return known;
+  const probed = probe(exec);
+  const env = probed.then((p) => p.env);
+  memo.set(exec, env);
+  const forget = () => void memo.delete(exec);
+  probed.then(({ lasting }) => {
+    if (!lasting) forget();
+  }, forget);
+  return env;
 }
 
 export async function simctl(exec: ExecFn, args: readonly string[], timeoutMs?: number) {
@@ -18,14 +24,14 @@ export async function simctl(exec: ExecFn, args: readonly string[], timeoutMs?: 
   return exec('xcrun', ['simctl', ...args], { env, ...(timeoutMs ? { timeoutMs } : {}) });
 }
 
-async function probe(exec: ExecFn): Promise<Record<string, string> | undefined> {
-  if (process.env.DEVELOPER_DIR) return undefined;
+async function probe(exec: ExecFn): Promise<{ env: XcodeEnv; lasting: boolean }> {
+  if (process.env.DEVELOPER_DIR) return { env: undefined, lasting: true };
   try {
     await exec('xcrun', ['--find', 'simctl']);
-    return undefined;
-  } catch {
+    return { env: undefined, lasting: true };
+  } catch (e) {
     const xcode = '/Applications/Xcode.app/Contents/Developer';
-    if (existsSync(xcode)) return { DEVELOPER_DIR: xcode };
+    if (existsSync(xcode)) return { env: { DEVELOPER_DIR: xcode }, lasting: !(e instanceof ExecError && e.didNotAnswer) };
     throw new Error(
       'simctl not found: xcode-select points at CommandLineTools and no ' +
         '/Applications/Xcode.app — install Xcode or run ' +
