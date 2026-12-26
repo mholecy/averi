@@ -913,7 +913,7 @@ each with the test that covers it in S6a, or S6b:
   "stepsOfRun", "detailLines and detailsLines".
 - S1, the `lab` folder made on every run → runner.test.ts "the run's folders: … the lab folder on every run".
 - S1 and words.ts's header, the ERROR lines from each block's logs and analyze.txt → runner.test.ts "the ERROR lines:
-  …"; abort.test.ts "head's errors"; runner-lines "errorLinesIn".
+  …"; abort.test.ts "head's errors"; runner-lines "logErrors".
 - S2, `gradlew --stop` with the lab build step → S6b.
 - S2, the pkill of idb_companion and the lab's WebDriverAgent → the companion: a block's kept groups ended by its own
   `stopKept` and the rest by finish (runner.test.ts "a block's calls are its own"); the WebDriverAgent's kill → S6b.

@@ -69,6 +69,11 @@ describe('bounded over real processes: a call past its bound is gone with its gr
     expect(await calls.bounded(node, [HELPER, 'echo', 'the out', 'the err', '3'], { secs: 5 })).toEqual({ code: 3, timedOut: false, signal: null, out: 'the out', err: 'the err' });
   }, 10_000);
 
+  it('a character whose bytes come in separate reads is whole in stdout and stderr', async () => {
+    const calls = new Calls(nodeProcess);
+    expect(await calls.bounded(node, [HELPER, 'split', 'a…b'], { secs: 5 })).toMatchObject({ code: 0, out: 'a…b', err: 'a…b' });
+  }, 10_000);
+
   it('with a log: its stdout and stderr appended to the file as it runs, what was there kept (never truncated)', async () => {
     const calls = new Calls(nodeProcess);
     const log = join(dir, 'probe.log');

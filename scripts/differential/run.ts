@@ -8,7 +8,8 @@ import { parseArgs } from 'node:util';
 import { monotonicNow } from '../../src/util/clock.js';
 import { loadCorpus, runLines, type Recording } from './corpus.js';
 import { codeRoot } from './checkout.js';
-import { groupDiffs, type RecordingResult, type ToolName } from './differential.js';
+import { groupDiffs, type RecordingResult } from './differential.js';
+import { claim, parseCap, parseTools, refusePartial, selectTrees, uncalledLine, unreadLine } from './run-selection.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -41,16 +42,6 @@ function byCost(corpus: Recording[]): Recording[] {
   return [...corpus].sort((a, b) => cost(b) - cost(a) || (a.id < b.id ? -1 : 1));
 }
 
-/** mkdir is atomic: of the shards that try one name exactly one succeeds. */
-async function claim(out: string, k: number): Promise<boolean> {
-  try {
-    await mkdir(join(out, 'claims', String(k)), { recursive: false });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // The fake device and the virtual clock must be installed before either side loads.
 
 async function shard(): Promise<void> {
@@ -64,13 +55,12 @@ async function shard(): Promise<void> {
   const [i] = values.shard!.split('/').map(Number);
   const oldSide = await loadSide(values.old!);
   const newSide = await loadSide(values.new!);
-  const only = values.only === undefined ? undefined : new RegExp(values.only);
-  const corpus = byCost((await loadCorpus(values.corpus!)).filter((r) => only === undefined || only.test(r.id)));
-  const tools = values.tools === undefined ? undefined : new Set(values.tools.split(',') as ToolName[]);
+  const corpus = byCost(selectTrees(await loadCorpus(values.corpus!), values.only));
+  const [tools, cap] = [parseTools(values.tools), parseCap(values.cap)];
   const results: RecordingResult[] = [];
   for (const [k, r] of corpus.entries()) {
     if (!(await claim(values.out!, k))) continue;
-    results.push(await compareRecording(r, oldSide, newSide, { cap: values.cap === undefined ? undefined : Number(values.cap), tools, keepAll: values.all === true }));
+    results.push(await compareRecording(r, oldSide, newSide, { cap, tools, keepAll: values.all === true }));
   }
   const out: ShardOutput = { results, ms: elapsedNow() - t0, sleeps: virtualSleeps() };
   await writeFile(join(values.out!, `shard-${i}.json`), JSON.stringify(out));
@@ -80,38 +70,41 @@ async function parent(): Promise<void> {
   if (values.old === undefined || values.corpus === undefined) throw new Error('usage: run.ts --old <ref|path> [--new <path>] --corpus <dir> [--out <dir>] [--shards N] …');
   const worktrees = resolve(values.worktrees ?? tmpdir());
   const out = resolve(values.out ?? join(tmpdir(), `averi-differential-${Date.now()}`));
-  await mkdir(out, { recursive: true });
-  const old = codeRoot(REPO, values.old, 'old', worktrees);
-  const neu = codeRoot(REPO, values.new ?? REPO, 'new', worktrees);
-  const newRoot = neu.root;
-  if (realpathSync(old.root) === realpathSync(newRoot)) {
-    old.cleanup?.();
-    neu.cleanup?.();
-    throw new Error(`OLD and NEW are the same checkout (${realpathSync(newRoot)}): give one of them as a git ref or another path`);
-  }
   const shards = Number(values.shards ?? availableParallelism());
   const corpus: Recording[] = await loadCorpus(resolve(values.corpus));
+  const selected = selectTrees(corpus, values.only);
+  const tools = parseTools(values.tools);
+  parseCap(values.cap);
+  await mkdir(out, { recursive: true });
   await rm(join(out, 'claims'), { recursive: true, force: true });
   await mkdir(join(out, 'claims'));
-  const t0 = monotonicNow();
+  let old: ReturnType<typeof codeRoot> | undefined;
+  let neu: ReturnType<typeof codeRoot> | undefined;
+  let [oldRoot, newRoot, t0] = ['', '', 0];
   try {
+    old = codeRoot(REPO, values.old, 'old', worktrees);
+    neu = codeRoot(REPO, values.new ?? REPO, 'new', worktrees);
+    [oldRoot, newRoot] = [old.root, neu.root];
+    if (realpathSync(oldRoot) === realpathSync(newRoot)) throw new Error(`OLD and NEW are the same checkout (${realpathSync(newRoot)}): give one of them as a git ref or another path`);
+    t0 = monotonicNow();
     const pass = ['cap', 'tools', 'only'].flatMap((k) => (values[k as 'cap'] === undefined ? [] : [`--${k}`, values[k as 'cap']!]));
     await Promise.all(
       Array.from({ length: shards }, (_, i) =>
         new Promise<void>((done, fail) => {
-          const child = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), '--shard', `${i}/${shards}`, '--old', old.root, '--new', newRoot, '--corpus', resolve(values.corpus!), '--out', out, ...pass, ...(values.all ? ['--all'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] });
+          const child = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), '--shard', `${i}/${shards}`, '--old', oldRoot, '--new', newRoot, '--corpus', resolve(values.corpus!), '--out', out, ...pass, ...(values.all ? ['--all'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] });
           child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`shard ${i}/${shards} exited ${code}`))));
         }),
       ),
     );
   } finally {
-    old.cleanup?.();
-    neu.cleanup?.();
+    old?.cleanup?.();
+    neu?.cleanup?.();
   }
   const wall = monotonicNow() - t0;
   const parts: ShardOutput[] = [];
   for (let i = 0; i < shards; i++) parts.push(JSON.parse(await readFile(join(out, `shard-${i}.json`), 'utf8')) as ShardOutput);
   const results = parts.flatMap((p) => p.results).sort((a, b) => (a.recording < b.recording ? -1 : 1));
+  refusePartial(selected.map((r) => r.id), results.map((r) => r.recording));
   const diffs = results.flatMap((r) => r.diffs);
   await writeFile(join(out, 'diffs.jsonl'), diffs.map((d) => JSON.stringify(d)).join('\n') + (diffs.length ? '\n' : ''));
   if (values.all) await writeFile(join(out, 'calls.jsonl'), results.flatMap((r) => r.all ?? []).map((d) => JSON.stringify(d)).join('\n') + '\n');
@@ -128,7 +121,9 @@ async function parent(): Promise<void> {
   const sleeps = parts.reduce((a, p) => a + p.sleeps, 0);
   const unmodelled = new Map<string, number>();
   for (const r of results) for (const [k, v] of Object.entries(r.unmodelled)) unmodelled.set(k, (unmodelled.get(k) ?? 0) + v);
+  const selectionWarnings = [unreadLine(results), uncalledLine(tools, byTool.keys())].filter((w) => w !== undefined);
   const warnings = [
+    ...selectionWarnings,
     ...(sleeps === 0 && calls > 0 ? [`WARNING: ${calls} calls and no virtual sleep — the sleep owner (src/util/sleep.ts, clock.ts) may have moved: waits ran in real time`] : []),
     ...(unmodelled.size > 0 ? [`WARNING: ${[...unmodelled.values()].reduce((a, b) => a + b, 0)} device commands the fake does not model (below)`] : []),
   ];
@@ -136,7 +131,7 @@ async function parent(): Promise<void> {
   const lines = [
     `# Differential: ${values.old} → ${values.new ?? 'this checkout'}`,
     '',
-    `OLD ${old.root}  `,
+    `OLD ${oldRoot}  `,
     `NEW ${newRoot}  `,
     `corpus ${resolve(values.corpus)}: ${corpus.length} trees; this run ${results.length} (${parsed} raw — parser exercised; ${results.length - parsed} normalized — parser not exercised)  `,
     `${calls} calls, ${diffs.length} differing, on ${new Set(diffs.map((d) => d.recording)).size} trees  `,

@@ -5,7 +5,10 @@ import { WORKING_TREE } from './side-run.js';
 const firstLine = (s: string) => s.split('\n').find((l) => l.trim() !== '' && !/^\d+\/\d+ asserts|^All \d+ asserts/.test(l))?.slice(0, 220) ?? '';
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const rowLine = (k: string, c: GoldenCheck | undefined) =>
-  c === undefined ? `  - ${k}: not asked` : c.mismatch === undefined ? `  - ok ${k} — ${cell(c.read ?? firstLine(c.reply))}` : `  - RED ${k} — ${cell(c.mismatch.slice(0, 260))}`;
+  c === undefined ? `  - ${k}: not asked`
+  : c.skipped !== undefined ? `  - ${k}: not asked (${cell(c.skipped)})`
+  : c.mismatch === undefined ? `  - ok ${k} — ${cell(c.read ?? firstLine(c.reply))}`
+  : `  - RED ${k} — ${cell(c.mismatch.slice(0, 260))}`;
 
 export function verdictCell(r: NoteResult): string {
   if (r.verdict === undefined) return '—';

@@ -277,8 +277,8 @@ export const movedId = (classes: readonly Record<string, number>[], id: string):
 
 export const censoredAt = (reads: readonly [number, number][], k: number): boolean => reads[reads.length - 1][1] - reads[k][1] < CENSOR_MS;
 
-export function movingTally(trials: readonly Pick<Trial, 'motion' | 'reads' | 'rects'>[]): Record<string, number> {
-  const moving: Record<string, number> = {};
+export function movingTally(trials: readonly Pick<Trial, 'motion' | 'reads' | 'rects'>[], expected: readonly string[] = []): Record<string, number> {
+  const moving: Record<string, number> = Object.fromEntries(expected.map((m) => [m, 0]));
   for (const t of trials) moving[t.motion] = (moving[t.motion] ?? 0) + (movedTrial(t) ? 1 : 0);
   return moving;
 }
@@ -445,7 +445,8 @@ export interface A41Report {
     waitedLaunches: { repeat: number; ms: number }[];
     firstTaps: { ok: number; n: number };
     waitedTaps: { ok: number; n: number };
-    foreground: { ok: number; n: number; clearState: number; seen: string[] };
+    /** `n` and `clearState` count the launches after which the app in front was read; `unread` the others. */
+    foreground: { ok: number; n: number; clearState: number; unread?: number; seen: string[] };
     fellBack: number;
     paidPush: number;
     catalogUnsettled: number;
@@ -506,7 +507,7 @@ function firstTapLines(r: A41Report): string[] {
   return [
     `first tap after launch_app (a, at once) — launch_app + the first tap ≤ relaunch (WDA up) + WDA cold start + the first tap with WDA up + 500 ms, and the first tap ≤ the first tap with WDA up + 500 ms: ${legA}; first tap ok ${okOf(a.firstTaps)}; before A41d ${LEG_A_BEFORE_A41D_MS} (probe-2, idle)`,
     `first tap after launch_app (b, ≥ ${WAITED_GAP_MIN_MS / 1000} s after it replied) ≤ the same tap warm + 500 ms: ${legB}; first tap ok ${okOf(a.waitedTaps)}`,
-    `foreground after launch ok ${okOf(f)} (${f.clearState} clearState; n ≥ 5 with one: ${front})${f.seen.length > 0 ? ` — read instead: ${f.seen.join('; ')}` : ''}`,
+    `foreground after launch ok ${okOf(f)} (${f.clearState} clearState${unreadText(f)}; n ≥ 5 with one: ${front})${f.seen.length > 0 ? ` — read instead: ${f.seen.join('; ')}` : ''}`,
   ];
 }
 
@@ -542,11 +543,20 @@ function waitedTapAnswer(a: NonNullable<A41Report['autoTap']>): LegAnswer {
   return { state, words: `${state} (${Math.round(waited.median)} vs ${Math.round(warm.median)} + 500)` };
 }
 
-const foregroundJudged = (f: NonNullable<A41Report['autoTap']>['foreground']): boolean => f.n >= 5 && f.clearState >= 1;
+type ForegroundLeg = NonNullable<A41Report['autoTap']>['foreground'];
+const unreadText = (f: ForegroundLeg): string => (f.unread === undefined ? '' : `, ${f.unread} not read`);
+const foregroundJudged = (f: ForegroundLeg): boolean => f.n >= 5 && f.clearState >= 1;
 
-/** A measured `no` counts as proven. */
-export function unprovenOf(r: Pick<A41Report, 'cadence' | 'autoTap' | 'wdaCold'>): string[] {
+type TableSource = 'idb' | 'wda';
+
+/** A measured `no` counts as proven. Three hit targets are unproven in every run, so the hit test is only when all are. */
+export function unprovenOf(r: Pick<A41Report, 'cadence' | 'autoTap' | 'wdaCold' | 'hitTest'> & Partial<Pick<A41Report, 'table'>>, tablesRead: readonly TableSource[] = []): string[] {
   const out: string[] = [];
+  const unmeasured = (r.table ?? []).flatMap((row) => tablesRead.filter((s) => row[s].warm === undefined).map((s) => `${row.scenario} on ${s}`));
+  if (unmeasured.length > 0) out.push(`table (no warm repeat: ${unmeasured.join(', ')})`);
+  const hits = r.hitTest?.rows;
+  if (hits?.length === 0) out.push('hit test (no target probed)');
+  else if (hits?.every((h) => h.verdict === 'unproven') === true) out.push(`hit test (none of its ${hits.length} targets read)`);
   if (r.cadence?.judgement.verdict === 'unproven') out.push(`cadence (${r.cadence.judgement.why})`);
   if (r.autoTap === undefined) return out;
   const a = legAAnswer(r.autoTap, r.wdaCold);
@@ -554,7 +564,7 @@ export function unprovenOf(r: Pick<A41Report, 'cadence' | 'autoTap' | 'wdaCold'>
   const b = waitedTapAnswer(r.autoTap);
   if (b.state === 'unproven' || b.state === 'not-measured') out.push(`first tap (b) (${b.words})`);
   const f = r.autoTap.foreground;
-  if (!foregroundJudged(f)) out.push(`foreground (${f.n} launches, ${f.clearState} clearState: n ≥ 5 with one needed)`);
+  if (!foregroundJudged(f)) out.push(`foreground (${f.n} launches, ${f.clearState} clearState${unreadText(f)}: n ≥ 5 with one needed)`);
   return out;
 }
 
@@ -630,7 +640,8 @@ export interface A41Parts {
   wdaCold?: { meta?: MetaLike; runs: ColdRun[] };
   autoTap?: { meta?: MetaLike; runs: AutoRun[] };
   hitTest?: { meta?: MetaLike; helperReady: boolean; results: HitResult[] };
-  cadence?: { meta?: MetaLike; trials: Trial[]; passes: CadencePass[] };
+  /** `motions`: those the probe was to record; an older trace may lack them. */
+  cadence?: { meta?: MetaLike; motions?: readonly { motion: string }[]; trials: Trial[]; passes: CadencePass[] };
 }
 
 const okMs = (steps: readonly (Step | undefined)[]): CountedSpread | undefined =>
@@ -663,12 +674,20 @@ const tapsOk = (steps: readonly (Step | undefined)[]): { ok: number; n: number }
   return { ok: made.filter((s) => s.ok).length, n: made.length };
 };
 
-function foregroundOf(runs: readonly AutoRun[]): NonNullable<A41Report['autoTap']>['foreground'] {
+/** The lab's own label with no bundle read, or the reverse, tells neither yes nor no. */
+const frontRead = (f: ForegroundRun): boolean =>
+  f.error === undefined &&
+  (foregroundOk(f) || (f.label !== undefined && f.label !== f.expected.label) || (f.bundle !== undefined && f.bundle !== f.expected.bundle));
+
+function foregroundOf(runs: readonly AutoRun[]): ForegroundLeg {
   const made = runs.flatMap((r) => (r.foreground === undefined ? [] : [r.foreground]));
+  const read = made.filter(frontRead);
+  const unread = made.length - read.length;
   return {
-    ok: made.filter(foregroundOk).length,
-    n: made.length,
-    clearState: made.filter((f) => f.clearState).length,
+    ok: read.filter(foregroundOk).length,
+    n: read.length,
+    clearState: read.filter((f) => f.clearState).length,
+    ...(unread > 0 && { unread }),
     seen: made.filter((f) => !foregroundOk(f)).map((f) => f.error ?? `${f.label ?? 'no label'} / ${f.bundle ?? 'no bundle'}${f.fellBack === true ? ' (idb)' : ''}`),
   };
 }
@@ -745,13 +764,13 @@ export function reportOf(p: A41Parts, missing: readonly string[], generated: str
   }
   if (p.autoTap !== undefined) report.autoTap = autoOf(p.autoTap.runs);
   if (p.cadence !== undefined) {
-    const { trials, passes } = p.cadence;
-    const moving = movingTally(trials);
+    const { trials, passes, motions = [] } = p.cadence;
+    const moving = movingTally(trials, motions.map((m) => m.motion));
     const short = passes.find((x) => x.pollMs === CADENCES[0]) ?? NO_PASS(CADENCES[0]);
     report.cadence = { trials: trials.length, moving, passes, judgement: cadenceJudgement({ trials: trials.length, moving, short }) };
   }
   if (p.hitTest !== undefined) report.hitTest = hitOf(p.hitTest);
-  report.unproven = unprovenOf(report);
+  report.unproven = unprovenOf(report, [...(p.baselineIdb !== undefined ? (['idb'] as const) : []), ...(p.baselineWda !== undefined ? (['wda'] as const) : [])]);
   return report;
 }
 

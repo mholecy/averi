@@ -54,6 +54,12 @@ describe('golden --only', () => {
     );
     expect(() => selectRecordings(corpus, ['form-keyboard.wda.xml'])).toThrow('names no capture');
   });
+
+  it('a selection of nothing is refused: an --only of blanks, a corpus with no truth capture', () => {
+    expect(() => selectRecordings(corpus, parseOnly(','))).toThrow('golden --only: no capture named');
+    expect(() => selectRecordings(corpus, parseOnly(''))).toThrow('golden --only: no capture named');
+    expect(() => selectRecordings([], undefined)).toThrow('golden: the corpus holds no capture with a truth');
+  });
 });
 
 describe("an older side's registry (side.ts#registry)", () => {

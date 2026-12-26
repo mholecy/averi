@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as realWait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { sleep } from '../../src/util/sleep.js';
 
 /**
  * The harness's own recognizer, never the one under test: a src recognizer that fails must turn the rows red, not skip
@@ -96,7 +96,8 @@ export async function probeHarness(exec: HostExec): Promise<ProbeOutcome> {
   let outcome = await probeRecognizer(exec, OCR_PROBE_PNG);
   for (const ms of REFUSAL_WAITS_MS) {
     if (!visionRefused(outcome)) break;
-    await sleep(ms);
+    // Not util/sleep.ts: golden's virtual clock makes that one return at once.
+    await realWait(ms);
     outcome = await probeRecognizer(exec, OCR_PROBE_PNG);
   }
   return outcome;

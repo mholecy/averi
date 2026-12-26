@@ -61,8 +61,8 @@ function notStarted(error: unknown): Started {
 
 function startedOf(child: ChildProcess): Started {
   let [out, err] = ['', ''];
-  child.stdout?.on('data', (d: Buffer) => (out += d.toString()));
-  child.stderr?.on('data', (d: Buffer) => (err += d.toString()));
+  child.stdout?.setEncoding('utf8').on('data', (d: string) => (out += d));
+  child.stderr?.setEncoding('utf8').on('data', (d: string) => (err += d));
   const exited = new Promise<Ended>((resolve) => {
     child.once('error', (e) => resolve({ code: null, signal: null, error: e.message }));
     child.once('exit', (code, signal) => resolve({ code, signal }));
