@@ -41,6 +41,8 @@ interface Fake {
   noKeyboard?: true;
   /** Typing lowers the keyboard, as on iOS. */
   typingLowers?: true;
+  /** As Android: a launch after typed keys, with no touch between, focuses the first field and raises the keyboard. */
+  keysEndTouch?: true;
   /** The keyboard lies over all of the screen below this. */
   keyboardTop?: number;
   /** The launches that fail, counted from 1. */
@@ -65,6 +67,7 @@ function fake(fields: readonly Field[], o: Fake = {}) {
   let up = false;
   let tapped = -Infinity;
   let previous: string | undefined;
+  let keyed = false;
   let owed: { tag: string; text: string; at: number } | undefined;
   let events: LabState['events'] = [];
   const did: string[] = [];
@@ -85,6 +88,7 @@ function fake(fields: readonly Field[], o: Fake = {}) {
   };
   const g: FocusGround = {
     fields,
+    keysEndTouch: o.keysEndTouch === true,
     lab: () => ({
       launch: async (c) => {
         reach();
@@ -93,6 +97,7 @@ function fake(fields: readonly Field[], o: Fake = {}) {
         clock += o.launchMs ?? 3000;
         if (o.broken?.(++launches, c) === true) throw new Error('no start');
         [cell, focused, up, events, owed, silent] = [c, undefined, false, [], undefined, undefined];
+        if (o.keysEndTouch === true && keyed) [focused, up] = [tagsOf(c)[0], true];
         values = o.filled === true ? Object.fromEntries(tagsOf(c).map((t) => [t, 'x'])) : {};
         return state();
       },
@@ -111,6 +116,7 @@ function fake(fields: readonly Field[], o: Fake = {}) {
         reach();
         did.push(`tap ${tag}`);
         tapped = clock;
+        keyed = false;
         taps.set(tag, (taps.get(tag) ?? 0) + 1);
         if (o.dropped?.(tag, taps.get(tag)!) === true) return;
         if (o.untold !== true) events.push({ kind: 'touch', tag: `5,${y}`, at: 0 });
@@ -124,6 +130,7 @@ function fake(fields: readonly Field[], o: Fake = {}) {
         const waited = clock - tapped;
         if (out()) throw new Error('device offline');
         did.push(`type ${waited}`);
+        keyed = true;
         if (focused === undefined) return;
         // A key each 10 ms.
         const early = Math.min(text.length, Math.max(0, Math.ceil(((o.ready?.(focused) ?? 0) - waited) / 10)));
@@ -397,6 +404,17 @@ describe('the leg over a fake app', () => {
     expect(did.filter((d) => d === 'tree')).toHaveLength(trials.length);
     for (const [i, d] of did.entries()) if (d.startsWith('type')) expect(did[i - 2]).toBe('tree');
     expect((await run({ treeless: true })).judged.verdict).toBe('INCONCLUSIVE');
+  });
+
+  it('Android raises the keyboard at a launch after typed keys: a touch before it, or one launch more, has it down', async () => {
+    const twice = (did: readonly string[]) => did.filter((d, i) => d.startsWith('launch') && did[i - 1]?.startsWith('tap') && did[i - 2] === d).length;
+    const { g, did } = fake(ANDROID_FIELDS, { keysEndTouch: true });
+    const r = await focus(g);
+    expect([r.uncounted, r.givenUp, r.cut, twice(did)]).toEqual([[], [], false, 0]);
+    // After a failed trial what is in front is not known: nothing is touched, and the launch is made again.
+    const failed = fake(ANDROID_FIELDS, { keysEndTouch: true, failing: () => failed.did.filter((d) => d.startsWith('type')).length === 2 });
+    const after = await focus(failed.g);
+    expect([after.uncounted.map((u) => u.why), after.givenUp, twice(failed.did)]).toEqual([['not by the helper'], [], 1]);
   });
 
   it('a keyboard left up by the trial before is used without a launch; one the typing lowered is raised again', async () => {
