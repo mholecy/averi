@@ -108,13 +108,12 @@ describe('the crash excerpt', () => {
     );
   });
 
-  it('takes eight lines from a signature, and at most 24 in all', async () => {
+  it('takes eight lines from a signature, and at most 24 in all, the latest crashes\'', async () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 40 }, (_, i) => (i % 10 === 0 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
     const excerpt = (await appHealth(dead, CFG, noSecrets)).line.split(UNNAMED)[1].split('\n');
-    expect(excerpt).toHaveLength(24);
-    expect(excerpt.slice(0, 9)).toEqual([...dead.logLines.slice(0, 8), 'FATAL EXCEPTION 10']);
+    expect(excerpt).toEqual([10, 20, 30].flatMap((at) => dead.logLines.slice(at, at + 8)));
   });
 
   it('a signature inside an earlier one\'s eight lines is not taken twice', async () => {
@@ -216,6 +215,8 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
       signal: [
         debug('signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000000'),
         debug('Cause: null pointer dereference'),
+      ],
+      registers: [
         ...[0, 4, 8, 12, 16].map((r) => debug(`    x${r}  0000000000000000  x${r + 1}  0000007b1c2d3e4f  x${r + 2}  0000000000000001  x${r + 3}  0000000000000000`)),
         debug('    lr  0000007a11223344  sp  0000007a55667788  pc  0000007a11223300  pst 0000000060001000'),
       ],
@@ -226,7 +227,9 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
       ],
     };
   };
-  const whole = (t: ReturnType<typeof tombstone>) => [...t.libc, ...t.header, ...t.signal, ...t.backtrace];
+  type Tombstone = ReturnType<typeof tombstone>;
+  const whole = (t: Tombstone) => [...t.libc, ...t.header, ...t.signal, ...t.registers, ...t.backtrace];
+  const told = (t: Tombstone) => [...t.libc.slice(0, 4), ...t.signal, ...t.backtrace];
   const finishing = (app: string) => at(588, 'W', 'ActivityTaskManager', `  Force finishing activity ${app}/.MainActivity`);
   const healthOf = async (logLines: string[], platform: Platform = 'android') => {
     const dead = fake(platform);
@@ -239,14 +242,46 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
   const NONE_OWN = "Crash lines from the device log (none says it is com.example.mobilebank's, may be another process):";
   const own = tombstone('com.example.mobilebank', { pid: 9001, dumper: 9050 });
 
-  it('its signal, its registers and the activity finished after it are all shown', async () => {
+  it('its signal, its backtrace and the activity finished after it are shown, its registers and boilerplate are not', async () => {
     const end = finishing('com.example.mobilebank');
-    expect(await healthOf([...whole(own), end])).toBe(excerpt(...own.libc, ...own.signal, end));
+    expect(await healthOf([...whole(own), end])).toBe(excerpt(...told(own), end));
+  });
+
+  it('a long abort message leaves room for the backtrace, and lines of other processes take none', async () => {
+    const debug = (text: string) => at(9050, 'F', 'DEBUG   ', text);
+    const frames = Array.from({ length: 26 }, (_, i) => debug(`      #${String(i).padStart(2, '0')} pc 00000000000a33b8  /system/lib64/libart.so (frame${i}+8)`));
+    const abort = [debug("Abort message: 'JNI DETECTED ERROR IN APPLICATION: input is not valid"), ...Array.from({ length: 9 }, (_, i) => debug(`    from line ${i}`))];
+    const signal = debug('signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------');
+    const other = Array.from({ length: 40 }, (_, i) => at(501, 'I', 'ActivityManager', `line ${i}`));
+    const dump = [...own.header, signal, ...abort, ...own.registers, debug('26 total frames'), debug('backtrace:'), ...frames];
+    const log = dump.flatMap((line, i) => [line, other[i % 40]]);
+    expect(await healthOf(log)).toBe(excerpt(signal, ...abort.slice(0, 3), debug('backtrace:'), ...frames.slice(0, 7)));
+  });
+
+  it('a signal other than SIGSEGV and SIGABRT is a native crash too', async () => {
+    const bus = whole(own).map((line) => line.replace('signal 11 (SIGSEGV)', 'signal 7 (SIGBUS)'));
+    const shown = told(own).map((line) => line.replace('signal 11 (SIGSEGV)', 'signal 7 (SIGBUS)'));
+    expect(await healthOf(bus)).toBe(excerpt(...shown));
+  });
+
+  it('of two crashes the last is whole, though the first is a native one, and the first has the room left over', async () => {
+    const end = finishing('com.example.mobilebank');
+    const java = Array.from({ length: 8 }, (_, i) => at(9100, 'E', 'AndroidRuntime', i === 0 ? 'FATAL EXCEPTION: main' : i === 1 ? 'Process: com.example.mobilebank, PID: 9100' : `frame ${i}`));
+    const pad = Array.from({ length: 7 }, (_, i) => at(1, 'I', 'x', `${i}`));
+    expect(await healthOf([...whole(own), end, ...pad, ...java, end])).toBe(excerpt(...told(own), end, ...pad.slice(0, 5), ...java, end));
+    const last = tombstone('com.example.mobilebank', { pid: 9200, dumper: 9250 });
+    expect(await healthOf([...java, end, ...pad, ...whole(last), end])).toBe(excerpt(...java, end, ...pad.slice(0, 5), ...told(last), end));
+  });
+
+  it('activities finished after a crash do not push out its cause', async () => {
+    const java = Array.from({ length: 8 }, (_, i) => at(9100, 'E', 'AndroidRuntime', i === 0 ? 'FATAL EXCEPTION: main' : i === 1 ? 'Process: com.example.mobilebank, PID: 9100' : `frame ${i}`));
+    const finished = [finishing('com.example.mobilebank'), ...Array.from({ length: 7 }, (_, i) => at(1, 'I', 'x', `${i}`))];
+    expect(await healthOf([...java, ...finished, ...finished, ...finished])).toBe(excerpt(...java, ...finished, ...finished));
   });
 
   it("another process's tombstone in the same minute is left out whole, its unnamed blocks too", async () => {
     const gms = tombstone('com.google.android.gms', { pid: 7001, dumper: 7050 });
-    expect(await healthOf([...whole(gms), ...whole(own)])).toBe(excerpt(...own.libc, ...own.signal));
+    expect(await healthOf([...whole(gms), ...whole(own)])).toBe(excerpt(...told(own)));
     expect(await healthOf([...whole(gms), finishing('com.example.mobilebank')])).toBe(excerpt(finishing('com.example.mobilebank')));
   });
 
@@ -257,14 +292,14 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
 
   it("the variant's tombstone is not the app's", async () => {
     const dev = tombstone('com.example.mobilebank.dev', { pid: 7001, dumper: 7050 });
-    expect(await healthOf(whole(dev))).toBe([NONE_OWN, ...dev.libc, ...dev.signal].join('\n'));
+    expect(await healthOf(whole(dev))).toBe([NONE_OWN, ...told(dev)].join('\n'));
   });
 
   it('a block that names no process stays beside the app\'s own, in the order of the log, and never crowds it out', async () => {
     const unnamed = Array.from({ length: 32 }, (_, i) => at(5000 + i, 'F', 'libc    ', i % 8 === 0 ? 'Fatal signal 6 (SIGABRT), code -1' : `line ${i}`));
     const end = finishing('com.example.mobilebank');
     expect(await healthOf([...unnamed.slice(0, 8), end])).toBe(hedged(...unnamed.slice(0, 8), end));
-    expect(await healthOf([...unnamed, end])).toBe(hedged(...unnamed.slice(0, 23), end));
+    expect(await healthOf([...unnamed, end])).toBe(hedged(...unnamed.slice(8, 15), ...unnamed.slice(16), end));
   });
 
   it.each([
@@ -284,7 +319,7 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
   it("with none the app's, an unnamed block goes before those of another process", async () => {
     const others = [1, 2, 3].flatMap((n) => Array.from({ length: 8 }, (_, i) => at(n, 'E', 'AndroidRuntime', i === 0 ? 'FATAL EXCEPTION: main' : i === 1 ? `Process: com.other.app${n}, PID: ${n}` : `frame ${i}`)));
     const unnamed = at(5000, 'F', 'libc    ', 'Fatal signal 6 (SIGABRT), code -1');
-    expect(await healthOf([...others, unnamed])).toBe([NONE_OWN, ...others.slice(0, 23), unnamed].join('\n'));
+    expect(await healthOf([...others, unnamed])).toBe([NONE_OWN, ...others.slice(0, 7), ...others.slice(8), unnamed].join('\n'));
   });
 
   it("iOS: the app's own exception, named by its executable alone, stays beside a line that names the bundle id", async () => {
@@ -320,6 +355,98 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     expect(await healthOf([dev], 'ios')).toBe(`${NONE_OWN}\n${dev}`);
     const sentence = '2026-12-26 15:40:01.200 Df SpringBoard[55:9] EXC_CRASH (SIGABRT) in com.example.mobilebank.';
     expect(await healthOf([sentence], 'ios')).toBe(excerpt(sentence));
+  });
+});
+
+describe('an iOS crash, by the pid that the log knows', () => {
+  const at = (process: string, text: string) => `2026-12-26 22:50:25.652 Df ${process} ${text}`;
+  const launchd = (label: string, text: string) => at('launchd_sim[82119:2112755]', `[user/502/${label}:] ${text}`);
+  const app = (pid: number, text: string, id = 'com.example.app') => launchd(`UIKitApplication:${id}[a553][rb-legacy] [${pid}]`, text);
+  const exit = (pid: number, signal: string, id?: string) => app(pid, `exited due to ${signal} | sent by exc handler[${pid}], ran for 3347ms`, id);
+  const fatal = (pid: number, text = 'averi probe') => at(`Probe[${pid}:2112806]`, `(libswiftCore.dylib) Probe/main.swift:22: Fatal error: ${text}`);
+  const daemon = [
+    at('intelligencetasksd[83892:2112213]', "(libswiftCore.dylib) PeerRequirement.swift:13: Fatal error: API Misuse | XPC Peer Requirement isn't implemented on simulators"),
+    launchd('com.apple.intelligencetasksd [83892]', 'exited due to SIGTRAP | sent by exc handler[83892], ran for 153ms'),
+  ];
+  const noise = Array.from({ length: 8 }, (_, i) => at('SpringBoard[82123:211281d]', `[com.apple.xpc:connection] [0x11f32554${i}] invalidated`));
+  const NONE = '(no crash signature in the last 60s of logs)';
+  const HEDGED = "Crash excerpt (part of it does not name the app, so may be another's):";
+  const healthOf = async (logLines: string[]) => {
+    const dead = fake('ios');
+    dead.appRunning = false;
+    dead.logLines = logLines;
+    return (await appHealth(dead, CFG, noSecrets)).line.replace('appAlive: false — com.example.app is not running!\n', '');
+  };
+  const excerpt = (...lines: string[]) => ['Crash excerpt:', ...lines].join('\n');
+
+  it.each(['SIGSEGV', 'SIGABRT', 'SIGTRAP', 'SIGBUS', 'SIGILL', 'SIGFPE', 'SIGSYS'])('its death by %s is a crash', async (signal) => {
+    expect(await healthOf([...noise, exit(84211, signal), app(84211, 'service state: exited'), ...noise])).toBe(excerpt(exit(84211, signal)));
+  });
+
+  it.each([
+    ['SIGKILL', exit(84211, 'SIGKILL')],
+    ['SIGTERM', exit(84211, 'SIGTERM')],
+    ['an exit of its own', app(84211, 'exited due to exit(0), ran for 3347ms')],
+    ["its variant's crash", exit(84211, 'SIGSEGV', 'com.example.app.dev')],
+    ["its widget's crash", launchd('com.example.app.widget [84211]', 'exited due to SIGSEGV | sent by exc handler[84211]')],
+    ["a daemon's crash", daemon[1]],
+  ])('%s is none', async (_, line) => {
+    expect(await healthOf([line])).toBe(NONE);
+  });
+
+  it.each([
+    ["launchd's line", app(84114, 'service state: running')],
+    ["runningboard's handle", at('runningboardd[82126:21125d5]', '[com.apple.runningboard:ttl] Now tracking process: [app<com.example.app((null))>:84114]')],
+    ["FrontBoard's handle", at('SpringBoard[82123:211281b]', '[com.apple.FrontBoard:Process] [app<com.example.app>:84114] Bootstrap success!')],
+  ])("a message is the app's by its writer's pid, told by %s, and another's is left out", async (_, known) => {
+    expect(await healthOf([...daemon, known, fatal(84114), ...noise])).toBe(excerpt(fatal(84114)));
+  });
+
+  it("a message of a pid the log knows as another's is not the app's, though it names the app", async () => {
+    const [, death] = daemon;
+    const naming = at('intelligencetasksd[83892:2112213]', 'Fatal error: no task for com.example.app');
+    const springboard = at('SpringBoard[82123:2112213]', 'Fatal error: no scene');
+    const handle = at('runningboardd[82126:21122af]', 'Notifying connection [osservice<com.apple.SpringBoard>:82123]');
+    expect(await healthOf([naming, death, handle, springboard, exit(84211, 'SIGSEGV')])).toBe(excerpt(exit(84211, 'SIGSEGV')));
+    expect(await healthOf([naming, death])).toBe(
+      `Crash lines from the device log (none says it is com.example.app's, may be another process):\n${naming}`,
+    );
+  });
+
+  it('a pid the log says nothing of stays unnamed, the latest first and never in the place of a crash of the app', async () => {
+    const unknown = (n: number) => at(`Other[${n}:1a2b]`, `Fatal error: ${n}`);
+    const many = Array.from({ length: 30 }, (_, i) => unknown(100 + i));
+    expect(await healthOf([...many, exit(84211, 'SIGSEGV')])).toBe([HEDGED, ...many.slice(7), exit(84211, 'SIGSEGV')].join('\n'));
+  });
+
+  it("an exception keeps its call stack, which has no prefix, and nothing of the processes after it", async () => {
+    const stack = [
+      at('Probe[84163:2112959]', "(CoreFoundation) *** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: 'averi probe'"),
+      '*** First throw call stack:',
+      '(',
+      ...Array.from({ length: 10 }, (_, i) => `\t${i}   ${i === 3 ? 'Probe' : 'CoreFoundation'}   0x00000001c0287f24 frame + ${i}`),
+    ];
+    const removed = [at('backboardd[82144:21127db]', '[com.apple.iohid:default] Connection removed: {'), '    bundleID = "com.example.app";', '}'];
+    expect(await healthOf([...stack, ...removed, ...noise, exit(84163, 'SIGABRT')])).toBe(excerpt(...stack, exit(84163, 'SIGABRT')));
+  });
+
+  it('the last crash has the room before the earlier ones, which are cut to what is left', async () => {
+    const wordy = (pid: number) => [fatal(pid), ...Array.from({ length: 12 }, (_, i) => `${pid} continued ${i}`)];
+    const log = [...wordy(1), exit(1, 'SIGTRAP'), ...noise, ...wordy(2), exit(2, 'SIGTRAP')];
+    expect(await healthOf(log)).toBe(excerpt(...wordy(1).slice(0, 9), exit(1, 'SIGTRAP'), ...wordy(2), exit(2, 'SIGTRAP')));
+  });
+
+  it('the lines of one crash stay together where another crash falls among them', async () => {
+    const wordy = (pid: number) => [fatal(pid), ...Array.from({ length: 12 }, (_, i) => `${pid} continued ${i}`)];
+    const log = [app(1, 'service state: running'), ...wordy(2), ...wordy(1), exit(1, 'SIGTRAP'), exit(2, 'SIGTRAP')];
+    expect(await healthOf(log)).toBe(excerpt(...wordy(2), ...wordy(1).slice(0, 9), exit(1, 'SIGTRAP'), exit(2, 'SIGTRAP')));
+  });
+
+  it('errors an app outlived do not push out the signal it died by', async () => {
+    const outlived = Array.from({ length: 30 }, (_, i) => at('Probe[84211:1a2b]', `caught NSRangeException ${i}`));
+    const shown = (await healthOf([...outlived, exit(84211, 'SIGSEGV')])).split('\n');
+    expect(shown).toHaveLength(25);
+    expect(shown.at(-1)).toBe(exit(84211, 'SIGSEGV'));
   });
 });
 

@@ -341,7 +341,8 @@ Composes the two engines; its own layer because it needs BOTH and neither may de
   resolved adapter (or a resolver) and the config its handler read, never a path.
 - `preflight.ts` — `preflight`: the request's state and flow names and its environment, refused before any adapter
   is resolved.
-- `app-health.ts` (`appHealth`, the `appAlive:` line, §8), `crash-excerpt.ts` (whose crash the device log shows),
+- `app-health.ts` (`appHealth`, the `appAlive:` line, §8), `crash-excerpt.ts` (the app's last crash in the device log;
+  whose a crash is and which lines tell it: `android-crash-blocks.ts`, `ios-crash-blocks.ts`, `crash-block.ts`),
   `log-excerpt.ts` (`get_logs`' grep and tail), `log-secrets.ts` (the configured secrets hidden in both, or why they
   could not be read; ADR 0043),
   `run-reply.ts` (the final frame, the asserts' verdict, and `legText`: the one line order of every run's reply, the
@@ -729,10 +730,10 @@ only what the tool descriptions do not already say:
   denies, and taps no point both sources place under a keyboard (ADR 0017, ADR 0022, ADR 0027).
 - **Crash detection.** A successful `ensure_state` or `run_flow`, every returning `assert` and each completed `verify`
   leg ends with `appAlive: true | false | unknown` (`run/app-health.ts#appHealth`) when averi.yaml names the app:
-  `false` with a crash excerpt from the last 60 s of logs (when a block is the app's, by process name or pid, that and
-  the blocks that may be the app's, which the heading says; else every crash, headed as maybe another process's), or
-  the reason those logs could not be read, `unknown` when the device could not be asked — deliberately not `false`. iOS asks the host's
-  process list (ADR 0039).
+  `false` with a crash excerpt from the last 60 s of logs (when a block is the app's, by process name or pid, its
+  last crash, then what fits of the ones before it and of the blocks that may be the app's, which the heading says; else
+  every crash, headed as maybe another process's), or the reason those logs could not be read, `unknown` when the
+  device could not be asked — deliberately not `false`. iOS asks the host's process list (ADR 0039).
 - **A failed host command's words have one seam** (ADR 0043, §3).
 - **Login edge cases** — NOT IMPLEMENTED, design intent only: wrong-PIN lockout protection (one retry, then stop — never
   brute-force a real backend) and an OTP source; the strict schema refuses both keys. Today's only re-run is §4's
