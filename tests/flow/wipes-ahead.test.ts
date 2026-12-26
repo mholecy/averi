@@ -107,6 +107,7 @@ describe('WipesAhead — a wipe outside the ladders', () => {
     const wipes = fresh();
     expect(wipes.noneAfterRung(['cheap', 'wipe'], 0)).toBe(false);
     expect(wipes.noneAfterRung(['wipe', 'cheap'], 0)).toBe(true);
+    expect(wipes.noneAfterRung(['wipe', 'cheap', 'cheap2'], 1)).toBe(true);
     expect(await wipes.running(['cheap', 'wipe'], 0, asked(wipes))).toEqual({ read: false, rung: false, hold: false });
   });
 
@@ -114,6 +115,40 @@ describe('WipesAhead — a wipe outside the ladders', () => {
     const wipes = fresh();
     await expect(wipes.beforeFlow('wipe', () => Promise.reject(new Error('failed')))).rejects.toThrow('failed');
     expect(await asked(wipes)()).toEqual(none);
+  });
+});
+
+describe('WipesAhead.isAhead', () => {
+  const looking = (wipes: WipesAhead, rungs: string[], i: number) => wipes.lookingBefore(rungs, i, async () => wipes.isAhead());
+
+  it('a look between rungs has the wipes to come ahead: the rung at i and those behind it, not the ones before it', async () => {
+    const wipes = fresh();
+    expect(wipes.isAhead()).toBe(false);
+    expect(await looking(wipes, ['cheap', 'wipe'], 0)).toBe(true);
+    expect(await looking(wipes, ['cheap', 'wipe'], 1)).toBe(true);
+    expect(await looking(wipes, ['wipe', 'cheap'], 1)).toBe(false);
+    expect(await looking(wipes, ['cheap', 'cheap2'], 0)).toBe(false);
+    expect(wipes.isAhead()).toBe(false);
+    expect(await looking(wipes, ['wipe'], 0)).toBe(true);
+  });
+
+  it('a look hides no wipe of an enclosing ladder or a later step, and changes neither question', async () => {
+    const wipes = fresh();
+    expect(await wipes.running(['cheap', 'wipe'], 0, async () => wipes.isAhead())).toBe(true);
+    expect(await wipes.beforeFlow('wipe', () => looking(wipes, ['cheap'], 0))).toBe(true);
+    expect(await wipes.lookingBefore(['wipe'], 0, async () => wipes.noneAfterRunning())).toBe(true);
+  });
+
+  it('a look inside a look: the outer one is still ahead after the inner', async () => {
+    const wipes = fresh();
+    expect(await wipes.lookingBefore(['wipe'], 0, async () => [await looking(wipes, ['wipe'], 0), wipes.isAhead()])).toEqual([true, true]);
+    expect(wipes.isAhead()).toBe(false);
+  });
+
+  it('restores on throw', async () => {
+    const wipes = fresh();
+    await expect(wipes.lookingBefore(['wipe'], 0, () => Promise.reject(new Error('unread')))).rejects.toThrow('unread');
+    expect(wipes.isAhead()).toBe(false);
   });
 });
 

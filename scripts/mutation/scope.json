@@ -15,7 +15,7 @@
     "group": "core",
     "tests": ["tests/flow/wipes-ahead.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-11-01 (D36): 22 mutants, 0 survived"
+    "baseline": "100 % on 2026-12-26 (A260; cold): 79 mutants, 0 survived"
   },
   "src/interact/fill-reformat.ts": {
     "group": "interact",
@@ -127,9 +127,9 @@
   },
   "src/ui-tree/reading-order.ts": {
     "group": "scene",
-    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
+    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts", "tests/ui-tree/control-*.test.ts"],
     "floor": 86,
-    "baseline": "94.71 % on 2026-12-23 (A230's WebDriverAgent half, A236's control at the centre; `npm run mutate -- --group scene --force --mutate` its changed modules, cold, 217 s at load 36.58, on 0e47ae1b): 227 mutants, 196 killed, 19 timeouts counted killed, 12 survived. The floor stays. The timeouts are the load's: an hour earlier, before a rename, `--concurrency 12` at load 23 read 91.19 % with 6 of them, the figure to compare with"
+    "baseline": "93.91 % on 2026-12-26 (A260; the whole group cold, 359 s under load; alone 94.23 %, with 35 of its 312 mutants timed out, counted killed). The floor stays"
   },
   "src/ui-tree/later-edges.ts": {
     "group": "scene",
