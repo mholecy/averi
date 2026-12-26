@@ -6,8 +6,6 @@ import { exitText, nameInLine, stepLine, verdictLine } from './words.js';
 
 export const DOMAINS = ['com.apple.keyboard.preferences', 'com.apple.Preferences', 'com.apple.Accessibility'] as const;
 
-export const LAB_WDA_PORT = 8120;
-
 /** Read only: no batch writes this domain. */
 export const PROTECTED = { domain: 'com.apple.launchservices.schemeapproval', key: 'com.apple.CoreSimulator.CoreSimulatorBridge-->sk.finportal.myport' } as const;
 

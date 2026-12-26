@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { IosLab } from '../lab-device.js';
+import { IosLab, LAB_WDA_PORT } from '../lab-device.js';
 import { markDirty, type WindowSpec } from './abort.js';
 import { execOf, type CallResult, type Run } from './bounded.js';
 import { nodeFs, type BatchFs } from './io.js';
@@ -15,7 +15,6 @@ import {
   domainHand,
   domainPart,
   DOMAINS,
-  LAB_WDA_PORT,
   noPerformed,
   notVerifiedLine,
   PROTECTED,

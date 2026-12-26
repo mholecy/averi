@@ -90,7 +90,7 @@ export function nodeFramesIn(payload: string, source: SourceKind, by: AssertElem
   for (const o of rawNodes(payload, source)) {
     if (!isTarget(o, source, by)) continue;
     const r = rawFrame(o, source);
-    if (r !== undefined && !frames.some((f) => f.x === r.x && f.y === r.y && f.width === r.width && f.height === r.height)) frames.push(r);
+    if (r !== undefined && !frames.some((f) => sameRect(f, r))) frames.push(r);
   }
   return frames;
 }
