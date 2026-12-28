@@ -1030,13 +1030,13 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(await read(marked, 'id:content')).not.toMatch(/sourceVisible|sourceAccessible/);
   });
 
-  it("ui_snapshot prints no `blankView`, the presented-screen rule's mark (types.ts#UiNode.blankView)", async () => {
+  it("ui_snapshot prints no `blank`, the presented-screen rule's mark (types.ts#UiNode.blank)", async () => {
     const blank = node({ role: 'other', rect: { x: 0, y: 0, width: 1080, height: 2220 } });
     const read = async (view: UiNode) => {
       const { call } = await connect({ android: new FakeAdapter({ s: node({ role: 'container', identifier: 'root', rect: view.rect, children: [view] }) }, 's'), ios: home() });
       return (await call('ui_snapshot', { platform: 'android' })).texts[0];
     };
-    expect(await read({ ...blank, blankView: true })).toBe(await read(blank));
+    expect(await read({ ...blank, blank: true })).toBe(await read(blank));
   });
 
   it("ui_snapshot prints no `clickable`, the bare rule's and the stroke plan's mark (types.ts#UiNode.clickable), on any node", async () => {

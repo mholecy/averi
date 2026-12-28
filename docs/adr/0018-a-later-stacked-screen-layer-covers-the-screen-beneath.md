@@ -1882,13 +1882,17 @@ the shape rule read it as a presented screen: every tap and pixel assert in such
 and every `scroll_until` stopped
 (docs/bugs/2026-12-28-android-a-react-native-development-build-is-refused-every-tap-under-its-debugging-overlay.md).
 
-**Decision.** The uiautomator parser marks a **blank View** (types.ts#UiNode.blankView,
-android-tree-dialect.ts#isBlankView): the exact class `android.view.View`, no child, no text, description or id, enabled,
-and by the dump's own word not clickable, long-clickable, focusable, checkable or scrollable; an attribute the dump
-leaves out says nothing, so there is no mark. Its drawing order is named and is not 0, which a node provider's nodes
-carry: a Compose host with no semantics of its own dumps as a childless `android.view.View` too. Where the run that
-holds both the target's layer and the later one tells its drawing order, blank Views do not count as the content that
-makes the later layer a presented screen (presentation.ts#presentedOver). `ui_snapshot` does not print the mark.
+**Decision.** The uiautomator parser marks a node **blank** (types.ts#UiNode.blank, android-tree-dialect.ts#isBlank). A
+leaf is blank where its class is exactly `android.view.View`; a wrapper, where it is a plain frame (role `container`, so
+no scroll view) and its every child is blank. Either one has no text, description or id, is enabled, and by the dump's
+own word is not clickable, long-clickable, focusable, checkable or scrollable; an attribute the dump leaves out says
+nothing, so there is no mark. Its drawing order is named and is not 0, which a node provider's nodes carry: a Compose
+host with no semantics of its own dumps as a childless `android.view.View` too. Where the run that holds both the
+target's layer and the later one tells its drawing order, a later layer that is blank, the layer's own node and all it
+holds, is no presented screen (presentation.ts#presentedOver). `ui_snapshot` does not print the mark.
+
+The mark is of the whole layer, not of its leaves alone: a scrim is as often a clickable wrapper, labelled or not, round
+a blank View, and it takes the tap.
 
 Why the class: a React Native View without a role dumps as `android.view.ViewGroup`, and a responder on one takes
 touches the dump does not name. A blank one over the screen therefore stays a presented screen. So does a drawing surface
@@ -1913,7 +1917,7 @@ tests/ui-tree/draw-order-dev-overlay.test.ts, reduced from a dump of API 37.
 
 - Such a View that takes touches through a listener of its own (`setOnTouchListener`, an overridden `onTouchEvent`),
   alone in its layer, is not told from the overlay: the tap beneath it is sent and reported done. The dump does not name
-  such a listener.
+  such a listener. The same of a wrapper round it that takes them so, a React Native View with a responder among them.
 - The same of a blank React Native View over the screen with a JS responder and a role React Native reports as
   `android.view.View` (`none`, `link`, `summary`, `header`, `alert`, `menu`, `progressbar`, `tablist`, `timer`,
   `toolbar` among them).

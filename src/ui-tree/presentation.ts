@@ -163,11 +163,7 @@ function byMarks(order: readonly Placed[], screen: Rect, ancestry: boolean): Pre
   };
 }
 
-const carriesContent = (n: UiNode, counts: (leaf: UiNode) => boolean = () => true): boolean =>
-  n.children.some((child) => !itemless(child) && counts(child) && (!emptyFrame(child) || carriesContent(child, counts)));
-
-/** React Native's development build draws a transparent DebuggingOverlay over the app. docs/adr/0018 */
-const notBlank = (n: UiNode): boolean => n.blankView !== true;
+const carriesContent = (n: UiNode): boolean => n.children.some((child) => !itemless(child) && (!emptyFrame(child) || carriesContent(child)));
 
 const layerOf = (placed: Placed, both: Placed): Placed => {
   let layer = placed;
@@ -182,7 +178,10 @@ const layerOf = (placed: Placed, both: Placed): Placed => {
 const presentedOver = (placed: Placed, target: Placed, screenArea: number): boolean => {
   const both = holderOf(placed, target);
   if (both?.parent === undefined || scrolls(both.node) || both.scroller !== undefined) return false;
-  return carriesContent(layerOf(placed, both).node, both.node.drawOrderTold === true ? notBlank : undefined) && stackedScreens(placed, target, screenArea, both);
+  const layer = layerOf(placed, both).node;
+  // React Native's development build draws a transparent DebuggingOverlay over the app. docs/adr/0018
+  if (layer.blank === true && both.node.drawOrderTold === true) return false;
+  return carriesContent(layer) && stackedScreens(placed, target, screenArea, both);
 };
 
 const OVER_PRESENTED: Record<FrameRow, { readonly overPresented: (node: UiNode, screenArea: number) => boolean; readonly surfaceCandidate: (node: UiNode, excused: () => boolean) => boolean }> = {

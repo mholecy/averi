@@ -106,6 +106,28 @@ describe('a later layer that is more than blank plain Views stays a presented sc
     expect(coversWith(overlayLayer(dumpNode({ ...OVERLAY_VIEW, ...attributes }))).tapped).toBe(false);
   });
 
+  const touched = [
+    ['takes a tap', { clickable: 'true' }],
+    ['takes a tap and is labelled', { clickable: 'true', 'content-desc': 'Dismiss' }],
+    ['takes a tap and has an id', { clickable: 'true', 'resource-id': 'scrim' }],
+    ['takes a tap and is disabled', { clickable: 'true', enabled: 'false' }],
+    ['takes a long press', { 'long-clickable': 'true' }],
+    ['takes focus', { focusable: 'true' }],
+    ['is checkable', { checkable: 'true' }],
+    ['is labelled', { 'content-desc': 'Dismiss' }],
+    ['has an id', { 'resource-id': 'scrim' }],
+    ['is disabled', { enabled: 'false' }],
+    ['scrolls', { class: 'android.widget.ScrollView', scrollable: 'true' }],
+  ] as const;
+
+  it.each(touched)('the layer %s, though all it holds is blank', (_what, attributes) => {
+    expect(coversWith(dumpNode({ 'drawing-order': '2', ...attributes }, dumpNode(OVERLAY_VIEW))).tapped).toBe(false);
+  });
+
+  it.each(touched)('a wrapper in it %s, though all that holds is blank', (_what, attributes) => {
+    expect(coversWith(overlayLayer(dumpNode(attributes, dumpNode(OVERLAY_VIEW)))).tapped).toBe(false);
+  });
+
   const scrim = dumpNode(OVERLAY_VIEW);
   const text = dumpNode({ class: 'android.widget.TextView', text: 'Forgot password?', bounds: '[100,1700][900,1800]' });
   const sheet = dumpNode({ 'drawing-order': '2', bounds: '[0,1600][1080,2220]' }, text);
@@ -116,7 +138,7 @@ describe('a later layer that is more than blank plain Views stays a presented sc
   });
 
   it('it holds a blank View a virtual node provider lists', () => {
-    const provided = dumpNode({ class: 'android.view.View' }, dumpNode({ ...OVERLAY_VIEW, 'drawing-order': '0' }));
+    const provided = dumpNode({ class: 'android.view.View' }, dumpNode(OVERLAY_VIEW));
     expect(coversWith(overlayLayer(provided))).toEqual(REFUSED);
   });
 
@@ -130,9 +152,13 @@ describe('a later layer that is more than blank plain Views stays a presented sc
     expect(order.presentedOver(target)).toBeDefined();
   });
 
+  it('the dump names one drawing order twice, so which layer is on top is not told', () => {
+    expect(judgedIn({ layers: [], after: [dumpNode({ 'drawing-order': '1' }, dumpNode(OVERLAY_VIEW))] })).toEqual(REFUSED);
+  });
+
   it('the tree of a source that names no blank View', () => {
     const unmarked = (n: UiNode): UiNode => {
-      const { blankView: _, ...rest } = n;
+      const { blank: _, ...rest } = n;
       return { ...rest, children: n.children.map(unmarked) };
     };
     const { order, target } = judged(unmarked(parseDump(devBuildDump())));

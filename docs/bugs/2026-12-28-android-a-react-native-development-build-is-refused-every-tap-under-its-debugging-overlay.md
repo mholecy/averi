@@ -33,8 +33,9 @@ on API 33, nothing covers the app.
 
 ## Fix
 
-Such a View counts as no content where the drawing order is told: the exact class `android.view.View`, childless,
-unnamed, of a drawing order above 0, and by the dump's own word taking no touch. Tests: tests/ui-tree/draw-order-dev-overlay.test.ts.
+A later layer that is blank throughout is no presented screen where the drawing order is told: every leaf of the exact
+class `android.view.View`, and each leaf, wrapper and the layer itself unnamed, of a drawing order above 0, and by the
+dump's own word taking no touch. Tests: tests/ui-tree/draw-order-dev-overlay.test.ts.
 
 ## Not covered
 
