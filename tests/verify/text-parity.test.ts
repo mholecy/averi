@@ -1035,6 +1035,9 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
     ['ľad', "l'ad", "ľ vs l'"],
     ['ďakujem, ťava', "d'akujem, t'ava", "ď vs d', ť vs t'"],
     ['ĹAN', 'ÍAN', 'Ĺ vs Í'],
+    ['Ľubomír Šťastný', "L'ubomír Stťastný", "Ľ vs L', Š vs S, ť vs tť"],
+    ['ťava', 'ttava', 'ť vs tt'],
+    ['odtťava', 'odttťava', 'ť vs tť'],
   ])('passes %j read as %j, naming %s', (want, read, pairs) => {
     const r = evaluateOcrAssert({ text: want }, [line(read, 30)], 1080);
     expect(r.pass).toBe(true);
@@ -1071,6 +1074,12 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
     ['Ďakujem', "D'akujem"],
     ['Ľubomír', "I'ubomír"],
     ['ĺ', 'l\''],
+    ['tťava', 'ťava'],
+    ['ttava', 'ťava'],
+    ['tťava', 'tava'],
+    ['ďakujem', 'dďakujem'],
+    ['ľad', 'lľad'],
+    ['Ľubomír', 'LĽubomír'],
   ])('%j read as %j still fails', (want, read) => {
     expect(evaluateOcrAssert({ text: want }, [line(read, 30)], 1080)).toEqual({
       pass: false,
@@ -1082,6 +1091,7 @@ describe('evaluateOcrAssert — a letter the recognizer reads as other character
     ['dĺžeň', 'dlžeň', 'ĺ vs l'],
     ['Ľubomír', 'Lubomír', 'Ľ vs L'],
     ['ťava', 'tava', 'ť vs t'],
+    ['odtťava', 'odttava', 'ť vs t'],
   ])('%j read as %j still passes by the fold alone (%s)', (want, read, pairs) => {
     expect(evaluateOcrAssert({ text: want }, [line(read, 30)], 1080).detail).toBe(
       `read ${JSON.stringify(read)}; vs expected ${JSON.stringify(want)} = (differs only in ${pairs} — ` +

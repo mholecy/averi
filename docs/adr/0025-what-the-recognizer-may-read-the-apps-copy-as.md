@@ -9,6 +9,7 @@ Amended 2026-12-11 (A182, A183, A194): a class folds every member it names exact
 folded; a fold inside a repeated group is not folded; a group's alternative the same as an earlier one once folded is
 dropped.
 Amended 2026-12-11 (A195): every match of a `match` pattern, folded or not, runs under ADR 0048's time bound.
+Amended 2026-12-28 (A272): `ť` may also be read `tť`.
 
 ## Context
 
@@ -58,6 +59,9 @@ is named. A unit's ways:
   and named with its own reason: "a letter from the look-alike it is read as". So a drawn `ĺ` read `i` passes, as iOS
   reads `dĺžeň` (`dižeň`), and so does `Ĺ` read `I` — unmeasured for the capital, accepted as the same glyph class: an
   `i` where the copy has `ĺ` is never a FAIL.
+  Since 2026-12-28 (A272) `ť` alone is also read as `tť`, its caron taken for a second `t`. Measured on `ť` only, so
+  `ď`, `ľ` and `Ľ` have no such reading. A reading is compared folded, so a `ť` read `tt` passes too: accepted. Copy
+  `tť` or `tt` read `ť` or `t` still fails (D1).
 - **D2 — a grouped number, not "a space between digits" (`GROUPED_NUMBER`, OC2).** A space may be read as nothing
   only inside a run of the copy that is wholly a grouped number: 1–3 digits, then one or more ` ddd` groups, no digit
   before it nor a digit and a space nor a digit and a decimal mark, no digit after it nor a space and a digit. So
@@ -162,3 +166,7 @@ is named. A unit's ways:
   runs under a 100 ms budget, and one stopped there throws RegexTimeoutError from whichever attempt it was. The folded
   attempts' catches, which read an attempt the engine cannot run as no match (RegexEngineError included), let a
   RegexTimeoutError or RegexWorkerError through: a stopped match is no NO MATCH. Golden Changed 0.
+- 2026-12-28 (A272): Vision on the owner's laptop, its macOS version not recorded, read the lab's `Ľubomír Šťastný` as
+  `L'ubomír Stťastný` (seen 2026-12-28); macOS 27.3 on the Mac mini reads it as D4 already allowed. `tť` joins the
+  readings of `ť`, and nothing else changes. Golden's two rows of it, text-sample B of ios-iphone17-ios27 on idb and
+  WDA, are expected to pass on that laptop now; they have not been run there since.
