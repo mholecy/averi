@@ -169,4 +169,4 @@ is named. A unit's ways:
 - 2026-12-28 (A272): Vision on the owner's laptop, its macOS version not recorded, read the lab's `Ľubomír Šťastný` as
   `L'ubomír Stťastný` (seen 2026-12-28); macOS 27.3 on the Mac mini reads it as D4 already allowed. `tť` joins the
   readings of `ť`, and nothing else changes. Golden's two rows of it, text-sample B of ios-iphone17-ios27 on idb and
-  WDA, are expected to pass on that laptop now; they have not been run there since.
+  WDA, pass on that laptop since: the owner ran tests/differential/golden.test.ts there the same day, 10 of 10.
