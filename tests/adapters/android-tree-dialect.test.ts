@@ -6,6 +6,7 @@ import { fillField } from '../../src/interact/fill.js';
 import { fillReply } from '../../src/interact/fill-text.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { APPCOMPAT_DECOR_ENTRIES, parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
+import { dumpNode, OVERLAY_VIEW } from '../helpers/dev-overlay.js';
 import { parseDump, UIAUTOMATOR_XML } from '../helpers/android-dumps.js';
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
@@ -1139,5 +1140,32 @@ describe("parseUiautomatorXml — a real AppCompatActivity's app-package ids (A1
 
   it.each(['views-appcompat-toolbar', 'views-appcompat-toolbar-two', 'views-appcompat-actionmode', 'views-appcompat-actionmode-two'])("%s: no entry of the sub-decor's among its own", (dump) => {
     expect(split(dump).own.filter((entry) => SUB_DECOR.includes(entry))).toEqual([]);
+  });
+});
+
+describe('parseUiautomatorXml: a blank View, one the dump says draws no words and takes no touch', () => {
+  const parsed = (attributes: Readonly<Record<string, string>>, ...children: string[]): UiNode =>
+    parseDump(`<hierarchy rotation="0">${dumpNode({ class: 'android.widget.FrameLayout' }, dumpNode({ ...OVERLAY_VIEW, ...attributes }, ...children))}</hierarchy>`).children[0];
+
+  it('a childless plain View every attribute of which says so is one', () => {
+    expect(parsed({}).blankView).toBe(true);
+  });
+
+  it.each([
+    ['clickable', 'true'], ['long-clickable', 'true'], ['focusable', 'true'], ['checkable', 'true'], ['scrollable', 'true'], ['enabled', 'false'],
+    ['text', 'a'], ['content-desc', 'a'], ['resource-id', 'a'], ['class', 'android.view.ViewGroup'], ['class', 'com.example.View'],
+  ])('not with %s="%s"', (name, value) => {
+    expect(parsed({ [name]: value })).not.toHaveProperty('blankView');
+  });
+
+  it.each(['clickable', 'long-clickable', 'focusable', 'checkable', 'scrollable', 'enabled'])('not where the dump does not say %s', (name) => {
+    const xml = `<hierarchy rotation="0">${dumpNode({ class: 'android.widget.FrameLayout' }, dumpNode(OVERLAY_VIEW).replace(new RegExp(` ${name}="[a-z]+"`), ''))}</hierarchy>`;
+    expect(parseDump(xml).children[0]).not.toHaveProperty('blankView');
+  });
+
+  it('not with a child, nor as a virtual node of a provider', () => {
+    const holder = parsed({}, dumpNode(OVERLAY_VIEW));
+    expect(holder).not.toHaveProperty('blankView');
+    expect(holder.children[0]).not.toHaveProperty('blankView');
   });
 });

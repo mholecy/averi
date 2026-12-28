@@ -98,7 +98,9 @@ timeout (see "Amendment: a bare note for a call that takes no timeout" below). A
 A165): what a one-line quote of a read error leaves out is said once per reply, on a `↳ read error` line (see
 "Amendment: a read error's advice, once per reply" below); its third round the same day finds the advice through a
 wrapper's `cause`, rewords a fill's failed re-read, and redacts the trace again at the end of a run (see "Round 3:
-the advice through a wrapper, and redacted at the end" there).
+the advice through a wrapper, and redacted at the end" there). Amended again 2026-12-28 (backlog A274): on a dump that
+names the drawing order, a later layer of nothing but blank plain Views is no presented screen (see "Amendment: a layer
+of blank plain Views" below; residual 1 narrowed).
 
 ## Context
 
@@ -1871,6 +1873,46 @@ unlabelled elements still reads bare there (bare-tree.ts's accepted cost). A184'
 unchanged by this: a Compose cell is clickable only where the app made it so, and such a grid of two or more clickable
 tagged cells with no spinner is now rendered, not bare.
 
+## Amendment: a layer of blank plain Views (2026-12-28, A274)
+
+React Native's development build mounts its DebuggingOverlay over the app: a transparent `android.view.View` of the
+screen's size in a ViewGroup of its own, which takes no touch. The dump lists that ViewGroup first and names it drawn
+last. Since ADR 0015's A244 amendment the walk follows the drawing order, so on API 34 and up it came after the app, and
+the shape rule read it as a presented screen: every tap and pixel assert in such a build was refused, "close it first",
+and every `scroll_until` stopped
+(docs/bugs/2026-12-28-android-a-react-native-development-build-is-refused-every-tap-under-its-debugging-overlay.md).
+
+**Decision.** The uiautomator parser marks a **blank View** (types.ts#UiNode.blankView,
+android-tree-dialect.ts#isBlankView): the exact class `android.view.View`, no child, no text, description or id, enabled,
+and by the dump's own word not clickable, long-clickable, focusable, checkable or scrollable; an attribute the dump
+leaves out says nothing, so there is no mark. A node provider's virtual node (Compose's) is none. Where the run that
+holds both the target's layer and the later one tells its drawing order, blank Views do not count as the content that
+makes the later layer a presented screen (presentation.ts#presentedOver). `ui_snapshot` does not print the mark.
+
+Why the class: React Native's own Views dump as `android.view.ViewGroup`, and a responder on one takes touches the dump
+does not name. A blank React Native View over the screen therefore stays a presented screen. So does a drawing surface
+(`SurfaceView`), and any layer holding one thing more: words, an id, a control, an image, a spinner, a sheet beside its
+blank scrim. WebDriverAgent's and idb's trees carry no such mark, and a dump without the drawing order is judged as
+before.
+
+Rejected:
+
+- **Any unnamed childless node that is not clickable**: it takes in React Native's own Views and a drawing surface.
+- **Only the last layer drawn**: a warning toast drawn after the overlay would bring the refusal back.
+- **`other` in `emptyFrame`**: every source gives that role to a type it does not know.
+
+Golden over tests/fixtures/truth: `## Changed: 0`. No row there turned on the overlay; the shape is pinned in
+tests/ui-tree/draw-order-dev-overlay.test.ts, reduced from a dump of API 37.
+
+**Residuals.**
+
+- A blank plain View that takes touches through a listener of its own (`setOnTouchListener`, an overridden
+  `onTouchEvent`), alone in its layer, is not told from the overlay: the tap beneath it is sent and reported done. The
+  dump does not name such a listener.
+- One that paints (a dim or an opaque colour), alone in its layer, lets the tap through as Android does, but a pixel
+  assert beneath it measures what it paints as the target. The dump does not name a background.
+- Both were so already where the View lies in the run with no wrapper of its own.
+
 ## Residuals accepted
 
 (Numbered as before; 8 replaced by the sheet's bare dim after the full-screen leaf condition removed the Android background case.)
@@ -1886,6 +1928,7 @@ tagged cells with no spinner is now rendered, not bare.
    small leaf of one (an icon's View), whose content covers only where it lies, as before.
    **Closed for WDA** (2026-10-15): on a judged tree no shape is asked, and a layer presents only when the source
    marks it (Safari's capsule layer is not). Stands on a tree whose source did not judge.
+   **Narrowed on Android from API 34 on** (2026-12-28, A274): not where the layer holds nothing but blank plain Views.
 2. **An RN modal whose dimming view is a wrapper WITH children** (the card inside the tinted view, no separate dim leaf)
    is not seen: its bare surface beside the card reads as no cover, and a tap there is sent to the screen beneath and
    lands on the dim — as at 20307d2. Finportal's modal has a separate leaf; the shape is common elsewhere. Confirmed by
@@ -2214,6 +2257,7 @@ tagged cells with no spinner is now rendered, not bare.
 
 ## Bug notes
 
+docs/bugs/2026-12-28-android-a-react-native-development-build-is-refused-every-tap-under-its-debugging-overlay.md
 docs/bugs/2026-10-13-ios-wda-rn-transparent-modal-dim-overlay-is-no-cover-tap-reported-done.md
 docs/bugs/2026-10-13-ios-wda-sheet-background-is-no-cover-tap-goes-through-to-the-screen-beneath.md
 docs/bugs/2026-10-14-ios-wda-sheet-dim-labelled-dismiss-region-is-no-presented-screen-scroll-until-swipes-the-sheet.md

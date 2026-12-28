@@ -1170,6 +1170,9 @@ say. So does an unnamed touch layer over a target that takes no tap, a card's ti
 the card, as meant. A pixel assert reads a target through any bare touch layer over it in the same card
 (draw-order.ts#DrawOrder's `paintsOver`).
 
+The order told also feeds the shape rule for presented screens; a layer of blank plain Views drawn last is none (ADR
+0018's A274 amendment).
+
 Residuals: a touch layer of the target's exact frame drawn after it is not named; one drawn over it that is no sibling (a
 scrim beside the wrapper the target lies in, or inside a host) is judged by its frame, as before.
 

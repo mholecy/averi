@@ -44,6 +44,7 @@ interface RawNode {
   focusable?: string;
   'long-clickable'?: string;
   clickable?: string;
+  checkable?: string;
   scrollable?: string;
   password?: string;
   enabled?: string;
@@ -184,6 +185,20 @@ interface Around {
 const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
   raw.class === 'android.view.View' && !children.some((child) => child.class === 'android.view.ViewGroup');
 
+const TOUCH_ATTRIBUTES = ['clickable', 'long-clickable', 'focusable', 'checkable', 'scrollable'] as const;
+
+/**
+ * The exact class: React Native's own Views, which may take touches the dump does not name, dump as
+ * `android.view.ViewGroup`.
+ */
+const isBlankView = (raw: RawNode, node: UiNode): boolean =>
+  raw.class === 'android.view.View' &&
+  node.children.length === 0 &&
+  !node.label &&
+  !node.identifier &&
+  raw.enabled === 'true' &&
+  TOUCH_ATTRIBUTES.every((attribute) => raw[attribute] === 'false');
+
 const FRAMEWORK_PACKAGE = 'android';
 
 /**
@@ -242,6 +257,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
   if (hint !== null) node.placeholder = hint;
   if (isTextInput && (raw.password === 'true' || raw.password === 'false')) node.secure = raw.password === 'true';
   if (whole !== undefined) around.grown.set(node, whole);
+  if (!around.inProvider && isBlankView(raw, node)) node.blankView = true;
   if (inProvider) around.provided.add(node);
   if (raw['drawing-order'] !== undefined) around.drawingOrder.set(node, Number(raw['drawing-order']));
   return node;

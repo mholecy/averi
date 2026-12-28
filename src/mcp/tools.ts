@@ -114,7 +114,7 @@ const assertsInput = z
 const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a));
 
 /** Evidence for averi's own judgement, noise to an agent. */
-const UNPRINTED: ReadonlySet<string> = new Set<keyof UiNode>(['frameworkId', 'clickable', 'maskChar', 'sourceVisible', 'sourceAccessible']);
+const UNPRINTED: ReadonlySet<string> = new Set<keyof UiNode>(['frameworkId', 'clickable', 'blankView', 'maskChar', 'sourceVisible', 'sourceAccessible']);
 
 /**
  * `secure: false` is dropped: every plain field of an Android form would repeat it, and to an agent it says no more

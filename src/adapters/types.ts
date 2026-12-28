@@ -239,6 +239,8 @@ export interface UiNode {
   disabled?: true;
   /** Android only; absent is not clickable OR unknown. */
   clickable?: true;
+  /** uiautomator's plain childless View, with no words, no id and no touch of its own; what it paints is not told. */
+  blankView?: true;
   /**
    * The source's word that this layer covers everything listed before it; its own nodes are not beneath it. ADR 0018.
    */

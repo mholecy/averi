@@ -1859,6 +1859,10 @@
     {
       "note": "2026-12-20-ios-idb-input-on-a-companion-bound-to-an-earlier-boot-passes-idbs-raw-error-through.md",
       "why": "input: an idb companion left over from an earlier boot, and the registry entry it leaves, not what a target shows (ADR 0032's A229 amendment)"
+    },
+    {
+      "note": "2026-12-28-android-a-react-native-development-build-is-refused-every-tap-under-its-debugging-overlay.md",
+      "why": "no capture: the overlay is React Native's own in a development build, and no capture of the golden corpus turns on it (golden 0 changed); the shape, reduced from a consumer's API 37 dump, is pinned by tests/ui-tree/draw-order-dev-overlay.test.ts (ADR 0018's A274 amendment)"
     }
   ]
 }
