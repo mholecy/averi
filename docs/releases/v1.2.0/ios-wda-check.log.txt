@@ -1,0 +1,9 @@
+server: 1.1.0, commit 72205dc7a3b303c276a0b01daa8bb837849d526b
+ios tools now target <udid> (averi-lab iPhone 17, OS 27.0)
+ui_snapshot under wda: 3200 lines
+lsof 8100:
+COMMAND     PID  USER   FD   TYPE            DEVICE SIZE/OFF NODE NAME
+WebDriver 10954 agent    8u  IPv4 0xe66df8afe60b7fc      0t0  TCP 127.0.0.1:8100 (LISTEN)
+status: { "value" : { "build" : { "version" : "16.1.7", "time" : "Dec 17 2026 23:37:42", "productBundleIdentifier" : "com.facebook.WebDriverAgentRunner" }, "os" : { "testmanagerdVersion" : 65535, "name" : "iOS", "sdkVersion" : "27.2", "version" : "27.0" }, "device" : "iphone", "ios" : { "simulatorVersion" :
+mjpeg: Content-Length: 1221
+wda check: PASS

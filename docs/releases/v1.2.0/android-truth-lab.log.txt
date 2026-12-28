@@ -1,0 +1,16 @@
+======== SUMMARY
+OK checkout: main's HEAD 72205dc7, clean
+LAB android: WARN — java_home -v 17 → nothing: exit 1 The operation couldn’t be completed. Unable to locate a Java Runtime. — the build used the one from JavaVirtualMachines: averi_lab emulator emulator-5554; this run's build installed under JDK 17: /Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home (from JavaVirtualMachines); the APK's assets/cells.json is main's (pulled: <out>/truth-lab-2/lab/run-20261228-105146-82116/installed.apk); handlers: averilab://shared/open 2, averilab://cell/open 1
+LAB handlers: OK — handlers as expected: averilab://shared/open 2, averilab://cell/open 1
+LAB android-rn: WARN — java_home -v 17 → nothing: exit 1 The operation couldn’t be completed. Unable to locate a Java Runtime. — the build used the one from JavaVirtualMachines: averi_lab emulator emulator-5554; the React Native app built from the checkout under test under JDK 17: /Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home (from JavaVirtualMachines) and installed; the APK on the device is the one built (pulled: <out>/truth-lab-2/lab/run-20261228-105146-82116/installed-rn.apk)
+lab check: PASS — every lab need met: android, handlers (each one's LAB line above)
+chooser check before: WARN — a last-chosen entry (mAlways=false: no default; no reinstall clears it): chooser no; preferred read (1 user); lab entries 2 (defaults 0, last-chosen 2, accepted 0); first: 3adbc9a dev.averi.lab/.MainActivity | mMatch=0x300000 mAlways=false | Action: "android.intent.action.VIEW" | Category: "android.intent.category.DEFAULT" | Scheme: "averilab" | Authority: "pair": -1
+chooser check after: WARN — a last-chosen entry not accepted (mAlways=false: no default; no reinstall clears it, so none is tried — no RESTORE): chooser no; preferred read (1 user); lab entries 2 (defaults 0, last-chosen 2, accepted 0); first: 3adbc9a dev.averi.lab/.MainActivity | mMatch=0x300000 mAlways=false | Action: "android.intent.action.VIEW" | Category: "android.intent.category.DEFAULT" | Scheme: "averilab" | Authority: "pair": -1
+chooser verdict: PASS — android-chooser: main's rejudge exit 0 (# Live golden: 5 cases, 5 ok, 0 loud, 0 mismatches (0 not known), 0 skipped)
+forms verdict: PASS — android-forms: main's rejudge exit 0 (# Live golden: 67 cases, 64 ok, 2 loud, 1 mismatches (0 not known), 0 skipped)
+visibility verdict: PASS — android-visibility: main's rejudge exit 0 (# Live golden: 197 cases, 188 ok, 8 loud, 1 mismatches (0 not known), 0 skipped)
+ensure verdict: PASS — android-ensure: main's rejudge exit 0 (# Live golden: 3 cases, 3 ok, 0 loud, 0 mismatches (0 not known), 0 skipped)
+carousel verdict: PASS — android-carousel: main's rejudge exit 0 (# Live golden: 11 cases, 11 ok, 0 loud, 0 mismatches (0 not known), 0 skipped)
+react-native verdict: PASS — android-react-native: main's rejudge exit 0 (# Live golden: 53 cases, 51 ok, 1 loud, 1 mismatches (0 not known), 0 skipped)
+RESTORE: none — everything dirty was put back and verified
+======== SUMMARY end (run 20261228-105146-82116)
