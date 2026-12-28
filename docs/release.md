@@ -147,8 +147,8 @@ its load not recorded): the build and the chooser group a few minutes, `forms` a
 dialog-carousel-cut, 194 since D89's card-tall, 197 since D91's dialog-carousel-lazy), `ensure`
 under 2 min, `carousel` about 5 min. The `react-native` block comes on top: its live run took 7 min 24 s by hand (53
 cases on main 68ea54b7, 2026-12-23, load 3 to 9 at its end, docs/truth/live-records/a234-react-native/), its app's
-Gradle build under 2 min the same day. The first Gate B with
-it gives the block's own figures; write them here. Other agents' mutation runs on the same machine stretch every group:
+Gradle build under 2 min the same day. In 1.2.0's Gate B (2026-12-28) the block took 5.5 min, its build included, and
+the whole run 48 min, on a quiet host. Other agents' mutation runs on the same machine stretch every group:
 in A34's runs of the visibility group alone (docs/truth/live-records/a34-visibility/) a case took about 10 s while the
 load stayed under 15 and about 28 s at 50–65, which would take the group about 85 min, past its own bound, and the
 emulator's framework restarted under it both times. Run Gate B when the machine is not loaded. Setting `B_LIVE`
