@@ -44,7 +44,7 @@ import {
 } from './runner-lines.js';
 import { knobs as readKnobs, selectBlocks, type KnobSpec, type KnobValues } from './select.js';
 import { StepLog, terminalOf, type Terminal } from './steps.js';
-import { canonicalJson, EXIT, exitCodeOf, firstLineOf, messageOf, oneLine, parseVerdictLine, summaryLines, timeOf, verdictLine, type StepWord, type Summary, type Verdict } from './words.js';
+import { canonicalJson, EXIT, exitCodeOf, firstLineOf, messageOf, oneLine, parseVerdictLine, stepLine, summaryLines, timeOf, verdictLine, type StepWord, type Summary, type Verdict } from './words.js';
 
 /** The order of a run's steps, and why: docs/adr/0038, its T2 amendment. */
 
@@ -148,6 +148,7 @@ export interface RunBatchOptions<S extends KnobSpec> {
   needs?: Readonly<Record<string, NeedSpec>>;
   config: ConfigRead;
   batchReasons?: readonly string[];
+  warnings?: readonly string[];
   /** Run on both ends, the normal one and the abort. */
   lastly?: readonly LastStep[];
   /**
@@ -214,7 +215,7 @@ async function runOn<S extends KnobSpec>(o: RunBatchOptions<S>, needs: Readonly<
   if (!opened.ok) return refused([opened.error]);
   const blocks = o.blocks.filter((b) => selection.wanted.includes(b.id));
   const run = new BatchRun(o.name, runId, config, knobs.values, blocks, needs, opened.dirs, io, o.lastly ?? [], o.holdCheckout === true);
-  for (const w of selection.warnings) run.log.note(w);
+  for (const w of [...selection.warnings, ...(o.warnings ?? []).map((text) => stepLine('WARN', text))]) run.log.note(w);
   return run.go();
 }
 

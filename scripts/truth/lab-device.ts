@@ -89,7 +89,9 @@ export const LAB_SIMULATOR_PREFIX = 'averi-lab ';
 export const DEVICE_CHECK_SIMULATOR = '37956039-94EA-4F51-93E5-94F7723A4578';
 export const isDeviceCheckSimulator = (udid: string): boolean => udid.toUpperCase() === DEVICE_CHECK_SIMULATOR;
 export const LAB_AVD = 'averi_lab';
-export const LAB_AVDS: readonly string[] = [LAB_AVD, 'averi_lab37'];
+export const LAB_AVD37 = 'averi_lab37';
+export const LAB_AVDS: readonly string[] = [LAB_AVD, LAB_AVD37];
+export const DEV_BUILD_ONLY = '--dev-build: React Native\'s development build, on Android only; pass --serial and --app react-native';
 export const APK_PATH = 'fixtures/apps/android/build/outputs/apk/debug/AveriLab-debug.apk';
 /** averi gives the first simulator 8100, the next 8101. */
 export const DEVICE_CHECK_WDA_PORTS: readonly number[] = [8100, 8101];

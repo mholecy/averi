@@ -157,9 +157,10 @@ describe('completeness — a run counts only when complete (batch-9\'s "never an
     putRun('h', { cases: JSON.stringify({ ...KF, app: 3 }) });
     putRun('i', { cases: JSON.stringify({ ...KF, groups: ['forms', 2] }) });
     putRun('j', { cases: '"kf1"' });
+    putRun('k', { cases: JSON.stringify({ ...KF, devBuild: 'yes' }) });
     expect(await judge('a')).toEqual({ ok: false, why: 'a.cases is no JSON' });
     const shape = "is not what a live run is asked (platform ios or android, app, sources: one at least, cases: ids)";
-    for (const n of ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) expect(await judge(n), n).toEqual({ ok: false, why: `${n}.cases ${shape}` });
+    for (const n of ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k']) expect(await judge(n), n).toEqual({ ok: false, why: `${n}.cases ${shape}` });
   });
 
   it('an empty cases list is valid: every case main picks for the source must be there', async () => {

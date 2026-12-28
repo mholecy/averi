@@ -8,6 +8,7 @@ export const ANDROID_RN = 'android-rn-averi_lab-api33';
 /** The cells whose dump names a hint or the drawing order, as API 34 on does. */
 export const ANDROID_37 = 'android-averi_lab37-api37';
 export const ANDROID_RN_37 = 'android-rn-averi_lab37-api37';
+export const ANDROID_RN_DEV = 'android-rn-dev-averi_lab37-api37';
 
 export interface Known {
   /** The mismatch up to its first colon. */

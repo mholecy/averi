@@ -200,11 +200,11 @@ export function liveJudge(label: string, name: string): (j: BlockFiles) => Promi
 export async function standingRun<G extends string>(
   o: Pick<StandingOptions, 'io'>,
   st: Standing<G>,
-  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config' | 'holdCheckout'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[]; reasons?: readonly string[] },
+  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config' | 'holdCheckout' | 'warnings'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[]; reasons?: readonly string[] },
 ): Promise<StandingExit> {
   const given = b.config.ok && b.config.config[st.device] !== undefined;
   const batchReasons = [...(b.config.ok && !given ? [noDeviceReason(st)] : []), ...(b.reasons ?? [])];
-  const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, knobs: KNOBS, holdCheckout: b.holdCheckout, io: o.io });
+  const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, warnings: b.warnings, knobs: KNOBS, holdCheckout: b.holdCheckout, io: o.io });
   if (!('summary' in r)) return r.exit;
   const exit = standingExitOf(r.summary, b.blocks.filter((x) => b.wanted.includes(x.id)).map((x) => x.label));
   // Over the code runBatch set: the runner's 0 does not mean proven.

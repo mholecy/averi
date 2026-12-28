@@ -178,7 +178,10 @@ const layerOf = (placed: Placed, both: Placed): Placed => {
 const presentedOver = (placed: Placed, target: Placed, screenArea: number): boolean => {
   const both = holderOf(placed, target);
   if (both?.parent === undefined || scrolls(both.node) || both.scroller !== undefined) return false;
-  return carriesContent(layerOf(placed, both).node) && stackedScreens(placed, target, screenArea, both);
+  const layer = layerOf(placed, both).node;
+  // React Native's development build draws a transparent DebuggingOverlay over the app. docs/adr/0018
+  if (layer.blank === true && both.node.drawOrderTold === true) return false;
+  return carriesContent(layer) && stackedScreens(placed, target, screenArea, both);
 };
 
 const OVER_PRESENTED: Record<FrameRow, { readonly overPresented: (node: UiNode, screenArea: number) => boolean; readonly surfaceCandidate: (node: UiNode, excused: () => boolean) => boolean }> = {

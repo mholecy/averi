@@ -254,7 +254,7 @@ describe('lab-measure-ios.ts', () => {
     expect(await go({ ONLY: 'builds' })).toBe(0);
     expect(calls('simctl create')).toHaveLength(1);
     seam.words.length = 0;
-    expect(await go({}, ['--udid', 'X'])).toBe(2);
+    for (const flag of ['--udid', '--serial', '--serial37']) expect(await go({}, [flag, 'X'])).toBe(2);
     expect(printed.join('')).toContain('on simulators it creates, and on no other');
     expect(seam.words.filter((w) => !w.startsWith('git '))).toEqual([]);
   });

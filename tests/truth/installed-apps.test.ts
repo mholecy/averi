@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RN_APK_PATH } from '../../scripts/truth/batch/android-rn.js';
+import { RN_APK_PATH, RN_DEV } from '../../scripts/truth/batch/android-rn.js';
 import { CATALOG_PATH } from '../../scripts/truth/batch/lab-lines.js';
 import { installedApps, refuseStaleApps } from '../../scripts/truth/installed-apps.js';
 import { APK_PATH } from '../../scripts/truth/lab-device.js';
@@ -83,6 +83,14 @@ describe('installedApps, with a build in the checkout', () => {
     const { o, calls } = setting({ built: BUILT });
     expect(await installedApps(['native', 'react-native'], o)).toEqual(nothing);
     expect(calls.filter((c) => c.startsWith('adb'))).toHaveLength(4);
+  });
+
+  it('a development build asked for: its own APK is the one compared, and the one its line builds', async () => {
+    const { o, line } = setting({ built: { [RN_DEV.apk]: 'DEV' } });
+    expect(await installedApps(['react-native'], { ...setting({ built: { [RN_DEV.apk]: 'BUILT' } }).o, devBuild: true })).toEqual(nothing);
+    expect(await installedApps(['react-native'], { ...o, devBuild: true })).toEqual(refusal(`the AveriLabRN installed is not the one built in this checkout: ${line(RN_DEV.apk)}`));
+    const old = setting({ built: { [RN_DEV.apk]: 'BUILT' }, since: [CATALOG_PATH] });
+    expect(await installedApps(['react-native'], { ...old.o, devBuild: true })).toEqual(warning(expect.stringMatching(/rm -f \S+app-debug\.apk && .* -PlabDev /)));
   });
 
   it('other bytes: refused, with the line that installs the one built; a warning where only a missing app refuses', async () => {

@@ -44,6 +44,7 @@ interface RawNode {
   focusable?: string;
   'long-clickable'?: string;
   clickable?: string;
+  checkable?: string;
   scrollable?: string;
   password?: string;
   enabled?: string;
@@ -184,6 +185,20 @@ interface Around {
 const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
   raw.class === 'android.view.View' && !children.some((child) => child.class === 'android.view.ViewGroup');
 
+const TOUCH_ATTRIBUTES = ['clickable', 'long-clickable', 'focusable', 'checkable', 'scrollable'] as const;
+
+/**
+ * The leaf's exact class: a React Native View with no role, which may take touches the dump does not name, dumps as
+ * `android.view.ViewGroup`. A Compose host with no semantics is a plain View of drawing order 0. docs/adr/0018
+ */
+const isBlank = (raw: RawNode, node: UiNode): boolean =>
+  (node.children.length === 0 ? raw.class === 'android.view.View' : node.role === 'container' && node.children.every((child) => child.blank === true)) &&
+  !node.label &&
+  !node.identifier &&
+  raw.enabled === 'true' &&
+  Number(raw['drawing-order']) > 0 &&
+  TOUCH_ATTRIBUTES.every((attribute) => raw[attribute] === 'false');
+
 const FRAMEWORK_PACKAGE = 'android';
 
 /**
@@ -242,6 +257,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
   if (hint !== null) node.placeholder = hint;
   if (isTextInput && (raw.password === 'true' || raw.password === 'false')) node.secure = raw.password === 'true';
   if (whole !== undefined) around.grown.set(node, whole);
+  if (!around.inProvider && isBlank(raw, node)) node.blank = true;
   if (inProvider) around.provided.add(node);
   if (raw['drawing-order'] !== undefined) around.drawingOrder.set(node, Number(raw['drawing-order']));
   return node;

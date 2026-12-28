@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { shellQuote } from '../../src/adapters/adb-shell.js';
 import { boundedExec } from './android-reader.js';
-import { RN_APK_PATH, RN_GRADLE_ARGS } from './batch/android-rn.js';
+import { RN_DEV, RN_RELEASE, type RnBuild } from './batch/android-rn.js';
 import { CELLS_ENTRY } from './batch/lab-emu.js';
 import { CATALOG_PATH } from './batch/lab-lines.js';
 import { APK_BUILD } from './chooser-premise.js';
@@ -21,10 +21,12 @@ import type { LabApp } from './schema.js';
  * its cells the same.
  */
 
-const APPS: Record<LabApp, { apk: string; build: string }> = {
-  native: { apk: APK_PATH, build: APK_BUILD },
-  'react-native': { apk: RN_APK_PATH, build: `from the checkout root, under JDK 17: rm -f ${RN_APK_PATH} && cd fixtures/apps/rn && npm ci && cd android && ./gradlew ${RN_GRADLE_ARGS.join(' ')}` },
-};
+interface AppBuild {
+  apk: string;
+  build: string;
+}
+const rnApp = ({ apk, gradleArgs }: RnBuild): AppBuild => ({ apk, build: `from the checkout root, under JDK 17: rm -f ${apk} && cd fixtures/apps/rn && npm ci && cd android && ./gradlew ${gradleArgs.join(' ')}` });
+const appBuild = (app: LabApp, dev: boolean): AppBuild => (app === 'native' ? { apk: APK_PATH, build: APK_BUILD } : rnApp(dev ? RN_DEV : RN_RELEASE));
 const CALL_MS = 60_000;
 
 export interface AppsAsked {
@@ -33,6 +35,7 @@ export interface AppsAsked {
   exec?: Exec;
   /** For the baseline, where two checkouts share one installed app. */
   onlyMissingRefuses?: boolean;
+  devBuild?: boolean;
 }
 export interface AppsTold {
   refusals: string[];
@@ -73,11 +76,12 @@ function rnBuildOld(repo: string, apk: string): boolean {
 
 type Build = 'none' | 'old' | 'current' | { unread: string };
 
-async function wrongWith(app: LabApp, o: { serial: string; repo: string; exec: Exec }): Promise<Wrong | undefined> {
+async function wrongWith(app: LabApp, o: { serial: string; repo: string; exec: Exec; devBuild: boolean }): Promise<Wrong | undefined> {
   const { name, package: pkg } = LAB_APP[app];
-  const apk = join(o.repo, APPS[app].apk);
+  const built = appBuild(app, o.devBuild);
+  const apk = join(o.repo, built.apk);
   const install = adbLine(o.serial, ['install', '-r', apk]);
-  const rebuild = `build it (${APPS[app].build}), then ${install}`;
+  const rebuild = `build it (${built.build}), then ${install}`;
   const asked = (file: string, args: string[]): Promise<{ out: string } | { why: string; error: unknown }> =>
     o.exec(file, args).then((r) => ({ out: r.stdout }), (error: unknown) => ({ why: adbSaid(error), error }));
   const shell = (...words: string[]) => asked('adb', ['-s', o.serial, 'shell', ...words]);
@@ -106,7 +110,7 @@ async function wrongWith(app: LabApp, o: { serial: string; repo: string; exec: E
     // `pm path` exits 1 and says nothing of a package that is not there; whatever else failed says something.
     const { code, stderr } = listed.error as { code?: unknown; stderr?: unknown };
     if (code !== 1 || stderr !== '') return { what: 'other', said: `whether ${name} is installed is not known: ${listed.why}` };
-    if (build === 'none') return { what: 'missing', said: `${name} is not installed: ${adbLine(o.serial, ['install', '-r', APPS[app].apk])} (not built in this checkout: run it in the one that built it)` };
+    if (build === 'none') return { what: 'missing', said: `${name} is not installed: ${adbLine(o.serial, ['install', '-r', built.apk])} (not built in this checkout: run it in the one that built it)` };
     const unfit = build === 'old' ? oldBuild : build === 'current' ? undefined : build.unread;
     return { what: 'missing', said: `${name} is not installed: ${unfit === undefined ? install : `${unfit}: ${rebuild}`}` };
   }
@@ -137,7 +141,7 @@ export async function installedApps(apps: readonly LabApp[], o: AppsAsked): Prom
   const exec = o.exec ?? boundedExec(promisify(execFile), CALL_MS);
   const told: AppsTold = { refusals: [], warnings: [] };
   for (const app of apps) {
-    const wrong = await wrongWith(app, { serial: o.serial, repo, exec });
+    const wrong = await wrongWith(app, { serial: o.serial, repo, exec, devBuild: o.devBuild === true });
     if (wrong === undefined) continue;
     const refuses = wrong.what === 'missing' || (wrong.what === 'other' && o.onlyMissingRefuses !== true);
     (refuses ? told.refusals : told.warnings).push(wrong.said);

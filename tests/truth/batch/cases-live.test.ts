@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { completeness, incompleteLine, runFiles, runsIn, selectorOf, writeCases, type Asked } from '../../../scripts/truth/batch/cases.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
+import { askedOf, DEV_CASES } from '../../../scripts/truth/batch/lab-run.js';
 import { liveTableOf } from '../../../scripts/truth/batch/live-table.js';
 import { summarize, THIS_CHECKOUT } from '../../../scripts/truth/live-cases.js';
 
@@ -23,6 +24,11 @@ describe('selectorOf over the real live-cases table', () => {
     expect(await select({ platform: 'android', app: 'native', sources: ['uiautomator'], cases: ['kf1', 'kf2', 'kf3'] }, 'uiautomator')).toEqual(['kf1', 'kf2', 'kf3']);
     const ios = { platform: 'ios', app: 'native', sources: ['wda', 'idb'], cases: ['p7w', 'p7', 'b1d', 'b7'] } as const;
     expect([...(await select(ios, 'wda')), ...(await select(ios, 'idb'))]).toEqual(expect.arrayContaining(['p7w', 'p7', 'b1d', 'b7']));
+  });
+
+  it('every case of the react-native-dev block is there', async () => {
+    const selected = await select(askedOf('react-native-dev'), 'uiautomator');
+    expect([...selected].sort()).toEqual([...DEV_CASES].sort());
   });
 
   it('an id the table lacks, and one it holds for the other platform only (p7w is iOS\'s): neither selected', async () => {

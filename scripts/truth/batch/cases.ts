@@ -18,6 +18,8 @@ export interface Asked {
   sources: readonly string[];
   cases: readonly string[];
   groups?: readonly string[];
+  /** React Native's development build, on the API 37 lab emulator. */
+  devBuild?: true;
 }
 
 export const runFiles = (dir: string, name: string) => ({
@@ -71,7 +73,7 @@ const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x)
 
 function askedOf(v: unknown): Asked | undefined {
   const a = (v ?? {}) as Record<string, unknown>;
-  const shaped = (a.platform === 'ios' || a.platform === 'android') && typeof a.app === 'string' && isStrings(a.sources) && a.sources.length > 0 && isStrings(a.cases) && (a.groups === undefined || isStrings(a.groups));
+  const shaped = (a.platform === 'ios' || a.platform === 'android') && typeof a.app === 'string' && isStrings(a.sources) && a.sources.length > 0 && isStrings(a.cases) && (a.groups === undefined || isStrings(a.groups)) && (a.devBuild === undefined || a.devBuild === true);
   return shaped ? (a as unknown as Asked) : undefined;
 }
 

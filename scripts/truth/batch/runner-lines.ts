@@ -16,18 +16,20 @@ export interface BatchConfig {
   repo: string;
   udid?: string;
   serial?: string;
+  serial37?: string;
   env: Env;
   androidHome?: string;
 }
 
 export type ConfigRead = { ok: true; config: BatchConfig } | { ok: false; errors: string[] };
 
-const FLAGS: Readonly<Record<string, 'out' | 'repo' | 'udid' | 'serial'>> = { '--out': 'out', '--repo': 'repo', '--udid': 'udid', '--serial': 'serial' };
-const FALLBACK = { out: 'AVERI_BATCH_OUT', udid: 'AVERI_LAB_UDID', serial: 'AVERI_LAB_SERIAL' } as const;
+type ConfigKey = 'out' | 'repo' | 'udid' | 'serial' | 'serial37';
+const FLAGS: Readonly<Record<string, ConfigKey>> = { '--out': 'out', '--repo': 'repo', '--udid': 'udid', '--serial': 'serial', '--serial37': 'serial37' };
+const FALLBACK = { out: 'AVERI_BATCH_OUT', udid: 'AVERI_LAB_UDID', serial: 'AVERI_LAB_SERIAL', serial37: 'AVERI_LAB_SERIAL37' } as const;
 
 export function configOf(argv: readonly string[], env: Env, repo = MODULE_REPO, home = homedir()): ConfigRead {
   const errors: string[] = [];
-  const given: Partial<Record<'out' | 'repo' | 'udid' | 'serial', string>> = {};
+  const given: Partial<Record<ConfigKey, string>> = {};
   for (let i = 0; i < argv.length; i++) {
     const key = FLAGS[argv[i]];
     if (key === undefined) {
@@ -50,9 +52,9 @@ export function configOf(argv: readonly string[], env: Env, repo = MODULE_REPO, 
   else if (!isAbsolute(out)) errors.push(refusedLine(`the out folder ${nameInLine(out)} is not an absolute path`));
   if (!isAbsolute(theRepo)) errors.push(refusedLine(`the repo ${nameInLine(theRepo)} is not an absolute path`));
   if (errors.length > 0) return { ok: false, errors };
-  const [udid, serial] = [valueOf('udid'), valueOf('serial')];
+  const [udid, serial, serial37] = [valueOf('udid'), valueOf('serial'), valueOf('serial37')];
   const androidHome = env.ANDROID_HOME === undefined || env.ANDROID_HOME === '' ? join(home, 'Library', 'Android', 'sdk') : env.ANDROID_HOME;
-  return { ok: true, config: { out: out as string, repo: theRepo, ...(udid === undefined ? {} : { udid }), ...(serial === undefined ? {} : { serial }), env, androidHome } };
+  return { ok: true, config: { out: out as string, repo: theRepo, ...(udid === undefined ? {} : { udid }), ...(serial === undefined ? {} : { serial }), ...(serial37 === undefined ? {} : { serial37 }), env, androidHome } };
 }
 
 export const LAB = 'lab';
@@ -203,6 +205,7 @@ export const LIVE_TS = 'scripts/truth/live.ts';
 export interface DeviceIds {
   udid?: string;
   serial?: string;
+  serial37?: string;
 }
 
 export interface LiveRunSpec {
@@ -213,10 +216,14 @@ export interface LiveRunSpec {
 
 export const UDID_FLAGS = '--udid or AVERI_LAB_UDID';
 export const SERIAL_FLAGS = '--serial or AVERI_LAB_SERIAL';
+export const SERIAL37_FLAGS = '--serial37 or AVERI_LAB_SERIAL37';
 export const NO_UDID = `no lab simulator udid given (${UDID_FLAGS})`;
 export const NO_SERIAL = `no lab emulator serial given (${SERIAL_FLAGS})`;
 
+export const NO_SERIAL37 = `no API 37 lab emulator serial given (${SERIAL37_FLAGS})`;
+
 export function deviceArgs(asked: Asked, ids: DeviceIds): { args: string[] } | { why: string } {
+  if (asked.devBuild === true) return ids.serial37 === undefined ? { why: NO_SERIAL37 } : { args: ['--serial', ids.serial37, '--dev-build'] };
   if (asked.platform === 'android') return ids.serial === undefined ? { why: NO_SERIAL } : { args: ['--serial', ids.serial] };
   return ids.udid === undefined ? { why: NO_UDID } : { args: ['--udid', ids.udid, '--sources', asked.sources.join(',')] };
 }

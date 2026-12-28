@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureResult } from '../../scripts/truth/capture-run.js';
-import { outcome } from '../../scripts/truth/capture.js';
+import { main, outcome } from '../../scripts/truth/capture.js';
 
 const manifest = { platform: 'android' as const, captures: [] };
 const result = (over: Partial<CaptureResult>): CaptureResult => ({ broken: [], skipped: [], failed: [], carried: [], manifest, ...over });
@@ -34,5 +37,32 @@ describe("capture.ts's outcome: what the command line says of a run, and its exi
       lines: ['\nstill failed from an earlier run (manifest.json `failed`): carousel-lazy: adb: device offline; b: y'],
       exitCode: 0,
     });
+  });
+});
+
+describe('capture-android.ts --dev-build: the API 37 lab emulator alone', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'capture-cli-'));
+    vi.stubEnv('PATH', `${dir}${delimiter}${process.env.PATH ?? ''}`);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const emulator = (avd: string) => {
+    writeFileSync(join(dir, 'adb'), `#!/bin/sh\ncase "$*" in *"emu avd name"*) printf '${avd}\\r\\nOK\\r\\n';; *) echo "asked: $*" >&2; exit 7;; esac\n`);
+    chmodSync(join(dir, 'adb'), 0o755);
+  };
+  const capture = (...flags: string[]) => main('android', ['--serial', 'LAB-SERIAL', '--out', join(dir, 'out'), '--app', 'react-native', '--cells', 'rn-field', ...flags]);
+
+  it('averi_lab: refused by its AVD, nothing else asked of it', async () => {
+    emulator('averi_lab');
+    await expect(capture('--dev-build')).rejects.toThrow(/averi_lab37/);
+    await expect(capture()).rejects.toThrow(/asked: /);
+  });
+  it('averi_lab37: past the guard', async () => {
+    emulator('averi_lab37');
+    await expect(capture('--dev-build')).rejects.toThrow(/asked: /);
   });
 });

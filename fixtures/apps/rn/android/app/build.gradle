@@ -43,6 +43,12 @@ react {
     //   See https://github.com/react-native-community/cli/blob/main/docs/commands.md#bundle
     // extraPackagerArgs = []
 
+    // React Native bundles with "--dev false" always; the last flag wins.
+    if (project.hasProperty("labDev")) {
+        debuggableVariants = []
+        extraPackagerArgs = ["--dev", "true"]
+    }
+
     /* Hermes Commands */
     //   The hermes compiler command to run. By default it is 'hermesc'
     // hermesCommand = "$rootDir/my-custom-hermesc/bin/hermesc"

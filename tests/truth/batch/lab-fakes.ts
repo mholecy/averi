@@ -10,10 +10,18 @@ import { DOMAINS, PROTECTED, type KeyVal } from '../../../scripts/truth/batch/io
 
 export const LAB_UDID = 'LAB-SIMULATOR-UDID';
 export const LAB_SERIAL = 'LAB-SERIAL';
+export const LAB_SERIAL37 = 'LAB-SERIAL-37';
 const A11Y = 'com.apple.Accessibility';
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'batch');
 export const fixture = (name: string): string => readFileSync(join(FIXTURES, name), 'utf8');
 const exported = (domain: string, phase: string): Record<string, KeyVal> => JSON.parse(fixture(`d43-b10/${domain}.${phase}.json`)) as Record<string, KeyVal>;
+const dumped = (attributes: string, inside = ''): string => `<node text="" ${attributes} bounds="[0,0][1080,2220]"${inside === '' ? ' />' : `>${inside}</node>`}`;
+const CELL_LAYER = dumped('class="android.widget.ScrollView" drawing-order="2"', '<node text="" resource-id="lab.rn-wrapper.P" class="android.view.ViewGroup" bounds="[73,165][1008,286]" drawing-order="1" />');
+export const OVERLAY_VIEW = dumped('class="android.view.View" drawing-order="1"');
+export const OVERLAY_LAYER = dumped('class="android.view.ViewGroup" drawing-order="3"', OVERLAY_VIEW);
+const screenOf = (inside: string): string => dumped('class="android.widget.FrameLayout" drawing-order="0"', inside);
+export const RELEASE_DUMP = screenOf(CELL_LAYER);
+export const DEV_DUMP = screenOf(`${OVERLAY_LAYER}${CELL_LAYER}`);
 export const CATALOG = '{"cells":[{"id":"open"},{"id":"form-basic"}]}\n';
 export const PREFERRED = fixture('dumpsys-package-preferred-api33-b10.txt');
 export const PREFERRED_WITH_DEFAULT = PREFERRED.replace(
@@ -77,6 +85,9 @@ export interface WorldOptions {
   focus?: string;
   preferred?: string;
   buildFails?: 'catalog' | 'xcodegen' | 'xcodebuild' | 'gradlew' | 'java';
+  avd37?: string;
+  devDumps?: readonly string[];
+  startFails?: boolean;
   rnFails?: 'npm' | 'gradlew' | 'no-apk' | 'install' | 'missing' | 'pull' | 'other-apk' | 'cmp';
   builtCells?: string;
 }
@@ -95,6 +106,8 @@ export function labWorld(o: WorldOptions) {
     installed: o.installed ?? true,
     apkCells: o.apkCells ?? CATALOG,
     rnApk: undefined as string | undefined,
+    rnDevApk: undefined as string | undefined,
+    devDumps: [...(o.devDumps ?? [DEV_DUMP])],
     listed: new Set<number>(),
     alertUp: (o.alertTaps ?? 0) > 0,
     reachable: () => o.reachable !== false,
@@ -228,7 +241,22 @@ export function labWorld(o: WorldOptions) {
     return ok();
   };
 
+  const adb37 = (words: readonly string[]): Result => {
+    const said = words.join(' ');
+    if (said === 'emu avd name') return ok(`${o.avd37 ?? 'averi_lab37'}\r\nOK\r\n`);
+    if (said === 'get-state') return ok('device\n');
+    if (said === `shell pm path ${LAB_APP['react-native'].package}`) return st.rnDevApk !== undefined ? ok(`package:${DEVICE_RN_APK}\n`) : exit(1);
+    if (words[0] === 'install' && words.at(-1)!.endsWith('app-debug.apk')) return (st.rnDevApk = readFileSync(words.at(-1)!, 'utf8')), ok('Success');
+    if (words[0] === 'pull' && words[1] === DEVICE_RN_APK) return writeFileSync(words[2], st.rnDevApk!), ok('1 file pulled');
+    if (said === `shell am force-stop ${LAB_APP['react-native'].package}`) return ok();
+    if (said === `shell am start -W -n ${LAB_APP['react-native'].package}/.MainActivity --es cell rn-wrapper`) return o.startFails === true ? exit(1, 'Error type 3') : ok('Status: ok');
+    if (said === 'exec-out uiautomator dump /dev/tty') return ok(st.devDumps.length > 1 ? st.devDumps.shift() : st.devDumps[0]);
+    violations.push(`not for the API 37 emulator: ${said}`);
+    return exit(2, `adb ${said}`);
+  };
+
   const adb = (args: readonly string[]): Result => {
+    if (args[0] === '-s' && args[1] === LAB_SERIAL37) return adb37(args.slice(2));
     if (args[0] !== '-s' || args[1] !== LAB_SERIAL) violations.push(`adb not for the lab serial: ${args.join(' ')}`);
     const words = args.slice(2);
     const said = words.join(' ');
@@ -294,6 +322,12 @@ export function labWorld(o: WorldOptions) {
       if (call.cwd!.endsWith('rn/android')) {
         if (o.rnFails === 'gradlew') return exit(1, 'FAILURE: Build failed with an exception.');
         if (o.rnFails === 'no-apk') return ok('BUILD SUCCESSFUL');
+        if (args.includes('-PlabDev')) {
+          const debug = join(call.cwd!, 'app/build/outputs/apk/debug');
+          mkdirSync(debug, { recursive: true });
+          writeFileSync(join(debug, 'app-debug.apk'), 'RN DEV APK');
+          return ok('BUILD SUCCESSFUL');
+        }
         const release = join(call.cwd!, 'app/build/outputs/apk/release');
         mkdirSync(release, { recursive: true });
         writeFileSync(join(release, 'app-release.apk'), 'RN APK');
