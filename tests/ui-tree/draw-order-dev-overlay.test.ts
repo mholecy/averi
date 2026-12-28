@@ -29,8 +29,9 @@ const judged = (tree: UiNode, id = TARGET) => {
   const order = drawOrder(tree);
   return { order, target, exposure: order.exposure(target, PHONE) };
 };
-const coversWith = (...layers: string[]) => {
-  const { order, target, exposure } = judged(parseDump(devBuildDump({ layers })));
+const coversWith = (...layers: string[]) => judgedIn({ layers });
+const judgedIn = (dump: Parameters<typeof devBuildDump>[0]) => {
+  const { order, target, exposure } = judged(parseDump(devBuildDump(dump)));
   return { presented: order.presentedOver(target) !== undefined, tapped: exposure.tapAt !== undefined };
 };
 const REFUSED = { presented: true, tapped: false };
@@ -58,11 +59,13 @@ describe('a React Native development build: its DebuggingOverlay, drawn last, is
     expect(judged(parseDump(devBuildDump({ after: [toast] }))).exposure.tapAt).toEqual({ point: CENTRE, moved: false });
   });
 
-  it('tap, fill and a colour assert reach the target', async () => {
+  it('tap, fill, a colour and an OCR assert reach the target', async () => {
     const fake = phone(devBuildDump());
     await tapElement(fake, { id: TARGET }, FAST);
     expect(fake.tapPoints).toEqual([CENTRE]);
     expect(await new Verifier(fake, FAST).assert({ element: { id: TARGET }, color: { expected: '#1E88E5' } })).toMatchObject({ pass: true });
+    const engine = { recognize: async (_png: Buffer, regions: { id: string }[]) => regions.map(({ id }) => ({ id, lines: [{ text: 'Continue', confidence: 1, x: 0, y: 0, w: 200, h: 30 }] })) };
+    expect(await new Verifier(fake, { ...FAST, ocr: { engine } }).assert({ element: { id: TARGET }, ocr: { text: 'Continue' } })).toMatchObject({ pass: true });
     await fillField(fake, { id: FIELD }, 'abc', FAST);
     expect(fake.typed).toEqual(['abc']);
   });
@@ -95,7 +98,7 @@ describe('a later layer that is more than blank plain Views stays a presented sc
     ['has a label', { 'content-desc': 'Dismiss' }],
     ['has a text', { text: 'Loading' }],
     ['has an id', { 'resource-id': 'lab.rn-dev.scrim' }],
-    ['is a React Native View, which may take touches the dump does not name', { class: 'android.view.ViewGroup' }],
+    ['is a React Native View without a role, which may take touches the dump does not name', { class: 'android.view.ViewGroup' }],
     ['is a drawing surface', { class: 'android.view.SurfaceView' }],
     ['is an image', { class: 'android.widget.ImageView' }],
     ['is a spinner', { class: 'android.widget.ProgressBar' }],
@@ -117,6 +120,11 @@ describe('a later layer that is more than blank plain Views stays a presented sc
     expect(coversWith(overlayLayer(provided))).toEqual(REFUSED);
   });
 
+  it('it is a Compose host with no semantics of its own: its View is listed with drawing order 0', () => {
+    const compose = dumpNode({ class: 'androidx.compose.ui.platform.ComposeView', 'drawing-order': '2' }, dumpNode({ ...OVERLAY_VIEW, 'drawing-order': '0' }));
+    expect(coversWith(compose)).toEqual(REFUSED);
+  });
+
   it('the dump names no drawing order', () => {
     const { order, target } = judged(parseDump(devBuildDump({ layers: [], after: [DEV_OVERLAY] }).replaceAll(/ drawing-order="\d+"/g, '')));
     expect(order.presentedOver(target)).toBeDefined();
@@ -129,5 +137,29 @@ describe('a later layer that is more than blank plain Views stays a presented sc
     };
     const { order, target } = judged(unmarked(parseDump(devBuildDump())));
     expect(order.presentedOver(target)).toBeDefined();
+  });
+});
+
+describe('a sheet drawn as a later sibling of the wrapper of its dim', () => {
+  const dim = (attributes = {}) => overlayLayer(dumpNode({ ...OVERLAY_VIEW, ...attributes }));
+  const text = dumpNode({ class: 'android.widget.TextView', text: 'Forgot password?', bounds: '[100,1700][900,1800]' });
+  const card = (order: string) => dumpNode({ 'drawing-order': order, bounds: '[0,1600][1080,2220]' }, text);
+  const UNDER_THE_SHEET = 1700;
+
+  describe.each([
+    ['the sheet alone', card('3')],
+    ['the sheet in a host of the screen\'s size', dumpNode({ 'drawing-order': '3' }, card('1'))],
+  ])('%s', (_shape, sheet) => {
+    it('a target under the sheet itself is refused', () => {
+      expect(judgedIn({ layers: [dim()], after: [sheet], targetY: UNDER_THE_SHEET }).tapped).toBe(false);
+    });
+
+    it('a target above the sheet, under a dim that takes a tap, is refused', () => {
+      expect(judgedIn({ layers: [dim({ clickable: 'true' })], after: [sheet] })).toEqual(REFUSED);
+    });
+
+    it('residual: under a blank dim it is tapped, though the dim may take touches through a listener the dump does not name', () => {
+      expect(judgedIn({ layers: [dim()], after: [sheet] })).toEqual(CLEAR);
+    });
   });
 });

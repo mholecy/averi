@@ -1153,7 +1153,7 @@ describe('parseUiautomatorXml: a blank View, one the dump says draws no words an
 
   it.each([
     ['clickable', 'true'], ['long-clickable', 'true'], ['focusable', 'true'], ['checkable', 'true'], ['scrollable', 'true'], ['enabled', 'false'],
-    ['text', 'a'], ['content-desc', 'a'], ['resource-id', 'a'], ['class', 'android.view.ViewGroup'], ['class', 'com.example.View'],
+    ['text', 'a'], ['content-desc', 'a'], ['resource-id', 'a'], ['class', 'android.view.ViewGroup'],
   ])('not with %s="%s"', (name, value) => {
     expect(parsed({ [name]: value })).not.toHaveProperty('blankView');
   });
@@ -1161,6 +1161,15 @@ describe('parseUiautomatorXml: a blank View, one the dump says draws no words an
   it.each(['clickable', 'long-clickable', 'focusable', 'checkable', 'scrollable', 'enabled'])('not where the dump does not say %s', (name) => {
     const xml = `<hierarchy rotation="0">${dumpNode({ class: 'android.widget.FrameLayout' }, dumpNode(OVERLAY_VIEW).replace(new RegExp(` ${name}="[a-z]+"`), ''))}</hierarchy>`;
     expect(parseDump(xml).children[0]).not.toHaveProperty('blankView');
+  });
+
+  it('the exact class alone: a custom View that names itself is none, but most name nothing, dump as `android.view.View` and are marked', () => {
+    expect(parsed({ class: 'com.example.View' })).not.toHaveProperty('blankView');
+  });
+
+  it('not with drawing order 0, a Compose host\'s, nor where the dump names none', () => {
+    expect(parsed({ 'drawing-order': '0' })).not.toHaveProperty('blankView');
+    expect(parseDump(`<hierarchy rotation="0">${dumpNode({}, dumpNode(OVERLAY_VIEW)).replaceAll(' drawing-order="1"', '')}</hierarchy>`).children[0]).not.toHaveProperty('blankView');
   });
 
   it('not with a child, nor as a virtual node of a provider', () => {

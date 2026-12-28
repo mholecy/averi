@@ -188,8 +188,8 @@ const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
 const TOUCH_ATTRIBUTES = ['clickable', 'long-clickable', 'focusable', 'checkable', 'scrollable'] as const;
 
 /**
- * The exact class: React Native's own Views, which may take touches the dump does not name, dump as
- * `android.view.ViewGroup`.
+ * The exact class: a React Native View with no role, which may take touches the dump does not name, dumps as
+ * `android.view.ViewGroup`. A Compose host with no semantics is a plain View of drawing order 0. docs/adr/0018
  */
 const isBlankView = (raw: RawNode, node: UiNode): boolean =>
   raw.class === 'android.view.View' &&
@@ -197,6 +197,7 @@ const isBlankView = (raw: RawNode, node: UiNode): boolean =>
   !node.label &&
   !node.identifier &&
   raw.enabled === 'true' &&
+  Number(raw['drawing-order']) > 0 &&
   TOUCH_ATTRIBUTES.every((attribute) => raw[attribute] === 'false');
 
 const FRAMEWORK_PACKAGE = 'android';

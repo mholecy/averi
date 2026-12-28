@@ -1885,20 +1885,22 @@ and every `scroll_until` stopped
 **Decision.** The uiautomator parser marks a **blank View** (types.ts#UiNode.blankView,
 android-tree-dialect.ts#isBlankView): the exact class `android.view.View`, no child, no text, description or id, enabled,
 and by the dump's own word not clickable, long-clickable, focusable, checkable or scrollable; an attribute the dump
-leaves out says nothing, so there is no mark. A node provider's virtual node (Compose's) is none. Where the run that
+leaves out says nothing, so there is no mark. Its drawing order is named and is not 0, which a node provider's nodes
+carry: a Compose host with no semantics of its own dumps as a childless `android.view.View` too. Where the run that
 holds both the target's layer and the later one tells its drawing order, blank Views do not count as the content that
 makes the later layer a presented screen (presentation.ts#presentedOver). `ui_snapshot` does not print the mark.
 
-Why the class: React Native's own Views dump as `android.view.ViewGroup`, and a responder on one takes touches the dump
-does not name. A blank React Native View over the screen therefore stays a presented screen. So does a drawing surface
+Why the class: a React Native View without a role dumps as `android.view.ViewGroup`, and a responder on one takes
+touches the dump does not name. A blank one over the screen therefore stays a presented screen. So does a drawing surface
 (`SurfaceView`), and any layer holding one thing more: words, an id, a control, an image, a spinner, a sheet beside its
-blank scrim. WebDriverAgent's and idb's trees carry no such mark, and a dump without the drawing order is judged as
+blank scrim in one layer. WebDriverAgent's and idb's trees carry no such mark, and a dump without the drawing order is judged as
 before.
 
 Rejected:
 
-- **Any unnamed childless node that is not clickable**: it takes in React Native's own Views and a drawing surface.
-- **Only the last layer drawn**: a warning toast drawn after the overlay would bring the refusal back.
+- **Any unnamed childless node that is not clickable**: it takes in React Native's Views without a role and a drawing surface.
+- **Only the last layer drawn**: a warning toast drawn after the overlay would bring the refusal back. A small sheet drawn after
+  its dim has the toast's shape, so no rule on what follows the blank layer tells the two apart.
 - **`other` in `emptyFrame`**: every source gives that role to a type it does not know.
 
 Golden over tests/fixtures/truth: `## Changed: 0`. No row there turned on the overlay; the shape is pinned in
@@ -1906,12 +1908,22 @@ tests/ui-tree/draw-order-dev-overlay.test.ts, reduced from a dump of API 37.
 
 **Residuals.**
 
-- A blank plain View that takes touches through a listener of its own (`setOnTouchListener`, an overridden
-  `onTouchEvent`), alone in its layer, is not told from the overlay: the tap beneath it is sent and reported done. The
-  dump does not name such a listener.
-- One that paints (a dim or an opaque colour), alone in its layer, lets the tap through as Android does, but a pixel
-  assert beneath it measures what it paints as the target. The dump does not name a background.
-- Both were so already where the View lies in the run with no wrapper of its own.
+"Blank" is by the dump's word only. `android.view.View` is what any custom View reports unless it overrides
+`getAccessibilityClassName`: a splash, a signature pad or a spinner drawn on a Canvas is marked too.
+
+- Such a View that takes touches through a listener of its own (`setOnTouchListener`, an overridden `onTouchEvent`),
+  alone in its layer, is not told from the overlay: the tap beneath it is sent and reported done. The dump does not name
+  such a listener.
+- The same of a blank React Native View over the screen with a JS responder and a role React Native reports as
+  `android.view.View` (`none`, `link`, `summary`, `header`, `alert`, `menu`, `progressbar`, `tablist`, `timer`,
+  `toolbar` among them).
+- One that paints (a dim, a drawing, an opaque colour), alone in its layer, lets the tap through as Android does, but a
+  pixel assert beneath it measures what it paints as the target. The dump does not name what a View paints.
+- A sheet drawn as a later sibling of its dim's wrapper, small or in a host of the screen's size: a target above the
+  sheet and under a blank dim is tapped, where it was refused. Android passes that touch through a View that takes none;
+  a dim that a listener alone dismisses takes it. One dismissed by a click listener dumps clickable and is still refused,
+  as is a target under the sheet itself.
+- The first and the third were so already where the View lies in the run with no wrapper of its own.
 
 ## Residuals accepted
 

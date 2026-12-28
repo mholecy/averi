@@ -1,7 +1,8 @@
 # BUG: on Android API 34 and up, every tap in a React Native development build is refused as under a presented screen, which is React Native's own transparent DebuggingOverlay
 
-> **Status (2026-12-28): fixed off-device** (backlog A274; ADR 0018's amendment "a layer of blank plain Views"). Not run
-> on a device since.
+> **Status (2026-12-28): fixed** (backlog A274; ADR 0018's amendment "a layer of blank plain Views"). Checked live
+> the same day on averi_lab37 (API 37) with a consumer's development build: taps, a modal opened and closed, a fill.
+> 1.2.1 refused the same taps, 1.1.0 did not.
 
 **Found 2026-12-28** on an API 37 emulator, in a consumer's React Native app, development build. A regression of 1.2.0
 over 1.1.0, in 1.2.1 too. The dump is the consumer's and is not kept here.
@@ -33,9 +34,9 @@ on API 33, nothing covers the app.
 ## Fix
 
 Such a View counts as no content where the drawing order is told: the exact class `android.view.View`, childless,
-unnamed, and by the dump's own word taking no touch. Tests: tests/ui-tree/draw-order-dev-overlay.test.ts.
+unnamed, of a drawing order above 0, and by the dump's own word taking no touch. Tests: tests/ui-tree/draw-order-dev-overlay.test.ts.
 
 ## Not covered
 
-A blank plain View alone in its layer that takes touches through a listener, or that paints: ADR 0018, the amendment's
-residuals.
+A blank plain View alone in its layer that takes touches through a listener, or that paints, a sheet's dim in a wrapper
+of its own among them: ADR 0018, the amendment's residuals.
