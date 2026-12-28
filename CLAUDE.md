@@ -31,8 +31,9 @@ comment audit reads only the diff since the last record in docs/audits/. Reasons
 Any request to release averi, publish it, tag it, or bump its version, however it is worded, means following
 **docs/release.md** from the top:
 
-- Run gates A (off-device), B (Android, emulator-5554 only) and C (iOS, which the owner runs outside your sandbox) on
-  one clean `main` equal to `origin/main`. The lab runs are part of every release: `npm run truth:lab` (Gate B, yours:
+- Run gates A (off-device), B (Android: the `averi_lab` AVD on emulator-5554, and the `averi_lab37` AVD, normally
+  emulator-5556, passed as `--serial37`, for the `react-native-dev` block alone) and C (iOS, which the owner runs
+  outside your sandbox) on one clean `main` equal to `origin/main`. The lab runs are part of every release: `npm run truth:lab` (Gate B, yours:
   one command that runs every Android live group, passing only on exit 0) and `npm run truth:lab:ios` (Gate C, the
   owner's). They are not optional and do not run on a schedule.
 - Commit no version bump and no release record before A, B and C have passed. A failing gate stops the release, and so
