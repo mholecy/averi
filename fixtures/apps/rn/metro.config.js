@@ -7,6 +7,8 @@ const apps = path.resolve(__dirname, '..');
 const config = {
   watchFolders: [apps],
   resolver: {
+    // Watchman's file list can lack files `npm ci` has just written; Metro then cannot resolve modules that are on disk.
+    useWatchman: false,
     blockList: [/fixtures\/apps\/(ios|android)\/.*/, /fixtures\/apps\/rn\/(ios|android)\/build\/.*/, /fixtures\/apps\/rn\/ios\/Pods\/.*/],
   },
 };
