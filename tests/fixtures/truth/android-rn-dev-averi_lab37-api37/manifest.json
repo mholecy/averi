@@ -1,0 +1,41 @@
+{
+  "platform": "android",
+  "app": "AveriLabRN",
+  "device": "averi_lab37 emulator, Android 17 (API 37)",
+  "note": "Ground truth: the Android react-native lab app's development build (fixtures/apps/rn), captured by scripts/truth/capture-android.ts; in the *.windows.txt and *.displays.txt another installed app's package, not the lab's, is renamed com.example.app",
+  "captures": [
+    {
+      "file": "rn-field.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-field.png",
+      "truth": "rn-field.truth.json"
+    },
+    {
+      "file": "rn-wrapper.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-wrapper.png",
+      "truth": "rn-wrapper.truth.json"
+    },
+    {
+      "file": "rn-row.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
+    }
+  ]
+}

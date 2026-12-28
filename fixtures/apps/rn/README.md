@@ -33,7 +33,7 @@ merged. The catalog is the generated `../cells.json`, read at bundle time (`metr
 
 The harness drives it with `--app react-native` (`scripts/truth/lab-device.ts#LAB_APP`): its captures go to runs of
 their own, `tests/fixtures/truth/ios-rn-iphone17-ios27` and `android-rn-averi_lab-api33` (manifest `app`
-`AveriLabRN`).
+`AveriLabRN`); the Android development build's go to `android-rn-dev-averi_lab37-api37`.
 
 ## Build (outside the sandbox: network installs and the builds)
 
@@ -71,6 +71,30 @@ its inputs, so when nothing else changed Gradle calls it up to date and the APK 
 
 Gate B builds and installs the Android app so itself, for its `react-native` block
 (`scripts/truth/batch/android-rn.ts`).
+
+### The Android development build
+
+Its screens lie under React Native's DebuggingOverlay, as a consumer's do while they develop. `-PlabDev` bundles the JS
+into the debug APK, so no Metro is needed; the app must not find one either, or it would run that server's bundle, so its
+port is one nothing answers on:
+
+```sh
+(cd android && ./gradlew -PlabDev -PreactNativeDevServerPort=9 :app:createBundleDebugJsAndAssets --rerun \
+  :app:assembleDebug)
+adb -s emulator-5556 install -r android/app/build/outputs/apk/debug/app-debug.apk   # the averi_lab37 AVD
+```
+
+The first such build on a host downloads React Native's debug libraries. `src/debug/AndroidManifest.xml` takes out the
+local-network permission they declare: on API 37 its prompt would lie over the app's first screen. It does so for
+every debug build, so an ordinary one that loads its JS from Metro may not reach Metro on API 37. The capture and the
+live golden take this build with `--dev-build`, on `averi_lab37` only:
+
+```sh
+node --import tsx scripts/truth/capture-android.ts --serial emulator-5556 --app react-native --dev-build \
+  --cells rn-field,rn-wrapper,rn-row --out tests/fixtures/truth/android-rn-dev-averi_lab37-api37
+node --import tsx scripts/truth/live.ts --serial emulator-5556 --app react-native --dev-build \
+  --groups forms,visibility --cases <id>,<id> --record <file>.json
+```
 
 ## Run
 

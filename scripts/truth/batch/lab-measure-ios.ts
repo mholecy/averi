@@ -310,7 +310,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     blocks,
     needs,
     config,
-    batchReasons: config.ok && (config.config.udid ?? config.config.serial) !== undefined ? ['a device was given (--udid, --serial, or their environment variables): this batch runs on simulators it creates, and on no other'] : [],
+    batchReasons: config.ok && (config.config.udid ?? config.config.serial ?? config.config.serial37) !== undefined ? ['a device was given (--udid, --serial, --serial37, or their environment variables): this batch runs on simulators it creates, and on no other'] : [],
     io: o.io,
     lastly: [
       async ({ run, step }) => {

@@ -1,0 +1,135 @@
+{
+  "cell": "rn-row",
+  "ready": true,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "density": 2.75,
+  "frames": {
+    "P": {
+      "x": 73,
+      "y": 154,
+      "width": 935,
+      "height": 121
+    },
+    "P.link": {
+      "x": 800,
+      "y": 190,
+      "width": 175,
+      "height": 49
+    },
+    "H": {
+      "x": 73,
+      "y": 391,
+      "width": 935,
+      "height": 126
+    },
+    "H.link": {
+      "x": 800,
+      "y": 397,
+      "width": 175,
+      "height": 121
+    },
+    "T": {
+      "x": 73,
+      "y": 616,
+      "width": 935,
+      "height": 88
+    },
+    "T.link": {
+      "x": 800,
+      "y": 600,
+      "width": 175,
+      "height": 121
+    },
+    "B": {
+      "x": 73,
+      "y": 847,
+      "width": 935,
+      "height": 66
+    },
+    "B.link": {
+      "x": 800,
+      "y": 836,
+      "width": 175,
+      "height": 88
+    },
+    "W": {
+      "x": 73,
+      "y": 1078,
+      "width": 440,
+      "height": 88
+    },
+    "W.link": {
+      "x": 305,
+      "y": 1062,
+      "width": 175,
+      "height": 121
+    },
+    "L": {
+      "x": 73,
+      "y": 1309,
+      "width": 935,
+      "height": 88
+    },
+    "L.link": {
+      "x": 800,
+      "y": 1293,
+      "width": 175,
+      "height": 121
+    },
+    "N": {
+      "x": 73,
+      "y": 1540,
+      "width": 935,
+      "height": 88
+    },
+    "N.link": {
+      "x": 800,
+      "y": 1524,
+      "width": 175,
+      "height": 121
+    },
+    "K": {
+      "x": 73,
+      "y": 1771,
+      "width": 440,
+      "height": 88
+    },
+    "K.link": {
+      "x": 95,
+      "y": 1755,
+      "width": 396,
+      "height": 121
+    },
+    "S": {
+      "x": 73,
+      "y": 2002,
+      "width": 440,
+      "height": 88
+    },
+    "S.link": {
+      "x": 315,
+      "y": 1986,
+      "width": 187,
+      "height": 121
+    },
+    "M": {
+      "x": 568,
+      "y": 2002,
+      "width": 440,
+      "height": 88
+    },
+    "M.link": {
+      "x": 810,
+      "y": 1986,
+      "width": 187,
+      "height": 121
+    }
+  },
+  "events": []
+}

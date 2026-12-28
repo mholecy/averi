@@ -494,12 +494,12 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
 
 describe('the API 37 captures: no overlap is left untold', () => {
   it('no cover of any node is untold there, and API 33\'s of the same cells leave some', async () => {
-    const untold = async (runs: RegExp): Promise<number> => {
+    const untold = async (runs: RegExp, count: number): Promise<number> => {
       const cells = (await androidTrees()).filter(([name]) => runs.test(name) && /(views-banner|views-drawn-over|rn-banner|rn-wrapper|rn-row|rn-rtl)\.xml$/.test(name));
-      expect(cells).toHaveLength(6);
+      expect(cells).toHaveLength(count);
       return cells.flatMap(([, tree]) => [...everyNode(tree)].flatMap((n) => drawOrder(tree).exposure(n, tree.rect).covers)).filter((c) => c.order.kind === 'untold').length;
     };
-    expect(await untold(/-api37\//)).toBe(0);
-    expect(await untold(/-api33\//)).toBeGreaterThan(0);
+    expect(await untold(/-api37\//, 8)).toBe(0);
+    expect(await untold(/-api33\//, 6)).toBeGreaterThan(0);
   });
 });

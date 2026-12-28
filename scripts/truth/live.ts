@@ -12,7 +12,7 @@ import { liveIosLine, loadSide } from '../differential/side.js';
 import { readPremiseInto } from './chooser-premise.js';
 import { deviceLabelling, type DeviceReadMode } from './device-state.js';
 import { installedApps } from './installed-apps.js';
-import { AndroidLab, IosLab, LAB_AVD, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT } from './lab-device.js';
+import { AndroidLab, IosLab, DEV_BUILD_ONLY, LAB_AVD, LAB_AVD37, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT } from './lab-device.js';
 import { SwipeHook } from './live-carousel.js';
 import { liveFactory } from './live-factory.js';
 import { finishRun } from './live-finish.js';
@@ -51,11 +51,12 @@ const { values } = parseArgs({
     failures: { type: 'string' },
     app: { type: 'string' },
     'device-read': { type: 'string' },
+    'dev-build': { type: 'boolean', default: false },
   },
 });
 const rejudging = values.rejudge === undefined ? undefined : (JSON.parse(await readFile(values.rejudge, 'utf8')) as RunRecord);
 if (rejudging === undefined && (values.udid === undefined) === (values.serial === undefined)) {
-  throw new Error('usage: live.ts --udid <lab simulator> [--wda-port 8120] [--sources idb,wda] [--groups forms,visibility,dismissal,ensure,carousel,chooser,pressed] [--cells …] [--cases …] [--side <checkout>] [--record <file>] | --serial <lab emulator> […] [--device-read none] | --rejudge <record> [--failures <file>]');
+  throw new Error('usage: live.ts --udid <lab simulator> [--wda-port 8120] [--sources idb,wda] [--groups forms,visibility,dismissal,ensure,carousel,chooser,pressed] [--cells …] [--cases …] [--side <checkout>] [--record <file>] | --serial <lab emulator> […] [--device-read none] [--app react-native --dev-build] | --rejudge <record> [--failures <file>]');
 }
 if (values.failures !== undefined && rejudging === undefined) throw new Error('--failures: only a rejudge writes its failure reasons; pass --rejudge <record>');
 const deviceReadFlag = values['device-read'];
@@ -64,6 +65,9 @@ if (deviceReadFlag !== undefined && deviceReadFlag !== 'none') throw new Error(`
 const deviceReadMode: DeviceReadMode = deviceReadFlag === 'none' ? 'none' : 'read';
 const platform: Platform = rejudging?.platform ?? (values.serial !== undefined ? 'android' : 'ios');
 const app: LabApp = rejudging?.app ?? parseLabApp(values.app);
+const devBuild = values['dev-build'];
+if (devBuild && (values.serial === undefined || app !== 'react-native')) throw new Error(DEV_BUILD_ONLY);
+const avd = devBuild ? LAB_AVD37 : LAB_AVD;
 const device = (values.udid ?? values.serial ?? 'rejudged')!;
 const port = Number(values['wda-port'] ?? LAB_WDA_PORT);
 const sources: Source[] = rejudging !== undefined ? [...new Set(rejudging.results.map((r) => r.source))] : platform === 'android' ? ['uiautomator'] : ((values.sources ?? 'idb,wda').split(',') as IosTreeSourceKind[]);
@@ -73,11 +77,11 @@ const onlyCells = values.cells?.split(',');
 const shots = values.shots;
 if (shots !== undefined) await mkdir(shots, { recursive: true });
 const ios = rejudging === undefined && platform === 'ios' ? new IosLab(device, { wdaPort: port, app }) : undefined;
-const android = rejudging === undefined && platform === 'android' ? new AndroidLab(device, { app }) : undefined;
-if (rejudging === undefined) console.error(`lab: ${ios !== undefined ? await ios.guard() : (await android!.guard(), `${device}, AVD ${LAB_AVD}`)}`);
+const android = rejudging === undefined && platform === 'android' ? new AndroidLab(device, { app, avds: [avd] }) : undefined;
+if (rejudging === undefined) console.error(`lab: ${ios !== undefined ? await ios.guard() : `${device}, ${await android!.describe()}`}`);
 // Warned of, not refused: a run over an app another checkout built is allowed.
 if (android !== undefined) {
-  const { refusals, warnings } = await installedApps([app], { serial: device });
+  const { refusals, warnings } = await installedApps([app], { serial: device, devBuild });
   for (const line of [...refusals, ...warnings]) console.error(`warning: ${line}`);
 }
 
@@ -94,7 +98,7 @@ function connect(): Promise<InProcess> {
     discovery: async (p) =>
       p !== platform ? []
       : p === 'ios' ? (await listIosDevices()).filter((d) => d.id === device)
-      : [{ id: device, platform: 'android', name: LAB_AVD, osVersion: 'lab', state: 'booted' }],
+      : [{ id: device, platform: 'android', name: avd, osVersion: 'lab', state: 'booted' }],
   });
   return connectInProcess(averi!, registry, 'live-golden');
 }

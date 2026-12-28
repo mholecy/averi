@@ -1,4 +1,4 @@
-import { ADB_STROKE, ANDROID_RN, ANDROID_RN_37, IDB_STROKE, IOS_RN, keys, type KnownFile } from './known.js';
+import { ADB_STROKE, ANDROID_RN, ANDROID_RN_37, ANDROID_RN_DEV, IDB_STROKE, IOS_RN, keys, type KnownFile } from './known.js';
 
 const IDB_COVER_UNSEEN = 'residual:ADR 0015 residual 4 — idb lists no bare React Native View, and reads a cover above its top-bar line as the bar';
 const BANNER_IDB = `${IOS_RN}/rn-banner.idb.json`;
@@ -8,6 +8,7 @@ const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
 const ROW = `${ANDROID_RN}/rn-row.xml`;
 const ROW_37 = `${ANDROID_RN_37}/rn-row.xml`;
+const ROW_DEV = `${ANDROID_RN_DEV}/rn-row.xml`;
 const WRAPPER_IDB = `${IOS_RN}/rn-wrapper.idb.json`;
 const ROW_WDA = `${IOS_RN}/rn-row.wda.json`;
 const ROW_IDB = `${IOS_RN}/rn-row.idb.json`;
@@ -35,6 +36,7 @@ export const reactNative: KnownFile = {
     ...keys(WRAPPER_IDB, ['A'], ['scroll_until'], { cls: 'stopped', kind: 'not found', calls: [IDB_STROKE, IDB_STROKE], note: 'idb: the target is not listed, its wrapper being one accessibility element', as: IDB_VIEW_UNLISTED }),
     ...keys(ROW, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, seen drawn over the row by what it shows past the row\'s edge', as: SAME_COLOUR_COVER }),
     ...keys(ROW_37, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, as on API 33; rn-wrapper\'s O is right here', as: SAME_COLOUR_COVER }),
+    ...keys(ROW_DEV, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, as in the release build', as: SAME_COLOUR_COVER }),
     ...keys(ROW_WDA, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, as on Android', as: SAME_COLOUR_COVER }),
     ...keys(ROW_IDB, ROW_REACHED, ['tap'], { cls: 'not tapped', kind: 'not found', calls: [], note: 'idb: the row, a bare View, is not listed', as: IDB_VIEW_UNLISTED }),
     ...keys(ROW_IDB, ROW_REACHED, ['colour'], { cls: 'failed', kind: 'not found', calls: [], note: 'idb: the row, a bare View, is not listed', as: IDB_VIEW_UNLISTED }),
@@ -55,6 +57,9 @@ export const reactNative: KnownFile = {
     [`${ANDROID_RN_37}/rn-wrapper.xml`]: 30,
     [ROW_37]: 29,
     [`${ANDROID_RN_37}/rn-rtl.xml`]: 7,
+    [`${ANDROID_RN_DEV}/rn-field.xml`]: 11,
+    [`${ANDROID_RN_DEV}/rn-wrapper.xml`]: 30,
+    [ROW_DEV]: 29,
     [`${IOS_RN}/rn-field.idb.json`]: 11,
     [`${IOS_RN}/rn-field.wda.json`]: 11,
     [`${IOS_RN}/rn-format.idb.json`]: 9,

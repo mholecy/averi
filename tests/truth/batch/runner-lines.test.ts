@@ -61,6 +61,15 @@ describe('configOf — the out folder and the device ids from argv, then env; no
     expect(r.ok && 'udid' in r.config).toBe(false);
   });
 
+  it('--serial37, or AVERI_LAB_SERIAL37: the API 37 emulator beside the other', () => {
+    const serials = (argv: string[], e = {}) => {
+      const r = configOf(['--out', '/o', ...argv], env(e), '/r');
+      return r.ok ? [r.config.serial, r.config.serial37] : r;
+    };
+    expect(serials(['--serial', 'S', '--serial37', 'T'])).toEqual(['S', 'T']);
+    expect(serials([], { AVERI_LAB_SERIAL37: 'T-e' })).toEqual([undefined, 'T-e']);
+  });
+
   it('no device id given: none in the config, not an empty one (a need for it fails, S6b)', () => {
     const r = configOf(['--out', '/o'], env(), '/r');
     expect(r.ok && Object.keys(r.config).sort()).toEqual(['androidHome', 'env', 'out', 'repo']);
@@ -99,8 +108,8 @@ describe('configOf — the out folder and the device ids from argv, then env; no
     expect(configOf(['--outt', '/o', '--udid', '--serial', 'S', '--serial', 'T', '--out'], env(), '/r')).toEqual({
       ok: false,
       errors: [
-        'ERROR --outt is no option of a batch (--out, --repo, --udid, --serial) — nothing was done',
-        'ERROR /o is no option of a batch (--out, --repo, --udid, --serial) — nothing was done',
+        'ERROR --outt is no option of a batch (--out, --repo, --udid, --serial, --serial37) — nothing was done',
+        'ERROR /o is no option of a batch (--out, --repo, --udid, --serial, --serial37) — nothing was done',
         'ERROR --udid needs a value — nothing was done',
         'ERROR --serial is given twice — nothing was done',
         'ERROR --out needs a value — nothing was done',
@@ -111,7 +120,7 @@ describe('configOf — the out folder and the device ids from argv, then env; no
 
   it('an option named with a line break is quoted, never a broken refusal line', () => {
     const r = configOf(['--o\nut'], env(), '/r');
-    expect(!r.ok && r.errors[0]).toBe('ERROR "--o\\nut" is no option of a batch (--out, --repo, --udid, --serial) — nothing was done');
+    expect(!r.ok && r.errors[0]).toBe('ERROR "--o\\nut" is no option of a batch (--out, --repo, --udid, --serial, --serial37) — nothing was done');
   });
 });
 
@@ -311,6 +320,12 @@ describe('deviceArgs, liveArgs and rejudgeArgs — the live run\'s argv: live.ts
   it('the device id not given: why, and nothing to run (never a run against a default device)', () => {
     expect(deviceArgs(kf, { udid: 'U' })).toEqual({ why: 'no lab emulator serial given (--serial or AVERI_LAB_SERIAL)' });
     expect(deviceArgs(p7w, { serial: 'S' })).toEqual({ why: 'no lab simulator udid given (--udid or AVERI_LAB_UDID)' });
+  });
+
+  it('a development build runs on the API 37 emulator only, flagged; without its serial, why', () => {
+    const dev: Asked = { ...kf, app: 'react-native', devBuild: true };
+    expect(deviceArgs(dev, { serial: 'S', serial37: 'T' })).toEqual({ args: ['--serial', 'T', '--dev-build'] });
+    expect(deviceArgs(dev, { serial: 'S' })).toEqual({ why: 'no API 37 lab emulator serial given (--serial37 or AVERI_LAB_SERIAL37)' });
   });
 
   it('live.ts from the checkout under test, its groups (forms by default), its cases, its record', () => {

@@ -4,7 +4,7 @@ import type { CellFailure } from '../differential/corpus.js';
 import { capture, type CaptureResult } from './capture-run.js';
 import { loadCatalog, selectCells } from './catalog.js';
 import { refuseStaleApps } from './installed-apps.js';
-import { AndroidLab, LAB_AVDS, IosLab, LAB_APP, LAB_WDA_PORT, type LabDevice } from './lab-device.js';
+import { AndroidLab, LAB_AVDS, IosLab, DEV_BUILD_ONLY, LAB_APP, LAB_AVD37, LAB_WDA_PORT, type LabDevice } from './lab-device.js';
 import { parseLabApp } from './schema.js';
 import { isMain } from '../is-main.js';
 
@@ -19,26 +19,29 @@ export async function main(platform: 'ios' | 'android', argv: string[] = process
       family: { type: 'string' },
       cells: { type: 'string' },
       app: { type: 'string' },
+      'dev-build': { type: 'boolean', default: false },
     },
   });
   const id = platform === 'ios' ? values.udid : values.serial;
   if (id === undefined || values.out === undefined) {
-    throw new Error(platform === 'ios' ? 'usage: capture.ts --udid <udid> --out <dir> [--wda-port N] [--app native|react-native] [--family f,g] [--cells a,b]' : 'usage: capture-android.ts --serial <serial> --out <dir> [--app native|react-native] [--family f,g] [--cells a,b]');
+    throw new Error(platform === 'ios' ? 'usage: capture.ts --udid <udid> --out <dir> [--wda-port N] [--app native|react-native] [--family f,g] [--cells a,b]' : 'usage: capture-android.ts --serial <serial> --out <dir> [--app native|react-native [--dev-build]] [--family f,g] [--cells a,b]');
   }
   const app = parseLabApp(values.app);
+  const devBuild = values['dev-build'];
+  if (devBuild && (platform !== 'android' || app !== 'react-native')) throw new Error(DEV_BUILD_ONLY);
   // The selection before the device: a name that matches nothing is refused without touching it.
   const catalog = await loadCatalog();
   const cells = selectCells(catalog, { families: values.family?.split(','), cells: values.cells?.split(',') });
-  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? LAB_WDA_PORT), app }) : new AndroidLab(id, { avds: LAB_AVDS, app });
+  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? LAB_WDA_PORT), app }) : new AndroidLab(id, { avds: devBuild ? [LAB_AVD37] : LAB_AVDS, app });
   const script = platform === 'ios' ? 'capture.ts' : 'capture-android.ts';
   const source = LAB_APP[app].source[platform];
   if (platform === 'android') {
     await lab.describe();
-    await refuseStaleApps([app], { serial: id });
+    await refuseStaleApps([app], { serial: id, devBuild });
   }
   let result;
   try {
-    result = await capture(lab, cells, { out: resolve(values.out), note: `Ground truth: the ${platform === 'ios' ? 'iOS' : 'Android'} ${app === 'native' ? '' : `${app} `}lab app (${source}), captured by scripts/truth/${script}`, catalog: catalog.cells });
+    result = await capture(lab, cells, { out: resolve(values.out), note: `Ground truth: the ${platform === 'ios' ? 'iOS' : 'Android'} ${app === 'native' ? '' : `${app} `}lab app${devBuild ? "'s development build" : ''} (${source}), captured by scripts/truth/${script}`, catalog: catalog.cells });
   } finally {
     await lab.close();
   }

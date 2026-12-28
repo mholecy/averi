@@ -57,10 +57,10 @@ export class LabEmu {
   static async open(
     serial: string,
     run: Run,
-    opts: { fs?: BatchFs; settle?: (ms: number) => Promise<unknown> } = {},
+    opts: { fs?: BatchFs; settle?: (ms: number) => Promise<unknown>; avds?: readonly string[] } = {},
   ): Promise<{ ok: true; emu: LabEmu } | { ok: false; why: string }> {
     try {
-      await new AndroidLab(serial, { exec: execOf(run) }).guard();
+      await new AndroidLab(serial, { exec: execOf(run), avds: opts.avds }).guard();
       return { ok: true, emu: new LabEmu(serial, run, opts.fs ?? nodeFs, opts.settle ?? pause) };
     } catch (e) {
       return { ok: false, why: `the lab guard refused ${nameInLine(serial)} (nothing was done to it): ${firstLineOf(messageOf(e))}` };
