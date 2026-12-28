@@ -290,15 +290,15 @@ function foldClass(
 }
 
 /**
- * One way only: the copy read as these, never the reverse. The caron of these four letters is drawn as an apostrophe;
- * capital Ď and Ť take one above.
+ * One way only: the copy read as these, never the reverse. The caron of Ľ, ľ, ď and ť is drawn as an apostrophe,
+ * which Vision can also read as a second t in ť; capital Ď and Ť take one above.
  * docs/bugs/2026-10-16-lab-ocr-assert-fails-on-slovak-l-caron-and-l-acute-the-recognizer-reads-as-other-letters.md
  */
 const MISREADINGS: Readonly<Record<string, readonly string[]>> = {
   Ľ: ["L'"],
   ľ: ["l'"],
   ď: ["d'"],
-  ť: ["t'"],
+  ť: ["t'", 'tť'],
   Ĺ: ['Í'],
   ĺ: ['í'],
 };

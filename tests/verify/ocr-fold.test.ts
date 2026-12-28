@@ -208,6 +208,8 @@ describe('readingDifference', () => {
   it('a letter misread runs copy → reading only (D1, D4)', () => {
     expect(readingDifference('Ľubomír', "L'ubomír")).toEqual({ pairs: [['Ľ', "L'"]], reason: LETTERS });
     expect(readingDifference("L'ubomír", 'Ľubomír')).toBeUndefined();
+    expect(readingDifference('Šťastný', 'Štťastný')).toEqual({ pairs: [['ť', 'tť']], reason: LETTERS });
+    expect(readingDifference('Štťastný', 'Šťastný')).toBeUndefined();
     expect(readingDifference('dĺžeň', 'dižeň')).toEqual({
       pairs: [['ĺ', 'i']],
       reason: `${LETTERS}, nor a letter with diacritics from one without`,
