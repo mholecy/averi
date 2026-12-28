@@ -148,7 +148,6 @@ export interface RunBatchOptions<S extends KnobSpec> {
   needs?: Readonly<Record<string, NeedSpec>>;
   config: ConfigRead;
   batchReasons?: readonly string[];
-  /** For the run's log, before any block. */
   warnings?: readonly string[];
   /** Run on both ends, the normal one and the abort. */
   lastly?: readonly LastStep[];

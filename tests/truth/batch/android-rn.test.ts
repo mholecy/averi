@@ -176,7 +176,7 @@ describe('overlayMissing: only a later-drawn layer of nothing but a blank full-s
     expect(overlayMissing(DEV_DUMP.replace(OVERLAY_LAYER, layer))).toBe(NONE);
   });
 
-  it('over another part of the screen than the cell\'s: none', () => {
+  it('with no target of the cell in the dump: none', () => {
     expect(overlayMissing(DEV_DUMP.replace('lab.rn-wrapper.P', 'lab.rn-wrapper.other'))).toBe(NONE);
   });
 

@@ -35,7 +35,6 @@ export interface AppsAsked {
   exec?: Exec;
   /** For the baseline, where two checkouts share one installed app. */
   onlyMissingRefuses?: boolean;
-  /** React Native's development build is the one asked for. */
   devBuild?: boolean;
 }
 export interface AppsTold {

@@ -144,7 +144,8 @@ INCONCLUSIVE. It is INCONCLUSIVE too, and the run exits 3 with every other verdi
 `AVERI_LAB_SERIAL37`) is not given, or names an emulator that is not `averi_lab37`. It is never left out silently:
 with no serial for it, a WARN in the run's log (`lab-run.out`) says so before the first block. The first build on a
 host fetches React Native's debug libraries, so it needs the network. `--groups react-native-dev` runs the block
-alone; `--serial` is still asked for, though that emulator is not touched.
+alone (with no emulator for it nothing runs, exit 2); `--serial` is still asked for, though that emulator is not
+touched.
 
 The command bounds itself: each live run 1800 s (`B_LIVE`'s default, standing.ts's KNOBS), the visibility group 3000 s
 of its own (lab-run.ts's LIVE_SECS, backlog A34), each app's build 2400 s, `npm ci` 600 s, each `adb install` 600 s.
