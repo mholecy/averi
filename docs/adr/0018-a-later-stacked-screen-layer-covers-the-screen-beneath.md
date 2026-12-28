@@ -1922,12 +1922,14 @@ tests/ui-tree/draw-order-dev-overlay.test.ts, reduced from a dump of API 37.
   `android.view.View` (`none`, `link`, `summary`, `header`, `alert`, `menu`, `progressbar`, `tablist`, `timer`,
   `toolbar` among them).
 - One that paints (a dim, a drawing, an opaque colour), alone in its layer, lets the tap through as Android does, but a
-  pixel assert beneath it measures what it paints as the target. The dump does not name what a View paints.
+  pixel assert beneath it measures what it paints as the target. The dump does not name what a View paints. The same of
+  a wrapper round a blank View that paints, a React Native View with a background colour among them.
 - A sheet drawn as a later sibling of its dim's wrapper, small or in a host of the screen's size: a target above the
   sheet and under a blank dim is tapped, where it was refused. Android passes that touch through a View that takes none;
   a dim that a listener alone dismisses takes it. One dismissed by a click listener dumps clickable and is still refused,
   as is a target under the sheet itself.
-- The first and the third were so already where the View lies in the run with no wrapper of its own.
+- The first and the third were so before this amendment only for a View with no wrapper round it, itself a child of the
+  node that holds both layers. With a wrapper round it, the tap and the assert were refused.
 
 ## Residuals accepted
 

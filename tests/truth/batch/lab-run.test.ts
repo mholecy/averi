@@ -446,17 +446,28 @@ describe('the development block: last, on the API 37 emulator alone', () => {
     expect(lineOf('react-native verdict')).toMatch(/: PASS — /);
   });
 
+  const WARNED = 'WARN no API 37 lab emulator serial given (--serial37 or AVERI_LAB_SERIAL37): the react-native-dev block will be INCONCLUSIVE\n';
+  it('no --serial37 and a run refused up front: the refusal alone, no warning', async () => {
+    node = '20.19.0';
+    expect(await labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL], env: {}, io: io(), wait: noWait, node })).toBe(LAB_RUN_EXIT.nothingDone);
+    expect(printed.join('')).toContain('node 20.19.0');
+    expect(printed.join('')).not.toContain('--serial37');
+  });
+
   it('no --serial37: INCONCLUSIVE saying so, exit 3, every other verdict kept', async () => {
     expect(await labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL], env: {}, io: io(), wait: noWait, node })).toBe(LAB_RUN_EXIT.unproven);
     expect(lineOf('react-native-dev verdict')).toBe('react-native-dev verdict: INCONCLUSIVE — android-rn-dev: no API 37 lab emulator serial given (--serial37 or AVERI_LAB_SERIAL37)');
     kept();
-    expect(printed[0]).toBe('WARN no API 37 lab emulator serial given (--serial37 or AVERI_LAB_SERIAL37): react-native-dev will be INCONCLUSIVE and the run unproven (exit 3)\n');
+    const log = outText();
+    expect(log).toContain(WARNED);
+    expect(log.indexOf(WARNED)).toBeLessThan(log.indexOf('OK checkout: '));
   });
 
   it('--serial37 given, or the block not asked for: no such warning', async () => {
     await go(['--groups', DEV]);
+    expect(outText()).not.toContain('--serial37 or');
     await labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL, '--groups', 'ensure'], env: {}, io: { ...io(), pid: 4243 }, wait: noWait, node });
-    expect(printed.join('')).not.toContain('--serial37');
+    expect(readFileSync(join(out, 'lab-run.out'), 'utf8')).not.toContain('--serial37 or');
   });
 
   it('another AVD on --serial, averi_lab37 on --serial37: each guard stops its own blocks, so only this one runs, exit 3', async () => {

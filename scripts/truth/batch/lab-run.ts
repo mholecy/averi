@@ -21,15 +21,13 @@ import {
   KNOBS,
   liveJudge,
   standingRun,
-  STANDING_EXIT,
   standingSelection,
   type Standing,
   type StandingExit,
   type StandingKnobs,
   type StandingOptions,
 } from './standing.js';
-import { terminalOf } from './steps.js';
-import { stepLine, verdictLine, type Verdict } from './words.js';
+import { verdictLine, type Verdict } from './words.js';
 
 /**
  * The standing lab run on the lab emulator (Gate B of docs/release.md): npm run truth:lab -- --out <dir outside the
@@ -222,13 +220,12 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
   const blocks = [lab, chooser, ...OUTSIDE_GROUPS.map((g) => outside(g, 'android')), ...RN_GROUPS.map((g) => outside(g, RN_BUILDS[g].need))];
   // Asked before anything is done: its need would meet an old Node only after every native block.
   const old = rnWanted.length > 0 ? oldNode(o.node ?? process.versions.node) : undefined;
-  if (config.ok && serial !== undefined && config.config.serial37 === undefined && wanted.includes(REACT_NATIVE_DEV)) {
-    (o.io?.terminal ?? terminalOf())(`${stepLine('WARN', `${NO_SERIAL37}: ${REACT_NATIVE_DEV} will be INCONCLUSIVE and the run unproven (exit ${STANDING_EXIT.unproven})`)}\n`);
-  }
+  const undriven = config.ok && config.config.serial37 === undefined && wanted.includes(REACT_NATIVE_DEV);
   return standingRun(o, LAB_RUN_STANDING, {
     blocks,
     wanted,
     reasons: old === undefined ? [] : [old],
+    warnings: undriven ? [`${NO_SERIAL37}: the ${REACT_NATIVE_DEV} block will be INCONCLUSIVE`] : [],
     needs: { ...build.needs, android: android.need, [HANDLERS_NEED]: android.handlersNeed(EXPECTED_HANDLERS), [RN_RELEASE.need]: rn.need, [RN_DEV.need]: rnDev.need },
     lastly: [build.lastly, rn.lastly, rnDev.lastly],
     config,

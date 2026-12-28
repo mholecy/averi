@@ -99,24 +99,50 @@ function rootOf(dump: string): DumpNode {
 const attributeOf = (n: DumpNode, name: string): string => new RegExp(` ${name}="([^"]*)"`).exec(n.attributes)?.[1] ?? '';
 const orderOf = (n: DumpNode): number => Number(attributeOf(n, 'drawing-order'));
 const holds = (n: DumpNode, id: string): boolean => attributeOf(n, 'resource-id') === id || n.children.some((c) => holds(c, id));
-const ordered = (n: DumpNode): boolean => orderOf(n) > 0 || n.children.some(ordered);
 
-const isBlankView = (n: DumpNode, screen: string): boolean =>
-  attributeOf(n, 'class') === 'android.view.View' && attributeOf(n, 'bounds') === screen && ['text', 'content-desc', 'resource-id'].every((a) => attributeOf(n, a) === '');
-const holdsOnlyBlank = (layer: DumpNode, screen: string): boolean =>
-  layer.children.length > 0 && layer.children.every((c) => (c.children.length > 0 ? holdsOnlyBlank(c, screen) : isBlankView(c, screen)));
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
-function drawnUnderBlank(n: DumpNode, screen: string): boolean {
+function boxOf(n: DumpNode): Box | undefined {
+  const sides = attributeOf(n, 'bounds').match(/-?\d+/g);
+  if (sides === null) return undefined;
+  const [left, top, right, bottom] = sides.map(Number);
+  return { left, top, right, bottom };
+}
+const areaOf = (b: Box): number => (b.right - b.left) * (b.bottom - b.top);
+const covers = (over: Box | undefined, under: Box): boolean =>
+  over !== undefined && over.left <= under.left && over.top <= under.top && over.right >= under.right && over.bottom >= under.bottom;
+
+const isBlankOver = (n: DumpNode, under: Box): boolean =>
+  attributeOf(n, 'class') === 'android.view.View' && covers(boxOf(n), under) && ['text', 'content-desc', 'resource-id'].every((a) => attributeOf(n, a) === '');
+const holdsOnlyBlank = (layer: DumpNode, under: Box): boolean =>
+  layer.children.length > 0 && layer.children.every((c) => (c.children.length > 0 ? holdsOnlyBlank(c, under) : isBlankOver(c, under)));
+
+const NO_ORDER = 'its dump tells no drawing order';
+const NO_OVERLAY = "its dump shows no DebuggingOverlay drawn over the cell: not React Native's development build";
+/** Of the screen: a layer inset below the status bar is still the screen's, a target's own box is not. */
+const LAYER_SHARE = 0.9;
+
+function missingWithin(n: DumpNode, screen: Box): string | undefined {
   const content = n.children.find((c) => holds(c, PROOF_TARGET));
-  if (content === undefined) return false;
-  return n.children.some((layer) => orderOf(layer) > orderOf(content) && holdsOnlyBlank(layer, screen)) || drawnUnderBlank(content, screen);
+  const under = content && boxOf(content);
+  if (content === undefined || under === undefined) return NO_OVERLAY;
+  const orders = n.children.map(orderOf);
+  if (orders.includes(0) || new Set(orders).size < orders.length) return NO_ORDER;
+  if (areaOf(under) < LAYER_SHARE * areaOf(screen)) return NO_OVERLAY;
+  const overlaid = n.children.some((layer) => orderOf(layer) > orderOf(content) && holdsOnlyBlank(layer, under));
+  return overlaid ? undefined : missingWithin(content, screen);
 }
 
 /** Read apart from src/ui-tree, whose misreading of this very layer the block is there to catch. */
 export function overlayMissing(dump: string): string | undefined {
   const root = rootOf(dump);
-  if (!ordered(root)) return 'its dump tells no drawing order';
-  return drawnUnderBlank(root, attributeOf(root, 'bounds')) ? undefined : "its dump shows no DebuggingOverlay drawn over the cell: not React Native's development build";
+  const screen = boxOf(root);
+  return screen === undefined ? NO_ORDER : missingWithin(root, screen);
 }
 
 async function provenOverlay(emu: LabEmu): Promise<NeedResult> {

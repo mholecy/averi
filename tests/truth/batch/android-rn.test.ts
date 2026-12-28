@@ -170,8 +170,6 @@ describe('overlayMissing: only a later-drawn layer of nothing but a blank full-s
     ['in no layer of its own', OVERLAY_VIEW.replace('drawing-order="1"', ORDER)],
     ['an empty layer', layerWith('')],
     ['drawn before the cell', OVERLAY_LAYER.replace(ORDER, 'drawing-order="1"')],
-    ['drawn level with the cell', OVERLAY_LAYER.replace(ORDER, 'drawing-order="2"')],
-    ['of order 0', OVERLAY_LAYER.replace(ORDER, 'drawing-order="0"')],
     ['gone', ''],
   ])('%s: none', (_, layer) => {
     expect(DEV_DUMP).toContain(OVERLAY_LAYER);
@@ -180,6 +178,33 @@ describe('overlayMissing: only a later-drawn layer of nothing but a blank full-s
 
   it('over another part of the screen than the cell\'s: none', () => {
     expect(overlayMissing(DEV_DUMP.replace('lab.rn-wrapper.P', 'lab.rn-wrapper.other'))).toBe(NONE);
+  });
+
+  it.each<[string, (dump: string) => string]>([
+    ['the layer of order 0', (d) => d.replace(ORDER, 'drawing-order="0"')],
+    ['the layer level with the cell', (d) => d.replace(ORDER, 'drawing-order="2"')],
+    ['the cell of order 0', (d) => d.replace('drawing-order="2"', 'drawing-order="0"')],
+    ['a third sibling of order 0', (d) => d.replace(OVERLAY_LAYER, `${OVERLAY_LAYER}${OVERLAY_VIEW.replace('drawing-order="1"', 'drawing-order="0"')}`)],
+    ['two other siblings level', (d) => d.replace(OVERLAY_LAYER, `${OVERLAY_LAYER}${OVERLAY_VIEW}${OVERLAY_VIEW}`)],
+    ['a root with no bounds', (d) => d.replace(' bounds="[0,0][1080,2220]"', '')],
+  ])('%s: no drawing order', (_, untold) => {
+    expect(untold(DEV_DUMP)).not.toBe(DEV_DUMP);
+    expect(overlayMissing(untold(DEV_DUMP))).toBe('its dump tells no drawing order');
+  });
+
+  const inset = (part: string) => part.replaceAll('[0,0]', '[0,60]');
+  const [ROOT, CELL] = DEV_DUMP.split(OVERLAY_LAYER);
+  it.each([
+    ['the overlay and the cell below the status bar', `${ROOT}${inset(OVERLAY_LAYER)}${inset(CELL)}`, undefined],
+    ['only the cell below it', `${ROOT}${OVERLAY_LAYER}${inset(CELL)}`, undefined],
+    ['only the overlay below it, the cell showing above', `${ROOT}${inset(OVERLAY_LAYER)}${CELL}`, NONE],
+    ['a small blank View over a layer as small', `${ROOT}${`${OVERLAY_LAYER}${CELL}`.replaceAll('[0,0][1080,2220]', '[73,165][1008,286]')}`, NONE],
+  ])('%s', (_, dump, missing) => {
+    expect(overlayMissing(dump)).toBe(missing);
+  });
+
+  it.each(['[1,60][1080,2220]', '[0,61][1080,2220]', '[0,60][1079,2220]', '[0,60][1080,2219]'])('%s over a cell of [0,60][1080,2220]: a side of it shows, none', (bounds) => {
+    expect(overlayMissing(`${ROOT}${inset(OVERLAY_LAYER).replaceAll('[0,60][1080,2220]', bounds)}${inset(CELL)}`)).toBe(NONE);
   });
 
   it('nested deeper, or listed after the cell: the overlay', () => {
