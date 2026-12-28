@@ -1,0 +1,9 @@
+> averi@1.2.0 test
+> vitest run
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/differential/checkout.test.ts > codeRoot — a git command that fails > throws with git's own stderr: a side that cannot be checked out says why
+ Test Files  1 failed | 404 passed (405)
+      Tests  1 failed | 14357 passed | 2 skipped (14360)
+   Duration  29.68s (transform 12.75s, setup 0ms, import 64.65s, tests 285.65s, environment 17ms)
+
+Owner run of npm test outside the sandbox, on 0d19e1fc: passed (the owner's word; no tallies handed over).
