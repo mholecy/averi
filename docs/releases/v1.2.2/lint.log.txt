@@ -1,0 +1,4 @@
+
+> averi@1.2.1 lint
+> tsc --noEmit && tsc -p tsconfig.test.json
+
